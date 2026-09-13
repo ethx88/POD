@@ -37,7 +37,7 @@ New-Item -ItemType Directory -Force artifacts/release | Out-Null
 node scripts/qa/windows-packaged-smoke.mjs "release/win-unpacked/POD Studio.exe" "artifacts/release/windows-runtime.json" "artifacts/release/windows-runtime.png"
 ```
 
-Smoke này là kiểm tra runtime thật. Một lần chạy pass phải chứng minh executable mở được, renderer tải xong heading `Tổng quan` cùng nội dung trang chủ ở viewport desktop, API hoạt động, ghi dữ liệu thành công và dữ liệu vẫn tồn tại sau khi tiến trình được mở lại. CDP chụp renderer thành `windows-runtime.png` để người review kiểm tra trực quan.
+Smoke này là kiểm tra runtime thật. Một lần chạy pass phải chứng minh executable mở được, renderer tải xong heading `Tổng quan` cùng nội dung trang chủ ở content viewport desktop tối thiểu 1000 x 640, API hoạt động, ghi dữ liệu thành công và dữ liệu vẫn tồn tại sau khi tiến trình được mở lại. Ngưỡng content viewport đã trừ native window frame khỏi `BrowserWindow` tối thiểu 1050 x 700. CDP chụp renderer thành `windows-runtime.png` để người review kiểm tra trực quan.
 
 Trên macOS, sau khi build package và đã có Developer ID identity trong Keychain:
 

@@ -56,7 +56,8 @@ export function assertRendererState(value) {
   assert.equal(value?.readyState, 'complete', 'Renderer document did not finish loading');
   assert.equal(value?.heading, 'Tổng quan', `Unexpected renderer heading: ${value?.heading || 'missing'}`);
   assert.ok(value?.bodyText?.includes('Tạo sản phẩm mới'), 'Renderer did not render the home page content');
-  assert.ok(value?.width >= 1050 && value?.height >= 700, `Unexpected renderer viewport: ${value?.width}x${value?.height}`);
+  // BrowserWindow minimum bounds include the native frame; CDP reports only its content viewport.
+  assert.ok(value?.width >= 1000 && value?.height >= 640, `Unexpected renderer viewport: ${value?.width}x${value?.height}`);
 }
 
 async function waitForRenderer(page, timeoutMs = 60000) {

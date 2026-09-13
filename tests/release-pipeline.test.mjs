@@ -48,8 +48,10 @@ test('Windows runtime wait requires a loopback POD Studio page', async () => {
 
 test('Windows renderer evidence requires the loaded home UI and desktop viewport', () => {
   assert.doesNotThrow(() => assertRendererState({ readyState: 'complete', heading: 'Tổng quan', bodyText: 'Tạo sản phẩm mới', width: 1440, height: 960 }));
+  assert.doesNotThrow(() => assertRendererState({ readyState: 'complete', heading: 'Tổng quan', bodyText: 'Tạo sản phẩm mới', width: 1034, height: 655 }));
   assert.throws(() => assertRendererState({ readyState: 'complete', heading: 'Tổng quan', bodyText: '', width: 1440, height: 960 }), /home page content/);
   assert.throws(() => assertRendererState({ readyState: 'loading', heading: 'Tổng quan', bodyText: 'Tạo sản phẩm mới', width: 1440, height: 960 }), /finish loading/);
+  assert.throws(() => assertRendererState({ readyState: 'complete', heading: 'Tổng quan', bodyText: 'Tạo sản phẩm mới', width: 800, height: 600 }), /Unexpected renderer viewport/);
 });
 
 test('desktop workflows run real package verification without ignored failures', () => {

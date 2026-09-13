@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import sharp from 'sharp';
+import { normalizeProvenancePath } from './cutout.mjs';
 const root=path.resolve('artifacts/material-v3/compiled');
 const dest=path.resolve('public/mockup-templates/v4');
 await fs.mkdir(path.join(dest,'layers'),{recursive:true});
@@ -14,7 +15,10 @@ for(const kind of ['tshirt','sweatshirt','hoodie','mug','tote']){
     await fs.writeFile(path.join(dest,output),data);
     files[name]={file:output,sha256:crypto.createHash('sha256').update(data).digest('hex')};
   }
-  const provenance=await Promise.all(['front','back'].map(view=>fs.readFile(path.join(root,kind,view,'manifest.json'),'utf8').then(JSON.parse)));
+  const provenance=await Promise.all(['front','back'].map(async view=>{
+    const entry=JSON.parse(await fs.readFile(path.join(root,kind,view,'manifest.json'),'utf8'));
+    return {...entry,sourcePath:normalizeProvenancePath(entry.sourcePath)};
+  }));
   manifest.products[kind]={files,views:Object.fromEntries(['front','back'].map((v,i)=>[v,provenance[i]]))};
 }
 await fs.writeFile(path.join(dest,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');

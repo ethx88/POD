@@ -1,8 +1,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import sharp from 'sharp';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 const DEFAULT_COLORS = Object.freeze({
   red: '#AD3B35',
@@ -14,6 +16,15 @@ const DEFAULT_COLORS = Object.freeze({
 const clamp = (value, minimum = 0, maximum = 1) => Math.min(maximum, Math.max(minimum, value));
 const byte = value => Math.round(clamp(value, 0, 255));
 const luminance = (red, green, blue) => red * 0.2126 + green * 0.7152 + blue * 0.0722;
+
+export function normalizeProvenancePath(sourcePath, repoRoot = REPO_ROOT) {
+  const absolute = path.resolve(sourcePath);
+  const relative = path.relative(path.resolve(repoRoot), absolute);
+  if (!relative || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    throw new Error(`Source path must be inside the repository: ${sourcePath}`);
+  }
+  return relative.split(path.sep).join('/');
+}
 
 /**
  * Compile an isolated native-alpha product into a fixed, color-independent
@@ -33,6 +44,8 @@ export async function compileCutout({
   if (!Number.isInteger(stageSize) || stageSize < 320) throw new Error('stageSize must be an integer >= 320');
   if (!(occupancy > 0.5 && occupancy < 0.96)) throw new Error('occupancy must be between 0.5 and 0.96');
   if (!['cloth', 'ceramic'].includes(materialType)) throw new Error('materialType must be cloth or ceramic');
+
+  const provenanceSourcePath = normalizeProvenancePath(sourcePath);
 
   const sourceBytes = await fs.readFile(sourcePath);
   const metadata = await sharp(sourceBytes).metadata();
@@ -189,7 +202,7 @@ export async function compileCutout({
   const manifest = {
     version: 3,
     compiler: 'native-alpha-cutout',
-    sourcePath: path.resolve(sourcePath),
+    sourcePath: provenanceSourcePath,
     sourceSha256: crypto.createHash('sha256').update(sourceBytes).digest('hex'),
     source: {
       width: decoded.info.width,
