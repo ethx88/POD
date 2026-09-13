@@ -1,0 +1,11 @@
+{
+  "checkedAt": "2026-09-13T08:00:28.874Z",
+  "previewCreatedWithDesktopAppStopped": true,
+  "physicalComputerShutdownTested": false,
+  "currentFetchStatus": 200,
+  "originalSha256": "b91baf55387743468cda92fd24da7fc53b315fed7df3a4206658349d52e22245",
+  "currentSha256": "b91baf55387743468cda92fd24da7fc53b315fed7df3a4206658349d52e22245",
+  "bytes": 240183,
+  "identicalAfterContainerRedeploy": true,
+  "currentDeployment": "aa37d914-ac7e-436f-8334-fe99b45b0f0a"
+}

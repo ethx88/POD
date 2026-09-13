@@ -1,0 +1,36 @@
+{
+  "capturedAt": "2026-09-13T08:04:21.155Z",
+  "apiVersion": "2026-07",
+  "readOnly": true,
+  "product": {
+    "id": "gid://shopify/Product/8738412691556",
+    "status": "UNLISTED",
+    "updatedAt": "2026-09-13T07:56:28Z"
+  },
+  "variants": [
+    {
+      "id": "gid://shopify/ProductVariant/49247086837860",
+      "size": "M",
+      "inventoryPolicy": "CONTINUE",
+      "inventoryQuantity": 0
+    },
+    {
+      "id": "gid://shopify/ProductVariant/49247089786980",
+      "size": "S",
+      "inventoryPolicy": "CONTINUE",
+      "inventoryQuantity": 0
+    },
+    {
+      "id": "gid://shopify/ProductVariant/49247089819748",
+      "size": "L",
+      "inventoryPolicy": "CONTINUE",
+      "inventoryQuantity": 0
+    }
+  ],
+  "evidence": {
+    "livePolicyAfterPriorPriceSyncsThatOmittedInventoryPolicy": "CONTINUE",
+    "liveResetToDenyReproduced": false,
+    "note": "The earlier DENY values in the original sync capture predated the parent manually setting the QA variants to CONTINUE. Repeated live price syncs using the prior adapter did not reset them. The adapter now explicitly preserves the current policy as a defensive data-preservation measure because ProductVariantsBulkInput documents DENY as its default."
+  },
+  "secretsIncluded": false
+}

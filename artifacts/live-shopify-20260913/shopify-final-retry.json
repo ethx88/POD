@@ -1,0 +1,23 @@
+{
+  "checkedAt": "2026-09-13T07:55:47.594Z",
+  "sourceCommit": "f1f4eee",
+  "first": {
+    "ok": true,
+    "publish": false,
+    "product": {
+      "remoteId": "gid://shopify/Product/8738412691556",
+      "status": "DRAFT",
+      "title": "POD Studio QA | Slow Morning"
+    }
+  },
+  "retry": {
+    "ok": true,
+    "publish": false,
+    "product": {
+      "remoteId": "gid://shopify/Product/8738412691556",
+      "status": "DRAFT",
+      "title": "POD Studio QA | Slow Morning"
+    }
+  },
+  "sameRemoteId": true
+}

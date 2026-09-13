@@ -1,0 +1,98 @@
+{
+  "capturedAt": "2026-09-13T07:56:28Z",
+  "apiVersion": "2026-07",
+  "store": {
+    "id": "ecuzy",
+    "domain": "ecuzy.myshopify.com",
+    "authMode": "client_credentials"
+  },
+  "localProduct": {
+    "id": "81f808bc-2a91-4e5d-8862-de918b411ecd",
+    "title": "POD Studio QA | Slow Morning",
+    "status": "synced",
+    "price": 26,
+    "sizes": ["S", "M", "L"],
+    "mockupIds": ["e68f87a0-bc7b-435f-95d9-8bec2024fac2"]
+  },
+  "baseline": {
+    "remoteProductId": "gid://shopify/Product/8738412691556",
+    "status": "DRAFT",
+    "variants": [
+      {
+        "id": "gid://shopify/ProductVariant/49247086837860",
+        "size": "M",
+        "price": "24.00"
+      }
+    ],
+    "mediaCount": 1
+  },
+  "operations": {
+    "partialLocalUpdate": {
+      "fields": ["price", "sizes"],
+      "price": 26,
+      "sizes": ["S", "M", "L"]
+    },
+    "initialSync": "conflict",
+    "conflictRemoteUpdatedAt": "2026-09-13T07:22:37Z",
+    "exactTimestampReconcile": "passed",
+    "syncAfterReconcile": "passed",
+    "identicalRetry": "passed",
+    "postRebuildBackMockupSync": "passed",
+    "postMediaImmediateRetry": "409 from asynchronous updatedAt drift; semantic fingerprint fix requires rebuild"
+  },
+  "remoteProduct": {
+    "id": "gid://shopify/Product/8738412691556",
+    "title": "POD Studio QA | Slow Morning",
+    "status": "UNLISTED",
+    "updatedAt": "2026-09-13T07:56:28Z",
+    "variants": [
+      {
+        "id": "gid://shopify/ProductVariant/49247089819748",
+        "size": "L",
+        "price": "26.00",
+        "inventoryPolicy": "CONTINUE",
+        "inventoryQuantity": 0
+      },
+      {
+        "id": "gid://shopify/ProductVariant/49247086837860",
+        "size": "M",
+        "price": "26.00",
+        "inventoryPolicy": "CONTINUE",
+        "inventoryQuantity": 0
+      },
+      {
+        "id": "gid://shopify/ProductVariant/49247089786980",
+        "size": "S",
+        "price": "26.00",
+        "inventoryPolicy": "CONTINUE",
+        "inventoryQuantity": 0
+      }
+    ],
+    "media": [
+      {
+        "id": "gid://shopify/MediaImage/33852917874788",
+        "status": "READY",
+        "alt": "POD Studio QA | Slow Morning · mặt trước.webp",
+        "filename": "POD_Studio_QA_Slow_Morning_m_t_tr_c.webp"
+      },
+      {
+        "id": "gid://shopify/MediaImage/33852974956644",
+        "status": "READY",
+        "alt": "POD Studio QA | Slow Morning · mặt sau.webp",
+        "filename": "pod-studio-1fa32b97192f9e0634ea1fce338ab37e2f6cb0766d84af60eb87d97d16c05532.webp"
+      }
+    ]
+  },
+  "acceptance": {
+    "sameRemoteProductAcrossRetries": true,
+    "draftPreservedDuringSync": true,
+    "finalStatusAfterParentVisibilityChange": "UNLISTED",
+    "exactSizes": true,
+    "exactPrices": true,
+    "mediaCountUnchangedOnIdenticalRetry": true,
+    "mediaReady": true,
+    "newMediaHashFilename": true,
+    "hashFilenameNote": "The newly registered back mockup retained the exact pod-studio SHA-256 filename in both originalSource and CDN URLs. The legacy front media was preserved without re-upload."
+  },
+  "secretsIncluded": false
+}

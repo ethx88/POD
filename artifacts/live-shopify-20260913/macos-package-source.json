@@ -1,0 +1,32 @@
+{
+  "checkedAt": "2026-09-13T08:09:05.299Z",
+  "runtimeSourceCommit": "787fb32",
+  "files": [
+    {
+      "path": "server/shopify.mjs",
+      "sourceSha256": "0930885df0786bbb90ba6f4c5fb75a0ad5c0c36a23c4fd72615ef63a29fa9085",
+      "packagedSha256": "0930885df0786bbb90ba6f4c5fb75a0ad5c0c36a23c4fd72615ef63a29fa9085"
+    },
+    {
+      "path": "server/storefront.mjs",
+      "sourceSha256": "b815c3a6b16b3e92522c6d68cdc3d0da6559e6999710f06962805420cd1764ce",
+      "packagedSha256": "b815c3a6b16b3e92522c6d68cdc3d0da6559e6999710f06962805420cd1764ce"
+    },
+    {
+      "path": "server/index.mjs",
+      "sourceSha256": "191e9ae28b67d1bd070116bbc25c6a7569e75c35488962c84d56c67926bb2903",
+      "packagedSha256": "191e9ae28b67d1bd070116bbc25c6a7569e75c35488962c84d56c67926bb2903"
+    },
+    {
+      "path": "electron/main.cjs",
+      "sourceSha256": "1577e8b4406e422940ce78a27ca812416148f7516517c278b6007157f175b394",
+      "packagedSha256": "1577e8b4406e422940ce78a27ca812416148f7516517c278b6007157f175b394"
+    },
+    {
+      "path": "public/storefront/customize.js",
+      "sourceSha256": "55bea5a88bd1bfb41c4d3eaa110b4beda953f1e4da7f6f8b3d3d06fd36232d0c",
+      "packagedSha256": "55bea5a88bd1bfb41c4d3eaa110b4beda953f1e4da7f6f8b3d3d06fd36232d0c"
+    }
+  ],
+  "allMatch": true
+}

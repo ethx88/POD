@@ -1,0 +1,59 @@
+{
+  "checkedAt": "2026-09-13T08:00:14.813Z",
+  "sourceCommit": "f1f4eee",
+  "surface": "Shopify storefront and isolated checkout in in-app browser",
+  "separateCartLines": 2,
+  "distinctSnapshots": 2,
+  "items": [
+    {
+      "quantity": 1,
+      "snapshotId": "97da388a-0d42-4750-8b34-63e9eb9fe20e",
+      "tokenSha256": "1c762f0308ccef8cd99def9b7b3dd708d18e02a5b8ea002b721023c40c99c74d",
+      "productId": "81f808bc-2a91-4e5d-8862-de918b411ecd",
+      "values": [
+        {
+          "type": "text",
+          "value": "Nhà mình vui"
+        },
+        {
+          "type": "image",
+          "name": "custom-e5e1f3d1-b45a-432d-980f-fe7ae2308088.png",
+          "mimeType": "image/png"
+        }
+      ],
+      "resolvedViaDefaultDesktop": true
+    },
+    {
+      "quantity": 1,
+      "snapshotId": "e3e5bcb5-e182-4d24-9a99-28428d8cd853",
+      "tokenSha256": "3a11decd1ff562acc23372b5ceb1bf1635a36ba28442f7395e204689848ac2cc",
+      "productId": "81f808bc-2a91-4e5d-8862-de918b411ecd",
+      "values": [
+        {
+          "type": "text",
+          "value": "Gia đình Việt"
+        },
+        {
+          "type": "image",
+          "name": "custom-e5e1f3d1-b45a-432d-980f-fe7ae2308088.png",
+          "mimeType": "image/png"
+        }
+      ],
+      "resolvedViaDefaultDesktop": true
+    }
+  ],
+  "checkout": {
+    "lineCount": 2,
+    "amount": "52.00",
+    "currency": "USD",
+    "paymentAvailable": false,
+    "displayedBlocker": "This store can’t accept payments right now.",
+    "payButtonDisabled": true
+  },
+  "ordersRead": {
+    "httpStatus": 200,
+    "count": 0
+  },
+  "orderCreationVerified": false,
+  "permissionPending": "Bogus Gateway test payment configuration"
+}

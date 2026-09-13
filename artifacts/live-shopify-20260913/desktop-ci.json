@@ -1,0 +1,24 @@
+{
+  "checkedAt": "2026-09-13T08:16:18.600Z",
+  "sourceCommit": "4f39a61426aaa33436428ce615c28f6ae77d6ec9",
+  "status": "completed",
+  "conclusion": "success",
+  "url": "https://github.com/thuongtin/POD-Shopify/actions/runs/34746850386",
+  "jobs": [
+    {
+      "name": "macos-15 package",
+      "conclusion": "success",
+      "url": "https://github.com/thuongtin/POD-Shopify/actions/runs/34746850386/job/103696233980"
+    },
+    {
+      "name": "windows-2025 package",
+      "conclusion": "success",
+      "url": "https://github.com/thuongtin/POD-Shopify/actions/runs/34746850386/job/103696234156"
+    }
+  ],
+  "windowsArtifactId": 10314666441,
+  "evidenceSha256": {
+    "windows-runtime.json": "868841082f7d381ac1c8abfe351a9b270a54357230382f8add79179aeeeb8427",
+    "windows-runtime.png": "85327e5940a4ae0fd8d72f3675073bde1bbbc0409209962ded2d2ece7026de29"
+  }
+}
