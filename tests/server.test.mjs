@@ -231,6 +231,7 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
   let remoteTags = [];
   let remoteHandle = 'pod-studio-product-1';
   let remotePrice = '24.00';
+  const remoteInventoryPolicy = 'CONTINUE';
   let remoteSizes = [];
   let remoteSizeValues = [];
   globalThis.fetch = async (url, options) => {
@@ -243,7 +244,7 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
       id: 'gid://shopify/Product/1', title: remoteTitle, descriptionHtml: remoteDescriptionHtml, tags: remoteTags,
       status: remoteStatus, handle: remoteHandle, updatedAt: remoteUpdatedAt,
       options: remoteSizeValues.length ? [{ id: 'gid://shopify/ProductOption/size', name: 'Size', optionValues: remoteSizeValues.map(size => ({ id: `gid://shopify/ProductOptionValue/${size}`, name: size })) }] : [],
-      variants: { nodes: remoteSizes.length ? remoteSizes.map(size => ({ id: `gid://shopify/ProductVariant/${size}`, price: remotePrice, selectedOptions: [{ name: 'Size', value: size }] })) : [{ id: 'gid://shopify/ProductVariant/default', price: remotePrice, selectedOptions: [] }], pageInfo: { hasNextPage: false } }
+      variants: { nodes: remoteSizes.length ? remoteSizes.map(size => ({ id: `gid://shopify/ProductVariant/${size}`, price: remotePrice, inventoryPolicy: remoteInventoryPolicy, selectedOptions: [{ name: 'Size', value: size }] })) : [{ id: 'gid://shopify/ProductVariant/default', price: remotePrice, inventoryPolicy: remoteInventoryPolicy, selectedOptions: [] }], pageInfo: { hasNextPage: false } }
     } : null } });
     if (body.query.includes('PodStudioProductCreate')) {
       remoteExists = true;
@@ -313,12 +314,17 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
   assert.equal(operations.find(item => item.query.includes('PodStudioProductUpdate')).variables.product.status, 'ACTIVE');
   const variantCreate = operations.find(item => item.query.includes('PodStudioVariantCreate'));
   assert.deepEqual(variantCreate.variables.variants.map(variant => [variant.optionValues[0].name, variant.price]), [['M', '24.00']]);
+  assert.equal(Object.hasOwn(variantCreate.variables.variants[0], 'inventoryPolicy'), false, 'new variants retain Shopify default inventory behavior');
+  assert.equal(operations.filter(item => item.query.includes('PodStudioVariantPrices'))
+    .every(item => item.variables.variants.every(variant => variant.inventoryPolicy === 'CONTINUE')), true);
   assert.equal(variantCreate.query.includes('REMOVE_STANDALONE_VARIANT'), false);
   assert.equal(operations.some(item => item.query.includes('PodStudioVariantDelete') && item.variables.variantIds.includes('gid://shopify/ProductVariant/default')), false);
 
   await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(validProduct({ sizes: [], mockupIds: ['sync-mockup'], status: 'ready' })) });
   response = await api(app, '/api/stores/store-1/sync', { method: 'POST', body: JSON.stringify({ productId: 'product-1' }) });
   assert.equal(response.status, 200);
+  assert.equal(operations.filter(item => item.query.includes('PodStudioVariantPrices')).at(-1)
+    .variables.variants[0].inventoryPolicy, 'CONTINUE');
   assert.deepEqual(operations.filter(item => item.query.includes('PodStudioVariantDelete')).at(-1).variables.variantIds, ['gid://shopify/ProductVariant/M']);
   assert.equal(operations.filter(item => item.query.includes('PodStudioOptionDelete')).length, 1);
 
