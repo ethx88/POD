@@ -278,6 +278,7 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
   assert.equal(response.status, 200);
   response = await api(app, '/api/stores/store-1/sync', { method: 'POST', body: JSON.stringify({ productId: 'product-1' }) });
   assert.equal(response.status, 200);
+  assert.deepEqual(remoteSizes, ['S', 'M']);
   response = await api(app, '/api/stores/store-1/sync', { method: 'POST', body: JSON.stringify({ productId: 'product-1', publish: true }) });
   assert.equal(response.status, 200);
   assert.equal(operations.filter(item => item.query.includes('PodStudioProductCreate')).length, 1);
@@ -286,6 +287,7 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
   assert.equal(operations.find(item => item.query.includes('PodStudioProductUpdate')).variables.product.status, 'ACTIVE');
   const variantCreate = operations.find(item => item.query.includes('PodStudioVariantCreate'));
   assert.deepEqual(variantCreate.variables.variants.map(variant => [variant.optionValues[0].name, variant.price]), [['M', '24.00']]);
+  assert.equal(variantCreate.query.includes('REMOVE_STANDALONE_VARIANT'), false);
   assert.equal(operations.some(item => item.query.includes('PodStudioVariantDelete') && item.variables.variantIds.includes('gid://shopify/ProductVariant/default')), false);
 
   await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(validProduct({ sizes: [], mockupIds: ['sync-mockup'], status: 'ready' })) });

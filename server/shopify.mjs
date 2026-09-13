@@ -277,14 +277,13 @@ async function syncVariants(storeRecord, storage, remoteProduct, product, signal
   if (creates.length) {
     const data = await graphql(storeRecord, storage, `
       mutation PodStudioVariantCreate($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
-        productVariantsBulkCreate(productId: $productId, variants: $variants, strategy: REMOVE_STANDALONE_VARIANT) { userErrors { field message } }
+        productVariantsBulkCreate(productId: $productId, variants: $variants) { userErrors { field message } }
       }`, { productId: remoteProduct.id, variants: creates }, signal);
     assertNoUserErrors(data.productVariantsBulkCreate, 'productVariantsBulkCreate');
   }
   const desired = new Set(sizes);
   const staleIds = existing.filter(variant => {
     const currentSize = variant.selectedOptions?.find(option => option.name === 'Size')?.value;
-    if (creates.length && !currentSize) return false;
     return !desired.has(currentSize);
   }).map(variant => variant.id);
   if (staleIds.length) {
