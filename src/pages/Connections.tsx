@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import type {Connection, Order, Product, Store} from '../../shared/types';
 import {api, dateLabel, dateTimeLabel, deleteRecord, newId, saveRecord} from '../lib/api';
+import {StorefrontConnection} from '../components/StorefrontConnection';
 import {Chips, Empty, IconButton, Modal, PageHeader, StatusPill, Submit, TableWrap, ViewToggle} from '../components/ui';
 import {byNewest, matches, useStudio} from '../studio';
 import type {LayoutMode, SidebarMode} from '../studio';
@@ -77,7 +78,9 @@ export function ConnectionsPage() {
         actions={<button type="button" className="button primary" onClick={add}><Plus size={16} />Thêm kết nối AI</button>}
       />
 
-      <div className="section-head" style={{marginTop: 0}}>
+      <StorefrontConnection />
+
+      <div className="section-head">
         <h2>Kết nối AI</h2>
         <ViewToggle value={studio.view} onChange={studio.setView} />
       </div>

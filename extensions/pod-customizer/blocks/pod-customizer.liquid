@@ -1,10 +1,17 @@
+{% liquid
+  assign pod_config = product.metafields.pod_studio.customizer.value
+  assign pod_endpoint = pod_config.endpoint | default: block.settings.api_endpoint
+  assign pod_token = pod_config.token | default: block.settings.public_token
+%}
+{% if pod_endpoint != blank and pod_token != blank or request.design_mode %}
 {{ 'pod-customizer.css' | asset_url | stylesheet_tag }}
 
 <div
   class="pod-customizer"
+  id="pod-customizer-{{ block.id }}"
   data-pod-customizer
-  data-api-endpoint="{{ block.settings.api_endpoint | escape }}"
-  data-public-token="{{ block.settings.public_token | escape }}"
+  data-api-endpoint="{{ pod_endpoint | escape }}"
+  data-public-token="{{ pod_token | escape }}"
   {{ block.shopify_attributes }}
 >
   <div class="pod-customizer__heading">
@@ -16,11 +23,12 @@
   <p data-pod-message class="pod-customizer__message" role="status" hidden></p>
   <button data-pod-save class="pod-customizer__save" type="button">Lưu tùy chỉnh</button>
   <div data-pod-preview class="pod-customizer__preview" hidden>
-    <img data-pod-preview-image alt="Bản xem trước sản phẩm đã cá nhân hóa" loading="lazy">
+    <img data-pod-preview-image alt="Bản xem trước sản phẩm đã cá nhân hóa" width="1200" height="1200" loading="lazy">
   </div>
 </div>
 
 <script src="{{ 'pod-customizer.js' | asset_url }}" defer></script>
+{% endif %}
 
 {% schema %}
 {

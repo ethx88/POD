@@ -226,14 +226,20 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
   let remoteExists = false;
   let remoteUpdatedAt = '2026-09-12T01:00:00Z';
   let remoteSizes = [];
+  let remoteSizeValues = [];
   globalThis.fetch = async (url, options) => {
     if (String(url).startsWith('http://127.0.0.1')) return nativeFetch(url, options);
     if (String(url).startsWith('https://storage.googleapis.com/')) return new Response(null, { status: 204 });
     const body = JSON.parse(options.body);
     operations.push(body);
     if (body.query.includes('PodStudioShop')) return Response.json({ data: { shop: { id: 'gid://shopify/Shop/1', name: 'Fixture shop', myshopifyDomain: 'fixture.myshopify.com' } } });
-    if (body.query.includes('PodStudioRemoteProduct')) return Response.json({ data: { product: remoteExists ? { id: 'gid://shopify/Product/1', title: 'Fixture shirt', status: 'DRAFT', updatedAt: remoteUpdatedAt, options: remoteSizes.length ? [{ id: 'gid://shopify/ProductOption/size', name: 'Size' }] : [], variants: { nodes: remoteSizes.length ? remoteSizes.map(size => ({ id: `gid://shopify/ProductVariant/${size}`, selectedOptions: [{ name: 'Size', value: size }] })) : [{ id: 'gid://shopify/ProductVariant/default', selectedOptions: [] }], pageInfo: { hasNextPage: false } } } : null } });
-    if (body.query.includes('PodStudioProductCreate')) { remoteExists = true; return Response.json({ data: { productCreate: { product: { id: 'gid://shopify/Product/1', title: body.variables.product.title, status: body.variables.product.status, updatedAt: '2026-09-12T01:00:00Z' }, userErrors: [] } } }); }
+    if (body.query.includes('PodStudioRemoteProduct')) return Response.json({ data: { product: remoteExists ? { id: 'gid://shopify/Product/1', title: 'Fixture shirt', status: 'DRAFT', updatedAt: remoteUpdatedAt, options: remoteSizeValues.length ? [{ id: 'gid://shopify/ProductOption/size', name: 'Size', optionValues: remoteSizeValues.map(size => ({ id: `gid://shopify/ProductOptionValue/${size}`, name: size })) }] : [], variants: { nodes: remoteSizes.length ? remoteSizes.map(size => ({ id: `gid://shopify/ProductVariant/${size}`, selectedOptions: [{ name: 'Size', value: size }] })) : [{ id: 'gid://shopify/ProductVariant/default', selectedOptions: [] }], pageInfo: { hasNextPage: false } } } : null } });
+    if (body.query.includes('PodStudioProductCreate')) {
+      remoteExists = true;
+      remoteSizeValues = (body.variables.product.productOptions?.[0]?.values || []).map(value => value.name);
+      remoteSizes = remoteSizeValues.slice(0, 1);
+      return Response.json({ data: { productCreate: { product: { id: 'gid://shopify/Product/1', title: body.variables.product.title, status: body.variables.product.status, updatedAt: '2026-09-12T01:00:00Z' }, userErrors: [] } } });
+    }
     if (body.query.includes('PodStudioProductUpdate')) return Response.json({ data: { productUpdate: { product: { id: body.variables.product.id, title: body.variables.product.title, status: body.variables.product.status }, userErrors: [] } } });
     if (body.query.includes('PodStudioVariantPrices')) return Response.json({ data: { productVariantsBulkUpdate: { userErrors: [] } } });
     if (body.query.includes('PodStudioVariantCreate')) { remoteSizes.push(...body.variables.variants.map(variant => variant.optionValues[0].name)); return Response.json({ data: { productVariantsBulkCreate: { userErrors: [] } } }); }
@@ -242,7 +248,20 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
       remoteSizes = remoteSizes.filter(size => !body.variables.variantIds.includes(`gid://shopify/ProductVariant/${size}`));
       return Response.json({ data: { productVariantsBulkDelete: { userErrors: deletesMissingStandalone ? [{ field: ['variantsIds'], message: 'Variant does not exist' }] : [] } } });
     }
-    if (body.query.includes('PodStudioOptionDelete')) { remoteSizes = []; return Response.json({ data: { productOptionsDelete: { userErrors: [] } } }); }
+    if (body.query.includes('PodStudioOptionCreate')) {
+      remoteSizeValues = body.variables.options[0].values.map(value => value.name);
+      remoteSizes = remoteSizeValues.slice(0, 1);
+      return Response.json({ data: { productOptionsCreate: { userErrors: [] } } });
+    }
+    if (body.query.includes('PodStudioOptionValues')) {
+      remoteSizeValues.push(...body.variables.valuesToAdd.map(value => value.name));
+      return Response.json({ data: { productOptionUpdate: { userErrors: [] } } });
+    }
+    if (body.query.includes('PodStudioOptionValueDelete')) {
+      remoteSizeValues = remoteSizeValues.filter(size => !body.variables.valueIdsToDelete.includes(`gid://shopify/ProductOptionValue/${size}`));
+      return Response.json({ data: { productOptionUpdate: { userErrors: [] } } });
+    }
+    if (body.query.includes('PodStudioOptionDelete')) { remoteSizes = []; remoteSizeValues = []; return Response.json({ data: { productOptionsDelete: { userErrors: [] } } }); }
     if (body.query.includes('PodStudioStage')) return Response.json({ data: { stagedUploadsCreate: { stagedTargets: [{ url: 'https://storage.googleapis.com/sync.webp', resourceUrl: 'https://storage.googleapis.com/resource-sync.webp', parameters: [] }], userErrors: [] } } });
     if (body.query.includes('PodStudioMedia')) return Response.json({ data: { productCreateMedia: { media: [{ id: 'gid://shopify/MediaImage/1', status: 'READY' }], mediaUserErrors: [] } } });
     if (body.query.includes('PodStudioOrders')) {
@@ -266,7 +285,7 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
   assert.equal(operations.find(item => item.query.includes('PodStudioProductCreate')).variables.product.status, 'DRAFT');
   assert.equal(operations.find(item => item.query.includes('PodStudioProductUpdate')).variables.product.status, 'ACTIVE');
   const variantCreate = operations.find(item => item.query.includes('PodStudioVariantCreate'));
-  assert.deepEqual(variantCreate.variables.variants.map(variant => [variant.optionValues[0].name, variant.price]), [['S', '24.00'], ['M', '24.00']]);
+  assert.deepEqual(variantCreate.variables.variants.map(variant => [variant.optionValues[0].name, variant.price]), [['M', '24.00']]);
   assert.equal(operations.some(item => item.query.includes('PodStudioVariantDelete') && item.variables.variantIds.includes('gid://shopify/ProductVariant/default')), false);
 
   await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(validProduct({ sizes: [], mockupIds: ['sync-mockup'], status: 'ready' })) });
@@ -353,6 +372,9 @@ test('Shopify media checkpoints reconcile processing media without duplicate upl
   const mediaStatusChecks = new Map();
   const uploadAttempts = new Map();
   const uploadedFiles = new Map();
+  const logicalByMarker = new Map();
+  const stagedAssets = ['first', 'second', 'third', 'third'];
+  let stagedAssetIndex = 0;
   await app.store.upsert('remoteMaps', {
     id: 'media-store:media-product', storeId: 'media-store', productId: 'media-product',
     remoteId: 'gid://shopify/Product/9', remoteUpdatedAt: '2026-09-12T03:00:00Z',
@@ -363,12 +385,14 @@ test('Shopify media checkpoints reconcile processing media without duplicate upl
     if (String(url).startsWith('https://storage.googleapis.com/')) {
       const file = options.body.get('file');
       const bytes = Buffer.from(await file.arrayBuffer());
+      const logicalName = logicalByMarker.get(file.name);
+      assert.ok(logicalName);
       assert.equal(file.type, 'image/webp');
-      assert.match(file.name, /\.webp$/);
+      assert.match(file.name, /^pod-studio-[0-9a-f]{64}\.webp$/);
       assert.equal(bytes.subarray(0, 4).toString('ascii'), 'RIFF');
       assert.equal(bytes.subarray(8, 12).toString('ascii'), 'WEBP');
-      uploadedFiles.set(file.name, bytes);
-      uploadAttempts.set(file.name, (uploadAttempts.get(file.name) || 0) + 1);
+      uploadedFiles.set(`${logicalName}.webp`, bytes);
+      uploadAttempts.set(`${logicalName}.webp`, (uploadAttempts.get(`${logicalName}.webp`) || 0) + 1);
       return new Response(null, { status: 204 });
     }
     const body = JSON.parse(options.body);
@@ -378,9 +402,12 @@ test('Shopify media checkpoints reconcile processing media without duplicate upl
     if (body.query.includes('PodStudioVariantPrices')) return Response.json({ data: { productVariantsBulkUpdate: { userErrors: [] } } });
     if (body.query.includes('PodStudioStage')) {
       const name = body.variables.input[0].filename;
+      const logicalName = stagedAssets[stagedAssetIndex++];
+      assert.ok(logicalName);
+      logicalByMarker.set(name, logicalName);
       assert.equal(body.variables.input[0].mimeType, 'image/webp');
       assert.equal(Object.hasOwn(body.variables.input[0], 'model'), false);
-      return Response.json({ data: { stagedUploadsCreate: { stagedTargets: [{ url: `https://storage.googleapis.com/${name}`, resourceUrl: `https://storage.googleapis.com/resource-${name}`, parameters: [] }], userErrors: [] } } });
+      return Response.json({ data: { stagedUploadsCreate: { stagedTargets: [{ url: `https://storage.googleapis.com/${name}`, resourceUrl: `https://storage.googleapis.com/resource-${logicalName}.webp`, parameters: [] }], userErrors: [] } } });
     }
     if (body.query.includes('mutation PodStudioMedia')) {
       assert.equal(JSON.stringify(body.variables).includes('model'), false);
@@ -429,6 +456,7 @@ test('Shopify media checkpoints reconcile processing media without duplicate upl
   assert.equal(uploadedFiles.has('second.webp'), true);
   assert.equal(uploadedFiles.has('third.webp'), true);
   assert.equal(sha256(uploadedFiles.get('third.webp')), sha256(Buffer.from(webpPixel, 'base64')), 'approved WebP bytes must pass through unchanged');
+  assert.equal([...logicalByMarker].find(([, logicalName]) => logicalName === 'third')?.[0], `pod-studio-${sha256(Buffer.from(webpPixel, 'base64'))}.webp`);
   assert.deepEqual((await app.store.get('remoteMaps', 'media-store:media-product')).mediaAssetIds, [
     firstAsset.id, `webp-v1:${firstAsset.id}`, `webp-v1:${secondAsset.id}`, `webp-v1:${thirdAsset.id}`
   ]);

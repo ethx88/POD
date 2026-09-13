@@ -1,0 +1,73 @@
+name: Desktop CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, "codex/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.os }} package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+      - name: Package Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: npx electron-builder --win dir zip --x64
+      - name: Smoke packaged Windows runtime
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts/release | Out-Null
+          node scripts/qa/windows-packaged-smoke.mjs "release/win-unpacked/POD Studio.exe" "artifacts/release/windows-runtime.json" "artifacts/release/windows-runtime.png"
+          $zip = Get-ChildItem release -File -Filter '*-win.zip' | Select-Object -First 1
+          if (-not $zip) { throw 'electron-builder Windows ZIP was not found' }
+          Copy-Item $zip.FullName artifacts/release/POD-Studio-Windows-x64.zip
+      - name: Upload Windows artifacts
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pod-studio-windows-${{ github.sha }}
+          path: |
+            artifacts/release/POD-Studio-Windows-x64.zip
+            artifacts/release/windows-runtime.json
+            artifacts/release/windows-runtime.png
+          if-no-files-found: error
+
+      - name: Package macOS app with ad hoc signature
+        if: runner.os == 'macOS'
+        run: npx electron-builder --mac dir
+      - name: Verify macOS package signature
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app_path="$(find release -maxdepth 2 -type d -name 'POD Studio.app' -print -quit)"
+          test -n "$app_path" || { echo "Packaged macOS app was not found" >&2; exit 1; }
+          codesign --verify --deep --strict "$app_path"
+          mkdir -p artifacts/release
+          ditto -c -k --keepParent "$app_path" artifacts/release/POD-Studio-macOS-adhoc.zip
+      - name: Upload macOS CI app
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pod-studio-macos-adhoc-${{ github.sha }}
+          path: artifacts/release/POD-Studio-macOS-adhoc.zip
+          if-no-files-found: error

@@ -1,0 +1,66 @@
+# Cloudflare storefront luôn bật
+
+Storefront customize chạy trong một Cloudflare Container Node.js để giữ nguyên renderer Sharp và `createStorefrontHandler`. Worker public chuyển toàn bộ request vào một Container singleton. Container gọi hostname ảo `http://pod.storage`; `outboundByHost` chặn hostname này trong Workers runtime và dùng D1/R2 bindings. Không có route lưu trữ nào được Worker public expose.
+
+D1 giữ records, metadata asset và secret đã mã hóa. R2 giữ bytes ảnh. Disk của Container chỉ chứa code và static assets đóng trong image, không phải nguồn dữ liệu runtime. Secret trong bảng `secrets` dùng AES-GCM, nonce riêng cho từng lần ghi và AAD theo `scope:id`. Khóa `POD_STORAGE_ENCRYPTION_KEY` chỉ được đọc trong Workers runtime. Mất hoặc thay khóa này sẽ làm các publish token, snapshot token và asset grant cũ không giải mã được.
+
+## Chuẩn bị
+
+Yêu cầu Cloudflare Containers đã được bật cho account `Ho@thuongtin.com` (`31c6286f65f3f17c109c51e75c4a228e`), Node.js/npm và Docker daemon đang chạy. D1 `pod-shopify-storefront` (`037f47d0-14f7-4ef5-8517-be292da79f94`) và R2 `pod-shopify-storefront-assets` đã được tạo. Migration, secret và deployment chưa được chạy lên account trong lúc implementation.
+
+```bash
+cd /Users/ethan/VibeCoding/POD-Shopify/deploy/cloudflare
+npm ci
+npx wrangler whoami
+```
+
+Đặt `database_id` trong `wrangler.jsonc` thành `037f47d0-14f7-4ef5-8517-be292da79f94`. Thay `POD_STOREFRONT_PUBLIC_URL` bằng HTTPS origin chính xác sẽ phục vụ storefront, không có path hoặc dấu `/` cuối. Nếu dùng `workers.dev`, giá trị có dạng `https://pod-shopify-storefront.<account-subdomain>.workers.dev`. Sau khi xác minh domain, đặt `POD_STOREFRONT_ORIGINS` thành `https://ecuzy.myshopify.com,https://ecuzy.com` để Shopify storefront được phép gọi backend.
+
+Giữ hai giá trị ngẫu nhiên, khác nhau, dài ít nhất 32 ký tự trong password manager. Admin token phải được cấu hình cùng giá trị trong POD Studio để desktop bridge có thể publish. Không ghi hai giá trị này vào repo hoặc command history.
+
+```bash
+npx wrangler d1 migrations apply pod-shopify-storefront --remote
+npm run check
+npm run dry-run
+npm run deploy
+npx wrangler secret put POD_STOREFRONT_ADMIN_TOKEN
+npx wrangler secret put POD_STORAGE_ENCRYPTION_KEY
+```
+
+Deploy đầu tiên tạo Worker/Container binding. Không gửi request vào URL cho đến khi cả hai secret đã được đặt; mỗi lệnh `secret put` tạo version Worker mới với secret tương ứng.
+
+`prepare:container` sao chép đúng ba module server cùng `public/storefront` và `public/samples` vào build context bị git-ignore. Image cài Sharp production và font DejaVu có glyph tiếng Việt. `max_instances` được khóa ở `1`; D1/R2 vẫn là nguồn dữ liệu khi Container sleep, restart hoặc được thay image.
+
+## Kiểm tra sau deploy
+
+Kiểm tra health và lỗi public đã được rút gọn:
+
+```bash
+export POD_STOREFRONT_URL='https://pod-shopify-storefront.<account-subdomain>.workers.dev'
+curl --fail-with-body "$POD_STOREFRONT_URL/health"
+curl --fail-with-body "$POD_STOREFRONT_URL/customize/not-a-valid-token"
+```
+
+Lệnh thứ hai phải trả `404` với thông báo chung, không có stack, D1 query, object key hoặc secret. Sau đó cấu hình desktop bridge bằng URL và admin token đã lưu, publish một product có cả slot text và image, rồi mở link HTTPS trên trình duyệt khác:
+
+1. Nhập chữ tiếng Việt và tải PNG/JPEG/WebP nhỏ hơn 12 MB.
+2. Tạo snapshot, xác nhận preview render đúng và thêm sản phẩm vào Shopify cart.
+3. Xác nhận line item trong cart/order có customization token, rồi dùng luồng admin hiện tại đọc snapshot bằng token đó. Cloud backend lưu snapshot và asset; Shopify giữ cart/order cùng line-item property.
+4. Lưu publish URL, customization token và ảnh preview làm evidence, nhưng không lưu admin token hay encryption key.
+
+Để chứng minh không phụ thuộc desktop hoặc disk tạm, tắt POD Studio và máy desktop sau khi publish. Không gửi request trong hơn 10 phút để singleton Container đi vào sleep, sau đó mở lại chính publish URL, tạo snapshot mới và đọc lại snapshot cũ qua luồng admin. Cả dữ liệu chữ, ảnh upload và preview cũ phải còn nguyên. Kiểm tra D1/R2 trực tiếp nếu cần:
+
+```bash
+npx wrangler d1 execute pod-shopify-storefront --remote --command "SELECT collection, COUNT(*) AS count FROM records GROUP BY collection ORDER BY collection"
+npx wrangler d1 execute pod-shopify-storefront --remote --command "SELECT COUNT(*) AS asset_count FROM assets"
+```
+
+Các truy vấn chỉ hiển thị count và metadata, không đọc bảng `secrets`. Không log request body của RPC private hoặc giá trị header authorization.
+
+## Khôi phục và vận hành
+
+Chạy migration trước mỗi phiên bản có schema mới. D1 migration hiện tại chỉ tạo bảng/index, có thể chạy lặp an toàn. R2 object được ghi trước metadata D1; nếu insert metadata thất bại, Worker xóa object vừa ghi để tránh object mồ côi.
+
+Khi đổi admin token, cập nhật Worker secret và cấu hình desktop bridge cùng lúc. Không xoay `POD_STORAGE_ENCRYPTION_KEY` nếu chưa có migration giải mã rồi mã hóa lại toàn bộ bảng `secrets`; thay trực tiếp sẽ vô hiệu hóa dữ liệu mã hóa cũ. D1 Time Travel và R2 retention/versioning nên được cấu hình theo chính sách backup của account trước khi nhận order thật.
+
+Tài liệu nền tảng: [Workers bindings qua outbound handler](https://developers.cloudflare.com/containers/configuration/workers-connections/), [Container environment variables và secrets](https://developers.cloudflare.com/containers/examples/env-vars-and-secrets/), [D1 prepared statements](https://developers.cloudflare.com/d1/worker-api/prepared-statements/), [R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/).

@@ -3,6 +3,7 @@ dist/
 release/
 release-blender/
 release-2d/
+release-live/
 .pod-studio/
 .pod-studio-data/
 artifacts/qa-data/
@@ -21,3 +22,6 @@ artifacts/**/*.log
 __pycache__/
 *.py[cod]
 *.blend1
+.shopify/
+.wrangler/
+.dev.vars*

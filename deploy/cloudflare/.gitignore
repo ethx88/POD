@@ -1,0 +1,4 @@
+node_modules/
+.wrangler/
+container/server/
+container/public/

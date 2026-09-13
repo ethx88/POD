@@ -11,16 +11,21 @@ export function CustomizePage() {
   const [selected, setSelected] = useState('');
   const [draft, setDraft] = useState<Product | null>(null);
   const [slotId, setSlotId] = useState('');
+  const [storeId, setStoreId] = useState('');
   const [busy, setBusy] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState('');
+  const [published, setPublished] = useState<{url: string; mode: 'local-preview' | 'remote'; notice?: string} | null>(null);
 
   useEffect(() => {
     if (!selected && state.products.length) setSelected(state.products[0].id);
   }, [state.products, selected]);
 
   useEffect(() => {
+    if (!state.stores.some((store) => store.id === storeId)) setStoreId(state.stores[0]?.id ?? '');
+  }, [state.stores, storeId]);
+
+  useEffect(() => {
     setDraft(state.products.find((product) => product.id === selected) ?? null);
-    setPreviewUrl('');
+    setPublished(null);
     setSlotId('');
     // the draft is intentionally re-seeded only when the selected product changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -38,7 +43,7 @@ export function CustomizePage() {
     next.x = Math.max(0, Math.min(1 - next.width, next.x));
     next.y = Math.max(0, Math.min(1 - next.height, next.y));
     setDraft({...product, slots: slots.map((item) => (item.id === slot.id ? next : item))});
-    setPreviewUrl('');
+    setPublished(null);
   }
 
   function addSlot(type: CustomSlot['type']) {
@@ -59,7 +64,7 @@ export function CustomizePage() {
     };
     setDraft({...product, slots: [...slots, created]});
     setSlotId(created.id);
-    setPreviewUrl('');
+    setPublished(null);
   }
 
   function removeSlot(target: CustomSlot) {
@@ -67,7 +72,7 @@ export function CustomizePage() {
     const rest = slots.filter((item) => item.id !== target.id);
     setDraft({...product, slots: rest});
     setSlotId('');
-    setPreviewUrl('');
+    setPublished(null);
     studio.notify(`Đã xóa ô “${target.label}”`, {
       undo: () => {
         setDraft({...product, slots: [...rest, target]});
@@ -83,12 +88,28 @@ export function CustomizePage() {
       await saveRecord('products', {...product, slots});
       await studio.refresh();
       if (openPreview) {
-        const result = await api<{url: string}>('/api/customize/publish', {productId: product.id});
-        setPreviewUrl(result.url);
-        studio.notify('Đã tạo liên kết preview theo phiên bản template');
+        const result = await api<{url: string; mode: 'local-preview' | 'remote'; notice?: string}>('/api/customize/publish', {productId: product.id});
+        setPublished(result);
+        studio.notify(result.mode === 'remote' ? 'Đã phát hành template lên storefront' : 'Đã tạo liên kết preview trên máy');
       } else {
         studio.notify('Đã lưu template cá nhân hóa');
       }
+    } catch (cause) {
+      studio.notify((cause as Error).message, {error: true});
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function attachToShopify() {
+    if (!product || !storeId || !slots.length || product.status !== 'synced') return;
+    setBusy(true);
+    try {
+      await saveRecord('products', {...product, slots});
+      const result = await api<{ok: true; url: string; mode: 'remote'}>(`/api/stores/${encodeURIComponent(storeId)}/customize`, {productId: product.id});
+      setPublished(result);
+      await studio.refresh();
+      studio.notify('Đã gắn trang cá nhân hóa lên sản phẩm Shopify');
     } catch (cause) {
       studio.notify((cause as Error).message, {error: true});
     } finally {
@@ -127,8 +148,24 @@ export function CustomizePage() {
                 {state.products.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
               </select>
             </label>
+            <label className="field" style={{marginBottom: 0}}>Cửa hàng
+              <select value={storeId} disabled={!state.stores.length} onChange={(event) => setStoreId(event.target.value)}>
+                {!state.stores.length && <option value="">Chưa có cửa hàng</option>}
+                {state.stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="button primary"
+              disabled={busy || !slots.length || !storeId || product?.status !== 'synced'}
+              onClick={attachToShopify}
+            ><ExternalLink size={15} />Gắn lên Shopify</button>
             <span className="lock"><Lock size={13} />Khách chỉ thay nội dung, bố cục được khóa</span>
           </div>
+
+          {product && product.status !== 'synced' && (
+            <p className="subtle" style={{marginTop: 8}}>Cần sync sản phẩm lên Shopify trước khi gắn trang cá nhân hóa.</p>
+          )}
 
           {product && (
             <div className="customize-frame">
@@ -250,18 +287,20 @@ export function CustomizePage() {
             </div>
           )}
 
-          {previewUrl && (
+          {published && (
             <div className="preview-link">
               <div className="grow">
-                <strong>Preview template đã lưu</strong>
-                <p>{previewUrl}</p>
-                <small>Liên kết local chỉ hoạt động khi dịch vụ trên máy đang chạy. Storefront thật cần backend HTTPS.</small>
+                <strong>{published.mode === 'remote' ? 'Storefront đã phát hành' : 'Preview template đã lưu'}</strong>
+                <p>{published.url}</p>
+                <small>{published.notice ?? (published.mode === 'remote'
+                  ? 'Liên kết HTTPS này dành cho khách hàng trên Shopify.'
+                  : 'Liên kết preview chỉ hoạt động khi dịch vụ trên máy đang chạy.')}</small>
               </div>
               <button type="button" className="button" onClick={async () => {
-                await navigator.clipboard.writeText(new URL(previewUrl, location.origin).href);
+                await navigator.clipboard.writeText(new URL(published.url, location.origin).href);
                 studio.notify('Đã sao chép liên kết');
               }}><Copy size={15} />Sao chép</button>
-              <a className="button primary" href={previewUrl} target="_blank" rel="noreferrer">Mở preview<ExternalLink size={15} /></a>
+              <a className="button primary" href={published.url} target="_blank" rel="noreferrer">{published.mode === 'remote' ? 'Mở storefront' : 'Mở preview'}<ExternalLink size={15} /></a>
             </div>
           )}
         </>

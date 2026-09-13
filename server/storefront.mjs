@@ -387,7 +387,7 @@ async function publishTemplate(store, product, origin) {
   return { token, url: `${origin}/customize/${token}` };
 }
 
-function normalizeRemote(remoteUrl, remoteToken) {
+export function normalizeRemote(remoteUrl, remoteToken) {
   if (!remoteUrl && !remoteToken) return null;
   if (!remoteUrl || !remoteToken) throw new TypeError('POD_CUSTOMIZE_REMOTE_URL and POD_CUSTOMIZE_REMOTE_TOKEN must be configured together');
   if (remoteToken.length < 32) throw new TypeError('POD_CUSTOMIZE_REMOTE_TOKEN must contain at least 32 characters');
@@ -400,11 +400,12 @@ function normalizeRemote(remoteUrl, remoteToken) {
   return { origin: parsed.origin, token: remoteToken };
 }
 
-async function remoteJson(remote, pathname, options = {}) {
+export async function remoteJson(remote, pathname, options = {}) {
   let response;
   try {
     response = await fetch(`${remote.origin}${pathname}`, {
       ...options,
+      redirect: 'error',
       signal: AbortSignal.timeout(20_000),
       headers: { ...options.headers, authorization: `Bearer ${remote.token}` },
     });
@@ -419,6 +420,24 @@ async function remoteJson(remote, pathname, options = {}) {
   catch { throw Object.assign(new Error('Backend customize trả JSON không hợp lệ.'), { status: 502 }); }
   if (!response.ok) throw Object.assign(new Error(value.error || 'Backend customize từ chối yêu cầu.'), { status: response.status >= 400 && response.status < 500 ? response.status : 502 });
   return value;
+}
+
+export async function publishRemoteTemplate(store, product, remote) {
+  validateTemplateProduct(product);
+  const assets = {};
+  const artwork = await bridgeArtwork(store, product.artworkUrl, 'artwork');
+  const backArtwork = await bridgeArtwork(store, product.backArtworkUrl, 'back-artwork');
+  if (artwork) assets.artwork = artwork;
+  if (backArtwork) assets.backArtwork = backArtwork;
+  const payload = JSON.stringify({ product: bridgeProduct(product), assets });
+  if (Buffer.byteLength(payload) > JSON_LIMIT) throw Object.assign(new Error('Product snapshot vượt giới hạn bridge 18 MB.'), { status: 413 });
+  const published = await remoteJson(remote, '/api/customize/admin/import-publish', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: payload,
+  });
+  if (!/^[A-Za-z0-9_-]{32,}$/.test(published.token || '') || !safePublishedUrl(published.url, published.token)) {
+    throw Object.assign(new Error('Backend customize trả public link không hợp lệ.'), { status: 502 });
+  }
+  return { token: published.token, url: published.url, mode: 'remote', notice: 'Template đã được sao chép tới backend customize luôn bật.' };
 }
 
 async function validateValues(store, template, submitted) {
@@ -486,6 +505,7 @@ export function createStorefrontHandler({
   adminToken = '',
   remoteUrl = process.env.POD_CUSTOMIZE_REMOTE_URL || '',
   remoteToken = process.env.POD_CUSTOMIZE_REMOTE_TOKEN || '',
+  resolveRemote,
 } = {}) {
   if (!store) throw new TypeError('createStorefrontHandler requires store');
   let publicUrl = null;
@@ -509,7 +529,7 @@ export function createStorefrontHandler({
   };
   return async function storefrontHandler(req, res, url) {
     const pathname = url.pathname;
-    const relevant = pathname === '/api/customize/publish' || pathname === '/api/customize/admin/import-publish' || pathname === '/api/customize/snapshots' || pathname.startsWith('/api/customize/snapshots/') ||
+    const relevant = pathname === '/api/customize/admin/status' || pathname === '/api/customize/publish' || pathname === '/api/customize/admin/import-publish' || pathname === '/api/customize/snapshots' || pathname.startsWith('/api/customize/snapshots/') ||
       pathname.startsWith('/api/customize/template/') || pathname.startsWith('/api/customize/assets/') ||
       pathname.startsWith('/customize/') || pathname.startsWith('/storefront/');
     if (!relevant) return false;
@@ -520,6 +540,11 @@ export function createStorefrontHandler({
       if (!host || (!isLoopbackHostname(hostname) && hostname !== publicUrl?.hostname)) return sendError(res, 403, 'Host storefront chưa được cho phép.'), true;
       if (!configureCors(req, res, normalizedOrigins)) return sendError(res, 403, 'Origin storefront chưa được cho phép.'), true;
       if (req.method === 'OPTIONS') { res.statusCode = 204; res.end(); return true; }
+
+      if (req.method === 'GET' && pathname === '/api/customize/admin/status') {
+        if (!adminAuthorized(req)) return sendError(res, 403, 'Trạng thái kết nối chỉ dành cho quản trị viên.'), true;
+        return sendJson(res, 200, { ok: true, service: 'pod-studio-storefront' }), true;
+      }
 
       if (req.method === 'POST' && pathname === '/api/customize/publish') {
         assertJsonRequest(req);
@@ -532,27 +557,8 @@ export function createStorefrontHandler({
         const product = await store.get('products', body.productId);
         if (!product) return sendError(res, 404, 'Không tìm thấy sản phẩm.'), true;
         validateTemplateProduct(product);
-        if (remote) {
-          const assets = {};
-          const artwork = await bridgeArtwork(store, product.artworkUrl, 'artwork');
-          const backArtwork = await bridgeArtwork(store, product.backArtworkUrl, 'back-artwork');
-          if (artwork) assets.artwork = artwork;
-          if (backArtwork) assets.backArtwork = backArtwork;
-          const payload = JSON.stringify({ product: bridgeProduct(product), assets });
-          if (Buffer.byteLength(payload) > JSON_LIMIT) return sendError(res, 413, 'Product snapshot vượt giới hạn bridge 18 MB.'), true;
-          const published = await remoteJson(remote, '/api/customize/admin/import-publish', {
-            method: 'POST', headers: { 'content-type': 'application/json' }, body: payload,
-          });
-          if (!/^[A-Za-z0-9_-]{32,}$/.test(published.token || '') || !safePublishedUrl(published.url, published.token)) {
-            return sendError(res, 502, 'Backend customize trả public link không hợp lệ.'), true;
-          }
-          return sendJson(res, 201, {
-            token: published.token,
-            url: published.url,
-            mode: 'remote',
-            notice: 'Template đã được sao chép tới backend customize luôn bật.',
-          }), true;
-        }
+        const currentRemote = resolveRemote ? await resolveRemote() : remote;
+        if (currentRemote) return sendJson(res, 201, await publishRemoteTemplate(store, product, currentRemote)), true;
         const localOrigin = `http://${req.headers.host || '127.0.0.1'}`;
         const origin = baseUrl || localOrigin;
         const published = await publishTemplate(store, product, origin);
@@ -630,8 +636,9 @@ export function createStorefrontHandler({
         if (!adminAuthorized(req)) return sendError(res, 403, 'Snapshot chỉ dành cho quản trị viên.'), true;
         const token = decodeURIComponent(pathname.slice('/api/customize/snapshots/'.length));
         const snapshot = await resolveSnapshot(store, token);
-        if (!snapshot && remote) {
-          const result = await remoteJson(remote, `/api/customize/snapshots/${encodeURIComponent(token)}`);
+        const currentRemote = !snapshot && resolveRemote ? await resolveRemote() : remote;
+        if (!snapshot && currentRemote) {
+          const result = await remoteJson(currentRemote, `/api/customize/snapshots/${encodeURIComponent(token)}`);
           return sendJson(res, 200, sanitizeRemoteSnapshot(result)), true;
         }
         if (!snapshot) return sendError(res, 404, 'Không tìm thấy snapshot tùy chỉnh.'), true;

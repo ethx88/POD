@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createAIManager, testAIConnection } from './ai.mjs';
 import { createStorage } from './storage.mjs';
 import { normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore } from './shopify.mjs';
-import { createStorefrontHandler } from './storefront.mjs';
+import { createStorefrontHandler, normalizeRemote, remoteJson, publishRemoteTemplate } from './storefront.mjs';
 
 const PUBLIC_COLLECTIONS = new Set(['designs', 'products', 'templates', 'stores', 'connections', 'orders', 'jobs', 'mockups']);
 const STATE_COLLECTIONS = [...PUBLIC_COLLECTIONS];
@@ -190,11 +190,21 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
   const store = await createStorage({ dataDir, encrypt, decrypt });
   const ai = createAIManager(store);
   await ai.interruptStale();
+  async function storefrontConnection() {
+    const saved = await store.getSecret('settings', 'storefront');
+    if (saved) {
+      const value = JSON.parse(saved);
+      return { remote: normalizeRemote(value.url, value.secret), source: 'saved' };
+    }
+    const remote = normalizeRemote(process.env.POD_CUSTOMIZE_REMOTE_URL || '', process.env.POD_CUSTOMIZE_REMOTE_TOKEN || '');
+    return { remote, source: remote ? 'environment' : 'none' };
+  }
   const storefrontHandler = createStorefrontHandler({
     store,
     publicBaseUrl: process.env.POD_STOREFRONT_PUBLIC_URL || '',
     allowedOrigins: (process.env.POD_STOREFRONT_ORIGINS || '').split(',').map(value => value.trim()).filter(Boolean),
-    adminToken: process.env.POD_STOREFRONT_ADMIN_TOKEN || ''
+    adminToken: process.env.POD_STOREFRONT_ADMIN_TOKEN || '',
+    resolveRemote: async () => (await storefrontConnection()).remote,
   });
 
   const server = http.createServer(async (req, res) => {
@@ -226,6 +236,33 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           }));
         }
         return sendJson(res, 200, state, origin);
+      }
+
+      if (url.pathname === '/api/storefront/connection' && req.method === 'GET') {
+        const { remote, source } = await storefrontConnection();
+        return sendJson(res, 200, { url: remote?.origin || '', hasSecret: Boolean(remote), source }, origin);
+      }
+      if (url.pathname === '/api/storefront/connection' && req.method === 'POST') {
+        const body = await readJson(req);
+        assertObject(body);
+        assertString(body.url, 'url', { max: 2048 });
+        assertString(body.secret, 'secret', { optional: true, max: 4096 });
+        const current = (await storefrontConnection()).remote;
+        let requested;
+        try { requested = new URL(body.url).origin; } catch { throw new HttpError(400, 'Invalid storefront URL'); }
+        const secret = body.secret || (requested === current?.origin ? current.token : '');
+        let remote;
+        try { remote = normalizeRemote(body.url, secret); } catch (error) { throw new HttpError(400, error.message); }
+        if (!remote) throw new HttpError(400, 'HTTPS endpoint and admin token are required');
+        const persistence = await store.setSecret('settings', 'storefront', JSON.stringify({ url: remote.origin, secret: remote.token }));
+        return sendJson(res, 200, { url: remote.origin, hasSecret: true, source: 'saved', ...persistence }, origin);
+      }
+      if (url.pathname === '/api/storefront/connection/test' && req.method === 'POST') {
+        const { remote } = await storefrontConnection();
+        if (!remote) throw new HttpError(400, 'Chưa cấu hình dịch vụ cá nhân hóa HTTPS.');
+        const result = await remoteJson(remote, '/api/customize/admin/status');
+        if (result.service !== 'pod-studio-storefront' || result.ok !== true) throw new HttpError(502, 'Endpoint không phải dịch vụ POD Studio hợp lệ.');
+        return sendJson(res, 200, { ok: true, message: 'Đã kết nối dịch vụ cá nhân hóa HTTPS.' }, origin);
       }
 
       let match = /^\/api\/records\/([^/]+)$/.exec(url.pathname);
@@ -344,6 +381,24 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         await store.upsert('stores', { ...storeRecord, connected: true, error: undefined, lastSync: now });
         await store.upsert('products', { ...product, status: 'synced' });
         return sendJson(res, 200, { ok: true, publish: body.publish === true, product: result }, origin);
+      }
+
+      match = /^\/api\/stores\/([^/]+)\/customize$/.exec(url.pathname);
+      if (req.method === 'POST' && match) {
+        const body = await readJson(req);
+        assertObject(body);
+        assertId(body.productId);
+        const storeRecord = await store.get('stores', decodeURIComponent(match[1]));
+        const product = await store.get('products', body.productId);
+        if (!storeRecord || !product) throw new HttpError(404, 'Không tìm thấy cửa hàng hoặc sản phẩm.');
+        const { remote } = await storefrontConnection();
+        if (!remote || !remote.origin.startsWith('https://')) throw new HttpError(400, 'Cần cấu hình dịch vụ cá nhân hóa HTTPS trước khi gắn lên Shopify.');
+        const mapping = await store.get('remoteMaps', `${storeRecord.id}:${product.id}`);
+        if (!/^gid:\/\/shopify\/Product\/\d+$/.test(mapping?.remoteId || '')) throw new HttpError(409, 'Cần đồng bộ sản phẩm tới cửa hàng này trước khi gắn cá nhân hóa.');
+        const published = await publishRemoteTemplate(store, product, remote);
+        const { attachShopifyCustomizer } = await import('./shopify.mjs');
+        const attached = await attachShopifyCustomizer(storeRecord, product, store, { endpoint: remote.origin, token: published.token });
+        return sendJson(res, 200, { ok: true, ...published, attached }, origin);
       }
 
       match = /^\/api\/stores\/([^/]+)\/reconcile$/.exec(url.pathname);

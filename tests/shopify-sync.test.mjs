@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import sharp from 'sharp';
+import { attachShopifyCustomizer, readShopifyOrders, syncShopifyProduct, testShopifyStore } from '../server/shopify.mjs';
+
+const nativeFetch = globalThis.fetch;
+
+function fakeStorage(records = {}) {
+  const values = new Map(Object.entries(records));
+  return {
+    async get(collection, id) { return values.get(`${collection}:${id}`) || null; },
+    async list(collection) { return [...values.entries()].filter(([key]) => key.startsWith(`${collection}:`)).map(([, value]) => value); },
+    async upsert(collection, value) { values.set(`${collection}:${value.id}`, value); return value; },
+    async getSecret(kind, id) { return values.get(`secret:${kind}:${id}`) || null; },
+    async assetById(id) { return values.get(`asset:${id}`) || null; }
+  };
+}
+
+test('sync adds a missing Size option and recovers a lost media response without uploading twice', async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-shopify-option-'));
+  const assetPath = path.join(directory, 'approved.webp');
+  await sharp({ create: { width: 2, height: 2, channels: 4, background: '#223344' } }).webp().toFile(assetPath);
+  t.after(async () => { globalThis.fetch = nativeFetch; await fs.rm(directory, { recursive: true, force: true }); });
+
+  const store = { id: 'store-1', domain: 'fixture.myshopify.com' };
+  const product = { id: 'local-1', title: 'Shirt', description: '', tags: [], price: 24, sizes: ['S', 'M'], status: 'ready', mockupIds: ['mockup-1'] };
+  const storage = fakeStorage({
+    'secret:store:store-1': 'token',
+    'remoteMaps:store-1:local-1': { id: 'store-1:local-1', storeId: 'store-1', productId: 'local-1', remoteId: 'gid://shopify/Product/1', remoteUpdatedAt: '2026-09-13T00:00:00Z' },
+    'mockups:mockup-1': { id: 'mockup-1', productId: 'local-1', imageUrl: '/assets/a11', status: 'approved' },
+    'asset:a11': { id: 'a11', name: 'approved.webp', mimeType: 'image/webp', path: assetPath }
+  });
+  let sizeOptionCreated = false;
+  let markerFilename;
+  let mediaRegistered = false;
+  const operations = [];
+  globalThis.fetch = async (url, options) => {
+    if (String(url).startsWith('https://storage.googleapis.com/')) {
+      assert.equal(options.body.get('file').name, markerFilename);
+      return new Response(null, { status: 204 });
+    }
+    const body = JSON.parse(options.body);
+    operations.push(body);
+    if (body.query.includes('PodStudioRemoteProduct')) {
+      return Response.json({ data: { product: {
+        id: 'gid://shopify/Product/1', title: 'Shirt', status: 'DRAFT', updatedAt: '2026-09-13T00:00:00Z',
+        options: sizeOptionCreated ? [{ id: 'gid://shopify/ProductOption/1', name: 'Size', optionValues: [
+          { id: 'gid://shopify/ProductOptionValue/1', name: 'S' },
+          { id: 'gid://shopify/ProductOptionValue/2', name: 'M' }
+        ] }] : [],
+        variants: { nodes: [{ id: 'gid://shopify/ProductVariant/1', selectedOptions: sizeOptionCreated ? [{ name: 'Size', value: 'S' }] : [] }], pageInfo: { hasNextPage: false } }
+      } } });
+    }
+    if (body.query.includes('PodStudioProductUpdate')) return Response.json({ data: { productUpdate: { product: { id: 'gid://shopify/Product/1', title: 'Shirt', status: 'DRAFT' }, userErrors: [] } } });
+    if (body.query.includes('PodStudioOptionCreate')) {
+      assert.deepEqual(body.variables.options, [{ name: 'Size', values: [{ name: 'S' }, { name: 'M' }] }]);
+      sizeOptionCreated = true;
+      return Response.json({ data: { productOptionsCreate: { userErrors: [] } } });
+    }
+    if (body.query.includes('PodStudioVariantPrices')) return Response.json({ data: { productVariantsBulkUpdate: { userErrors: [] } } });
+    if (body.query.includes('PodStudioVariantCreate')) {
+      assert.deepEqual(body.variables.variants, [{ price: '24.00', optionValues: [{ optionName: 'Size', name: 'M' }] }]);
+      return Response.json({ data: { productVariantsBulkCreate: { userErrors: [] } } });
+    }
+    if (body.query.includes('PodStudioStage')) {
+      markerFilename = body.variables.input[0].filename;
+      assert.match(markerFilename, /^pod-studio-[0-9a-f]{64}\.webp$/);
+      return Response.json({ data: { stagedUploadsCreate: { stagedTargets: [{ url: 'https://storage.googleapis.com/approved.webp', resourceUrl: 'https://storage.googleapis.com/resource-approved.webp', parameters: [] }], userErrors: [] } } });
+    }
+    if (body.query.includes('PodStudioProductMedia')) {
+      assert.equal(mediaRegistered, true);
+      return Response.json({ data: { product: { media: {
+        nodes: [{ id: 'gid://shopify/MediaImage/1', status: 'READY', image: null, originalSource: { url: `https://cdn.shopify.com/files/${markerFilename}?v=1` } }],
+        pageInfo: { hasNextPage: false, endCursor: 'media-cursor' }
+      } } } });
+    }
+    if (body.query.includes('PodStudioMedia')) {
+      mediaRegistered = true;
+      throw new Error('Connection closed after Shopify registered the media');
+    }
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(syncShopifyProduct(store, product, storage), /Connection closed/);
+  const result = await syncShopifyProduct(store, product, storage);
+  assert.equal(result.remoteId, 'gid://shopify/Product/1');
+  assert.equal(operations.filter(item => item.query.includes('PodStudioOptionCreate')).length, 1);
+  assert.ok(operations.findIndex(item => item.query.includes('PodStudioOptionCreate')) < operations.findIndex(item => item.query.includes('PodStudioVariantCreate')));
+  assert.equal(operations.filter(item => item.query.includes('PodStudioStage')).length, 1);
+  assert.equal(operations.filter(item => item.query.includes('mutation PodStudioMedia')).length, 1);
+  assert.equal(operations.filter(item => item.query.includes('PodStudioProductMedia')).length, 1);
+});
+
+test('orders fetch follows every line-item cursor before persisting the order', async t => {
+  t.after(() => { globalThis.fetch = nativeFetch; });
+  const storage = fakeStorage({ 'secret:store:store-1': 'token' });
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioOrderLineItems')) {
+      assert.deepEqual(body.variables, { id: 'gid://shopify/Order/1', after: 'line-cursor-1' });
+      return Response.json({ data: { order: { lineItems: {
+        nodes: [{ id: 'gid://shopify/LineItem/2', title: 'Second', quantity: 1, sku: 'SECOND', customAttributes: [] }],
+        pageInfo: { hasNextPage: false, endCursor: 'line-cursor-2' }
+      } } } });
+    }
+    return Response.json({ data: { orders: {
+      nodes: [{
+        id: 'gid://shopify/Order/1', name: '#1', createdAt: '2026-09-13T00:00:00Z',
+        displayFinancialStatus: 'PAID', displayFulfillmentStatus: 'UNFULFILLED',
+        currentTotalPriceSet: { shopMoney: { amount: '24.00', currencyCode: 'USD' } },
+        lineItems: {
+          nodes: [{ id: 'gid://shopify/LineItem/1', title: 'First', quantity: 1, sku: 'FIRST', customAttributes: [] }],
+          pageInfo: { hasNextPage: true, endCursor: 'line-cursor-1' }
+        }
+      }],
+      pageInfo: { hasNextPage: false, endCursor: 'order-cursor-1' }
+    } } });
+  };
+
+  const orders = await readShopifyOrders({ id: 'store-1', domain: 'fixture.myshopify.com' }, storage);
+  assert.deepEqual(orders[0].lineItems.map(item => item.sku), ['FIRST', 'SECOND']);
+  assert.equal(orders[0].lineItemsIncomplete, false);
+});
+
+test('customizer metafield requires a mapped product and writes the explicit JSON contract', async t => {
+  t.after(() => { globalThis.fetch = nativeFetch; });
+  const store = { id: 'store-1', domain: 'fixture.myshopify.com' };
+  const product = { id: 'local-1' };
+  const unmappedStorage = fakeStorage({ 'secret:store:store-1': 'token' });
+  await assert.rejects(
+    attachShopifyCustomizer(store, product, unmappedStorage, { endpoint: 'https://custom.example.com/session', token: 'public-token' }),
+    error => error.status === 409
+  );
+
+  const storage = fakeStorage({
+    'secret:store:store-1': 'token',
+    'remoteMaps:store-1:local-1': { id: 'store-1:local-1', remoteId: 'gid://shopify/Product/42' }
+  });
+  let input;
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    input = body.variables.metafields[0];
+    return Response.json({ data: { metafieldsSet: { metafields: [{ id: 'gid://shopify/Metafield/7' }], userErrors: [] } } });
+  };
+  const result = await attachShopifyCustomizer(store, product, storage, { endpoint: 'https://custom.example.com/session', token: 'public-token' });
+  assert.deepEqual(result, { id: 'gid://shopify/Metafield/7', productId: 'gid://shopify/Product/42' });
+  assert.deepEqual(input, {
+    ownerId: 'gid://shopify/Product/42', namespace: 'pod_studio', key: 'customizer', type: 'json',
+    value: JSON.stringify({ endpoint: 'https://custom.example.com/session', token: 'public-token' })
+  });
+});
+
+test('client credentials reuse the expiring access token instead of exchanging per query', async t => {
+  t.after(() => { globalThis.fetch = nativeFetch; });
+  const storage = fakeStorage({ 'secret:store:client-store': 'client-secret' });
+  const store = { id: 'client-store', domain: 'fixture.myshopify.com', authMode: 'client_credentials', clientId: 'client-id' };
+  let tokenRequests = 0;
+  let graphRequests = 0;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).endsWith('/admin/oauth/access_token')) {
+      tokenRequests += 1;
+      assert.equal(options.body.get('grant_type'), 'client_credentials');
+      return Response.json({ access_token: 'short-lived-access-token', expires_in: 86399 });
+    }
+    graphRequests += 1;
+    assert.equal(options.headers['x-shopify-access-token'], 'short-lived-access-token');
+    return Response.json({ data: { shop: { id: 'gid://shopify/Shop/1', name: 'Fixture', myshopifyDomain: 'fixture.myshopify.com' } } });
+  };
+
+  await testShopifyStore(store, storage);
+  await testShopifyStore(store, storage);
+  assert.equal(tokenRequests, 1);
+  assert.equal(graphRequests, 2);
+});

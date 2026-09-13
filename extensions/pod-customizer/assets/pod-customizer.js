@@ -15,12 +15,12 @@
     message.hidden = false;
   }
 
-  function buildField(slot) {
+  function buildField(slot, prefix) {
     const wrap = document.createElement('div');
     wrap.className = 'pod-customizer__field';
     const label = document.createElement('label');
     const input = document.createElement('input');
-    input.id = `pod-${slot.id}`;
+    input.id = `${prefix}-${slot.id}`;
     input.dataset.slotId = slot.id;
     input.dataset.slotType = slot.type;
     input.required = slot.required;
@@ -45,6 +45,7 @@
     const save = root.querySelector('[data-pod-save]');
     const productForm = root.closest('section')?.querySelector('form[action*="/cart/add"]') || document.querySelector('form[action*="/cart/add"]');
     let hidden = productForm?.querySelector('input[name="properties[_pod_customization_token]"]');
+    let revision = 0;
     if (productForm && !hidden) {
       hidden = document.createElement('input');
       hidden.type = 'hidden';
@@ -53,6 +54,7 @@
     }
     save.disabled = true;
     root.addEventListener('input', () => {
+      revision += 1;
       if (hidden) hidden.value = '';
       root.querySelector('[data-pod-preview]').hidden = true;
     });
@@ -74,7 +76,7 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Không tải được mẫu tùy chỉnh.');
       template = data;
-      root.querySelector('[data-pod-fields]').replaceChildren(...data.slots.map(buildField));
+      root.querySelector('[data-pod-fields]').replaceChildren(...data.slots.map(slot => buildField(slot, root.id || 'pod')));
       save.disabled = false;
     } catch (error) {
       save.disabled = true;
@@ -83,8 +85,10 @@
     }
 
     save.addEventListener('click', async () => {
+      if (hidden) hidden.value = '';
       const inputs = [...root.querySelectorAll('[data-slot-id]')];
       if (inputs.some(input => !input.reportValidity())) return;
+      const submittedRevision = revision;
       save.disabled = true;
       save.textContent = 'Đang tạo bản xem trước…';
       try {
@@ -101,6 +105,7 @@
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'Không lưu được bản tùy chỉnh.');
+        if (submittedRevision !== revision) throw new Error('Nội dung đã thay đổi trong lúc lưu. Vui lòng lưu lại tùy chỉnh mới.');
         if (!hidden) throw new Error('Không tìm thấy product form Shopify để gắn bản tùy chỉnh.');
         hidden.value = result.customizationToken;
         const previewWrap = root.querySelector('[data-pod-preview]');
