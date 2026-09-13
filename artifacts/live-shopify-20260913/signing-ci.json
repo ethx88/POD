@@ -1,0 +1,28 @@
+{
+  "recordedAt": "2026-09-13T08:37:42Z",
+  "sha": "f2c0c74e537a29fcc18de9ce4da110549fef2fc3",
+  "runUrl": "https://github.com/thuongtin/POD-Shopify/actions/runs/34747829317",
+  "status": "success",
+  "jobs": [
+    {
+      "name": "macos-15 package",
+      "jobId": 103698901783,
+      "url": "https://github.com/thuongtin/POD-Shopify/actions/runs/34747829317/job/103698901783",
+      "status": "success",
+      "testCount": 105,
+      "package": "success",
+      "signatureVerification": "success",
+      "artifactUpload": "success"
+    },
+    {
+      "name": "windows-2025 package",
+      "jobId": 103698901712,
+      "url": "https://github.com/thuongtin/POD-Shopify/actions/runs/34747829317/job/103698901712",
+      "status": "success",
+      "testCount": 105,
+      "package": "success",
+      "packagedRuntimeSmoke": "success",
+      "artifactUpload": "success"
+    }
+  ]
+}
