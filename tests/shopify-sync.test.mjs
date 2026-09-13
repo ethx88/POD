@@ -94,6 +94,78 @@ test('sync adds a missing Size option and recovers a lost media response without
   assert.equal(operations.filter(item => item.query.includes('PodStudioProductMedia')).length, 1);
 });
 
+test('owned-field fingerprint permits timestamp-only drift and blocks remote title or price edits', async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-shopify-fingerprint-'));
+  const assetPath = path.join(directory, 'approved.webp');
+  await sharp({ create: { width: 2, height: 2, channels: 4, background: '#556677' } }).webp().toFile(assetPath);
+  t.after(async () => { globalThis.fetch = nativeFetch; await fs.rm(directory, { recursive: true, force: true }); });
+
+  const store = { id: 'fingerprint-store', domain: 'fixture.myshopify.com' };
+  const product = {
+    id: 'fingerprint-product', title: 'Fingerprint shirt', description: '<p>Local description</p>',
+    tags: ['tag-b', 'tag-a'], price: 24, sizes: ['S'], status: 'ready', mockupIds: ['fingerprint-mockup']
+  };
+  const mapId = 'fingerprint-store:fingerprint-product';
+  const storage = fakeStorage({
+    'secret:store:fingerprint-store': 'token',
+    [`remoteMaps:${mapId}`]: {
+      id: mapId, storeId: 'fingerprint-store', productId: 'fingerprint-product',
+      remoteId: 'gid://shopify/Product/77', remoteUpdatedAt: '2026-09-13T00:00:00Z',
+      mediaAssetIds: ['webp-v1:a77']
+    },
+    'mockups:fingerprint-mockup': { id: 'fingerprint-mockup', productId: 'fingerprint-product', imageUrl: '/assets/a77', status: 'approved' },
+    'asset:a77': { id: 'a77', name: 'approved.webp', mimeType: 'image/webp', path: assetPath }
+  });
+  let remoteUpdatedAt = '2026-09-13T00:00:01Z';
+  let remoteTitle = product.title;
+  let remotePrice = '24.00';
+  let mutations = 0;
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioRemoteProduct')) {
+      return Response.json({ data: { product: {
+        id: 'gid://shopify/Product/77', title: remoteTitle, descriptionHtml: product.description,
+        tags: ['tag-a', 'tag-b'], status: 'DRAFT', handle: 'pod-studio-fingerprint-product', updatedAt: remoteUpdatedAt,
+        options: [{ id: 'gid://shopify/ProductOption/77', name: 'Size', optionValues: [{ id: 'gid://shopify/ProductOptionValue/77', name: 'S' }] }],
+        variants: { nodes: [{ id: 'gid://shopify/ProductVariant/77', price: remotePrice, selectedOptions: [{ name: 'Size', value: 'S' }] }], pageInfo: { hasNextPage: false } }
+      } } });
+    }
+    if (body.query.includes('PodStudioProductUpdate')) {
+      mutations += 1;
+      return Response.json({ data: { productUpdate: { product: {
+        id: 'gid://shopify/Product/77', title: body.variables.product.title, status: body.variables.product.status
+      }, userErrors: [] } } });
+    }
+    if (body.query.includes('PodStudioVariantPrices')) {
+      mutations += 1;
+      return Response.json({ data: { productVariantsBulkUpdate: { userErrors: [] } } });
+    }
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(syncShopifyProduct(store, product, storage), error => error.status === 409);
+  assert.equal(mutations, 0, 'legacy mappings without a fingerprint retain strict timestamp conflicts');
+
+  await storage.upsert('remoteMaps', { ...(await storage.get('remoteMaps', mapId)), remoteUpdatedAt });
+  await syncShopifyProduct(store, product, storage);
+  assert.match((await storage.get('remoteMaps', mapId)).remoteFingerprint, /^owned-v1:[0-9a-f]{64}$/);
+  assert.equal(mutations, 2);
+
+  remoteUpdatedAt = '2026-09-13T00:00:02Z';
+  await syncShopifyProduct(store, product, storage);
+  assert.equal(mutations, 4, 'timestamp-only drift with the same owned fields may proceed');
+
+  remoteUpdatedAt = '2026-09-13T00:00:03Z';
+  remoteTitle = 'Merchant title';
+  await assert.rejects(syncShopifyProduct(store, product, storage), error => error.status === 409);
+  assert.equal(mutations, 4);
+
+  remoteTitle = product.title;
+  remotePrice = '29.00';
+  await assert.rejects(syncShopifyProduct(store, product, storage), error => error.status === 409);
+  assert.equal(mutations, 4);
+});
+
 test('orders fetch follows every line-item cursor before persisting the order', async t => {
   t.after(() => { globalThis.fetch = nativeFetch; });
   const storage = fakeStorage({ 'secret:store:store-1': 'token' });

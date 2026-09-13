@@ -225,6 +225,12 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
   const operations = [];
   let remoteExists = false;
   let remoteUpdatedAt = '2026-09-12T01:00:00Z';
+  let remoteTitle = 'Fixture shirt';
+  let remoteStatus = 'DRAFT';
+  let remoteDescriptionHtml = '';
+  let remoteTags = [];
+  let remoteHandle = 'pod-studio-product-1';
+  let remotePrice = '24.00';
   let remoteSizes = [];
   let remoteSizeValues = [];
   globalThis.fetch = async (url, options) => {
@@ -233,15 +239,35 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
     const body = JSON.parse(options.body);
     operations.push(body);
     if (body.query.includes('PodStudioShop')) return Response.json({ data: { shop: { id: 'gid://shopify/Shop/1', name: 'Fixture shop', myshopifyDomain: 'fixture.myshopify.com' } } });
-    if (body.query.includes('PodStudioRemoteProduct')) return Response.json({ data: { product: remoteExists ? { id: 'gid://shopify/Product/1', title: 'Fixture shirt', status: 'DRAFT', updatedAt: remoteUpdatedAt, options: remoteSizeValues.length ? [{ id: 'gid://shopify/ProductOption/size', name: 'Size', optionValues: remoteSizeValues.map(size => ({ id: `gid://shopify/ProductOptionValue/${size}`, name: size })) }] : [], variants: { nodes: remoteSizes.length ? remoteSizes.map(size => ({ id: `gid://shopify/ProductVariant/${size}`, selectedOptions: [{ name: 'Size', value: size }] })) : [{ id: 'gid://shopify/ProductVariant/default', selectedOptions: [] }], pageInfo: { hasNextPage: false } } } : null } });
+    if (body.query.includes('PodStudioRemoteProduct')) return Response.json({ data: { product: remoteExists ? {
+      id: 'gid://shopify/Product/1', title: remoteTitle, descriptionHtml: remoteDescriptionHtml, tags: remoteTags,
+      status: remoteStatus, handle: remoteHandle, updatedAt: remoteUpdatedAt,
+      options: remoteSizeValues.length ? [{ id: 'gid://shopify/ProductOption/size', name: 'Size', optionValues: remoteSizeValues.map(size => ({ id: `gid://shopify/ProductOptionValue/${size}`, name: size })) }] : [],
+      variants: { nodes: remoteSizes.length ? remoteSizes.map(size => ({ id: `gid://shopify/ProductVariant/${size}`, price: remotePrice, selectedOptions: [{ name: 'Size', value: size }] })) : [{ id: 'gid://shopify/ProductVariant/default', price: remotePrice, selectedOptions: [] }], pageInfo: { hasNextPage: false } }
+    } : null } });
     if (body.query.includes('PodStudioProductCreate')) {
       remoteExists = true;
+      remoteTitle = body.variables.product.title;
+      remoteStatus = body.variables.product.status;
+      remoteDescriptionHtml = body.variables.product.descriptionHtml;
+      remoteTags = body.variables.product.tags;
+      remoteHandle = body.variables.product.handle;
       remoteSizeValues = (body.variables.product.productOptions?.[0]?.values || []).map(value => value.name);
       remoteSizes = remoteSizeValues.slice(0, 1);
       return Response.json({ data: { productCreate: { product: { id: 'gid://shopify/Product/1', title: body.variables.product.title, status: body.variables.product.status, updatedAt: '2026-09-12T01:00:00Z' }, userErrors: [] } } });
     }
-    if (body.query.includes('PodStudioProductUpdate')) return Response.json({ data: { productUpdate: { product: { id: body.variables.product.id, title: body.variables.product.title, status: body.variables.product.status }, userErrors: [] } } });
-    if (body.query.includes('PodStudioVariantPrices')) return Response.json({ data: { productVariantsBulkUpdate: { userErrors: [] } } });
+    if (body.query.includes('PodStudioProductUpdate')) {
+      remoteTitle = body.variables.product.title;
+      remoteStatus = body.variables.product.status;
+      remoteDescriptionHtml = body.variables.product.descriptionHtml;
+      remoteTags = body.variables.product.tags;
+      remoteHandle = body.variables.product.handle;
+      return Response.json({ data: { productUpdate: { product: { id: body.variables.product.id, title: remoteTitle, status: remoteStatus }, userErrors: [] } } });
+    }
+    if (body.query.includes('PodStudioVariantPrices')) {
+      remotePrice = body.variables.variants[0].price;
+      return Response.json({ data: { productVariantsBulkUpdate: { userErrors: [] } } });
+    }
     if (body.query.includes('PodStudioVariantCreate')) { remoteSizes.push(...body.variables.variants.map(variant => variant.optionValues[0].name)); return Response.json({ data: { productVariantsBulkCreate: { userErrors: [] } } }); }
     if (body.query.includes('PodStudioVariantDelete')) {
       const deletesMissingStandalone = remoteSizes.length > 0 && body.variables.variantIds.includes('gid://shopify/ProductVariant/default');
@@ -305,6 +331,7 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
   assert.deepEqual(operations.filter(item => item.query.includes('PodStudioVariantDelete')).at(-1).variables.variantIds, ['gid://shopify/ProductVariant/M']);
 
   remoteUpdatedAt = '2026-09-12T02:00:00Z';
+  remoteTitle = 'Merchant title';
   response = await api(app, '/api/stores/store-1/sync', { method: 'POST', body: JSON.stringify({ productId: 'product-1' }) });
   assert.equal(response.status, 409);
 
@@ -319,7 +346,7 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
   assert.equal(response.status, 200);
   const reviewedRemote = await response.json();
   assert.deepEqual(reviewedRemote, {
-    remoteId: 'gid://shopify/Product/1', remoteTitle: 'Fixture shirt', remoteUpdatedAt: '2026-09-12T02:00:00Z', status: 'DRAFT', localTitle: 'Fixture shirt'
+    remoteId: 'gid://shopify/Product/1', remoteTitle: 'Merchant title', remoteUpdatedAt: '2026-09-12T02:00:00Z', status: 'DRAFT', localTitle: 'Fixture shirt'
   });
   assert.equal((await app.store.get('remoteMaps', 'store-1:product-1')).syncInProgress, true);
   assert.equal(operations.filter(item => /\bmutation\b/.test(item.query)).length, mutationCount);

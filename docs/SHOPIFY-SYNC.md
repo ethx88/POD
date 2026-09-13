@@ -39,7 +39,7 @@ POD Studio không xóa ảnh đã tải lên Shopify khi mockup cục bộ bị 
 
 ## Conflict và recovery
 
-Trước khi cập nhật product đã map, adapter so sánh `updatedAt` trên Shopify với timestamp lưu sau lần sync thành công trước. Nếu khác nhau, server trả HTTP `409` mà không mutation. Dùng **Kiểm tra thay đổi trên Shopify**, xem title, status và timestamp hiện tại rồi xác nhận đúng timestamp đó qua reconcile trước khi retry.
+Sau mỗi sync thành công, adapter lưu `updatedAt` cùng fingerprint chuẩn hóa của các trường mà POD Studio sở hữu: title, description HTML, tags, status, handle, option/value và selected option/price của variant. Nếu Shopify đổi `updatedAt` muộn do xử lý media nhưng fingerprint vẫn khớp tuyệt đối, retry được tiếp tục. Nếu fingerprint khác, hoặc mapping cũ chưa có fingerprint, server trả HTTP `409` mà không mutation. Dùng **Kiểm tra thay đổi trên Shopify**, xem title, status và timestamp hiện tại rồi xác nhận đúng timestamp đó qua reconcile trước khi retry.
 
 Process bị ngắt sẽ để lại `syncInProgress`; cùng luồng review và reconcile sẽ xóa cờ này. Lỗi xảy ra sau remote mutation ghi `needsReconcile`, remote timestamp mới nhất quan sát được và lỗi cuối. Media còn `PROCESSING` trả lỗi dịch vụ có thể retry nhưng vẫn giữ media ID.
 

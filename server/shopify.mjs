@@ -271,13 +271,43 @@ function normalizedSizes(product) {
   return [...new Set((product.sizes || []).map(String).map(value => value.trim()).filter(Boolean))];
 }
 
+function compareCanonical(left, right) {
+  const leftJson = JSON.stringify(left);
+  const rightJson = JSON.stringify(right);
+  return leftJson < rightJson ? -1 : leftJson > rightJson ? 1 : 0;
+}
+
+function remoteProductFingerprint(product) {
+  const options = (product.options || []).map(option => ({
+    name: String(option.name || ''),
+    values: (option.optionValues || []).map(value => String(value.name || '')).sort()
+  })).sort(compareCanonical);
+  const variants = (product.variants?.nodes || []).map(variant => ({
+    price: String(variant.price ?? ''),
+    selectedOptions: (variant.selectedOptions || []).map(option => ({
+      name: String(option.name || ''),
+      value: String(option.value || '')
+    })).sort(compareCanonical)
+  })).sort(compareCanonical);
+  const canonical = JSON.stringify({
+    title: String(product.title || ''),
+    descriptionHtml: String(product.descriptionHtml || ''),
+    tags: (product.tags || []).map(String).sort(),
+    status: String(product.status || ''),
+    handle: String(product.handle || ''),
+    options,
+    variants
+  });
+  return `owned-v1:${crypto.createHash('sha256').update(canonical).digest('hex')}`;
+}
+
 async function remoteProductState(storeRecord, storage, identifier, signal) {
   const data = await graphql(storeRecord, storage, `
     query PodStudioRemoteProduct($identifier: ProductIdentifierInput!) {
       product: productByIdentifier(identifier: $identifier) {
-        id title status updatedAt
+        id title descriptionHtml tags status handle updatedAt
         options { id name optionValues { id name } }
-        variants(first: 100) { nodes { id selectedOptions { name value } } pageInfo { hasNextPage } }
+        variants(first: 100) { nodes { id price selectedOptions { name value } } pageInfo { hasNextPage } }
       }
     }`, { identifier }, signal);
   return data.product;
@@ -506,7 +536,8 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
     if (mapping.needsReconcile && !mapping.remoteUpdatedAt) {
       throw Object.assign(new Error('The previous Shopify sync state is unknown. Review the remote product before retrying.'), { status: 409 });
     }
-    if (mapping.remoteUpdatedAt && current.updatedAt !== mapping.remoteUpdatedAt) {
+    if (mapping.remoteUpdatedAt && current.updatedAt !== mapping.remoteUpdatedAt
+      && (!mapping.remoteFingerprint || remoteProductFingerprint(current) !== mapping.remoteFingerprint)) {
       throw Object.assign(new Error('The Shopify product changed remotely. Review it before syncing again.'), { status: 409 });
     }
     await storage.upsert('remoteMaps', { ...mapping, syncInProgress: true, needsReconcile: false, lastError: undefined });
@@ -587,7 +618,17 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
       await storage.upsert('remoteMaps', { ...(await storage.get('remoteMaps', mapId)), mediaAssetIds, pendingMedia, syncInProgress: true, updatedAt: new Date().toISOString() });
     }
     const finalRemote = await remoteProductState(storeRecord, storage, { id: remoteProduct.id }, signal);
-    await storage.upsert('remoteMaps', { ...(await storage.get('remoteMaps', mapId)), remoteUpdatedAt: finalRemote.updatedAt, mediaAssetIds, pendingMedia, syncInProgress: false, needsReconcile: false, lastError: undefined, updatedAt: new Date().toISOString() });
+    await storage.upsert('remoteMaps', {
+      ...(await storage.get('remoteMaps', mapId)),
+      remoteUpdatedAt: finalRemote.updatedAt,
+      remoteFingerprint: remoteProductFingerprint(finalRemote),
+      mediaAssetIds,
+      pendingMedia,
+      syncInProgress: false,
+      needsReconcile: false,
+      lastError: undefined,
+      updatedAt: new Date().toISOString()
+    });
     return { remoteId: remoteProduct.id, status: remoteProduct.status, title: remoteProduct.title };
   } catch (error) {
     if (syncAttemptStarted) {
@@ -639,6 +680,7 @@ export async function reconcileShopifyProduct(storeRecord, product, storage, { e
     await storage.upsert('remoteMaps', {
       ...mapping,
       remoteUpdatedAt: current.updatedAt,
+      remoteFingerprint: remoteProductFingerprint(current),
       pendingMedia,
       syncInProgress: false,
       needsReconcile: false,
