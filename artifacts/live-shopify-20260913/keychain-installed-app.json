@@ -1,0 +1,55 @@
+{
+  "checkedAt": "2026-09-13T08:20:32.485Z",
+  "app": "/Users/ethan/Applications/POD Studio.app",
+  "signature": "Apple Development: ho@thuongtin.com (2G4G975MJZ)",
+  "existingCredentialsReused": true,
+  "loginKeychainAutoLock": "no-timeout",
+  "checks": [
+    {
+      "path": "/api/stores/test/ecuzy",
+      "status": 200,
+      "milliseconds": 1048
+    },
+    {
+      "path": "/api/storefront/connection/test",
+      "status": 200,
+      "milliseconds": 2777
+    },
+    {
+      "path": "/api/stores/test/ecuzy",
+      "status": 200,
+      "milliseconds": 357
+    },
+    {
+      "path": "/api/storefront/connection/test",
+      "status": 200,
+      "milliseconds": 119
+    },
+    {
+      "path": "/api/stores/test/ecuzy",
+      "status": 200,
+      "milliseconds": 365
+    },
+    {
+      "path": "/api/storefront/connection/test",
+      "status": 200,
+      "milliseconds": 116
+    }
+  ],
+  "restartCheckedAt": "2026-09-13T08:24:02.153Z",
+  "restartChecks": [
+    {
+      "path": "/api/stores/test/ecuzy",
+      "status": 200,
+      "milliseconds": 1116
+    },
+    {
+      "path": "/api/storefront/connection/test",
+      "status": 200,
+      "milliseconds": 716
+    }
+  ],
+  "orderPersisted": true,
+  "securityAgentProcessPresent": false,
+  "newSigningAttemptPerformed": false
+}

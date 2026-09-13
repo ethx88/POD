@@ -12,7 +12,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "node --test tests/*.test.mjs",
     "typecheck": "tsc --noEmit",
-    "package:mac": "npm run build && electron-builder --mac dir",
+    "package:mac": "node scripts/package-macos-local.mjs",
     "package:win": "npm run build && electron-builder --win zip --x64",
     "sign:mac": "node scripts/sign-macos.mjs"
   },

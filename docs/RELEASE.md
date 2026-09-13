@@ -29,6 +29,28 @@ Kiểm tra logic release trên mọi hệ điều hành:
 node --test tests/release-pipeline.test.mjs
 ```
 
+### Đóng gói và cài bản macOS local ổn định
+
+`npm run package:mac` chỉ chạy khi có code-signing identity thật. Khai báo identity qua `CSC_NAME`, hoặc tạo file local đã được gitignore `.pod-macos-signing.json`:
+
+```json
+{
+  "identity": "Apple Development: release@example.com (TEAMID)"
+}
+```
+
+Sau đó chạy:
+
+```sh
+npm run package:mac
+```
+
+Script dừng trước khi build nếu `~/Applications/POD Studio.app` đang chạy. Nó build một bundle unsigned vào thư mục staging với auto-discovery bị tắt, sau đó gọi signer bằng exact identity đã chọn và kiểm tra `codesign --deep --strict`, bundle identifier, authority, team identifier cùng designated requirement. `scripts/sign-macos.mjs` không ký lại bundle đã hợp lệ với exact identity đó. Bản mới được sao chép và kiểm tra lần nữa trước khi thay `~/Applications/POD Studio.app`; bản cũ được giữ tại `~/Applications/.POD Studio.app.backup-<timestamp>`. Nếu build, ký, sao chép hoặc xác minh lỗi, bản đang cài không bị thay đổi. Script không đóng app và không sửa Keychain ACL.
+
+Trên macOS, Electron `safeStorage` lưu khóa mã hóa trong Keychain. Electron yêu cầu app được ký nhất quán để macOS nhận các bản build là cùng một app; bản ad hoc có designated requirement gắn với code hash nên rebuild có thể bị coi là app khác và hỏi lại quyền. Xem [Electron safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage), [Electron code signing](https://www.electronjs.org/docs/latest/tutorial/code-signing) và [Apple TN3127 về designated requirement](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements).
+
+Giữ nguyên bundle identifier và cùng một certificate cho các bản local liên tiếp. Đổi giữa Apple Development và Developer ID có thể tạo designated requirement khác và phát sinh một lần cấp quyền lại. Việc ký ổn định không thể bảo đảm không có prompt sau khi login keychain bị khóa, certificate hết hạn hoặc bị thu hồi, hay quyền Keychain bị người dùng hoặc hệ điều hành đặt lại.
+
 Trên Windows, sau khi build package:
 
 ```powershell

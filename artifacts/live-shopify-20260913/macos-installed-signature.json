@@ -1,0 +1,32 @@
+{
+  "date": "2026-09-13T08:29:31.937Z",
+  "app": "/Users/ethan/Applications/POD Studio.app",
+  "identity": "Apple Development: ho@thuongtin.com (2G4G975MJZ)",
+  "verified": true,
+  "signingPerformed": false,
+  "binaries": [
+    "Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework",
+    "Contents/Frameworks/Electron Framework.framework/Versions/A/Helpers/chrome_crashpad_handler",
+    "Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries/libffmpeg.dylib",
+    "Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries/libvk_swiftshader.dylib",
+    "Contents/Frameworks/Mantle.framework/Versions/A/Mantle",
+    "Contents/Frameworks/POD Studio Helper (GPU).app/Contents/MacOS/POD Studio Helper (GPU)",
+    "Contents/Frameworks/POD Studio Helper (Plugin).app/Contents/MacOS/POD Studio Helper (Plugin)",
+    "Contents/Frameworks/POD Studio Helper (Renderer).app/Contents/MacOS/POD Studio Helper (Renderer)",
+    "Contents/Frameworks/POD Studio Helper.app/Contents/MacOS/POD Studio Helper",
+    "Contents/Frameworks/ReactiveObjC.framework/Versions/A/ReactiveObjC",
+    "Contents/Frameworks/Squirrel.framework/Versions/A/Resources/ShipIt",
+    "Contents/Frameworks/Squirrel.framework/Versions/A/Squirrel",
+    "Contents/MacOS/POD Studio",
+    "Contents/Resources/app.asar.unpacked/node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64/claude",
+    "Contents/Resources/app.asar.unpacked/node_modules/@img/sharp-darwin-arm64/lib/sharp-darwin-arm64-0.35.4.node",
+    "Contents/Resources/app.asar.unpacked/node_modules/@img/sharp-libvips-darwin-arm64/lib/libvips-cpp.8.18.6.dylib",
+    "Contents/Resources/app.asar.unpacked/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex",
+    "Contents/Resources/app.asar.unpacked/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex-code-mode-host",
+    "Contents/Resources/app.asar.unpacked/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/codex-path/rg",
+    "Contents/Resources/app.asar.unpacked/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/codex-resources/zsh/bin/zsh"
+  ],
+  "details": "Executable=/Users/ethan/Applications/POD Studio.app/Contents/MacOS/POD Studio\nIdentifier=studio.pod.desktop\nFormat=app bundle with Mach-O thin (arm64)\nCodeDirectory v=20500 size=446 flags=0x10000(runtime) hashes=3+7 location=embedded\nVersionPlatform=1\nVersionMin=851968\nVersionSDK=1705216\nHash type=sha256 size=32\nCandidateCDHash sha256=41e80a7aa72313b3cb68a9079dd4277da60ee929\nCandidateCDHashFull sha256=41e80a7aa72313b3cb68a9079dd4277da60ee9297731f7545c9fc0d10d45c101\nHash choices=sha256\nCMSDigest=41e80a7aa72313b3cb68a9079dd4277da60ee9297731f7545c9fc0d10d45c101\nCMSDigestType=2\nExecutable Segment base=0\nExecutable Segment limit=16384\nExecutable Segment flags=0x1\nPage size=16384\nCDHash=41e80a7aa72313b3cb68a9079dd4277da60ee929\nSignature size=9095\nAuthority=Apple Development: ho@thuongtin.com (2G4G975MJZ)\nAuthority=Apple Worldwide Developer Relations Certification Authority\nAuthority=Apple Root CA\nTimestamp=13 Sep 2026 at 15:04:58\nInfo.plist entries=32\nTeamIdentifier=R2SL983X2A\nRuntime Version=26.5.0\nSealed Resources version=2 rules=13 files=5341\nInternal requirements count=1 size=184\n",
+  "requirement": "Executable=/Users/ethan/Applications/POD Studio.app/Contents/MacOS/POD Studio\ndesignated => identifier \"studio.pod.desktop\" and anchor apple generic and certificate leaf[subject.CN] = \"Apple Development: ho@thuongtin.com (2G4G975MJZ)\" and certificate 1[field.1.2.840.113635.100.6.2.1] /* exists */\n",
+  "notarized": false
+}

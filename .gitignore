@@ -10,6 +10,7 @@ artifacts/qa-data/
 artifacts/*-data/
 .env*
 !.env.example
+.pod-macos-signing.json
 artifacts/*.log
 artifacts/blender/*.log
 artifacts/2d/*.log
