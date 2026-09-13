@@ -1,0 +1,334 @@
+{
+  "metadata": {
+    "format": "png",
+    "mediaType": "image/png",
+    "width": 1254,
+    "height": 1254,
+    "space": "srgb",
+    "channels": 4,
+    "depth": "uchar",
+    "density": 72,
+    "isProgressive": false,
+    "isPalette": false,
+    "bitsPerSample": 8,
+    "hasProfile": false,
+    "hasAlpha": true,
+    "autoOrient": {
+      "width": 1254,
+      "height": 1254
+    }
+  },
+  "alphaHist": {
+    "zero": 994843,
+    "partial": 577028,
+    "opaque": 645,
+    "a253": 490582,
+    "a254": 39182
+  },
+  "whiteishPartial": {
+    "pixels": 203,
+    "maxAlpha": 2
+  },
+  "thresholds": {
+    "1": {
+      "components": 330,
+      "main": {
+        "pixels": 576804,
+        "bbox": [
+          219,
+          250,
+          1140,
+          1077
+        ],
+        "maxAlpha": 255
+      },
+      "detachedPixels": 869,
+      "largestDetached": [
+        {
+          "pixels": 73,
+          "bbox": [
+            882,
+            312,
+            883,
+            363
+          ],
+          "maxAlpha": 2
+        },
+        {
+          "pixels": 69,
+          "bbox": [
+            658,
+            1064,
+            674,
+            1071
+          ],
+          "maxAlpha": 1
+        },
+        {
+          "pixels": 60,
+          "bbox": [
+            884,
+            917,
+            939,
+            918
+          ],
+          "maxAlpha": 3
+        },
+        {
+          "pixels": 52,
+          "bbox": [
+            1067,
+            983,
+            1074,
+            996
+          ],
+          "maxAlpha": 1
+        },
+        {
+          "pixels": 20,
+          "bbox": [
+            1112,
+            957,
+            1116,
+            964
+          ],
+          "maxAlpha": 1
+        }
+      ],
+      "holes": 616,
+      "largestHoles": [
+        {
+          "pixels": 62455,
+          "bbox": [
+            881,
+            442,
+            1069,
+            841
+          ]
+        },
+        {
+          "pixels": 139,
+          "bbox": [
+            229,
+            657,
+            229,
+            795
+          ]
+        },
+        {
+          "pixels": 52,
+          "bbox": [
+            881,
+            312,
+            881,
+            363
+          ]
+        },
+        {
+          "pixels": 51,
+          "bbox": [
+            876,
+            932,
+            876,
+            982
+          ]
+        },
+        {
+          "pixels": 34,
+          "bbox": [
+            520,
+            255,
+            553,
+            255
+          ]
+        }
+      ]
+    },
+    "8": {
+      "components": 10,
+      "main": {
+        "pixels": 565396,
+        "bbox": [
+          228,
+          256,
+          1136,
+          1067
+        ],
+        "maxAlpha": 255
+      },
+      "detachedPixels": 16,
+      "largestDetached": [
+        {
+          "pixels": 5,
+          "bbox": [
+            761,
+            261,
+            765,
+            261
+          ],
+          "maxAlpha": 8
+        },
+        {
+          "pixels": 2,
+          "bbox": [
+            361,
+            261,
+            362,
+            261
+          ],
+          "maxAlpha": 8
+        },
+        {
+          "pixels": 2,
+          "bbox": [
+            350,
+            262,
+            351,
+            262
+          ],
+          "maxAlpha": 8
+        },
+        {
+          "pixels": 2,
+          "bbox": [
+            1070,
+            636,
+            1070,
+            637
+          ],
+          "maxAlpha": 9
+        },
+        {
+          "pixels": 1,
+          "bbox": [
+            1056,
+            422,
+            1056,
+            422
+          ],
+          "maxAlpha": 8
+        }
+      ],
+      "holes": 1,
+      "largestHoles": [
+        {
+          "pixels": 65431,
+          "bbox": [
+            877,
+            442,
+            1071,
+            842
+          ]
+        }
+      ]
+    },
+    "16": {
+      "components": 1,
+      "main": {
+        "pixels": 564802,
+        "bbox": [
+          229,
+          256,
+          1136,
+          1066
+        ],
+        "maxAlpha": 255
+      },
+      "detachedPixels": 0,
+      "largestDetached": [],
+      "holes": 1,
+      "largestHoles": [
+        {
+          "pixels": 65600,
+          "bbox": [
+            877,
+            441,
+            1072,
+            842
+          ]
+        }
+      ]
+    },
+    "32": {
+      "components": 1,
+      "main": {
+        "pixels": 564066,
+        "bbox": [
+          229,
+          256,
+          1136,
+          1066
+        ],
+        "maxAlpha": 255
+      },
+      "detachedPixels": 0,
+      "largestDetached": [],
+      "holes": 1,
+      "largestHoles": [
+        {
+          "pixels": 65789,
+          "bbox": [
+            877,
+            441,
+            1072,
+            842
+          ]
+        }
+      ]
+    },
+    "128": {
+      "components": 1,
+      "main": {
+        "pixels": 561635,
+        "bbox": [
+          230,
+          257,
+          1135,
+          1065
+        ],
+        "maxAlpha": 255
+      },
+      "detachedPixels": 0,
+      "largestDetached": [],
+      "holes": 1,
+      "largestHoles": [
+        {
+          "pixels": 66425,
+          "bbox": [
+            876,
+            441,
+            1072,
+            843
+          ]
+        }
+      ]
+    },
+    "240": {
+      "components": 1,
+      "main": {
+        "pixels": 558167,
+        "bbox": [
+          231,
+          258,
+          1134,
+          1064
+        ],
+        "maxAlpha": 255
+      },
+      "detachedPixels": 0,
+      "largestDetached": [],
+      "holes": 1,
+      "largestHoles": [
+        {
+          "pixels": 67232,
+          "bbox": [
+            875,
+            440,
+            1073,
+            844
+          ]
+        }
+      ]
+    }
+  }
+}

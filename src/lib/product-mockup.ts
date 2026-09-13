@@ -1,0 +1,282 @@
+import type { Placement, Product } from '../../shared/types';
+import { constrainPlacement, drawFlatArtwork } from '../editor/geometry.mjs';
+import {
+  edgeOpacity,
+  fitArtworkWindow,
+  getSurfaceConfig,
+  inverseBilinear,
+  normalizeView,
+  samplePremultipliedBilinear,
+} from './product-surfaces.mjs';
+
+export type ProductMockupOptions = {
+  view?: 'front' | 'back';
+  maxDimension?: number;
+};
+
+const IMAGE_CACHE_LIMIT = 24;
+const imageCache = new Map<string, Promise<HTMLImageElement>>();
+
+export async function renderProductMockup(product: Product, options: ProductMockupOptions = {}): Promise<HTMLCanvasElement> {
+  const view = normalizeView(options.view);
+  const maxDimension = clamp(Math.round(options.maxDimension ?? 1400), 320, 2400);
+  if (product.kind === 'poster') return renderPoster(product, view, maxDimension);
+
+  const surface = getSurfaceConfig(product.kind, view);
+  const [template, materialImage, coverageImage, shadowImage] = await Promise.all([
+    loadImage(surface.templateUrl),
+    loadImage(surface.materialLayerUrl),
+    loadImage(surface.coverageLayerUrl),
+    loadImage(surface.shadowLayerUrl),
+  ]);
+  const crop = surface.templateView;
+  const sourceX = Math.round(template.naturalWidth * crop.x);
+  const sourceY = Math.round(template.naturalHeight * crop.y);
+  const sourceWidth = Math.max(1, Math.round(template.naturalWidth * crop.width));
+  const sourceHeight = Math.max(1, Math.round(template.naturalHeight * crop.height));
+  const scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight));
+  const width = Math.max(1, Math.round(sourceWidth * scale));
+  const height = Math.max(1, Math.round(sourceHeight * scale));
+  const canvas = createCanvas(width, height);
+  const context = getContext(canvas);
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  const displacementSource = cropLayer(template, sourceX, sourceY, sourceWidth, sourceHeight, width, height);
+  const originalPixels = getContext(displacementSource).getImageData(0, 0, width, height);
+  const materialCanvas = cropLayer(materialImage, sourceX, sourceY, sourceWidth, sourceHeight, width, height);
+  const coverageCanvas = cropLayer(coverageImage, sourceX, sourceY, sourceWidth, sourceHeight, width, height);
+  const shadowCanvas = cropLayer(shadowImage, sourceX, sourceY, sourceWidth, sourceHeight, width, height);
+  const productCanvas = createProductColorLayer(width, height, product.color);
+  const productContext = getContext(productCanvas);
+  const blankProductCanvas = createCanvas(width, height);
+  const blankProductContext = getContext(blankProductCanvas);
+  blankProductContext.drawImage(productCanvas, 0, 0);
+  blankProductContext.drawImage(materialCanvas, 0, 0);
+
+  const artworkUrl = view === 'front' ? product.artworkUrl : (product.backArtworkUrl ?? '');
+  if (artworkUrl) {
+    const placement = view === 'front' ? product.placement : (product.backPlacement ?? product.placement);
+    const artwork = await loadImage(artworkUrl);
+    const flat = renderFlatArtwork(artwork, placement, product.exportWidth ?? 1800, product.exportHeight ?? 2400);
+    compositeWarpedArtwork(productContext, originalPixels, flat, surface);
+  }
+  productContext.drawImage(materialCanvas, 0, 0);
+  if (artworkUrl) restoreOcclusions(productContext, blankProductCanvas, surface.occlusions, width, height);
+  // Apply native product coverage exactly once, after all material and ink.
+  // No backdrop RGB is present in the product layers, including partial edges.
+  productContext.globalCompositeOperation = 'destination-in';
+  productContext.drawImage(coverageCanvas, 0, 0);
+  productContext.globalCompositeOperation = 'source-over';
+  context.fillStyle = normalizeBackgroundColor(product.mockupBackgroundColor);
+  context.fillRect(0, 0, width, height);
+  context.drawImage(shadowCanvas, 0, 0);
+  context.drawImage(productCanvas, 0, 0);
+  return canvas;
+}
+
+function renderFlatArtwork(image: HTMLImageElement, placement: Placement, outputWidth: number, outputHeight: number) {
+  const safeWidth = Math.max(1, Math.round(outputWidth));
+  const safeHeight = Math.max(1, Math.round(outputHeight));
+  const scale = Math.min(1, 1200 / Math.max(safeWidth, safeHeight));
+  const width = Math.max(1, Math.round(safeWidth * scale));
+  const height = Math.max(1, Math.round(safeHeight * scale));
+  const canvas = createCanvas(width, height);
+  const context = getContext(canvas);
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  drawFlatArtwork(context, image, constrainPlacement(placement, safeWidth / safeHeight), width, height);
+  return context.getImageData(0, 0, width, height);
+}
+
+function compositeWarpedArtwork(
+  context: CanvasRenderingContext2D,
+  source: ImageData,
+  artwork: ImageData,
+  surface: ReturnType<typeof getSurfaceConfig>,
+) {
+  const width = source.width;
+  const height = source.height;
+  const quad = surface.quad;
+  const minX = clamp(Math.floor(Math.min(...quad.map(({ x }: { x: number }) => x)) * width), 0, width - 1);
+  const maxX = clamp(Math.ceil(Math.max(...quad.map(({ x }: { x: number }) => x)) * width), 0, width - 1);
+  const minY = clamp(Math.floor(Math.min(...quad.map(({ y }: { y: number }) => y)) * height), 0, height - 1);
+  const maxY = clamp(Math.ceil(Math.max(...quad.map(({ y }: { y: number }) => y)) * height), 0, height - 1);
+  const layer = context.createImageData(width, height);
+  const radius = Math.max(2, Math.round(Math.min(width, height) * .004));
+  const artworkWindow = fitArtworkWindow(quad, width, height, artwork.width / artwork.height);
+
+  for (let y = minY; y <= maxY; y += 1) {
+    for (let x = minX; x <= maxX; x += 1) {
+      const uv = inverseBilinear(quad, (x + .5) / width, (y + .5) / height);
+      if (!uv) continue;
+      if (uv.u < artworkWindow.uMin || uv.u > artworkWindow.uMax || uv.v < artworkWindow.vMin || uv.v > artworkWindow.vMax) continue;
+      let u = (uv.u - artworkWindow.uMin) / (artworkWindow.uMax - artworkWindow.uMin);
+      let v = (uv.v - artworkWindow.vMin) / (artworkWindow.vMax - artworkWindow.vMin);
+      u = inverseCylinder(u, surface.cylindricalArc);
+      const gradientX = luminanceAt(source.data, width, height, x + radius, y) - luminanceAt(source.data, width, height, x - radius, y);
+      const gradientY = luminanceAt(source.data, width, height, x, y + radius) - luminanceAt(source.data, width, height, x, y - radius);
+      u -= (gradientX / 255) * .02 * surface.displacement;
+      v -= (gradientY / 255) * .014 * surface.displacement;
+      if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+      const ink = samplePremultipliedBilinear(artwork, u, v);
+      if (ink.a === 0) continue;
+      const offset = (y * width + x) * 4;
+      layer.data[offset] = ink.r;
+      layer.data[offset + 1] = ink.g;
+      layer.data[offset + 2] = ink.b;
+      layer.data[offset + 3] = Math.round(ink.a * edgeOpacity(u, v));
+    }
+  }
+  const layerCanvas = createCanvas(width, height);
+  getContext(layerCanvas).putImageData(layer, 0, 0);
+  context.drawImage(layerCanvas, 0, 0);
+}
+
+function renderPoster(product: Product, view: 'front' | 'back', maxDimension: number) {
+  const canvas = createCanvas(maxDimension, maxDimension);
+  const context = getContext(canvas);
+  context.fillStyle = normalizeBackgroundColor(product.mockupBackgroundColor);
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  const artworkWidth = Math.max(1, product.exportWidth ?? 1800);
+  const artworkHeight = Math.max(1, product.exportHeight ?? 2400);
+  const aspect = artworkWidth / artworkHeight;
+  const availableWidth = maxDimension * .62;
+  const availableHeight = maxDimension * .76;
+  const paperWidth = Math.min(availableWidth, availableHeight * aspect);
+  const paperHeight = paperWidth / aspect;
+  const x = (maxDimension - paperWidth) / 2;
+  const y = (maxDimension - paperHeight) / 2;
+  const frame = Math.max(9, Math.round(maxDimension * .018));
+  context.save();
+  context.shadowColor = 'rgba(40, 32, 24, .28)';
+  context.shadowBlur = maxDimension * .045;
+  context.shadowOffsetY = maxDimension * .025;
+  context.fillStyle = '#493e31';
+  context.fillRect(x - frame, y - frame, paperWidth + frame * 2, paperHeight + frame * 2);
+  context.shadowColor = 'transparent';
+  context.fillStyle = product.color;
+  context.fillRect(x, y, paperWidth, paperHeight);
+  context.restore();
+
+  const artworkUrl = view === 'front' ? product.artworkUrl : (product.backArtworkUrl ?? '');
+  const placement = view === 'front' ? product.placement : (product.backPlacement ?? product.placement);
+  if (!artworkUrl) return canvas;
+  return loadImage(artworkUrl).then((image) => {
+    context.save();
+    context.translate(x, y);
+    context.beginPath();
+    context.rect(0, 0, paperWidth, paperHeight);
+    context.clip();
+    context.scale(paperWidth / artworkWidth, paperHeight / artworkHeight);
+    drawFlatArtwork(context, image, constrainPlacement(placement, aspect), artworkWidth, artworkHeight);
+    context.restore();
+    return canvas;
+  });
+}
+
+function cropLayer(
+  image: HTMLImageElement,
+  sourceX: number,
+  sourceY: number,
+  sourceWidth: number,
+  sourceHeight: number,
+  width: number,
+  height: number,
+) {
+  const canvas = createCanvas(width, height);
+  const context = getContext(canvas);
+  context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, width, height);
+  return canvas;
+}
+
+function createProductColorLayer(width: number, height: number, color: string) {
+  const canvas = createCanvas(width, height);
+  const context = getContext(canvas);
+  context.fillStyle = normalizeColor(color);
+  context.fillRect(0, 0, width, height);
+  return canvas;
+}
+
+function restoreOcclusions(
+  context: CanvasRenderingContext2D,
+  base: HTMLCanvasElement,
+  occlusions: readonly (readonly { x: number; y: number }[])[],
+  width: number,
+  height: number,
+) {
+  for (const polygon of occlusions) {
+    if (polygon.length < 3) continue;
+    context.save();
+    context.beginPath();
+    context.moveTo(polygon[0].x * width, polygon[0].y * height);
+    for (const point of polygon.slice(1)) context.lineTo(point.x * width, point.y * height);
+    context.closePath();
+    context.clip();
+    context.drawImage(base, 0, 0);
+    context.restore();
+  }
+}
+
+function normalizeColor(value: string) {
+  return /^#[\da-f]{6}$/i.test(value) ? value : '#e8e4db';
+}
+
+function inverseCylinder(value: number, arc: number) {
+  if (!arc) return value;
+  const projected = clamp((value * 2 - 1) * Math.sin(arc / 2), -1, 1);
+  return clamp(Math.asin(projected) / arc + .5, 0, 1);
+}
+
+function luminanceAt(data: Uint8ClampedArray, width: number, height: number, x: number, y: number) {
+  const safeX = clamp(Math.round(x), 0, width - 1);
+  const safeY = clamp(Math.round(y), 0, height - 1);
+  const offset = (safeY * width + safeX) * 4;
+  return rgbLuminance(data[offset], data[offset + 1], data[offset + 2]);
+}
+
+function rgbLuminance(r: number, g: number, b: number) {
+  return r * .2126 + g * .7152 + b * .0722;
+}
+
+function loadImage(url: string) {
+  const cached = imageCache.get(url);
+  if (cached) {
+    imageCache.delete(url);
+    imageCache.set(url, cached);
+    return cached;
+  }
+  const promise = new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.decoding = 'async';
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error(`Không thể tải ảnh mockup: ${url}`));
+    image.src = url;
+  });
+  imageCache.set(url, promise);
+  while (imageCache.size > IMAGE_CACHE_LIMIT) imageCache.delete(imageCache.keys().next().value as string);
+  promise.catch(() => imageCache.delete(url));
+  return promise;
+}
+
+function createCanvas(width: number, height: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+function getContext(canvas: HTMLCanvasElement) {
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new Error('Trình duyệt không hỗ trợ Canvas 2D.');
+  return context;
+}
+
+function clamp(value: number, minimum: number, maximum: number) {
+  return Math.min(maximum, Math.max(minimum, value));
+}
+
+function normalizeBackgroundColor(color?: string) {
+  return /^#[0-9a-f]{6}$/i.test(color ?? '') ? color! : '#e8e6e2';
+}

@@ -1,0 +1,18 @@
+{
+  "mockupId": "0f6bfc0b-8b5e-4b56-9eae-f2ba0eea0e21",
+  "productId": "qa-photo-mug",
+  "revision": "native-alpha-v4",
+  "background": "#22d3aa",
+  "status": "approved",
+  "downloadByteIdentical": true,
+  "sha256": "bc620369a339df48efb970aab3e66be424c8377418ffef1938ddcc08a6798444",
+  "bytes": 19928,
+  "width": 1024,
+  "height": 1024,
+  "format": "webp",
+  "corner": [
+    34,
+    212,
+    170
+  ]
+}

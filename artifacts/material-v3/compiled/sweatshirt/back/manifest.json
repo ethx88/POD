@@ -1,0 +1,134 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/sweatshirt-back.png",
+  "sourceSha256": "fe1eaf641ec138192b23d1909dbff592ac529fb8d2e8f8e5450e27ff58d1026a",
+  "source": {
+    "width": 887,
+    "height": 887,
+    "transparentPixels": 327171,
+    "solidPixels": 446094,
+    "partialPixels": 13504,
+    "borderNonZeroPixels": 0,
+    "borderMaxAlpha": 0
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 1.0315479115479116,
+    "sourceCrop": {
+      "left": 0,
+      "top": 0,
+      "width": 887,
+      "height": 887,
+      "mode": "full-source"
+    },
+    "placement": {
+      "left": 55,
+      "top": 67,
+      "width": 915,
+      "height": 915
+    },
+    "productBounds": {
+      "left": 93,
+      "top": 155,
+      "right": 931,
+      "bottom": 869,
+      "width": 839,
+      "height": 715
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "cloth",
+    "alphaWeightedBlurSigma": 9.216,
+    "whiteReference": 96,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.32,
+    "detailStrength": 0.7,
+    "maximumHighlight": 0.09,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 919915,
+      "sha256": "70a0f1300b179a9b83d0b20069bc4f85b0ce3c07f6cda1625418a978c1d203ae"
+    },
+    "backdrop": {
+      "bytes": 79118,
+      "sha256": "1a2cf9865d07ef336428333894bae6708e220de34339e21194002236414996f3"
+    },
+    "shadow": {
+      "bytes": 43433,
+      "sha256": "f28867d1da64899c8f36d245c23279b98b86c7b4001c234a0400b5c3fd5d7729"
+    },
+    "optical": {
+      "bytes": 814882,
+      "sha256": "ba85b636944009f9e0642b4980800f8954403db232bea6305f6e78e1fb7e0dc7"
+    },
+    "masterSource": {
+      "bytes": 898537,
+      "sha256": "c82f33207578b95ff508b8c2745fd9f98e266185f643a5e20fb2388770fa0625"
+    },
+    "material": {
+      "bytes": 1027111,
+      "sha256": "db298bd8ad2fc0440c60a4cf0ec6975dbe94c5bfe8b958857316ddc3f8406495"
+    },
+    "masterWhite": {
+      "bytes": 510319,
+      "sha256": "daf4a0b278c3d9f91971ff228a2f09f1652f1dfcda1e59e53402951b110f9507"
+    },
+    "preview-red": {
+      "bytes": 680560,
+      "sha256": "d3cd01f18245c3029b521fcd7f9a9a9c53af80e3deab2e952c058161b51c4822"
+    },
+    "preview-black": {
+      "bytes": 572795,
+      "sha256": "4955b18750c3577f86cbbef9d778c5aac4a8cbc9bafbec474be52a2d7ca1ab6f"
+    },
+    "preview-white": {
+      "bytes": 510319,
+      "sha256": "daf4a0b278c3d9f91971ff228a2f09f1652f1dfcda1e59e53402951b110f9507"
+    },
+    "preview-navy": {
+      "bytes": 635810,
+      "sha256": "679376bfae01281f4a36e4a64ad71318b5844013c9da4336786e67c058a19976"
+    },
+    "edges-red-4x": {
+      "bytes": 92419,
+      "sha256": "ebd85c93b47ec3f83dd32cd49e56b386af1e6dc53c3b59e8caae2fc7d4ce01b9"
+    },
+    "edges-black-4x": {
+      "bytes": 82042,
+      "sha256": "ab54c46c341cbb8ae9bf2294a4f578f653ca9d73429737d5c64a090a88a08f36"
+    },
+    "edges-white-4x": {
+      "bytes": 76781,
+      "sha256": "b28aa9fa89e4b9e1611d1042faafc4d3daaf0f49871635ae79a0a9c3f4f22dd7"
+    },
+    "edges-navy-4x": {
+      "bytes": 88207,
+      "sha256": "6041176342c9b0b46809f3960a9c0c4618cecba16f73cf110ce33141ac1ee6e9"
+    }
+  }
+}

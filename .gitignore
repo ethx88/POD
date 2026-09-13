@@ -1,0 +1,23 @@
+node_modules/
+dist/
+release/
+release-blender/
+release-2d/
+.pod-studio/
+.pod-studio-data/
+artifacts/qa-data/
+artifacts/*-data/
+.env*
+!.env.example
+artifacts/*.log
+artifacts/blender/*.log
+artifacts/2d/*.log
+artifacts/blender/*.blend1
+.DS_Store
+
+# Disposable QA profiles and generated caches, including nested runs.
+artifacts/**/*-data/
+artifacts/**/*.log
+__pycache__/
+*.py[cod]
+*.blend1

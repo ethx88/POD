@@ -1,0 +1,50 @@
+{{ 'pod-customizer.css' | asset_url | stylesheet_tag }}
+
+<div
+  class="pod-customizer"
+  data-pod-customizer
+  data-api-endpoint="{{ block.settings.api_endpoint | escape }}"
+  data-public-token="{{ block.settings.public_token | escape }}"
+  {{ block.shopify_attributes }}
+>
+  <div class="pod-customizer__heading">
+    <span class="pod-customizer__eyebrow">Cá nhân hóa</span>
+    <h2>{{ block.settings.heading | escape }}</h2>
+    <p>Điền nội dung vào vị trí có sẵn, sau đó lưu để gắn bản tùy chỉnh vào sản phẩm.</p>
+  </div>
+  <div data-pod-fields class="pod-customizer__fields" aria-live="polite"></div>
+  <p data-pod-message class="pod-customizer__message" role="status" hidden></p>
+  <button data-pod-save class="pod-customizer__save" type="button">Lưu tùy chỉnh</button>
+  <div data-pod-preview class="pod-customizer__preview" hidden>
+    <img data-pod-preview-image alt="Bản xem trước sản phẩm đã cá nhân hóa" loading="lazy">
+  </div>
+</div>
+
+<script src="{{ 'pod-customizer.js' | asset_url }}" defer></script>
+
+{% schema %}
+{
+  "name": "POD Studio Customizer",
+  "target": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Tiêu đề",
+      "default": "Tạo phiên bản của riêng bạn"
+    },
+    {
+      "type": "url",
+      "id": "api_endpoint",
+      "label": "POD Studio HTTPS endpoint",
+      "info": "Endpoint công khai đã triển khai, ví dụ https://custom.example.com"
+    },
+    {
+      "type": "text",
+      "id": "public_token",
+      "label": "Public template token",
+      "info": "Token lấy từ thao tác Phát hành liên kết trong POD Studio"
+    }
+  ]
+}
+{% endschema %}

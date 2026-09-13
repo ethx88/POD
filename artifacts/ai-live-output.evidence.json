@@ -1,0 +1,9 @@
+{
+  "route": "codex-acp",
+  "model": "account default (ACP did not report model id)",
+  "kind": "mockup",
+  "result": "succeeded",
+  "asset": "artifacts/ai-live-output.png",
+  "bytes": 2034203,
+  "verifiedAt": "2026-09-12T12:20:01.525Z"
+}

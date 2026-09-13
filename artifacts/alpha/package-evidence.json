@@ -1,0 +1,18 @@
+{
+  "mac": {
+    "verifiedFiles": 8,
+    "noGlb": true,
+    "noThree": true,
+    "asarSha256": "06277ad4868a2d532433f88572fc6540a2219ad659634755cd118c1deb05c2a0"
+  },
+  "windows": {
+    "verifiedFiles": 8,
+    "noGlb": true,
+    "noThree": true,
+    "asarSha256": "d27a157ae2a5e68b0e5fc173741f084703be2dd87da38fb14f36c01c97a597ef",
+    "zip": {
+      "bytes": 433558731,
+      "sha256": "ff4e83c4c66e2b58e1b99170f3777a1e38ef841c22822fb560b369eee856fc73"
+    }
+  }
+}

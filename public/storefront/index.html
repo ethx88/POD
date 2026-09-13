@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Tùy chỉnh sản phẩm | POD Studio</title>
+  <link rel="stylesheet" href="/storefront/customize.css?v=1">
+</head>
+<body data-public-token="{{PUBLIC_TOKEN}}">
+  <main class="shell">
+    <section class="intro">
+      <p class="eyebrow">POD Studio</p>
+      <h1 id="product-title">Tạo món đồ mang dấu ấn của bạn</h1>
+      <p class="lede">Điền nội dung vào những vị trí đã được thiết kế sẵn. Bố cục, kích thước và kiểu chữ luôn được giữ đúng theo mẫu.</p>
+      <div class="promise-grid" aria-label="Thông tin dịch vụ">
+        <div><strong>Đúng bố cục</strong><span>Vị trí in đã được cố định</span></div>
+        <div><strong>Xem trước rõ ràng</strong><span>Ảnh được tạo từ dữ liệu bạn nhập</span></div>
+        <div><strong>Riêng tư</strong><span>Liên kết ảnh xem trước sẽ hết hạn</span></div>
+      </div>
+    </section>
+
+    <section class="studio" aria-labelledby="form-title">
+      <div class="form-pane">
+        <span class="step">Bước 1</span>
+        <h2 id="form-title">Nội dung cá nhân hóa</h2>
+        <p class="hint">Các trường có dấu * là bắt buộc.</p>
+        <form id="customize-form" novalidate>
+          <div id="slot-fields" class="fields" aria-live="polite"></div>
+          <p id="form-error" class="message error" role="alert" hidden></p>
+          <button class="primary" type="submit">Tạo bản xem trước</button>
+          <p class="demo-note">Đây là bản xem trước, không tạo đơn Shopify.</p>
+        </form>
+      </div>
+
+      <div class="preview-pane">
+        <span class="step">Bước 2</span>
+        <h2>Bản xem trước của bạn</h2>
+        <div id="preview-stage" class="preview-stage">
+          <div class="empty-preview">
+            <span aria-hidden="true">✦</span>
+            <p>Ảnh xem trước sẽ xuất hiện tại đây sau khi bạn hoàn tất nội dung.</p>
+          </div>
+          <img id="preview-image" alt="Bản xem trước sản phẩm đã tùy chỉnh" hidden>
+        </div>
+        <p id="success-message" class="message success" role="status" hidden></p>
+      </div>
+    </section>
+  </main>
+  <script src="/storefront/customize.js?v=1" defer></script>
+</body>
+</html>

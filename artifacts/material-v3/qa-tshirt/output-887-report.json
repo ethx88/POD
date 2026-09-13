@@ -1,0 +1,224 @@
+{
+  "1": {
+    "components": 219,
+    "main": {
+      "n": 463365,
+      "bbox": [
+        13,
+        52,
+        871,
+        840
+      ],
+      "maxA": 255,
+      "meanA": 249.5
+    },
+    "detachedPixels": 324,
+    "largestDetached": [
+      {
+        "n": 14,
+        "bbox": [
+          105,
+          392,
+          109,
+          397
+        ],
+        "maxA": 5,
+        "meanA": 1.9
+      },
+      {
+        "n": 10,
+        "bbox": [
+          32,
+          250,
+          37,
+          254
+        ],
+        "maxA": 5,
+        "meanA": 3.2
+      },
+      {
+        "n": 9,
+        "bbox": [
+          825,
+          333,
+          827,
+          337
+        ],
+        "maxA": 4,
+        "meanA": 1.8
+      },
+      {
+        "n": 9,
+        "bbox": [
+          530,
+          835,
+          533,
+          839
+        ],
+        "maxA": 1,
+        "meanA": 1
+      },
+      {
+        "n": 7,
+        "bbox": [
+          528,
+          834,
+          529,
+          837
+        ],
+        "maxA": 1,
+        "meanA": 1
+      }
+    ],
+    "holes": 812,
+    "largestHoles": [
+      {
+        "n": 110,
+        "bbox": [
+          168,
+          462,
+          168,
+          571
+        ]
+      },
+      {
+        "n": 105,
+        "bbox": [
+          719,
+          483,
+          719,
+          587
+        ]
+      },
+      {
+        "n": 81,
+        "bbox": [
+          721,
+          636,
+          721,
+          716
+        ]
+      },
+      {
+        "n": 51,
+        "bbox": [
+          168,
+          674,
+          168,
+          724
+        ]
+      },
+      {
+        "n": 41,
+        "bbox": [
+          168,
+          605,
+          168,
+          645
+        ]
+      }
+    ]
+  },
+  "8": {
+    "components": 2,
+    "main": {
+      "n": 458691,
+      "bbox": [
+        15,
+        54,
+        871,
+        832
+      ],
+      "maxA": 255,
+      "meanA": 252
+    },
+    "detachedPixels": 4,
+    "largestDetached": [
+      {
+        "n": 4,
+        "bbox": [
+          168,
+          392,
+          169,
+          394
+        ],
+        "maxA": 9,
+        "meanA": 8.5
+      }
+    ],
+    "holes": 0,
+    "largestHoles": []
+  },
+  "16": {
+    "components": 1,
+    "main": {
+      "n": 458466,
+      "bbox": [
+        15,
+        55,
+        871,
+        832
+      ],
+      "maxA": 255,
+      "meanA": 252.1
+    },
+    "detachedPixels": 0,
+    "largestDetached": [],
+    "holes": 0,
+    "largestHoles": []
+  },
+  "32": {
+    "components": 1,
+    "main": {
+      "n": 458108,
+      "bbox": [
+        15,
+        55,
+        871,
+        832
+      ],
+      "maxA": 255,
+      "meanA": 252.3
+    },
+    "detachedPixels": 0,
+    "largestDetached": [],
+    "holes": 0,
+    "largestHoles": []
+  },
+  "128": {
+    "components": 1,
+    "main": {
+      "n": 456611,
+      "bbox": [
+        16,
+        55,
+        871,
+        831
+      ],
+      "maxA": 255,
+      "meanA": 252.9
+    },
+    "detachedPixels": 0,
+    "largestDetached": [],
+    "holes": 0,
+    "largestHoles": []
+  },
+  "240": {
+    "components": 1,
+    "main": {
+      "n": 454803,
+      "bbox": [
+        16,
+        56,
+        870,
+        830
+      ],
+      "maxA": 255,
+      "meanA": 253.1
+    },
+    "detachedPixels": 0,
+    "largestDetached": [],
+    "holes": 0,
+    "largestHoles": []
+  }
+}

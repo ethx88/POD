@@ -1,0 +1,476 @@
+{
+  "version": 1,
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "occupancy": 0.82,
+  "coordinateSpace": "normalized-stage-1024",
+  "printGuidance": {
+    "tshirt": {
+      "front": {
+        "quad": {
+          "left": 0.32,
+          "top": 0.29,
+          "right": 0.68,
+          "bottom": 0.72
+        }
+      },
+      "back": {
+        "quad": {
+          "left": 0.32,
+          "top": 0.27,
+          "right": 0.68,
+          "bottom": 0.72
+        }
+      }
+    },
+    "sweatshirt": {
+      "front": {
+        "quad": {
+          "left": 0.32,
+          "top": 0.26,
+          "right": 0.68,
+          "bottom": 0.72
+        }
+      },
+      "back": {
+        "quad": {
+          "left": 0.32,
+          "top": 0.24,
+          "right": 0.68,
+          "bottom": 0.72
+        }
+      }
+    },
+    "hoodie": {
+      "front": {
+        "quad": {
+          "left": 0.31,
+          "top": 0.35,
+          "right": 0.69,
+          "bottom": 0.6
+        },
+        "note": "Cordless source; the centered chest area is unobstructed above the pocket.",
+        "obstructions": [
+          {
+            "name": "pocket",
+            "left": 0.308,
+            "top": 0.608,
+            "right": 0.696,
+            "bottom": 0.835
+          }
+        ]
+      },
+      "back": {
+        "quad": {
+          "left": 0.31,
+          "top": 0.36,
+          "right": 0.69,
+          "bottom": 0.77
+        }
+      }
+    },
+    "tote": {
+      "front": {
+        "quad": {
+          "left": 0.3,
+          "top": 0.43,
+          "right": 0.7,
+          "bottom": 0.79
+        }
+      },
+      "back": {
+        "quad": {
+          "left": 0.3,
+          "top": 0.43,
+          "right": 0.7,
+          "bottom": 0.79
+        }
+      }
+    }
+  },
+  "sources": {
+    "sweatshirt": {
+      "original": {
+        "path": "artifacts/material-v3/source/sweatshirt.png",
+        "sha256": "61a3d7aa712f14748885201c26fbfbdd0063d118554a2cd447c348b3e33496ef",
+        "width": 1774,
+        "height": 887
+      },
+      "views": {
+        "front": {
+          "crop": {
+            "left": 0,
+            "top": 0,
+            "width": 887,
+            "height": 887
+          },
+          "sourcePath": "artifacts/material-v3/source/sweatshirt-front.png",
+          "sourceSha256": "19a3b8dea585361697a3e0cd27ceccc52681b79ce5272e691322ec55d2bfd520",
+          "rgbaSha256": "a1a79190b1c55c49a4897c9ad6e9f9e689eb520237b2ebae6a85c8300938e1bf",
+          "compiledPath": "artifacts/material-v3/compiled/sweatshirt/front",
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 1.030282208588957,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 887,
+              "height": 887,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 55,
+              "top": 68,
+              "width": 914,
+              "height": 914
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 156,
+              "right": 932,
+              "bottom": 869,
+              "width": 841,
+              "height": 714
+            }
+          },
+          "whiteReference": 99,
+          "materialSha256": "9c9a5497e313fff67fbead051173b01d0824ca351a868e4f4f2a631b166c8f6c"
+        },
+        "back": {
+          "crop": {
+            "left": 887,
+            "top": 0,
+            "width": 887,
+            "height": 887
+          },
+          "sourcePath": "artifacts/material-v3/source/sweatshirt-back.png",
+          "sourceSha256": "fe1eaf641ec138192b23d1909dbff592ac529fb8d2e8f8e5450e27ff58d1026a",
+          "rgbaSha256": "981cbd94792b274b24499b4dbfa9f1e534b4ece6f514bb0c42e818c132b2f60b",
+          "compiledPath": "artifacts/material-v3/compiled/sweatshirt/back",
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 1.0315479115479116,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 887,
+              "height": 887,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 55,
+              "top": 67,
+              "width": 915,
+              "height": 915
+            },
+            "productBounds": {
+              "left": 93,
+              "top": 155,
+              "right": 931,
+              "bottom": 869,
+              "width": 839,
+              "height": 715
+            }
+          },
+          "whiteReference": 96,
+          "materialSha256": "db298bd8ad2fc0440c60a4cf0ec6975dbe94c5bfe8b958857316ddc3f8406495"
+        }
+      }
+    },
+    "hoodie": {
+      "views": {
+        "front": {
+          "crop": {
+            "left": 0,
+            "top": 0,
+            "width": 1254,
+            "height": 1254
+          },
+          "originalPath": "artifacts/material-v3/source/hoodie-cordless-v2-front.png",
+          "originalSha256": "2cd2337bd7b1476df9d312cde27b9f95743926c3eadf5b75fb2ecb8b755feea7",
+          "sourcePath": "artifacts/material-v3/source/hoodie-cordless-v2-front.png",
+          "sourceSha256": "2cd2337bd7b1476df9d312cde27b9f95743926c3eadf5b75fb2ecb8b755feea7",
+          "rgbaSha256": "5d46d7e781808ef8269e606bd50c34ecd9ef8880fbd2eb68881f76aff06a1479",
+          "compiledPath": "artifacts/material-v3/compiled/hoodie/front",
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.9541818181818181,
+            "sourceCrop": {
+              "left": 161,
+              "top": 152,
+              "width": 931,
+              "height": 919,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 23,
+              "discardedAlpha": {
+                "nonZeroPixels": 318,
+                "alphaSum": 318,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 67,
+              "top": 74,
+              "width": 888,
+              "height": 877
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 98,
+              "right": 930,
+              "bottom": 926,
+              "width": 839,
+              "height": 829
+            }
+          },
+          "whiteReference": 110,
+          "materialSha256": "c24bdffac450236f04897ea28c9873cf69e1914fa2ec2014237559465a55bb0b"
+        },
+        "back": {
+          "crop": {
+            "left": 0,
+            "top": 0,
+            "width": 1254,
+            "height": 1254
+          },
+          "originalPath": "artifacts/material-v3/source/hoodie-cordless-v2-back.png",
+          "originalSha256": "c0e92dad3bef87df26e906976a7baee37b96248cf9af9192c68e642326d5cf91",
+          "sourcePath": "artifacts/material-v3/source/hoodie-cordless-v2-back.png",
+          "sourceSha256": "c0e92dad3bef87df26e906976a7baee37b96248cf9af9192c68e642326d5cf91",
+          "rgbaSha256": "448b54a714114488b5431b8aedc650d73c45aa4a909513d12657d0f261415ed3",
+          "compiledPath": "artifacts/material-v3/compiled/hoodie/back",
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.9530987514188421,
+            "sourceCrop": {
+              "left": 159,
+              "top": 204,
+              "width": 934,
+              "height": 842,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 23,
+              "discardedAlpha": {
+                "nonZeroPixels": 74,
+                "alphaSum": 74,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 65,
+              "top": 110,
+              "width": 890,
+              "height": 803
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 136,
+              "right": 930,
+              "bottom": 888,
+              "width": 839,
+              "height": 753
+            }
+          },
+          "whiteReference": 114,
+          "materialSha256": "e5726accf299a1547795ef7cc87d2fa427f9ff1c92e21bceabb8e40da5f0df75"
+        }
+      }
+    },
+    "tshirt": {
+      "original": {
+        "path": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/tshirt-front.png",
+        "sha256": "6f1c8ab6525096828bd7d1b1ee82c9daac7a338e57797bf9469b23faec160186",
+        "width": 1254,
+        "height": 1254
+      },
+      "views": {
+        "front": {
+          "crop": {
+            "left": 0,
+            "top": 0,
+            "width": 1254,
+            "height": 1254
+          },
+          "originalPath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/tshirt-front.png",
+          "originalSha256": "6f1c8ab6525096828bd7d1b1ee82c9daac7a338e57797bf9469b23faec160186",
+          "sourcePath": "artifacts/material-v3/source/tshirt-front.png",
+          "sourceSha256": "6f1c8ab6525096828bd7d1b1ee82c9daac7a338e57797bf9469b23faec160186",
+          "rgbaSha256": "537a64431cc8f19b988225897241e16cc15bd47057be847b2c3988577f46c257",
+          "compiledPath": "artifacts/material-v3/compiled/tshirt/front",
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.6939504132231404,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1254,
+              "height": 1254,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 77,
+              "top": 77,
+              "width": 870,
+              "height": 870
+            },
+            "productBounds": {
+              "left": 93,
+              "top": 131,
+              "right": 931,
+              "bottom": 892,
+              "width": 839,
+              "height": 762
+            }
+          },
+          "whiteReference": 103,
+          "materialSha256": "dd74350ab97ba2a213409a8f5aa43f99e1127d1ba7efb6f4119d6c10c7eef6db"
+        },
+        "back": {
+          "crop": {
+            "left": 0,
+            "top": 0,
+            "width": 1254,
+            "height": 1254
+          },
+          "originalPath": "artifacts/material-v3/source/tshirt-back.png",
+          "originalSha256": "4946695e653386ac43d7794815463ab7dfed85562f30bd41260611c829b33e67",
+          "sourcePath": "artifacts/material-v3/source/tshirt-back.png",
+          "sourceSha256": "4946695e653386ac43d7794815463ab7dfed85562f30bd41260611c829b33e67",
+          "rgbaSha256": "14c4ed4765ef1e00ac254ecc54c4ecc8ad34d3602d4a43eff69cb8c17ff8ad1b",
+          "compiledPath": "artifacts/material-v3/compiled/tshirt/back",
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.770348623853211,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1254,
+              "height": 1254,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 29,
+              "top": 29,
+              "width": 966,
+              "height": 966
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 117,
+              "right": 931,
+              "bottom": 907,
+              "width": 840,
+              "height": 791
+            }
+          },
+          "whiteReference": 99,
+          "materialSha256": "8a327a424954a42ca59e54c9bf294f2344b8ffb0f843b1a2ed3fe97138855aa1"
+        }
+      }
+    },
+    "tote": {
+      "original": {
+        "path": "artifacts/material-v3/source/tote.png",
+        "sha256": "90aa862ee4bb84e2e502c47fb06037d59b16b64791ac91c740549536863bd807",
+        "width": 1774,
+        "height": 887
+      },
+      "views": {
+        "front": {
+          "crop": {
+            "left": 0,
+            "top": 0,
+            "width": 887,
+            "height": 887
+          },
+          "sourcePath": "artifacts/material-v3/source/tote-front.png",
+          "sourceSha256": "af594ae5f9cb9613abc0fefcd1ee59f410634d2dec6896bd2648549cfe9eaca4",
+          "rgbaSha256": "005cdc9e0f0bbc30930d627ea6c2dcb7eb4bddb02741c4673f946e334502eafd",
+          "compiledPath": "artifacts/material-v3/compiled/tote/front",
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 1.0252503052503052,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 887,
+              "height": 887,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 31,
+              "top": 66,
+              "width": 909,
+              "height": 909
+            },
+            "productBounds": {
+              "left": 207,
+              "top": 93,
+              "right": 818,
+              "bottom": 931,
+              "width": 612,
+              "height": 839
+            }
+          },
+          "whiteReference": 101,
+          "materialSha256": "a357b3f151f2570e51805f9a23c3b5bb5bee300b0fe071ff6bc3c619be2a4803"
+        },
+        "back": {
+          "crop": {
+            "left": 887,
+            "top": 0,
+            "width": 887,
+            "height": 887
+          },
+          "sourcePath": "artifacts/material-v3/source/tote-back.png",
+          "sourceSha256": "b8651ca1cef7b51f5c25dc04c4a69c01cbda9470e8ddeeb9d8894e3a8e4e946b",
+          "rgbaSha256": "5a89e77acaa5a122b4cecefdd05fdd9350a0393f795c1e8f636aa414acb04e08",
+          "compiledPath": "artifacts/material-v3/compiled/tote/back",
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 1.0252503052503052,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 887,
+              "height": 887,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 87,
+              "top": 66,
+              "width": 909,
+              "height": 909
+            },
+            "productBounds": {
+              "left": 207,
+              "top": 93,
+              "right": 817,
+              "bottom": 931,
+              "width": 611,
+              "height": 839
+            }
+          },
+          "whiteReference": 99,
+          "materialSha256": "c7a6716e8ca3e9ea8c70cbe134a39d77ff155f969cbfff378114a1537ec334ea"
+        }
+      }
+    }
+  }
+}

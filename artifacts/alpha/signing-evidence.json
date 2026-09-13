@@ -1,0 +1,30 @@
+{
+  "date": "2026-09-13T02:01:41.424Z",
+  "app": "/Users/ethan/VibeCoding/POD-Shopify/release-2d/mac-arm64/POD Studio.app",
+  "identity": "Developer ID Application: Dat Tran (ZZUFQ976MV)",
+  "verified": true,
+  "binaries": [
+    "Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework",
+    "Contents/Frameworks/Electron Framework.framework/Versions/A/Helpers/chrome_crashpad_handler",
+    "Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries/libffmpeg.dylib",
+    "Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries/libvk_swiftshader.dylib",
+    "Contents/Frameworks/Mantle.framework/Versions/A/Mantle",
+    "Contents/Frameworks/POD Studio Helper (GPU).app/Contents/MacOS/POD Studio Helper (GPU)",
+    "Contents/Frameworks/POD Studio Helper (Plugin).app/Contents/MacOS/POD Studio Helper (Plugin)",
+    "Contents/Frameworks/POD Studio Helper (Renderer).app/Contents/MacOS/POD Studio Helper (Renderer)",
+    "Contents/Frameworks/POD Studio Helper.app/Contents/MacOS/POD Studio Helper",
+    "Contents/Frameworks/ReactiveObjC.framework/Versions/A/ReactiveObjC",
+    "Contents/Frameworks/Squirrel.framework/Versions/A/Resources/ShipIt",
+    "Contents/Frameworks/Squirrel.framework/Versions/A/Squirrel",
+    "Contents/MacOS/POD Studio",
+    "Contents/Resources/app.asar.unpacked/node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64/claude",
+    "Contents/Resources/app.asar.unpacked/node_modules/@img/sharp-darwin-arm64/lib/sharp-darwin-arm64-0.35.4.node",
+    "Contents/Resources/app.asar.unpacked/node_modules/@img/sharp-libvips-darwin-arm64/lib/libvips-cpp.8.18.6.dylib",
+    "Contents/Resources/app.asar.unpacked/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex",
+    "Contents/Resources/app.asar.unpacked/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex-code-mode-host",
+    "Contents/Resources/app.asar.unpacked/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/codex-path/rg",
+    "Contents/Resources/app.asar.unpacked/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/codex-resources/zsh/bin/zsh"
+  ],
+  "details": "Executable=/Users/ethan/VibeCoding/POD-Shopify/release-2d/mac-arm64/POD Studio.app/Contents/MacOS/POD Studio\nIdentifier=studio.pod.desktop\nFormat=app bundle with Mach-O thin (arm64)\nCodeDirectory v=20500 size=446 flags=0x10000(runtime) hashes=3+7 location=embedded\nVersionPlatform=1\nVersionMin=851968\nVersionSDK=1705216\nHash type=sha256 size=32\nCandidateCDHash sha256=8707558ad7bcec18a42ad883983fcfcd9d6e7f6d\nCandidateCDHashFull sha256=8707558ad7bcec18a42ad883983fcfcd9d6e7f6dc1e11f68c38a04d720793537\nHash choices=sha256\nCMSDigest=8707558ad7bcec18a42ad883983fcfcd9d6e7f6dc1e11f68c38a04d720793537\nCMSDigestType=2\nExecutable Segment base=0\nExecutable Segment limit=16384\nExecutable Segment flags=0x1\nPage size=16384\nCDHash=8707558ad7bcec18a42ad883983fcfcd9d6e7f6d\nSignature size=8967\nAuthority=Developer ID Application: Dat Tran (ZZUFQ976MV)\nAuthority=Developer ID Certification Authority\nAuthority=Apple Root CA\nTimestamp=13 Sep 2026 at 09:01:39\nInfo.plist entries=32\nTeamIdentifier=ZZUFQ976MV\nRuntime Version=26.5.0\nSealed Resources version=2 rules=13 files=5139\nInternal requirements count=1 size=180\n",
+  "notarized": false
+}

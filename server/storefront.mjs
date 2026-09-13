@@ -1,0 +1,718 @@
+import crypto from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+import sharp from 'sharp';
+
+const PUBLIC_DIR = fileURLToPath(new URL('../public/storefront/', import.meta.url));
+const PUBLIC_ROOT = path.dirname(PUBLIC_DIR);
+const JSON_LIMIT = 18 * 1024 * 1024;
+const IMAGE_LIMIT = 12 * 1024 * 1024;
+const ACCESS_TTL_MS = 30 * 60 * 1000;
+const REMOTE_RESPONSE_LIMIT = 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
+function randomToken() {
+  return crypto.randomBytes(32).toString('base64url');
+}
+
+function tokenKey(token) {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function clone(value) {
+  return value == null ? value : structuredClone(value);
+}
+
+function isLoopback(req) {
+  const address = req.socket?.remoteAddress || '';
+  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
+}
+
+function isLoopbackHostname(hostname) {
+  return ['127.0.0.1', 'localhost', '::1'].includes(hostname);
+}
+
+function secretMatches(actual, expected) {
+  if (!actual || !expected) return false;
+  const left = Buffer.from(actual);
+  const right = Buffer.from(expected);
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+
+function parseOrigin(value) {
+  if (!value || value === 'null') return null;
+  try {
+    const parsed = new URL(value);
+    if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password || parsed.pathname !== '/' || parsed.search || parsed.hash) return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+function assertJsonRequest(req) {
+  const contentType = String(req.headers['content-type'] || '').split(';', 1)[0].trim().toLowerCase();
+  if (contentType !== 'application/json') throw Object.assign(new Error('Yêu cầu ghi phải dùng Content-Type application/json.'), { status: 415 });
+}
+
+function setSecurityHeaders(res) {
+  res.setHeader('x-content-type-options', 'nosniff');
+  res.setHeader('referrer-policy', 'no-referrer');
+  res.setHeader('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+}
+
+function sendJson(res, status, body) {
+  setSecurityHeaders(res);
+  res.statusCode = status;
+  res.setHeader('content-type', 'application/json; charset=utf-8');
+  res.setHeader('cache-control', 'no-store');
+  res.end(JSON.stringify(body));
+}
+
+function sendError(res, status, message) {
+  sendJson(res, status, { error: message });
+}
+
+async function readJson(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > JSON_LIMIT) throw Object.assign(new Error('Dữ liệu gửi lên quá lớn.'), { status: 413 });
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+  } catch {
+    throw Object.assign(new Error('JSON không hợp lệ.'), { status: 400 });
+  }
+}
+
+function parseDataUrl(dataUrl) {
+  if (typeof dataUrl !== 'string') throw Object.assign(new Error('Ảnh tải lên không hợp lệ.'), { status: 400 });
+  const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
+  if (!match || !ALLOWED_IMAGE_TYPES.has(match[1])) {
+    throw Object.assign(new Error('Ảnh phải là PNG, JPEG hoặc WebP tải trực tiếp từ thiết bị.'), { status: 400 });
+  }
+  const buffer = Buffer.from(match[2].replace(/\s/g, ''), 'base64');
+  if (!buffer.length || buffer.length > IMAGE_LIMIT) {
+    throw Object.assign(new Error('Ảnh phải nhỏ hơn 12 MB.'), { status: 400 });
+  }
+  return { mimeType: match[1], buffer };
+}
+
+function isNormalizedSlot(slot) {
+  if (!(slot && typeof slot.id === 'string' && slot.id.length > 0 && typeof slot.label === 'string' &&
+    (slot.type === 'text' || slot.type === 'image') &&
+    ['x', 'y', 'width', 'height'].every(key => Number.isFinite(slot[key]) && slot[key] >= 0 && slot[key] <= 1) &&
+    slot.width > 0 && slot.height > 0 && slot.x + slot.width <= 1 && slot.y + slot.height <= 1)) return false;
+  const rotation = slot.rotation || 0;
+  if (!Number.isFinite(rotation) || Math.abs(rotation) > 3600) return false;
+  const radians = rotation * Math.PI / 180;
+  const boundWidth = Math.abs(slot.width * Math.cos(radians)) + Math.abs(slot.height * Math.sin(radians));
+  const boundHeight = Math.abs(slot.width * Math.sin(radians)) + Math.abs(slot.height * Math.cos(radians));
+  const centerX = slot.x + slot.width / 2;
+  const centerY = slot.y + slot.height / 2;
+  return centerX - boundWidth / 2 >= -1e-9 && centerY - boundHeight / 2 >= -1e-9 &&
+    centerX + boundWidth / 2 <= 1 + 1e-9 && centerY + boundHeight / 2 <= 1 + 1e-9;
+}
+
+function validateTemplateProduct(product) {
+  if (!product || typeof product.id !== 'string' || !Array.isArray(product.slots) || product.slots.length === 0) {
+    throw Object.assign(new Error('Sản phẩm chưa có slot tùy chỉnh.'), { status: 400 });
+  }
+  const ids = new Set();
+  for (const slot of product.slots) {
+    if (!isNormalizedSlot(slot) || ids.has(slot.id)) {
+      throw Object.assign(new Error(`Slot ${slot?.label || slot?.id || ''} không hợp lệ.`), { status: 400 });
+    }
+    ids.add(slot.id);
+    if (slot.type === 'text') {
+      if (!Number.isInteger(slot.maxLength) || slot.maxLength < 1 || slot.maxLength > 500 ||
+        !Number.isFinite(slot.fontSize) || slot.fontSize < 6 || slot.fontSize > 240) {
+        throw Object.assign(new Error(`Quy tắc chữ của slot ${slot.label} không hợp lệ.`), { status: 400 });
+      }
+    }
+    if (slot.type === 'image' && !['contain', 'cover'].includes(slot.fit || 'contain')) {
+      throw Object.assign(new Error(`Quy tắc ảnh của slot ${slot.label} không hợp lệ.`), { status: 400 });
+    }
+  }
+}
+
+function publicTemplate(record) {
+  const { product, slots, version } = record.template;
+  return {
+    title: product.title,
+    product: { title: product.title, kind: product.kind, color: product.color },
+    slots: clone(slots),
+    version,
+  };
+}
+
+function exactKeys(value, allowed) {
+  return value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(key => allowed.includes(key));
+}
+
+function escapeXml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[character]);
+}
+
+function wrapText(text, slot, canvasWidth, canvasHeight) {
+  const fontSize = Number(slot.fontSize) || 36;
+  const pixelWidth = slot.width * canvasWidth;
+  const pixelHeight = slot.height * canvasHeight;
+  const maxLines = Math.max(1, Math.floor(pixelHeight / (fontSize * 1.25)));
+  const maxChars = Math.max(1, Math.floor(pixelWidth / (fontSize * .58)));
+  const words = text.trim().split(/\s+/);
+  const lines = [];
+  let line = '';
+  for (const word of words) {
+    if (word.length > maxChars) throw Object.assign(new Error(`Nội dung “${slot.label}” không vừa khung.`), { status: 400 });
+    const next = line ? `${line} ${word}` : word;
+    if (next.length <= maxChars) line = next;
+    else { lines.push(line); line = word; }
+  }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) throw Object.assign(new Error(`Nội dung “${slot.label}” không vừa khung.`), { status: 400 });
+  return { lines, fontSize };
+}
+
+async function loadAssetBuffer(store, assetId) {
+  const asset = await store.assetById(assetId);
+  if (!asset) throw Object.assign(new Error('Không tìm thấy ảnh thuộc bản tùy chỉnh này.'), { status: 404 });
+  if (Buffer.isBuffer(asset.data)) return asset.data;
+  if (typeof asset.dataUrl === 'string') return parseDataUrl(asset.dataUrl).buffer;
+  if (typeof asset.path === 'string') return readFile(asset.path);
+  throw Object.assign(new Error('Không đọc được ảnh đã lưu.'), { status: 500 });
+}
+
+async function loadProductArtwork(store, url) {
+  const assetId = internalAssetId(url);
+  if (assetId) return loadAssetBuffer(store, assetId);
+  const sample = typeof url === 'string' ? /^\/samples\/([A-Za-z0-9._/-]+)$/.exec(url)?.[1] : null;
+  if (!sample || sample.includes('..')) return null;
+  const candidate = path.resolve(PUBLIC_ROOT, 'samples', sample);
+  const root = path.resolve(PUBLIC_ROOT, 'samples');
+  if (!candidate.startsWith(`${root}${path.sep}`)) return null;
+  try { return await readFile(candidate); } catch { return null; }
+}
+
+async function bridgeArtwork(store, url, name) {
+  if (!url) return null;
+  const buffer = await loadProductArtwork(store, url);
+  if (!buffer) throw Object.assign(new Error(`Artwork ${name} phải là asset nội bộ còn tồn tại.`), { status: 400 });
+  let png;
+  try { png = await sharp(buffer).png().toBuffer(); }
+  catch { throw Object.assign(new Error(`Không đọc được artwork ${name}.`), { status: 400 }); }
+  if (png.length > IMAGE_LIMIT) throw Object.assign(new Error(`Artwork ${name} vượt giới hạn 12 MB sau khi chuẩn hóa.`), { status: 413 });
+  return { name: `${name}.png`, dataUrl: `data:image/png;base64,${png.toString('base64')}` };
+}
+
+async function centeredComposite(layer, rotation, centerX, centerY) {
+  let output = layer;
+  if (rotation) output = await sharp(output).rotate(rotation, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+  const metadata = await sharp(output).metadata();
+  return {
+    input: output,
+    left: Math.round(centerX - (metadata.width || 1) / 2),
+    top: Math.round(centerY - (metadata.height || 1) / 2),
+    blend: 'over',
+  };
+}
+
+function internalAssetId(url) {
+  if (typeof url !== 'string') return null;
+  const match = /^\/assets\/([A-Za-z0-9._-]+)$/.exec(url);
+  return match?.[1] || null;
+}
+
+async function renderArtwork(store, template, values) {
+  const product = template.product;
+  const width = Math.max(320, Math.min(2400, Number(product.exportWidth) || 1200));
+  const height = Math.max(320, Math.min(2400, Number(product.exportHeight) || 1200));
+  const color = /^#[0-9a-f]{6}$/i.test(product.color || '') ? product.color : '#eee8df';
+  const silhouette = Buffer.from(`<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
+    <defs><filter id="s"><feDropShadow dx="0" dy="18" stdDeviation="24" flood-opacity=".16"/></filter></defs>
+    <rect width="100%" height="100%" fill="#f7f4ef"/>
+    <rect x="${width * .09}" y="${height * .07}" width="${width * .82}" height="${height * .86}" rx="${Math.min(width, height) * .08}" fill="${color}" filter="url(#s)"/>
+    <path d="M ${width * .14} ${height * .2} Q ${width * .5} ${height * .08} ${width * .86} ${height * .2}" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="${Math.max(2, width * .006)}"/>
+  </svg>`);
+  const composites = [];
+  const artwork = await loadProductArtwork(store, product.artworkUrl);
+  if (artwork) {
+    const placement = product.placement || { x: .2, y: .2, width: .6, height: .6, rotation: 0 };
+    const layer = await sharp(artwork)
+      .ensureAlpha()
+      .resize(Math.round(placement.width * width), Math.round(placement.height * height), {
+        fit: 'contain',
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      })
+      .png()
+      .toBuffer();
+    composites.push(await centeredComposite(layer, placement.rotation || 0, (placement.x + placement.width / 2) * width, (placement.y + placement.height / 2) * height));
+  }
+  for (const slot of template.slots) {
+    const current = values[slot.id];
+    if (!current) continue;
+    const left = Math.round(slot.x * width);
+    const top = Math.round(slot.y * height);
+    const slotWidth = Math.max(1, Math.round(slot.width * width));
+    const slotHeight = Math.max(1, Math.round(slot.height * height));
+    let layer;
+    if (slot.type === 'image') {
+      const input = await loadAssetBuffer(store, current.assetId);
+      layer = await sharp(input).resize(slotWidth, slotHeight, { fit: slot.fit || 'contain', position: 'centre', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+    } else {
+      const wrapped = wrapText(current.value, slot, width, height);
+      const lineHeight = wrapped.fontSize * 1.25;
+      const content = wrapped.lines.map((line, index) => `<text x="50%" y="${wrapped.fontSize + index * lineHeight}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${wrapped.fontSize}" font-weight="700" fill="${escapeXml(slot.color || '#222222')}">${escapeXml(line)}</text>`).join('');
+      layer = Buffer.from(`<svg width="${slotWidth}" height="${slotHeight}" xmlns="http://www.w3.org/2000/svg">${content}</svg>`);
+    }
+    composites.push(await centeredComposite(layer, slot.rotation || 0, left + slotWidth / 2, top + slotHeight / 2));
+  }
+  return sharp(silhouette).composite(composites).png().toBuffer();
+}
+
+async function resolvePublished(store, token) {
+  if (!/^[A-Za-z0-9_-]{32,}$/.test(token || '')) return null;
+  const id = await store.getSecret('storefront-publish', tokenKey(token));
+  if (!id) return null;
+  const record = await store.get('customizations', id);
+  return record?.kind === 'template' ? record : null;
+}
+
+async function resolveSnapshot(store, token) {
+  if (!/^[A-Za-z0-9_-]{32,}$/.test(token || '')) return null;
+  const id = await store.getSecret('storefront-snapshot', tokenKey(token));
+  if (!id) return null;
+  const record = await store.get('customizations', id);
+  return record?.kind === 'snapshot' ? record : null;
+}
+
+async function grantAssetAccess(store, { assetId, snapshotId, mimeType = 'image/png', origin }) {
+  const accessToken = randomToken();
+  const expiresAt = Date.now() + ACCESS_TTL_MS;
+  await store.setSecret('storefront-asset-access', tokenKey(accessToken), JSON.stringify({ assetId, snapshotId, mimeType, expiresAt }));
+  return { url: `${origin}/api/customize/assets/${accessToken}`, expiresAt };
+}
+
+function sanitizedSlots(slots) {
+  const keys = ['id', 'label', 'type', 'required', 'x', 'y', 'width', 'height', 'fontSize', 'color', 'maxLength', 'fit', 'rotation'];
+  return slots.map(slot => Object.fromEntries(keys.filter(key => slot[key] !== undefined).map(key => [key, clone(slot[key])])));
+}
+
+function bridgeProduct(product) {
+  const keys = ['id', 'title', 'kind', 'color', 'price', 'placement', 'createdAt', 'status', 'description', 'tags', 'sizes', 'slots', 'exportWidth', 'exportHeight', 'backPlacement'];
+  return Object.fromEntries(keys.filter(key => product[key] !== undefined).map(key => [key, key === 'slots' ? sanitizedSlots(product.slots) : clone(product[key])]));
+}
+
+function assertBridgeProduct(product) {
+  if (!product || typeof product !== 'object' || Array.isArray(product) || !Array.isArray(product.slots) ||
+    typeof product.id !== 'string' || typeof product.title !== 'string' || product.title.length > 240 ||
+    !['tshirt', 'sweatshirt', 'hoodie', 'mug', 'tote', 'poster'].includes(product.kind)) {
+    throw Object.assign(new Error('Product bridge payload không hợp lệ.'), { status: 400 });
+  }
+  validateTemplateProduct(product);
+}
+
+function safeRemoteAssetUrl(value) {
+  if (typeof value !== 'string') return null;
+  try {
+    const parsed = new URL(value);
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) return null;
+    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLoopbackHostname(parsed.hostname))) return null;
+    if (!/^\/api\/customize\/assets\/[A-Za-z0-9_-]{32,}$/.test(parsed.pathname)) return null;
+    return parsed.toString();
+  } catch { return null; }
+}
+
+function safePublishedUrl(value, token) {
+  if (typeof value !== 'string') return null;
+  try {
+    const parsed = new URL(value);
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) return null;
+    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLoopbackHostname(parsed.hostname))) return null;
+    if (parsed.pathname !== `/customize/${token}`) return null;
+    return parsed.toString();
+  } catch { return null; }
+}
+
+function sanitizeRemoteSnapshot(value) {
+  if (!value || typeof value !== 'object' || !value.template || !value.template.product || !Array.isArray(value.template.slots) || !value.values) {
+    throw Object.assign(new Error('Backend customize trả snapshot không hợp lệ.'), { status: 502 });
+  }
+  const previewUrl = safeRemoteAssetUrl(value.previewUrl);
+  if (!previewUrl) throw Object.assign(new Error('Backend customize trả preview URL không hợp lệ.'), { status: 502 });
+  const values = {};
+  for (const slot of value.template.slots) {
+    const item = value.values[slot.id];
+    if (!item) continue;
+    if (item.type === 'text' && typeof item.value === 'string') values[slot.id] = { type: 'text', value: item.value };
+    if (item.type === 'image' && ALLOWED_IMAGE_TYPES.has(item.mimeType)) {
+      const url = safeRemoteAssetUrl(item.url);
+      if (!url) throw Object.assign(new Error('Backend customize trả asset URL không hợp lệ.'), { status: 502 });
+      values[slot.id] = { type: 'image', name: String(item.name || ''), mimeType: item.mimeType, url };
+    }
+  }
+  return {
+    id: String(value.id || ''),
+    productId: String(value.productId || ''),
+    createdAt: String(value.createdAt || ''),
+    template: {
+      version: String(value.template.version || ''),
+      product: {
+        id: String(value.template.product.id || ''),
+        title: String(value.template.product.title || ''),
+        kind: String(value.template.product.kind || ''),
+        color: String(value.template.product.color || ''),
+      },
+      slots: sanitizedSlots(value.template.slots),
+    },
+    values,
+    previewUrl,
+    expiresIn: Number(value.expiresIn) || ACCESS_TTL_MS / 1000,
+  };
+}
+
+async function publishTemplate(store, product, origin) {
+  validateTemplateProduct(product);
+  const token = randomToken();
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const template = { version: `${product.id}:${now}`, product: clone(product), slots: clone(product.slots) };
+  await store.upsert('customizations', { id, kind: 'template', productId: product.id, template, createdAt: now });
+  await store.setSecret('storefront-publish', tokenKey(token), id);
+  return { token, url: `${origin}/customize/${token}` };
+}
+
+function normalizeRemote(remoteUrl, remoteToken) {
+  if (!remoteUrl && !remoteToken) return null;
+  if (!remoteUrl || !remoteToken) throw new TypeError('POD_CUSTOMIZE_REMOTE_URL and POD_CUSTOMIZE_REMOTE_TOKEN must be configured together');
+  if (remoteToken.length < 32) throw new TypeError('POD_CUSTOMIZE_REMOTE_TOKEN must contain at least 32 characters');
+  let parsed;
+  try { parsed = new URL(remoteUrl); } catch { throw new TypeError('POD_CUSTOMIZE_REMOTE_URL must be an HTTPS origin'); }
+  const loopbackHttp = parsed.protocol === 'http:' && isLoopbackHostname(parsed.hostname);
+  if ((!loopbackHttp && parsed.protocol !== 'https:') || parsed.pathname !== '/' || parsed.search || parsed.hash || parsed.username || parsed.password) {
+    throw new TypeError('POD_CUSTOMIZE_REMOTE_URL must be an HTTPS origin');
+  }
+  return { origin: parsed.origin, token: remoteToken };
+}
+
+async function remoteJson(remote, pathname, options = {}) {
+  let response;
+  try {
+    response = await fetch(`${remote.origin}${pathname}`, {
+      ...options,
+      signal: AbortSignal.timeout(20_000),
+      headers: { ...options.headers, authorization: `Bearer ${remote.token}` },
+    });
+  } catch (error) {
+    if (error.status) throw error;
+    throw Object.assign(new Error('Không kết nối được backend customize đã cấu hình.'), { status: 502 });
+  }
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.length > REMOTE_RESPONSE_LIMIT) throw Object.assign(new Error('Backend customize trả dữ liệu quá lớn.'), { status: 502 });
+  let value;
+  try { value = JSON.parse(bytes.toString('utf8') || '{}'); }
+  catch { throw Object.assign(new Error('Backend customize trả JSON không hợp lệ.'), { status: 502 }); }
+  if (!response.ok) throw Object.assign(new Error(value.error || 'Backend customize từ chối yêu cầu.'), { status: response.status >= 400 && response.status < 500 ? response.status : 502 });
+  return value;
+}
+
+async function validateValues(store, template, submitted) {
+  if (!Array.isArray(submitted)) throw Object.assign(new Error('Dữ liệu slot không hợp lệ.'), { status: 400 });
+  const byId = new Map();
+  for (const item of submitted) {
+    if (!exactKeys(item, ['slotId', 'value', 'dataUrl']) || typeof item.slotId !== 'string' || byId.has(item.slotId)) {
+      throw Object.assign(new Error('Dữ liệu slot không hợp lệ hoặc có dấu hiệu thay đổi bố cục.'), { status: 400 });
+    }
+    byId.set(item.slotId, item);
+  }
+  const known = new Set(template.slots.map(slot => slot.id));
+  if ([...byId.keys()].some(id => !known.has(id))) throw Object.assign(new Error('Slot không thuộc template đã phát hành.'), { status: 400 });
+  const prepared = {};
+  for (const slot of template.slots) {
+    const item = byId.get(slot.id);
+    if (!item || (slot.type === 'text' ? !String(item.value || '').trim() : !item.dataUrl)) {
+      if (slot.required) throw Object.assign(new Error(`Vui lòng nhập ${slot.label}.`), { status: 400 });
+      continue;
+    }
+    if (slot.type === 'text') {
+      if (!exactKeys(item, ['slotId', 'value']) || typeof item.value !== 'string') throw Object.assign(new Error(`Nội dung ${slot.label} không hợp lệ.`), { status: 400 });
+      const value = item.value.trim();
+      if (value.length > slot.maxLength) throw Object.assign(new Error(`${slot.label} tối đa ${slot.maxLength} ký tự.`), { status: 400 });
+      wrapText(value, slot, Number(template.product.exportWidth) || 1200, Number(template.product.exportHeight) || 1200);
+      prepared[slot.id] = { type: 'text', value };
+    } else {
+      if (!exactKeys(item, ['slotId', 'dataUrl'])) throw Object.assign(new Error(`Ảnh ${slot.label} không hợp lệ.`), { status: 400 });
+      const parsed = parseDataUrl(item.dataUrl);
+      try { await sharp(parsed.buffer).metadata(); } catch { throw Object.assign(new Error(`Không đọc được ảnh ${slot.label}.`), { status: 400 }); }
+      prepared[slot.id] = { type: 'pending-image', dataUrl: item.dataUrl, mimeType: parsed.mimeType };
+    }
+  }
+  const values = {};
+  for (const slot of template.slots) {
+    const item = prepared[slot.id];
+    if (!item) continue;
+    if (item.type === 'text') values[slot.id] = item;
+    else {
+      const asset = await store.saveAsset({ name: `custom-${slot.id}.${item.mimeType.split('/')[1]}`, dataUrl: item.dataUrl });
+      values[slot.id] = { type: 'image', assetId: asset.id, name: asset.name, mimeType: item.mimeType };
+    }
+  }
+  return values;
+}
+
+function configureCors(req, res, allowedOrigins) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  const parsedOrigin = parseOrigin(origin);
+  if (!parsedOrigin) return false;
+  const local = isLoopbackHostname(new URL(parsedOrigin).hostname);
+  if (!local && !allowedOrigins.includes(parsedOrigin)) return false;
+  res.setHeader('access-control-allow-origin', parsedOrigin);
+  res.setHeader('vary', 'Origin');
+  res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
+  res.setHeader('access-control-allow-headers', 'content-type, authorization');
+  return true;
+}
+
+export function createStorefrontHandler({
+  store,
+  publicBaseUrl = '',
+  allowedOrigins = [],
+  adminToken = '',
+  remoteUrl = process.env.POD_CUSTOMIZE_REMOTE_URL || '',
+  remoteToken = process.env.POD_CUSTOMIZE_REMOTE_TOKEN || '',
+} = {}) {
+  if (!store) throw new TypeError('createStorefrontHandler requires store');
+  let publicUrl = null;
+  if (publicBaseUrl) {
+    try { publicUrl = new URL(publicBaseUrl); } catch { throw new TypeError('publicBaseUrl must be a valid HTTPS origin'); }
+    if (publicUrl.protocol !== 'https:' || publicUrl.pathname !== '/' || publicUrl.search || publicUrl.hash || publicUrl.username || publicUrl.password) {
+      throw new TypeError('publicBaseUrl must be a valid HTTPS origin');
+    }
+  }
+  const baseUrl = publicUrl?.origin || '';
+  const normalizedOrigins = [...new Set(allowedOrigins.map(parseOrigin).filter(Boolean))];
+  if (publicUrl) normalizedOrigins.push(publicUrl.origin);
+  const remote = normalizeRemote(remoteUrl, remoteToken);
+  const adminAuthorized = req => {
+    const bearer = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    if (baseUrl) return secretMatches(bearer, adminToken);
+    if (!isLoopback(req)) return false;
+    if (!req.headers.origin) return true;
+    const origin = parseOrigin(req.headers.origin);
+    return Boolean(origin) && isLoopbackHostname(new URL(origin).hostname);
+  };
+  return async function storefrontHandler(req, res, url) {
+    const pathname = url.pathname;
+    const relevant = pathname === '/api/customize/publish' || pathname === '/api/customize/admin/import-publish' || pathname === '/api/customize/snapshots' || pathname.startsWith('/api/customize/snapshots/') ||
+      pathname.startsWith('/api/customize/template/') || pathname.startsWith('/api/customize/assets/') ||
+      pathname.startsWith('/customize/') || pathname.startsWith('/storefront/');
+    if (!relevant) return false;
+    try {
+      const host = req.headers.host;
+      let hostname;
+      try { hostname = new URL(`http://${host}`).hostname; } catch { return sendError(res, 400, 'Host header không hợp lệ.'), true; }
+      if (!host || (!isLoopbackHostname(hostname) && hostname !== publicUrl?.hostname)) return sendError(res, 403, 'Host storefront chưa được cho phép.'), true;
+      if (!configureCors(req, res, normalizedOrigins)) return sendError(res, 403, 'Origin storefront chưa được cho phép.'), true;
+      if (req.method === 'OPTIONS') { res.statusCode = 204; res.end(); return true; }
+
+      if (req.method === 'POST' && pathname === '/api/customize/publish') {
+        assertJsonRequest(req);
+        const requestOrigin = req.headers.origin ? parseOrigin(req.headers.origin) : '';
+        const publishOriginAllowed = !req.headers.origin || (requestOrigin && (isLoopbackHostname(new URL(requestOrigin).hostname) || requestOrigin === publicUrl?.origin));
+        if (!publishOriginAllowed) return sendError(res, 403, 'Origin quản trị không được phép phát hành.'), true;
+        if (!adminAuthorized(req)) return sendError(res, 403, 'Endpoint phát hành chỉ dành cho quản trị viên.'), true;
+        const body = await readJson(req);
+        if (!exactKeys(body, ['productId']) || typeof body.productId !== 'string') return sendError(res, 400, 'productId không hợp lệ.'), true;
+        const product = await store.get('products', body.productId);
+        if (!product) return sendError(res, 404, 'Không tìm thấy sản phẩm.'), true;
+        validateTemplateProduct(product);
+        if (remote) {
+          const assets = {};
+          const artwork = await bridgeArtwork(store, product.artworkUrl, 'artwork');
+          const backArtwork = await bridgeArtwork(store, product.backArtworkUrl, 'back-artwork');
+          if (artwork) assets.artwork = artwork;
+          if (backArtwork) assets.backArtwork = backArtwork;
+          const payload = JSON.stringify({ product: bridgeProduct(product), assets });
+          if (Buffer.byteLength(payload) > JSON_LIMIT) return sendError(res, 413, 'Product snapshot vượt giới hạn bridge 18 MB.'), true;
+          const published = await remoteJson(remote, '/api/customize/admin/import-publish', {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: payload,
+          });
+          if (!/^[A-Za-z0-9_-]{32,}$/.test(published.token || '') || !safePublishedUrl(published.url, published.token)) {
+            return sendError(res, 502, 'Backend customize trả public link không hợp lệ.'), true;
+          }
+          return sendJson(res, 201, {
+            token: published.token,
+            url: published.url,
+            mode: 'remote',
+            notice: 'Template đã được sao chép tới backend customize luôn bật.',
+          }), true;
+        }
+        const localOrigin = `http://${req.headers.host || '127.0.0.1'}`;
+        const origin = baseUrl || localOrigin;
+        const published = await publishTemplate(store, product, origin);
+        return sendJson(res, 201, {
+          ...published,
+          mode: baseUrl ? 'configured' : 'local-preview',
+          notice: baseUrl ? 'Liên kết dùng endpoint HTTPS đã cấu hình.' : 'Bản xem trước local chỉ hoạt động khi POD Studio đang mở.',
+        }), true;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/customize/admin/import-publish') {
+        assertJsonRequest(req);
+        if (!adminAuthorized(req)) return sendError(res, 403, 'Import template chỉ dành cho quản trị viên.'), true;
+        const body = await readJson(req);
+        if (!exactKeys(body, ['product', 'assets']) || !body.product || !exactKeys(body.assets, ['artwork', 'backArtwork'])) {
+          return sendError(res, 400, 'Product bridge payload không hợp lệ.'), true;
+        }
+        if (!body.product || typeof body.product !== 'object' || Array.isArray(body.product) || !Array.isArray(body.product.slots)) {
+          return sendError(res, 400, 'Product bridge payload không hợp lệ.'), true;
+        }
+        if (body.product.artworkUrl || body.product.backArtworkUrl) return sendError(res, 400, 'Bridge không chấp nhận artwork URL.'), true;
+        const product = bridgeProduct(body.product);
+        assertBridgeProduct(product);
+        const prepared = {};
+        for (const [key, value] of Object.entries(body.assets)) {
+          if (!exactKeys(value, ['name', 'dataUrl']) || typeof value.name !== 'string' || !value.name.trim() || value.name.length > 240) {
+            return sendError(res, 400, 'Bridge asset không hợp lệ.'), true;
+          }
+          const parsed = parseDataUrl(value.dataUrl);
+          try { await sharp(parsed.buffer).metadata(); }
+          catch { return sendError(res, 400, 'Bridge asset không đọc được.'), true; }
+          prepared[key] = value;
+        }
+        if (prepared.artwork) {
+          const asset = await store.saveAsset(prepared.artwork);
+          product.artworkUrl = asset.url;
+        } else product.artworkUrl = '';
+        if (prepared.backArtwork) {
+          const asset = await store.saveAsset(prepared.backArtwork);
+          product.backArtworkUrl = asset.url;
+        }
+        const origin = baseUrl || `http://${req.headers.host || '127.0.0.1'}`;
+        const published = await publishTemplate(store, product, origin);
+        return sendJson(res, 201, { ...published, mode: baseUrl ? 'configured' : 'local-preview' }), true;
+      }
+
+      if (req.method === 'GET' && pathname.startsWith('/api/customize/template/')) {
+        const token = decodeURIComponent(pathname.slice('/api/customize/template/'.length));
+        const record = await resolvePublished(store, token);
+        if (!record) return sendError(res, 404, 'Liên kết tùy chỉnh không tồn tại.'), true;
+        return sendJson(res, 200, publicTemplate(record)), true;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/customize/snapshots') {
+        assertJsonRequest(req);
+        const body = await readJson(req);
+        if (!exactKeys(body, ['token', 'values']) || typeof body.token !== 'string') return sendError(res, 400, 'Yêu cầu tùy chỉnh không hợp lệ.'), true;
+        const published = await resolvePublished(store, body.token);
+        if (!published) return sendError(res, 404, 'Template đã phát hành không tồn tại.'), true;
+        const template = clone(published.template);
+        const values = await validateValues(store, template, body.values);
+        const preview = await renderArtwork(store, template, values);
+        const previewAsset = await store.saveAsset({ name: 'customization-preview.png', dataUrl: `data:image/png;base64,${preview.toString('base64')}` });
+        const id = crypto.randomUUID();
+        const customizationToken = randomToken();
+        const now = new Date().toISOString();
+        await store.upsert('customizations', { id, kind: 'snapshot', productId: template.product.id, templateId: published.id, template, values, previewAssetId: previewAsset.id, createdAt: now });
+        await store.setSecret('storefront-snapshot', tokenKey(customizationToken), id);
+        const origin = baseUrl || `http://${req.headers.host || '127.0.0.1'}`;
+        const previewGrant = await grantAssetAccess(store, { assetId: previewAsset.id, snapshotId: id, origin });
+        return sendJson(res, 201, { customizationToken, previewUrl: previewGrant.url, expiresIn: ACCESS_TTL_MS / 1000 }), true;
+      }
+
+      if (req.method === 'GET' && pathname.startsWith('/api/customize/snapshots/')) {
+        if (!adminAuthorized(req)) return sendError(res, 403, 'Snapshot chỉ dành cho quản trị viên.'), true;
+        const token = decodeURIComponent(pathname.slice('/api/customize/snapshots/'.length));
+        const snapshot = await resolveSnapshot(store, token);
+        if (!snapshot && remote) {
+          const result = await remoteJson(remote, `/api/customize/snapshots/${encodeURIComponent(token)}`);
+          return sendJson(res, 200, sanitizeRemoteSnapshot(result)), true;
+        }
+        if (!snapshot) return sendError(res, 404, 'Không tìm thấy snapshot tùy chỉnh.'), true;
+        const origin = baseUrl || `http://${req.headers.host || '127.0.0.1'}`;
+        const values = {};
+        for (const slot of snapshot.template.slots) {
+          const value = snapshot.values[slot.id];
+          if (!value) continue;
+          if (value.type === 'text') values[slot.id] = { type: 'text', value: value.value };
+          if (value.type === 'image') {
+            const grant = await grantAssetAccess(store, { assetId: value.assetId, snapshotId: snapshot.id, mimeType: value.mimeType, origin });
+            values[slot.id] = { type: 'image', name: value.name, mimeType: value.mimeType, url: grant.url };
+          }
+        }
+        const previewGrant = await grantAssetAccess(store, { assetId: snapshot.previewAssetId, snapshotId: snapshot.id, origin });
+        return sendJson(res, 200, {
+          id: snapshot.id,
+          productId: snapshot.productId,
+          createdAt: snapshot.createdAt,
+          template: {
+            version: snapshot.template.version,
+            product: {
+              id: snapshot.template.product.id,
+              title: snapshot.template.product.title,
+              kind: snapshot.template.product.kind,
+              color: snapshot.template.product.color,
+            },
+            slots: sanitizedSlots(snapshot.template.slots),
+          },
+          values,
+          previewUrl: previewGrant.url,
+          expiresIn: ACCESS_TTL_MS / 1000,
+        }), true;
+      }
+
+      if (req.method === 'GET' && pathname.startsWith('/api/customize/assets/')) {
+        const token = decodeURIComponent(pathname.slice('/api/customize/assets/'.length));
+        const secret = await store.getSecret('storefront-asset-access', tokenKey(token));
+        if (!secret) return sendError(res, 404, 'Liên kết ảnh không tồn tại.'), true;
+        let grant;
+        try { grant = JSON.parse(secret); } catch { return sendError(res, 404, 'Liên kết ảnh không hợp lệ.'), true; }
+        if (!grant.expiresAt || grant.expiresAt < Date.now()) return sendError(res, 410, 'Liên kết ảnh đã hết hạn.'), true;
+        const buffer = await loadAssetBuffer(store, grant.assetId);
+        setSecurityHeaders(res);
+        res.statusCode = 200;
+        res.setHeader('content-type', ALLOWED_IMAGE_TYPES.has(grant.mimeType) ? grant.mimeType : 'image/png');
+        res.setHeader('cache-control', 'private, max-age=300');
+        res.end(buffer);
+        return true;
+      }
+
+      if (req.method === 'GET' && pathname.startsWith('/customize/')) {
+        const token = decodeURIComponent(pathname.slice('/customize/'.length));
+        const record = await resolvePublished(store, token);
+        if (!record) return sendError(res, 404, 'Liên kết tùy chỉnh không tồn tại.'), true;
+        const html = (await readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8')).replaceAll('{{PUBLIC_TOKEN}}', escapeXml(token));
+        setSecurityHeaders(res);
+        res.statusCode = 200;
+        res.setHeader('content-type', 'text/html; charset=utf-8');
+        res.setHeader('content-security-policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+        res.end(html);
+        return true;
+      }
+
+      if (req.method === 'GET' && pathname.startsWith('/storefront/')) {
+        const name = pathname.slice('/storefront/'.length);
+        if (!['customize.css', 'customize.js'].includes(name)) return sendError(res, 404, 'Không tìm thấy tệp.'), true;
+        const content = await readFile(path.join(PUBLIC_DIR, name));
+        setSecurityHeaders(res);
+        res.statusCode = 200;
+        res.setHeader('content-type', name.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8');
+        res.setHeader('cache-control', 'public, max-age=300');
+        res.end(content);
+        return true;
+      }
+
+      return sendError(res, 405, 'Phương thức không được hỗ trợ.'), true;
+    } catch (error) {
+      if (!res.headersSent) sendError(res, error.status || 500, error.status ? error.message : 'Không thể xử lý yêu cầu tùy chỉnh.');
+      else res.end();
+      return true;
+    }
+  };
+}

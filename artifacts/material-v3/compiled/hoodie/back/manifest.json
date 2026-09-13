@@ -1,0 +1,141 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/hoodie-cordless-v2-back.png",
+  "sourceSha256": "c0e92dad3bef87df26e906976a7baee37b96248cf9af9192c68e642326d5cf91",
+  "source": {
+    "width": 1254,
+    "height": 1254,
+    "transparentPixels": 1066183,
+    "solidPixels": 491499,
+    "partialPixels": 14834,
+    "borderNonZeroPixels": 0,
+    "borderMaxAlpha": 0
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.9530987514188421,
+    "sourceCrop": {
+      "left": 159,
+      "top": 204,
+      "width": 934,
+      "height": 842,
+      "mode": "native-alpha-content-window",
+      "framingAlphaThreshold": 2,
+      "margin": 23,
+      "discardedAlpha": {
+        "nonZeroPixels": 74,
+        "alphaSum": 74,
+        "maxAlpha": 1
+      }
+    },
+    "placement": {
+      "left": 65,
+      "top": 110,
+      "width": 890,
+      "height": 803
+    },
+    "productBounds": {
+      "left": 92,
+      "top": 136,
+      "right": 930,
+      "bottom": 888,
+      "width": 839,
+      "height": 753
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "cloth",
+    "alphaWeightedBlurSigma": 9.216,
+    "whiteReference": 114,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.32,
+    "detailStrength": 0.7,
+    "maximumHighlight": 0.09,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 1015223,
+      "sha256": "5076ba69825e138f05bbfee1b4e9351f81cd2478766ee9a4af541a8853b5e1f6"
+    },
+    "backdrop": {
+      "bytes": 81974,
+      "sha256": "8dc6802724603ff566a9cbc28876b6d1d21e1fb34abe04b65c7921acca906ffa"
+    },
+    "shadow": {
+      "bytes": 44126,
+      "sha256": "33b5444a37c89758c8a3a1ffa3917fd990ba1fbaf76d4356f3a4d2106635b3d1"
+    },
+    "optical": {
+      "bytes": 803431,
+      "sha256": "2573893a13081a777a30b207ab735b706bdadc7b2d48e76a297a19289ba9edd2"
+    },
+    "masterSource": {
+      "bytes": 995661,
+      "sha256": "1a20472e0725f91f5faf2ee6eca3b4256d6cf1d3f7752af57bdf331cc9bd6b07"
+    },
+    "material": {
+      "bytes": 1023733,
+      "sha256": "e5726accf299a1547795ef7cc87d2fa427f9ff1c92e21bceabb8e40da5f0df75"
+    },
+    "masterWhite": {
+      "bytes": 523585,
+      "sha256": "9daee92b39e86202220a21a6b12bebacc623bcd9145551bf2e89adba2f6f86bf"
+    },
+    "preview-red": {
+      "bytes": 710166,
+      "sha256": "de952eba81fd20dd9480746a046af3487195434e6c8e825b347e4d0e18c3f4c2"
+    },
+    "preview-black": {
+      "bytes": 580665,
+      "sha256": "6bccbd272a11ec944a81eb6844ffb31591a4c95a62932ba21dc224d781c59bf9"
+    },
+    "preview-white": {
+      "bytes": 523585,
+      "sha256": "9daee92b39e86202220a21a6b12bebacc623bcd9145551bf2e89adba2f6f86bf"
+    },
+    "preview-navy": {
+      "bytes": 654277,
+      "sha256": "428d5b01f33a259ddbf697853db265cf52ac84e3099826ff6e5d53dfc98778df"
+    },
+    "edges-red-4x": {
+      "bytes": 99489,
+      "sha256": "d42523ed294793adb3e27870b5fb578ffd089a59097428a14026a6ab8e3297d5"
+    },
+    "edges-black-4x": {
+      "bytes": 86552,
+      "sha256": "3b7aa79d0b731f574b6c347d65339d5b6178713001a187bc877fd1cb4cec76f2"
+    },
+    "edges-white-4x": {
+      "bytes": 82096,
+      "sha256": "e56772b21b3bf53dba531e5da04d4a99ba602abdabe7c0f5bc4b0dd83d1e1534"
+    },
+    "edges-navy-4x": {
+      "bytes": 93816,
+      "sha256": "29014d9f2c58ae5772aac03c53419fdf7ac2a21b15d03be21f2e073d3a1754ed"
+    }
+  }
+}

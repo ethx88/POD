@@ -1,0 +1,16 @@
+{
+  "namespace": "POD Studio Personal",
+  "credentialWriteStatus": 200,
+  "credentialWriteMs": 44,
+  "persisted": true,
+  "absentFromDatabase": true,
+  "absentFromState": true,
+  "hasSecret": true,
+  "quitByNativeMenu": true,
+  "restartedSameBuild": true,
+  "encryptedTemplateReadableAfterRestart": true,
+  "templateSlotCount": 2,
+  "designsAfterRestart": 3,
+  "productsAfterRestart": 1,
+  "credentialPresentAfterRestart": true
+}

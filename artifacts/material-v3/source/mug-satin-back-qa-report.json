@@ -1,0 +1,352 @@
+{
+  "metadata": {
+    "format": "png",
+    "mediaType": "image/png",
+    "width": 1254,
+    "height": 1254,
+    "space": "srgb",
+    "channels": 4,
+    "depth": "uchar",
+    "density": 72,
+    "isProgressive": false,
+    "isPalette": false,
+    "bitsPerSample": 8,
+    "hasProfile": false,
+    "hasAlpha": true,
+    "autoOrient": {
+      "width": 1254,
+      "height": 1254
+    }
+  },
+  "alphaHist": {
+    "zero": 848348,
+    "partial": 723153,
+    "opaque": 1015,
+    "a253": 595561,
+    "a254": 84378
+  },
+  "whiteishPartial": {
+    "pixels": 489,
+    "maxAlpha": 2
+  },
+  "thresholds": {
+    "1": {
+      "components": 438,
+      "main": {
+        "pixels": 723192,
+        "bbox": [
+          79,
+          167,
+          1109,
+          1109
+        ],
+        "maxAlpha": 255
+      },
+      "detachedPixels": 976,
+      "largestDetached": [
+        {
+          "pixels": 40,
+          "bbox": [
+            142,
+            381,
+            153,
+            394
+          ],
+          "maxAlpha": 4
+        },
+        {
+          "pixels": 32,
+          "bbox": [
+            1181,
+            530,
+            1186,
+            540
+          ],
+          "maxAlpha": 1
+        },
+        {
+          "pixels": 24,
+          "bbox": [
+            374,
+            758,
+            381,
+            767
+          ],
+          "maxAlpha": 3
+        },
+        {
+          "pixels": 20,
+          "bbox": [
+            175,
+            352,
+            182,
+            359
+          ],
+          "maxAlpha": 2
+        },
+        {
+          "pixels": 16,
+          "bbox": [
+            1177,
+            532,
+            1179,
+            539
+          ],
+          "maxAlpha": 1
+        }
+      ],
+      "holes": 848,
+      "largestHoles": [
+        {
+          "pixels": 82775,
+          "bbox": [
+            161,
+            388,
+            387,
+            825
+          ]
+        },
+        {
+          "pixels": 244,
+          "bbox": [
+            1107,
+            319,
+            1108,
+            560
+          ]
+        },
+        {
+          "pixels": 98,
+          "bbox": [
+            1107,
+            226,
+            1108,
+            311
+          ]
+        },
+        {
+          "pixels": 83,
+          "bbox": [
+            1105,
+            714,
+            1105,
+            796
+          ]
+        },
+        {
+          "pixels": 67,
+          "bbox": [
+            707,
+            1101,
+            773,
+            1101
+          ]
+        }
+      ]
+    },
+    "8": {
+      "components": 10,
+      "main": {
+        "pixels": 714264,
+        "bbox": [
+          84,
+          169,
+          1107,
+          1100
+        ],
+        "maxAlpha": 255
+      },
+      "detachedPixels": 24,
+      "largestDetached": [
+        {
+          "pixels": 7,
+          "bbox": [
+            83,
+            586,
+            83,
+            592
+          ],
+          "maxAlpha": 10
+        },
+        {
+          "pixels": 5,
+          "bbox": [
+            83,
+            642,
+            83,
+            646
+          ],
+          "maxAlpha": 8
+        },
+        {
+          "pixels": 3,
+          "bbox": [
+            83,
+            638,
+            83,
+            640
+          ],
+          "maxAlpha": 8
+        },
+        {
+          "pixels": 3,
+          "bbox": [
+            84,
+            654,
+            84,
+            656
+          ],
+          "maxAlpha": 9
+        },
+        {
+          "pixels": 2,
+          "bbox": [
+            173,
+            714,
+            173,
+            715
+          ],
+          "maxAlpha": 9
+        }
+      ],
+      "holes": 1,
+      "largestHoles": [
+        {
+          "pixels": 85471,
+          "bbox": [
+            159,
+            386,
+            390,
+            826
+          ]
+        }
+      ]
+    },
+    "16": {
+      "components": 1,
+      "main": {
+        "pixels": 713542,
+        "bbox": [
+          84,
+          170,
+          1107,
+          1100
+        ],
+        "maxAlpha": 255
+      },
+      "detachedPixels": 0,
+      "largestDetached": [],
+      "holes": 1,
+      "largestHoles": [
+        {
+          "pixels": 85640,
+          "bbox": [
+            159,
+            386,
+            390,
+            826
+          ]
+        }
+      ]
+    },
+    "32": {
+      "components": 1,
+      "main": {
+        "pixels": 712785,
+        "bbox": [
+          84,
+          170,
+          1106,
+          1100
+        ],
+        "maxAlpha": 255
+      },
+      "detachedPixels": 0,
+      "largestDetached": [],
+      "holes": 1,
+      "largestHoles": [
+        {
+          "pixels": 85770,
+          "bbox": [
+            159,
+            386,
+            390,
+            826
+          ]
+        }
+      ]
+    },
+    "128": {
+      "components": 1,
+      "main": {
+        "pixels": 709936,
+        "bbox": [
+          85,
+          170,
+          1106,
+          1099
+        ],
+        "maxAlpha": 255
+      },
+      "detachedPixels": 0,
+      "largestDetached": [],
+      "holes": 1,
+      "largestHoles": [
+        {
+          "pixels": 86381,
+          "bbox": [
+            158,
+            386,
+            391,
+            827
+          ]
+        }
+      ]
+    },
+    "240": {
+      "components": 1,
+      "main": {
+        "pixels": 706904,
+        "bbox": [
+          86,
+          171,
+          1105,
+          1098
+        ],
+        "maxAlpha": 255
+      },
+      "detachedPixels": 0,
+      "largestDetached": [],
+      "holes": 3,
+      "largestHoles": [
+        {
+          "pixels": 87157,
+          "bbox": [
+            157,
+            385,
+            392,
+            828
+          ]
+        },
+        {
+          "pixels": 1,
+          "bbox": [
+            1078,
+            200,
+            1078,
+            200
+          ]
+        },
+        {
+          "pixels": 1,
+          "bbox": [
+            366,
+            784,
+            366,
+            784
+          ]
+        }
+      ]
+    }
+  }
+}

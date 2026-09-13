@@ -1,0 +1,77 @@
+# POD Studio
+
+Desktop studio dành cho một người, chạy trên macOS và Windows. Quản lý design, dựng sản phẩm POD, preview chất liệu, tạo mockup người mẫu 2D, dùng Claude/Codex và kết nối nhiều cửa hàng Shopify. Sản xuất và fulfillment không thuộc phạm vi.
+
+## Chạy ứng dụng
+
+Yêu cầu Node.js 22.12 trở lên và npm. Lần đầu cần Internet để cài Electron và các adapter AI.
+
+```bash
+npm ci
+npm run build
+npm run desktop
+```
+
+Phát triển renderer và server với hot reload:
+
+```bash
+npm run dev
+```
+
+Mở `http://127.0.0.1:5173`. Server dev độc lập chỉ giữ credential trong phiên nếu chưa cấp cơ chế mã hóa. Bản Electron dùng `safeStorage` của hệ điều hành và lưu dữ liệu trong thư mục userData. Tên namespace là `POD Studio Dev` khi chạy từ source và `POD Studio Personal` trong bản đóng gói.
+
+## Luồng sử dụng
+
+1. Vào **Thư viện design**, upload PNG/JPEG/WebP/SVG hoặc thêm bộ design mẫu. SVG được rasterize thành PNG trước khi nhập.
+2. Tạo áo thun, sweatshirt, hoodie, cốc, tote hoặc poster. Chỉnh artwork trong vùng in, metadata, giá và size. Di chuyển, scale và xoay đều được giữ trong giới hạn. Có undo/redo, mặt trước/sau và export artwork PNG trong suốt.
+3. Trong **Mockup studio**, dùng ảnh mẫu 2D trước/sau hoặc upload ảnh người mẫu và thiết lập vùng in, nếp/ánh sáng, mask che khuất. Xuất/lưu WebP rồi duyệt ảnh trước khi đồng bộ Shopify. Preview tiêu chuẩn và ảnh xuất dùng cùng bộ kết xuất.
+4. Thêm **Codex ACP**, **Claude ACP**, **OpenAI API** hoặc **Claude API** tại **Kết nối & cài đặt**. ACP dùng phiên CLI đã đăng nhập trên máy. Không cần nhập API key cho ACP. Claude dùng để chat; OpenAI API/Codex ACP hỗ trợ tạo ảnh.
+5. Lưu prompt thành template có biến và phiên bản. Chọn ảnh tham chiếu trong Trợ lý AI, tạo ảnh rồi lưu vào thư viện.
+6. Thêm từng Shopify store, kiểm tra credential, chọn sản phẩm rồi **Đồng bộ bản nháp**. Khi store có thay đổi từ ngoài hoặc lần sync bị ngắt, app dừng. Dùng “Kiểm tra thay đổi trên Shopify”, đối chiếu phiên bản và xác nhận dùng bản local trước khi đồng bộ lại.
+7. Vào **Cá nhân hóa** để đặt các ô chữ/ảnh cố định. Khách chỉ điền nội dung, không thay geometry. Preview và snapshot giữ nguyên template tại thời điểm tạo.
+8. **Đơn hàng** đọc dữ liệu Shopify, hiển thị từng dòng hàng và mở nội dung cá nhân hóa theo token riêng tư. Đánh dấu đã kiểm tra là trạng thái local.
+
+## AI
+
+Adapter ACP và binary đúng hệ điều hành được đóng gói cùng app. Codex dùng thư mục runtime riêng để không bị ảnh hưởng bởi cấu hình Codex toàn cục; thông tin đăng nhập CLI được tham chiếu từ máy. Không sửa cấu hình agent toàn cục. Agent chạy trong thư mục công việc riêng, không phải thư mục database.
+
+Tác vụ AI cần ứng dụng/máy đang chạy. Hủy yêu cầu sẽ gửi tín hiệu hủy tới provider; tác vụ đang chạy khi ứng dụng đóng được đánh dấu gián đoạn lúc mở lại. Phần chat giữ ngữ cảnh gần đây theo kết nối. API và gói đăng nhập CLI có hạn mức riêng.
+
+## Shopify và storefront
+
+Mỗi store có domain, credential, mapping sản phẩm và dữ liệu đơn riêng. Có thể dùng Admin API access token hoặc client credentials nếu app/store đáp ứng điều kiện Shopify. Cần cấp quyền phù hợp để đọc/ghi sản phẩm và đọc đơn; phạm vi đơn cũ còn phụ thuộc quyền của app.
+
+Luồng đồng bộ mặc định chỉ tạo/cập nhật bản nháp. Chỉ dùng mockup đã duyệt cho listing. App không tự đăng sản phẩm công khai, tạo đơn hoặc gửi thông tin sang nhà sản xuất.
+
+Preview local phục vụ việc soạn template. Khách trên Shopify cần dịch vụ HTTPS luôn bật và Theme App Extension. Xem [hướng dẫn storefront](extensions/pod-customizer/README.md). Việc tạo link local không triển khai dịch vụ lên Internet.
+
+## Build và kiểm tra
+
+```bash
+npm test
+npm run build
+npm run package:mac
+npm run package:win
+```
+
+Artifact nằm trong `release/`. Build macOS hiện theo kiến trúc máy build; lệnh Windows tạo ZIP x64. Đóng gói chéo hệ điều hành không thay thế kiểm tra chạy trên Windows. Bản macOS dùng chữ ký ad-hoc để chạy local, chưa notarize; bản Windows chưa ký bằng chứng chỉ phát hành. Hạ tầng Shopify thật chưa được cấu hình.
+
+## Dữ liệu và giới hạn
+
+- SQLite và asset nằm local. Sao lưu toàn bộ thư mục dữ liệu khi app đã đóng; không chạy hai tiến trình trên cùng database.
+- API key được tách khỏi state gửi cho renderer. Dữ liệu khách upload ở storefront dùng URL truy cập có thời hạn.
+- Preview và mockup là 2D: template ảnh, vùng in cố định, hiệu ứng nếp vải/ánh sáng hoặc độ cong cốc. Đây là xấp xỉ bề mặt từ ảnh, không phải mô phỏng vải động hay ảnh đo của SKU thật. Tài nguyên Blender cũ được giữ riêng và không đóng gói vào app mới.
+- Mockup ảnh người mẫu dùng phép warp, luminance và displacement có thể điều chỉnh. Cần duyệt trực quan; mức chân thực phụ thuộc ảnh nền, góc đặt và mask.
+- Không có tích hợp sản xuất, tồn kho nhà in hoặc fulfillment.
+
+Chi tiết phạm vi: [PRD](docs/PRD-v0.1.md). Kết quả kiểm tra: [Acceptance](docs/ACCEPTANCE.md).
+
+Bản ad-hoc có thể cần cấp lại quyền Keychain sau khi build lại vì chữ ký thay đổi. App không hạ cấp sang lưu plaintext; thao tác credential báo lỗi nếu kho bảo mật không phản hồi, các phần design vẫn hoạt động. Bản phân phối ổn định cần cùng chứng chỉ ký qua các bản cập nhật.
+
+### Nền mockup độc lập
+
+Trong editor, chọn **Màu nền mockup** riêng với **Màu sản phẩm**. Màu nền được lưu cùng sản phẩm và recipe, dùng cho preview và file WebP. Nguồn native-alpha-v4 tách bóng, optical và coverage để đổi nền không cần cắt lại đường biên. Xem `docs/PHOTO-ASSETS.md` và `artifacts/material-v3/material-proof.html`.
+
+### Thêm sản phẩm hoặc template mới
+
+Đọc [quy trình product template](docs/PRODUCT-TEMPLATE-WORKFLOW.md). Tạo spec theo `scripts/product-templates/specs/tshirt.json`, sau đó chạy `node scripts/product-templates/build.mjs --spec <đường-dẫn-spec>`. Lệnh chỉ tạo bộ lớp và manifest để kiểm tra; tài liệu ghi rõ các bước nối catalog, validation, vùng in, recipe và QA vào app.

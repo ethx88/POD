@@ -1,0 +1,282 @@
+# POD Studio: PRD v0.1
+
+Cập nhật: 2026-09-13. User đã yêu cầu triển khai; quyết định mới nhất là preview và mockup 2D cho toàn bộ catalog, xuất WebP cho Shopify. Quyết định này thay thế hướng 3D ngày 12/09.
+
+## 1. Định hướng sản phẩm
+
+Desktop app cho macOS và Windows giúp seller biến ý tưởng thành design POD, bố trí trên sản phẩm, tạo mockup, đăng lên nhiều store Shopify và xử lý đơn hàng, bao gồm đơn cá nhân hóa.
+
+Giá trị chính: một design có thể dùng cho nhiều sản phẩm và store mà vẫn truy được file gốc, phiên bản in, mockup, listing và đơn hàng liên quan. AI hoạt động ngay trong ngữ cảnh công việc, giảm chuyển qua lại giữa ứng dụng.
+
+Đã xác nhận: phiên bản đầu phục vụ một người dùng cá nhân vận hành nhiều store. Ưu tiên thư viện local, cấu hình AI/store của chính người dùng và workflow nhanh. Phân quyền đội ngũ, SaaS đa khách, billing và licensing không thuộc phiên bản đầu. Backend vẫn cần cho storefront customize và nhận webhook khi desktop tắt.
+
+Đã xác nhận thêm: sản xuất nằm ngoài phạm vi hiện tại. PRD tập trung vào thiết kế, preview, mockup, Shopify, customize và quản lý dữ liệu đơn hàng. Không cần chọn nhà in, tích hợp fulfillment, routing sản xuất, tính giá vốn sản xuất hoặc nghiệm thu mẫu in thật để tiếp tục thiết kế sản phẩm phần mềm. Catalog và vùng thiết kế được cấu hình trực tiếp trong app, độc lập với nhà cung cấp.
+
+## 2. Những yêu cầu đã nhận
+
+- Chạy trên macOS và Windows.
+- Tích hợp AI qua API và Agent Client Protocol (ACP); sinh ảnh bằng Codex; chat với Claude và Codex.
+- Kết nối nhiều store Shopify, có màn hình nhập cấu hình API.
+- Quản lý và tạo design POD.
+- Sáu nhóm sản phẩm của phiên bản đầu: áo thun, sweatshirt, hoodie, cốc, tote và poster. Cả sáu nhóm dùng preview và mockup 2D. Ảnh listing xuất WebP, không upload mô hình lên Shopify.
+- Upload design, chọn sản phẩm, căn chỉnh vị trí in trong vùng được ràng buộc cứng; không cho di chuyển, phóng to hoặc xoay artwork ra ngoài vùng hợp lệ.
+- Khi hiển thị trên sản phẩm, design phải bám theo bề mặt: biến dạng theo nếp nhăn/độ cong, chịu ánh sáng và thể hiện chất liệu vải. Đây là yêu cầu cốt lõi từ phiên bản đầu.
+- Có nút đồng bộ lên tài khoản và nút tạo mockup có người.
+- Người mẫu chỉ cần ảnh 2D. Không cần model người 3D, rig hay animation người mẫu trong phiên bản đầu.
+- Quản lý prompt template, đơn hàng và sản phẩm cho khách upload ảnh hoặc nhập text.
+- Customize của khách dùng các vị trí định sẵn: khách chỉ nhập nội dung hoặc thay ảnh; seller thiết lập vị trí, kích thước, góc xoay và quy tắc trình bày trong template.
+
+Đã xác nhận: tham khảo Printify/Redbubble/TeePublic nghĩa là trải nghiệm upload, vùng thiết kế bị giới hạn và căn chỉnh. Không phải yêu cầu tích hợp các marketplace đó. “Đồng bộ lên tài khoản” được mô tả trong phạm vi hiện tại là đồng bộ sản phẩm/listing Shopify.
+
+## 3. Phạm vi đã chọn
+
+Studio cá nhân, local-first, có backend nhỏ cho webhook và customize. Store adapter và AI provider adapter phục vụ nhiều kết nối của một người dùng. Catalog nội bộ chứa mẫu sản phẩm, màu/size, asset preview và vùng thiết kế có thể cấu hình.
+
+Sản xuất/fulfillment, SaaS đa khách và tích hợp marketplace không thuộc yêu cầu hiện tại; không đưa vào dependency, tiêu chí nghiệm thu hoặc roadmap bắt buộc.
+
+## 4. Luồng cốt lõi
+
+Ý tưởng → brief → AI hoặc upload → duyệt design → chọn sản phẩm và vùng thiết kế → lưu artwork/placement → tạo mockup → chuẩn bị listing → chọn store → duyệt thay đổi → đồng bộ → quản lý đơn và dữ liệu customize từ Shopify.
+
+Với sản phẩm customize: seller đặt sẵn các slot text/ảnh trong template → khách nhập chữ/upload ảnh vào slot trên Shopify → preview → thêm giỏ hàng → đặt hàng → backend đóng băng dữ liệu cá nhân hóa → lưu artwork/preview theo đơn → người dùng xem hoặc tải file. Khách không tự di chuyển, resize hoặc rotate slot. Luồng kết thúc ở quản lý dữ liệu, không gửi sang hệ thống sản xuất.
+
+## 5. Phạm vi chức năng
+
+### 5.1 Workspace và kết nối
+
+- Danh sách store, nhãn thương hiệu, tiền tệ, trạng thái kết nối và lần đồng bộ gần nhất.
+- Form kết nối có shop domain, loại xác thực, credential tương ứng và nút kiểm tra quyền truy cập.
+- Store cùng Shopify organization có thể dùng client credentials grant khi đáp ứng điều kiện Shopify. Store của merchant khác cần luồng xác thực và phân phối phù hợp, không giả định một API key hoạt động cho mọi store. [Shopify authentication](https://shopify.dev/docs/apps/build/authentication-authorization)
+- Credential của người dùng được bảo vệ bằng kho bí mật hệ điều hành; secret chung của ứng dụng thương mại phải nằm ở backend. Không gửi Shopify Admin token vào storefront hoặc ngữ cảnh AI.
+- Hồ sơ thương hiệu riêng: ngôn ngữ, phong cách viết, bảng màu, preset giá và mockup.
+
+### 5.2 Design Library và AI Studio
+
+- Import nhiều file; thư mục, collection, tag, tìm kiếm, phát hiện file trùng theo hash.
+- Phân biệt ảnh tham chiếu, file gốc, bản chỉnh sửa, file in và ảnh quảng cáo.
+- Lưu phiên bản, nguồn tạo, prompt, provider, thời gian và chi phí khi provider cung cấp.
+- Chat gắn với design hoặc collection; chọn ảnh tham chiếu, tạo biến thể, chỉnh sửa và so sánh kết quả.
+- Claude/Codex có thể chuẩn bị brief, prompt, metadata và thao tác qua tool của app. Thao tác đăng bán đi qua bước duyệt của người dùng.
+- Job sinh ảnh có trạng thái, hủy, retry, lưu kết quả và phục hồi sau restart; khi trạng thái nhà cung cấp chưa rõ, không tự chạy lại gây tính phí hai lần.
+
+### 5.3 Product Composer
+
+- Chọn sản phẩm nền trong catalog nội bộ, màu, size và các mặt thiết kế.
+- Canvas kéo thả, resize, rotate, căn giữa, snap, layer, undo/redo và lưu preset.
+- Mỗi vùng thiết kế có kích thước, pixel mục tiêu, vùng an toàn và bleed tùy chọn do người dùng cấu hình; có preset ban đầu trong app.
+- Upload xong tự fit artwork vào vùng được phép, giữ tỉ lệ. Đề xuất mặc định tính cả khung ảnh; có thao tác trim phần trong suốt không phá hủy file gốc để tránh khó căn chỉnh.
+- Ràng buộc nằm ở tọa độ mặt thiết kế chuẩn, không phụ thuộc góc chụp, zoom màn hình hay độ nhăn của mockup. Vùng cho đặt artwork lấy từ template nội bộ, có thể trừ đường may, cổ áo, túi hoặc phần cấm khác.
+- Khi kéo chạm biên, artwork dừng ở vị trí hợp lệ. Resize và rotate bị giới hạn tại trạng thái cuối còn hợp lệ. Nhập tọa độ/kích thước bằng số, phím mũi tên, paste, thao tác nhóm và AI dùng chung bộ kiểm tra.
+- Mặc định toàn bộ khung artwork sau biến đổi phải nằm trong vùng cho phép. Vùng bất quy tắc cần kiểm tra toàn hình với các phần cấm, không chỉ bốn góc hoặc bounding box của vùng.
+- Mask chỉ bảo vệ khâu hiển thị/xuất; cắt ẩn phần vượt biên không thay thế ràng buộc cứng. Không tự làm mất một phần thiết kế để thao tác trông có vẻ hợp lệ.
+- Đổi sản phẩm, mặt in hoặc size làm placement không còn hợp lệ thì chặn lưu/publish bản mới, đề xuất fit lại để người dùng duyệt. Giữ nguyên bản trước đó.
+- Kiểm tra effective DPI khi có kích thước vật lý và transparency; ngưỡng lấy từ preset người dùng cấu hình. Bleed được quản lý theo template, không mở quyền kéo artwork ra ngoài vùng đã định nghĩa.
+- Xuất file in độc lập với preview màn hình. Chọn áo màu khác không tự sửa artwork gốc.
+- Một design có nhiều bố cục sản phẩm. Đổi design không tự áp lên listing đã bán nếu chưa duyệt phiên bản mới.
+- Giao diện đề xuất: bên trái là asset/layer, giữa là sản phẩm và vùng in, bên phải là kích thước/căn chỉnh. Chế độ chỉnh mặt in phẳng và preview sản phẩm dùng cùng placement; kéo/resize phải cập nhật preview bề mặt ngay, không cần gọi AI mỗi thao tác.
+
+### 5.3.1 Catalog phiên bản đầu
+
+| Nhóm sản phẩm | Editor/preview | Vùng in cần cấu hình theo sản phẩm thực | Yêu cầu bề mặt |
+| --- | --- | --- | --- |
+| Áo thun | Mặt in phẳng liên kết ảnh mockup 2D trước/sau | Mặt trước/sau; tay áo chỉ mở nếu template trong app đã cấu hình vùng tương ứng | Form áo, thớ vải, nếp gấp và ánh sáng tác động lên artwork |
+| Sweatshirt | Mặt in phẳng liên kết ảnh mockup 2D trước/sau | Mặt trước/sau; loại trừ bo cổ, bo tay, bo gấu theo template | Profile vải và nếp gấp riêng, không chỉ đổi tên model áo thun |
+| Hoodie | Mặt in phẳng liên kết ảnh mockup 2D trước/sau | Mặt trước/sau; vùng quanh túi, dây và khóa tùy mẫu | Mũ, dây và túi ảnh hưởng hình học/che khuất; không tự giả định được in xuyên túi hoặc khóa |
+| Cốc | Mặt in trải phẳng liên kết ảnh mockup 2D trước/sau | Vùng in quanh thân theo template; khoảng tránh quai/mép cốc | Artwork uốn theo thân cốc và chịu phản xạ vật liệu; không áp texture/nếp nhăn vải |
+| Tote | Mặt in phẳng liên kết ảnh mockup 2D trước/sau | Một/hai mặt theo template; giới hạn đường may và chỗ gắn quai | Thớ vải, độ cong/nếp gấp và vùng quai che khuất |
+| Poster | Editor và preview 2D | Kích thước giấy, trim, safe area và bleed theo thông số in | Giữ tỉ lệ và độ sắc nét; mockup khung/tường 2D là lựa chọn thêm |
+
+Danh sách nhóm đã chốt; mẫu sản phẩm, kích thước, vật liệu và màu được cấu hình trong app. Mỗi mẫu được kích hoạt cần có vùng thiết kế đã cấu hình, profile bề mặt và asset preview được kiểm tra. Không cần catalog của nhà in. Không cam kết mọi kiểu dáng thuộc sáu nhóm đều phù hợp với một model chung.
+
+Quyết định ngày 13/09/2026: chuyển toàn bộ preview sang ảnh 2D với vùng in đã hiệu chỉnh, biến dạng và sắc độ bề mặt. Bộ model Blender được giữ làm tài nguyên lịch sử, không còn là preview hoặc media listing. Không cần Blender trong luồng sử dụng sản phẩm.
+
+Đề xuất có nút “Áp dụng design sang sản phẩm khác”: tái sử dụng artwork và đề xuất placement theo vùng đích, giữ tỉ lệ, yêu cầu duyệt trước khi đăng. Không sao chép nguyên tọa độ giữa áo, cốc và poster. Với poster cần tràn nền, bố cục nằm trong canvas xuất có bleed đã định nghĩa; text/nội dung quan trọng vẫn ở safe area, không mở quyền vượt biên tùy ý.
+
+### 5.4 Mockup Studio
+
+- Mockup sản phẩm tiêu chuẩn và mockup lifestyle có người là hai chế độ riêng.
+- Đã chốt: mockup người mẫu là ảnh 2D, có thể upload ảnh hoặc tạo ảnh bằng AI. Editor sản phẩm cũng dùng 2D, với template ảnh cố định cho từng mặt.
+- Nút “Tạo mockup có người” cho chọn bối cảnh, kiểu người mẫu, tư thế và tỉ lệ khung ảnh.
+- Artwork phải biến dạng theo độ cong và nếp gấp lớn; vùng sáng/tối và texture vải phải tác động hợp lý lên hình in. Tay, tóc, dây áo hoặc phần vải ở phía trước phải che hình in đúng thứ tự.
+- Profile hiển thị gồm texture, độ che phủ, độ bóng và mức ảnh hưởng của nếp nhăn, được cấu hình theo vật liệu trong app. Không dùng một phép Multiply duy nhất cho mọi màu áo/bề mặt. Không yêu cầu chọn kỹ thuật sản xuất để tạo preview.
+- AI có thể tạo ảnh người mẫu/bối cảnh. Ảnh mới phải có template bề mặt được thiết lập và kiểm tra trước khi ghép artwork chính xác; không giả định mọi ảnh AI có sẵn thông tin hình học đáng tin cậy.
+- Nếu AI chỉnh trực tiếp ảnh có artwork, phải đối chiếu chữ, bố cục, màu và vị trí trước khi duyệt. Không dùng AI redraw làm cơ chế duy nhất để giữ nguyên design.
+- Mockup gắn với đúng design version, product variant và print placement. Artwork phẳng và ảnh mockup được lưu riêng.
+- Batch mockup và bộ người mẫu nhất quán là phần mở rộng sau khi kiểm chứng chất lượng bản đơn.
+
+### 5.4.1 Editor sản phẩm và mockup người mẫu
+
+Editor sản phẩm và mockup tiêu chuẩn dùng cùng bộ kết xuất 2D. Artwork được đặt vào canvas in phẳng đúng tỷ lệ, sau đó ánh xạ vào vùng in của ảnh. Template vải giữ nếp và texture; cốc dùng độ cong và phản xạ. Mockup người mẫu upload riêng vẫn cần người dùng thiết lập vùng in và vùng che.
+
+Luồng đề xuất: upload design → căn chỉnh trong vùng hợp lệ trên sản phẩm → chọn/tạo ảnh người mẫu 2D → ghép design theo bề mặt áo và vùng che → duyệt → xuất ảnh listing. Dựng người mẫu 3D không thuộc luồng này.
+
+| Cách | Khả năng | Đánh đổi |
+| --- | --- | --- |
+| Ghép bề mặt trên ảnh 2D, được chọn cho mọi sản phẩm | Ảnh sản phẩm/người mẫu thật hoặc AI đã duyệt; surface warp, displacement, lớp ánh sáng và occlusion giúp artwork bám vải | Đầu ra là ảnh 2D; chất lượng mapping mỗi ảnh cần được kiểm tra |
+| Sản phẩm 3D, đã loại khỏi hướng triển khai | Xoay/zoom, thay ánh sáng; artwork gắn vào UV bề mặt, PBR cho chất liệu | Cần model, UV và material đúng sản phẩm; chất lượng asset quyết định độ thật |
+| 3D có cloth simulation, ngoài phạm vi | Nếp vải thay đổi khi có chuyển động/tương tác | Phức tạp về mesh, va chạm, tính toán và kiểm chứng; chưa có yêu cầu chuyển động từ người dùng |
+
+Phương pháp ghép thường gọi là 2.5D vẫn tạo đầu ra ảnh 2D; thuật ngữ này chỉ mô tả cách uốn artwork và tái hiện bề mặt bên trong renderer. Yêu cầu về chất liệu/nếp nhăn vẫn bắt buộc cho mockup và editor sản phẩm. Cần phân biệt việc render trên bề mặt có nếp nhăn sẵn với mô phỏng động lực học tạo nếp nhăn mới; chưa đưa cloth simulation vào phạm vi phiên bản đầu.
+
+Template 2.5D cần: ảnh nền, ánh xạ từ mặt in phẳng sang bề mặt trong ảnh, garment mask, occlusion mask, displacement/warp data, lớp ánh sáng/texture và profile in. Không tạo displacement trực tiếp từ ảnh màu mà bỏ qua ảnh hưởng màu sắc/ánh sáng. Với nếp gấp sâu và vùng bị che, cần mapping và mask phù hợp, displacement đơn lẻ không đủ.
+
+Luồng xuất gồm hai nhánh từ cùng artwork và placement: artwork phẳng ở kích thước được cấu hình trong app; mockup được warp và phủ hiệu ứng bề mặt. Không đưa nếp nhăn, bóng đổ hoặc texture áo vào artwork phẳng.
+
+Chất lượng preview được đối chiếu với bộ ảnh/model tham chiếu đã duyệt. Nghiệm thu hiện tại là chất lượng trực quan, độ trung thực của artwork và tính nhất quán placement; không bao gồm dự đoán hoặc kiểm chứng kết quả sản xuất thực tế.
+
+### 5.5 Prompt Templates
+
+- Template riêng cho ý tưởng, design, chỉnh sửa, mockup và listing.
+- Biến có kiểu và giá trị mặc định, ví dụ `{niche}`, `{product}`, `{style}`, `{language}`.
+- Lưu phiên bản, provider/capability tương thích, ảnh tham chiếu và ví dụ đầu ra được duyệt.
+- Preview prompt đã điền trước khi chạy; thiếu biến bắt buộc thì báo ngay.
+- Ghi nhận template nào tạo ra design nào để đo hiệu quả theo thời gian.
+
+### 5.6 Listings và đồng bộ
+
+- Một product nội bộ ánh xạ tới nhiều listing Shopify; mỗi store có thể khác title, description, tags, media, giá và collection.
+- Nút “Đồng bộ lên store” mở bảng chọn store, preview thay đổi và kết quả từng store.
+- Tách lưu draft, cập nhật listing và publish. Retry không tạo thêm sản phẩm trùng.
+- Nếu store đã được sửa bên ngoài, hiển thị xung đột để chọn giá trị phù hợp; không ghi đè im lặng.
+- Một store lỗi không làm mất kết quả ở store đã thành công. Lưu remote ID ngay khi nhận được.
+- App trực tiếp tạo/cập nhật listing Shopify từ catalog nội bộ; không phụ thuộc đồng bộ nhà in.
+
+### 5.7 Orders
+
+- Inbox đơn đa store, lọc theo store, ngày, trạng thái thanh toán và trạng thái đơn lấy từ Shopify.
+- Hiển thị trạng thái fulfillment/tracking đã có trên Shopify như dữ liệu chỉ đọc; không điều phối hoặc ghi thay đổi fulfillment.
+- Hiển thị thông tin đơn, biến thể, design version và dữ liệu customize/ảnh upload của từng dòng hàng.
+- Trạng thái xử lý nội dung riêng: chưa xem, cần kiểm tra, đã kiểm tra; không diễn giải thành trạng thái sản xuất.
+- Hàng chờ ngoại lệ: thiếu file, ảnh thấp chất lượng, render lỗi hoặc dữ liệu customize không hợp lệ.
+- Xem/tải artwork, preview, ảnh khách upload và nội dung cá nhân hóa theo đơn.
+- Webhook chống xử lý trùng, có đối soát lại; retry không nhân bản order, snapshot hoặc render job.
+
+### 5.8 Customize trên storefront
+
+- Đã chốt: khách chỉ nhập text/upload ảnh vào các vị trí định sẵn. Không có thao tác kéo, resize hoặc rotate artwork trên storefront.
+- Seller tạo template trên desktop: chọn slot text/ảnh, đặt vị trí, kích thước, góc xoay và thứ tự layer; slot luôn nằm trong vùng thiết kế hợp lệ. Seller có quyền chỉnh bố cục, khách chỉ có quyền thay nội dung slot.
+- Mỗi slot có định danh ổn định, nhãn hiển thị, hướng dẫn và trạng thái bắt buộc/tùy chọn. Template có thể có nhiều slot, tùy cấu hình sản phẩm.
+- Slot text có font, màu, căn lề, cỡ chữ, số dòng và giới hạn ký tự do seller đặt. Đề xuất mặc định giữ style cố định; nếu text vượt khung thì báo lỗi để khách sửa, không cắt mất nội dung hoặc tự di chuyển slot. Có thể bổ sung tùy chọn tự giảm cỡ chữ trong khoảng seller cho phép sau khi chốt UX.
+- Slot ảnh có khung/mask, quy tắc fit, định dạng/kích thước file cho phép và yêu cầu chất lượng do seller đặt. Đề xuất mặc định fit toàn ảnh và giữ tỉ lệ; nếu seller chọn fill/crop giữa thì preview phải hiển thị đúng phần bị cắt. Không mặc định thêm công cụ crop thủ công cho khách.
+- Khách nhập nội dung trong form Shopify bằng storefront extension/widget; preview cập nhật tại đúng slot. Cho phép thay/xóa ảnh hoặc sửa text trước khi thêm giỏ hàng.
+- Trường bắt buộc chưa hợp lệ, upload chưa xong hoặc xử lý ảnh lỗi thì chặn thêm giỏ hàng với thông báo cụ thể. Lỗi preview có nút thử lại, không âm thầm dùng bản preview cũ cho nội dung mới.
+- Preview và artwork xuất dùng cùng template version, font, bố cục và quy tắc fit/crop; server render từ template và dữ liệu, không dùng screenshot trình duyệt làm artwork.
+- Backend nhận slot ID và nội dung của khách, lấy hình học/style từ template đã phát hành; không tin tọa độ/kích thước/góc xoay do client gửi. Kiểm tra lại slot, quyền truy cập file và dữ liệu trước khi lưu snapshot. Hiệu ứng chất liệu chỉ thuộc preview, không được bake vào artwork phẳng.
+- Order giữ snapshot bất biến của template version, text, ảnh và vị trí; sửa template sau đó không đổi đơn cũ.
+- File upload nằm trong object storage với quyền truy cập có giới hạn. Giỏ hàng/đơn chứa định danh tham chiếu, không chỉ chứa link tạm sẽ hết hạn.
+- Khách vẫn upload và đặt hàng khi desktop offline. Job cần agent local sẽ chờ máy online; không được hiển thị là đang chạy cloud.
+
+## 6. Kiến trúc AI
+
+Hai đường tích hợp dùng chung ngữ cảnh sản phẩm nhưng có cơ chế xác thực, capability và giới hạn riêng:
+
+| Đường | Mục đích | Yêu cầu |
+| --- | --- | --- |
+| API provider | Claude chat; API sinh ảnh; job có thể chạy ở backend nếu được cấp credential | Người dùng nhập key, kiểm tra kết nối, theo dõi usage và ngân sách |
+| ACP client | Kết nối Codex và Claude Agent qua adapter | Quản lý tiến trình/session, stream sự kiện, approval, hủy và nhận artifact |
+
+ACP hiện liệt kê Claude Agent qua Zed SDK adapter và Codex CLI qua ACP adapter. Đây là bằng chứng có đường tích hợp, chưa chứng minh mọi tool và artifact của hai agent được expose giống nhau. [ACP agents](https://agentclientprotocol.com/get-started/agents)
+
+Codex có tài liệu sinh ảnh tích hợp và đường API cho sinh ảnh lập trình. Phải thử riêng luồng prompt → ảnh → nhận file → lưu design qua adapter trên cả hai hệ điều hành trước khi cam kết tính năng. Không gộp quota Codex với ngân sách API. [Codex image generation](https://learn.chatgpt.com/docs/image-generation)
+
+Codex App Server là lựa chọn cần đánh giá nếu ACP thiếu capability; tài liệu mô tả history, auth, approvals và streamed events. Không mặc định chuyển sang WebSocket production vì tài liệu đánh dấu transport này experimental/unsupported. [Codex App Server](https://learn.chatgpt.com/docs/app-server)
+
+Claude API dùng Messages API cho hội thoại. Chat qua API và Claude Agent qua ACP là hai lựa chọn, không tự dùng chung credential hoặc quota. [Claude API](https://platform.claude.com/docs/en/api/overview)
+
+App cần bảng capability thực tế: chat, image input, image output, edit image, tools, resume và cancel. Provider thiếu capability thì nút tương ứng bị vô hiệu hóa với lý do cụ thể. Đổi provider gửi bản tóm tắt context phù hợp, không giả định chuyển nguyên session được.
+
+## 7. Tech stack đề xuất, chưa chốt
+
+| Thành phần | Đề xuất | Lý do và điều cần thử |
+| --- | --- | --- |
+| Desktop | Electron + React + TypeScript | Electron đóng gói Chromium và Node.js, hỗ trợ macOS/Windows; thuận lợi cho canvas và tiến trình agent. Chấp nhận footprint lớn hơn để giảm khác biệt runtime. [Electron](https://www.electronjs.org/docs/latest/) |
+| Phương án thay thế | Tauri 2 + React + TypeScript + Rust | Đáng cân nhắc nếu ưu tiên bộ cài/tài nguyên. Dùng WKWebView trên macOS và WebView2 trên Windows nên cần thử tính nhất quán canvas, font và sidecar. [Tauri process model](https://v2.tauri.app/concept/process-model/) |
+| Canvas | Konva/react-konva, scene schema do app quản lý | Có React binding cho canvas tương tác; cần prototype text, crop, scale và export thực tế. [React Konva](https://konvajs.org/docs/react/index.html) |
+| Render mockup 2.5D | PixiJS/WebGL với mesh warp, mask và shader phù hợp | Filters và blend modes là công cụ nền; renderer bám bề mặt và bộ template vẫn phải tự thiết kế/kiểm chứng. [PixiJS filters](https://pixijs.com/8.x/guides/components/filters) |
+| Preview sản phẩm và mockup 2D | Canvas 2D với template ảnh, vùng in, ánh xạ bề mặt và sắc độ | Artwork gốc giữ nguyên; nếp vải là xấp xỉ từ ảnh nền, không phải mô phỏng vật lý động. Backend Sharp chuẩn hóa WebP trước upload Shopify. |
+| Local data | SQLite cho metadata và job journal; filesystem cho asset | Làm việc với thư viện local; không nhét ảnh lớn vào database |
+| Agent runtime | Tiến trình riêng, adapter ACP; adapter trực tiếp khi cần | Không để việc sinh ảnh hoặc agent làm treo UI |
+| Backend | TypeScript service; object storage; database quan hệ | Nhận webhook, phục vụ customize và lưu snapshot đơn của cá nhân |
+| Điều phối cloud | Có thể dùng Cloudflare Workers + Workflows và object storage | Workflows hỗ trợ durable multi-step jobs. Render nặng/CLI dài cần worker hoặc container riêng, chưa chọn runtime trước benchmark. [Cloudflare Workflows](https://developers.cloudflare.com/workflows/) |
+| Shopify | GraphQL Admin API, webhook và storefront extension | API version được pin khi triển khai; auth và scope theo loại phân phối |
+
+Không chọn stack chỉ vì mới. Quyết định Electron/Tauri dựa trên prototype cùng một design có text, ảnh lớn, export file in, render bề mặt và chạy agent trên hai OS. Chuẩn hóa placement độc lập với Konva/PixiJS/Three.js để composer, preview và export không tự giữ ba bộ tọa độ khác nhau. Mockup người mẫu luôn xuất ảnh 2D. Preview tiêu chuẩn và ảnh xuất dùng chung bộ kết xuất 2D; mockup người mẫu có mapping riêng theo ảnh. Không nạp model 3D trong runtime.
+
+Backend là nguồn sự thật cho order và snapshot customize. Shopify là nguồn sự thật của thanh toán và dữ liệu đơn gốc. Local database là cache và nơi chứa draft chưa đồng bộ. Mỗi bên có revision riêng để phát hiện xung đột.
+
+## 8. Mô hình dữ liệu cốt lõi
+
+Workspace, StoreConnection, AIConnection, BrandProfile, Design, DesignVersion, Asset, PromptTemplateVersion, ProductBlueprint, ProductVariant, PrintPlacement, ProductDraft, StoreListing, Mockup, CustomizationTemplateVersion, CustomizationSnapshot, Order, OrderLine, RenderJob và SyncJob.
+
+Bổ sung cho bề mặt/ràng buộc: PrintAreaDefinitionVersion, MockupTemplateVersion, SurfaceMapping và SurfaceAppearanceProfile. Mockup ghi phiên bản mapping/material; print area ghi kích thước, phần cấm và quy tắc containment. Các tên miền dữ liệu PrintArea/PrintPlacement chỉ mô tả vùng đặt artwork, không tạo phụ thuộc hệ thống sản xuất. Sản phẩm tương tự không mặc định dùng chung mapping nếu form/size khác nhau.
+
+Các ràng buộc: order line tham chiếu snapshot cố định; listing tham chiếu product/design version; job ghi idempotency key và remote ID; credentials tách khỏi nội dung AI và asset metadata.
+
+## 9. Phân kỳ đề xuất
+
+### M0: Kiểm chứng những rủi ro quyết định kiến trúc
+
+- Chat Claude/Codex qua đường API/ACP đã chọn; sinh ảnh Codex và lấy artifact trên macOS/Windows.
+- Xuất cùng một design có text và transparency trên hai OS đúng kích thước dự kiến.
+- Prototype ràng buộc kéo/resize/rotate và preview bám nếp vải trên một sản phẩm; nghiệm thu bằng chữ, lưới và hình tròn qua vùng phẳng, nếp gấp và vùng bị che. Đo tương tác trên GPU tích hợp và màn hình HiDPI trước khi đặt mục tiêu hiệu năng.
+- Bổ sung mẫu cốc để kiểm chứng mặt in trải phẳng → thân cong và giới hạn gần quai; mẫu poster 2D để kiểm chứng tỉ lệ, kích thước xuất, safe area và bleed. Ba mẫu M0 là đại diện kiểm chứng kỹ thuật, không thu hẹp sáu nhóm sản phẩm của M1.
+- Từ cùng artwork/placement tạo một mockup người mẫu 2D, đối chiếu kích thước tương đối, vị trí và nội dung hình in. Ảnh có mapping chưa đạt không được đánh dấu sẵn sàng xuất listing.
+- Kết nối hai Shopify development store và tạo/cập nhật cùng một product mà retry không nhân bản.
+- Một sản phẩm customize với text và ảnh ở slot định sẵn, từ nhập nội dung tới order snapshot và artwork khi desktop tắt; kiểm tra cả text tràn khung, ảnh sai tỉ lệ và trường bắt buộc bị thiếu.
+
+### M1: Luồng tạo và bán hoàn chỉnh
+
+Kết nối nhiều store cho một người dùng; library/versioning; AI; template; composer với ràng buộc cứng; preview và mockup có chất liệu/nếp nhăn trên bộ template sản phẩm được chọn; lifestyle có duyệt; draft/publish/sync; inbox đơn Shopify; customize bằng các slot text/ảnh định sẵn; lưu/tải artwork và dữ liệu customize. Số slot được cấu hình trong template, giới hạn kỹ thuật xác định sau prototype.
+
+M1 bao gồm đủ áo thun, sweatshirt, hoodie, cốc, tote và poster. Đề xuất bắt đầu mỗi nhóm bằng một mẫu nội bộ có thông số được cấu hình, rồi mở rộng màu/size trong app. Tất cả nhóm có preview 2D và ảnh WebP xuất từ mockup đã duyệt. Số mẫu và vùng thiết kế bổ sung được chốt theo nhu cầu sử dụng, không phụ thuộc nhà in.
+
+### M2: Tăng năng suất
+
+Batch design/listing/mockup, preset thương hiệu, nhiều loại customize, thêm template bề mặt, báo cáo usage/chi phí AI và cải thiện tìm kiếm thư viện. Không đưa phân quyền đội ngũ vào kế hoạch cá nhân.
+
+Chưa ước lượng thời gian trước khi chốt mức chi tiết editor/customize, OS/CPU mục tiêu và kết quả M0.
+
+## 10. Tiêu chí nghiệm thu đề xuất
+
+- Build đã ký/cài được trên ma trận OS được chốt; mở lại app khôi phục draft và job journal. Hiện chưa có build để kiểm.
+- Chat và sinh ảnh có kết quả thực, cancel/resume hoặc thông báo giới hạn rõ, không chỉ nhận event giả lập.
+- Artwork xuất đúng kích thước pixel, transparency và placement đã cấu hình; đối chiếu bằng file xuất thực và template trong app.
+- Không tạo trạng thái artwork vượt vùng bằng drag, resize, rotate, nhập số, thao tác nhóm, paste hoặc AI. Kiểm tra cả vùng bất quy tắc và phần cấm; che bằng mask nhưng dữ liệu vẫn vượt vùng là fail.
+- Artwork bám độ cong/nếp nhăn ở mockup, có ánh sáng và texture phù hợp; vùng tay/tóc che được xử lý đúng. Chữ không bị AI đổi nội dung, không trượt khỏi placement khi đổi preview và không xuất hiện ở vùng bị che.
+- Cùng một placement phải ánh xạ nhất quán giữa mặt thiết kế phẳng và từng mockup template; kiểm tra bằng mẫu lưới có mốc chuẩn. Artwork phẳng không có bóng đổ, nếp nhăn hoặc texture áo.
+- Đủ sáu nhóm sản phẩm có ít nhất mẫu đã chốt được kiểm tra upload, ràng buộc vùng, preview và file xuất. Hoodie kiểm tra túi/dây/mũ; tote kiểm tra quai; cốc kiểm tra vùng gần quai và thân cong; poster kiểm tra tỉ lệ/kích thước/bleed trên editor 2D.
+- Lỗi ở một trong hai store có thể retry mà không tạo listing trùng; thay đổi bên ngoài được phát hiện.
+- Chất lượng mockup được duyệt trên artwork có chữ nhỏ, hình đối xứng và màu đặc trưng; không chấp nhận lỗi chỉ vì ảnh trông đẹp.
+- Đơn customize giữ nguyên snapshot sau khi sửa template; hai dòng hàng cùng SKU với customize khác nhau không bị trộn.
+- Khách chỉ thay nội dung slot; sửa request để thay vị trí/kích thước/góc xoay không làm đổi bố cục template. Preview và artwork phải khớp nội dung, font và fit/crop đã cấu hình. Thiếu trường bắt buộc hoặc nội dung không vừa khung thì báo lỗi, không cắt bỏ im lặng.
+- Nhận webhook trùng không tạo thêm job; ứng dụng phục hồi trạng thái sau mất mạng hoặc bị đóng đột ngột.
+- Storefront upload/đặt hàng vẫn hoạt động khi desktop offline; phần việc local chờ đúng trạng thái.
+- Không lộ credential trong UI renderer, storefront, log hoặc prompt; người dùng nhìn rõ store đích trước khi ghi.
+
+Đo hiệu quả bằng thời gian từ design được duyệt tới listing, tỉ lệ đăng thành công, thời gian xử lý đơn customize, số lỗi phải sửa tay và chi phí AI trên design được duyệt. Chưa đặt target số trước khi có baseline.
+
+## 11. Ý tưởng bổ sung đáng brainstorm
+
+- Collection recipe: một brief + style + product preset tạo thành bộ sản phẩm có liên kết, để người vận hành duyệt hàng loạt.
+- Brand kit theo store giúp tái sử dụng design nhưng thay nội dung và cách trình bày theo thương hiệu.
+- Preflight trước publish: ảnh in, vùng an toàn, mockup đúng variant, SKU và giá.
+- Bảng usage và chi phí AI theo job, design hoặc collection khi provider cung cấp dữ liệu; không mở rộng sang tính giá vốn sản xuất.
+- Design lineage: từ đơn hàng mở được file, placement, prompt và phiên bản đã bán.
+- Review nội dung customize: người dùng đánh dấu đơn cần kiểm tra và xem lại ảnh/text/preview của khách ngay trong app.
+- Smart inbox ưu tiên các đơn bị kẹt thay vì chỉ hiển thị danh sách theo ngày.
+
+## 12. Những quyết định còn mở
+
+1. Mẫu/kiểu dáng đầu tiên cho từng nhóm; hoodie có khóa kéo hay chui đầu, cốc hình dáng nào?
+2. Size, màu, kích thước artwork xuất và số mẫu trong catalog nội bộ?
+3. Quy mô store, design, job đồng thời và đơn/ngày?
+4. Với hai đường API và ACP đều cần hỗ trợ, đường nào được ưu tiên mặc định khi cả hai đã kết nối?
+5. Có cần xử lý AI khi desktop tắt hoặc đồng bộ giữa các máy cá nhân từ phiên bản đầu?
+
+Đã chốt qua brainstorm: một người dùng cá nhân; tham khảo thao tác upload/căn chỉnh của các nền tảng; artwork không được vượt vùng; preview phải thể hiện đặc tính bề mặt; người mẫu chỉ dùng ảnh 2D; sáu nhóm sản phẩm gồm áo thun, sweatshirt, hoodie, cốc, tote và poster. Toàn bộ sáu nhóm dùng 2D theo quyết định mới nhất; Shopify chỉ nhận ảnh WebP đã kết xuất. Sản xuất nằm ngoài phạm vi hiện tại; catalog và vùng thiết kế độc lập với nhà in. Khách customize bằng text/ảnh ở vị trí định sẵn, không được tự kéo/resize/rotate. Còn mở nguồn asset, mẫu sản phẩm và yêu cầu vận hành AI; các mặc định fit ảnh/xử lý text trong mục 5.8 là đề xuất UX.
+
+Nguồn kỹ thuật được đọc trong ngày ghi ở đầu tài liệu. Chưa chạy proof of concept, chưa kiểm chứng credential/account/provider thực và chưa chốt stack.
+
+### Ràng buộc media Shopify ngày 13/09/2026
+
+Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh được giải mã và mã hóa WebP thực sự, với MIME image/webp, filename .webp và payload ảnh; không đổi đuôi file đơn thuần. Tệp không phải ảnh hợp lệ bị chặn trước khi ghi remote. Giữ checkpoint ảnh để retry không nhân bản. Shopify có thể tối ưu định dạng phân phối trên CDN theo trình duyệt; yêu cầu WebP áp dụng cho file upload từ app. [Shopify media formats](https://shopify.dev/docs/apps/build/product-merchandising/products-and-collections/manage-media).

@@ -1,0 +1,1261 @@
+{
+  "version": 3,
+  "revision": "native-alpha-v3",
+  "colorIndependent": true,
+  "base": "full-canvas-solid-color",
+  "coverage": "native-source-alpha",
+  "products": {
+    "tshirt": {
+      "files": {
+        "photo": {
+          "file": "tshirt.png",
+          "sha256": "a46edca46f0c975efbba1901c8451ff7bd7573e2b5a83dd4c176e76cba8be38d"
+        },
+        "material": {
+          "file": "layers/tshirt-material.png",
+          "sha256": "00ce632105fa6896bc9e0f6257464e18797fb5210d52a683113898d9127b821a"
+        },
+        "coverage": {
+          "file": "layers/tshirt-source.png",
+          "sha256": "21f2156755dc957b9c459c9dd7d29ef573df8fd85eac5191ff59364568731c68"
+        },
+        "backdrop": {
+          "file": "layers/tshirt-backdrop.png",
+          "sha256": "926ae2660dce5c2cccb88cfa97574179a678d691a08840cd2c98222577c7bf01"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/tshirt-front.png",
+          "sourceSha256": "6f1c8ab6525096828bd7d1b1ee82c9daac7a338e57797bf9469b23faec160186",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 646059,
+            "solidPixels": 909220,
+            "partialPixels": 17237,
+            "borderNonZeroPixels": 5,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.6939504132231404,
+            "placement": {
+              "left": 77,
+              "top": 77,
+              "width": 870,
+              "height": 870
+            },
+            "productBounds": {
+              "left": 93,
+              "top": 131,
+              "right": 931,
+              "bottom": 892,
+              "width": 839,
+              "height": 762
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 103,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 779200,
+              "sha256": "2a285ee45882aa29c59d9667e4c0429bd3bbe4650d4c200693284409c3bdcd3e"
+            },
+            "backdrop": {
+              "bytes": 99226,
+              "sha256": "33981d2878562de768d03f34bfb8c58acba0c42e61a044906dada77c009d6136"
+            },
+            "masterSource": {
+              "bytes": 769122,
+              "sha256": "3c60f403711657064e40dec91e25ddeb1dea1e64034a6d41676b470e34c5eb60"
+            },
+            "material": {
+              "bytes": 931834,
+              "sha256": "53cb1dcc14596f994f5da7c508c53c553dfd9eaed8f98becdef69dd96a4e6229"
+            },
+            "masterWhite": {
+              "bytes": 481255,
+              "sha256": "89ec3ebfa9cc9e51988fe126a82b36621e4d694b1b51be1c3e6ff806e61a3d82"
+            },
+            "preview-red": {
+              "bytes": 611473,
+              "sha256": "d032fdb6d16fce6251045995cf3767c90845f0725d6083b7f1369faf8b824315"
+            },
+            "preview-black": {
+              "bytes": 522875,
+              "sha256": "0dc24a1f0617109c871d0ed58063c271f49b29c5ff72a109b3fe9cc20d5623e8"
+            },
+            "preview-white": {
+              "bytes": 481255,
+              "sha256": "89ec3ebfa9cc9e51988fe126a82b36621e4d694b1b51be1c3e6ff806e61a3d82"
+            },
+            "preview-navy": {
+              "bytes": 549835,
+              "sha256": "3561153a4e944daf5389841e53ae5cffde17f583121f411938814452f55c0961"
+            },
+            "edges-red-4x": {
+              "bytes": 84380,
+              "sha256": "ffdb032e46f49b8ab5dfbdb4eac7edad883a0488a64cfb6075a1da23b7ee423f"
+            },
+            "edges-black-4x": {
+              "bytes": 76102,
+              "sha256": "c36c86f2c66c6f3e052335cb54ecb5ff990e0f96602fe7f15495ed55d14380ad"
+            },
+            "edges-white-4x": {
+              "bytes": 71820,
+              "sha256": "932e634d79dbf6432895e10fef861f777da419137d3fd2ef0d53964acee6b509"
+            },
+            "edges-navy-4x": {
+              "bytes": 79304,
+              "sha256": "04166b84ccbd000c3ec09a5c3df551ebb2849f71e544f8a48f169b87c9967322"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/tshirt-back.png",
+          "sourceSha256": "4946695e653386ac43d7794815463ab7dfed85562f30bd41260611c829b33e67",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 796619,
+            "solidPixels": 762185,
+            "partialPixels": 13712,
+            "borderNonZeroPixels": 8,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.770348623853211,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1254,
+              "height": 1254,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 29,
+              "top": 29,
+              "width": 966,
+              "height": 966
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 117,
+              "right": 931,
+              "bottom": 907,
+              "width": 840,
+              "height": 791
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 99,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 774492,
+              "sha256": "995f266b3ed9fa1bbfb91d2b90a46ebe2e2329a0769b22cacfa1e3327ce31ab9"
+            },
+            "backdrop": {
+              "bytes": 101009,
+              "sha256": "bb4bbd0ad7471b4119e221680c37856451e08a89bc4285083e502f15f998dfd2"
+            },
+            "masterSource": {
+              "bytes": 769740,
+              "sha256": "26b2b443d567dc4662d560e5a92d9d2240a79917a59c447722ef2fdb5f85050c"
+            },
+            "material": {
+              "bytes": 935069,
+              "sha256": "d794db253456282604eb1157ae965e11d6e093ce03fc54588b1d2df046ed32f5"
+            },
+            "masterWhite": {
+              "bytes": 487263,
+              "sha256": "8f076d6f5d9a60478ef6b729643d2b34321240cc8cd71052e2ded479274dcf98"
+            },
+            "preview-red": {
+              "bytes": 606651,
+              "sha256": "b15fb6f8af78c813476556fc09a69c1fd408521266113cc89a28023af0e2d87c"
+            },
+            "preview-black": {
+              "bytes": 538790,
+              "sha256": "ac7c3d2261b389bd5c9676836c73b330045f10f6fd26f457c529c96c6812f623"
+            },
+            "preview-white": {
+              "bytes": 487263,
+              "sha256": "8f076d6f5d9a60478ef6b729643d2b34321240cc8cd71052e2ded479274dcf98"
+            },
+            "preview-navy": {
+              "bytes": 559234,
+              "sha256": "ffd801dff031916d65d55b08f2d139cae0a1c1cb9b881a01c5c9ecc006108ee7"
+            },
+            "edges-red-4x": {
+              "bytes": 82278,
+              "sha256": "59f16c5f702b06cea67f831095b167aa68c2d2af5b487638155d3b6047f3fa66"
+            },
+            "edges-black-4x": {
+              "bytes": 75762,
+              "sha256": "f290042aadd14472418ffedd5ae72fe0c2b2105ff868a0f46315747d8ab5f3d4"
+            },
+            "edges-white-4x": {
+              "bytes": 70280,
+              "sha256": "aa30b4e11b6cb5e63e67d69225981d9cfaddd1e469463bb45f15b47626bd76ad"
+            },
+            "edges-navy-4x": {
+              "bytes": 77850,
+              "sha256": "6b491f65f5093af1f1bc806a7df150d3482837bb0a92ab6de075f47657a0c2b9"
+            }
+          }
+        }
+      }
+    },
+    "sweatshirt": {
+      "files": {
+        "photo": {
+          "file": "sweatshirt.png",
+          "sha256": "87b26189afbd370176f72636301332319e14a8ae6677e535dadad1d18c1b7842"
+        },
+        "material": {
+          "file": "layers/sweatshirt-material.png",
+          "sha256": "29e1fd318bb4c3f394a36e3558ea95ce5a05514cc1a9d1ef37111813f9c623fe"
+        },
+        "coverage": {
+          "file": "layers/sweatshirt-source.png",
+          "sha256": "9899e9792bc3d49c5c53eec244c9667018452e2e9718e1b72fea14fc29dcf1df"
+        },
+        "backdrop": {
+          "file": "layers/sweatshirt-backdrop.png",
+          "sha256": "852836b07eabfae17bf4c0a0c7a0f17e3dfa0b9e027f9e0af74bca0ddd3fc056"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/sweatshirt-front.png",
+          "sourceSha256": "19a3b8dea585361697a3e0cd27ceccc52681b79ce5272e691322ec55d2bfd520",
+          "source": {
+            "width": 887,
+            "height": 887,
+            "transparentPixels": 326071,
+            "solidPixels": 447484,
+            "partialPixels": 13214,
+            "borderNonZeroPixels": 0,
+            "borderMaxAlpha": 0
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 1.030282208588957,
+            "placement": {
+              "left": 55,
+              "top": 68,
+              "width": 914,
+              "height": 914
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 156,
+              "right": 932,
+              "bottom": 869,
+              "width": 841,
+              "height": 714
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 99,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 939012,
+              "sha256": "e2d8151f3cb3a79b1010e9075b824f7f496fd3ef602db6ee6477c99414ce02e2"
+            },
+            "backdrop": {
+              "bytes": 115693,
+              "sha256": "0b770dfabf3b9be7655e38c204af22ae33387350cc7a6235283438774436102d"
+            },
+            "masterSource": {
+              "bytes": 921364,
+              "sha256": "e375a818a6f3efd82775e7b204842295a35567d84a7c457cf77308bdcbb49e20"
+            },
+            "material": {
+              "bytes": 1046267,
+              "sha256": "9be76e7f29693f04e425d83f90495d26d16591711ec12c7c8d0544af9e0fb188"
+            },
+            "masterWhite": {
+              "bytes": 544033,
+              "sha256": "8981b2680ffff1460307e663a68c25e4e928cb600c56345ec4b0b83ce6da57f4"
+            },
+            "preview-red": {
+              "bytes": 704362,
+              "sha256": "63969ef1826858a450f41c701185795b43a1d1c7cbdc4465c62becf300fa4fb5"
+            },
+            "preview-black": {
+              "bytes": 584888,
+              "sha256": "f7bea977ca10db1519257a5e1057e06f731d52b649393b3664f1e644fc534887"
+            },
+            "preview-white": {
+              "bytes": 544033,
+              "sha256": "8981b2680ffff1460307e663a68c25e4e928cb600c56345ec4b0b83ce6da57f4"
+            },
+            "preview-navy": {
+              "bytes": 622472,
+              "sha256": "ce310b084334bcd144bb92f83bacf0feff04cce13733a40d56eb1c52971cb2d8"
+            },
+            "edges-red-4x": {
+              "bytes": 95040,
+              "sha256": "df49eb84dbfd388655fdf22d098ed08a957aff09dccf318ae3ed5ed9ec499483"
+            },
+            "edges-black-4x": {
+              "bytes": 83349,
+              "sha256": "88ae76032b68d1281f5e92735a333111519a22177a4a6a11a67ba235bf9630e5"
+            },
+            "edges-white-4x": {
+              "bytes": 80905,
+              "sha256": "0f798296f63250f037d249174e87eca8df19a9e33034c120da7b66d18cc2339d"
+            },
+            "edges-navy-4x": {
+              "bytes": 87699,
+              "sha256": "51faf53c33b03e1d1512f53372fe7b0ee8c6ed3139cec7667f8616f4c25b2efb"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/sweatshirt-back.png",
+          "sourceSha256": "fe1eaf641ec138192b23d1909dbff592ac529fb8d2e8f8e5450e27ff58d1026a",
+          "source": {
+            "width": 887,
+            "height": 887,
+            "transparentPixels": 327171,
+            "solidPixels": 446094,
+            "partialPixels": 13504,
+            "borderNonZeroPixels": 0,
+            "borderMaxAlpha": 0
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 1.0315479115479116,
+            "placement": {
+              "left": 55,
+              "top": 67,
+              "width": 915,
+              "height": 915
+            },
+            "productBounds": {
+              "left": 93,
+              "top": 155,
+              "right": 931,
+              "bottom": 869,
+              "width": 839,
+              "height": 715
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 96,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 919915,
+              "sha256": "70a0f1300b179a9b83d0b20069bc4f85b0ce3c07f6cda1625418a978c1d203ae"
+            },
+            "backdrop": {
+              "bytes": 114856,
+              "sha256": "d17e88facc66442aebdbf970ab2c83f3b8af7444171963f5207c4b0638095837"
+            },
+            "masterSource": {
+              "bytes": 908867,
+              "sha256": "d19f5f5963654c2b8a80ec38ad8a3b759628ceb8aa4a77c5548e814c89ecf5d7"
+            },
+            "material": {
+              "bytes": 1040649,
+              "sha256": "c411305a585b40e119de0d55cb4d475f719515479c7df7ebcc241b420b92421e"
+            },
+            "masterWhite": {
+              "bytes": 541723,
+              "sha256": "15590f303d5af32f34cfe6073b81700d9879038f02001d046801835103bcd02f"
+            },
+            "preview-red": {
+              "bytes": 699317,
+              "sha256": "d3648014935376aaeeb5931a572b611d517782ae9eed455e1f826bc8511cc86c"
+            },
+            "preview-black": {
+              "bytes": 585155,
+              "sha256": "ce23f1fbdf1ed915d89cf56c510f9b1ef33f0d2cd4f6c5e886b476454213b197"
+            },
+            "preview-white": {
+              "bytes": 541723,
+              "sha256": "15590f303d5af32f34cfe6073b81700d9879038f02001d046801835103bcd02f"
+            },
+            "preview-navy": {
+              "bytes": 620669,
+              "sha256": "e3c101b8e4d31578ad33c82d224c5fd8cca2589c593a18dfac1dd24370566040"
+            },
+            "edges-red-4x": {
+              "bytes": 94718,
+              "sha256": "95ea17f589b6ac82514bdb8b9f301e3a89fcdbfae09682419aeb93485ff64263"
+            },
+            "edges-black-4x": {
+              "bytes": 85002,
+              "sha256": "ad066975cec3286b03da780216615f24c6811796a5a96404857332d8d6e315cf"
+            },
+            "edges-white-4x": {
+              "bytes": 81378,
+              "sha256": "b3bff8cff5e14823b5336d43beced7ac3372d716f2ef2baba09b97bcf2f062b1"
+            },
+            "edges-navy-4x": {
+              "bytes": 88696,
+              "sha256": "ee5fcfd2486f7c9b610de53e9dcd7a14c6f2bc70566c5aba76205328a31466d6"
+            }
+          }
+        }
+      }
+    },
+    "hoodie": {
+      "files": {
+        "photo": {
+          "file": "hoodie.png",
+          "sha256": "112773aa05855f3ec0eceedef10ffacbae5464abef305cd82b677e5930106f66"
+        },
+        "material": {
+          "file": "layers/hoodie-material.png",
+          "sha256": "1b80abd55055a77d5ee6bc22e15a693a971d19dd812906a4ffcb04d304d62d7e"
+        },
+        "coverage": {
+          "file": "layers/hoodie-source.png",
+          "sha256": "e962ceafbd317d5aa3f4533de71698750fb733d26eb5a4696335f810b3f9eb2d"
+        },
+        "backdrop": {
+          "file": "layers/hoodie-backdrop.png",
+          "sha256": "01739eb721a43daa586a9a6372014d10f6d024afb3f1e3f8f063df3c0134f8a8"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/hoodie-cordless-v2-front.png",
+          "sourceSha256": "2cd2337bd7b1476df9d312cde27b9f95743926c3eadf5b75fb2ecb8b755feea7",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 1055063,
+            "solidPixels": 502069,
+            "partialPixels": 15384,
+            "borderNonZeroPixels": 0,
+            "borderMaxAlpha": 0
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.9541818181818181,
+            "sourceCrop": {
+              "left": 161,
+              "top": 152,
+              "width": 931,
+              "height": 919,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 23,
+              "discardedAlpha": {
+                "nonZeroPixels": 318,
+                "alphaSum": 318,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 67,
+              "top": 74,
+              "width": 888,
+              "height": 877
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 98,
+              "right": 930,
+              "bottom": 926,
+              "width": 839,
+              "height": 829
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 110,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 1050561,
+              "sha256": "2e85f013a8273289ea0014ad8a82d5ed8fba278ede9cf76c8bbd118f39e05520"
+            },
+            "backdrop": {
+              "bytes": 128453,
+              "sha256": "7859626735ebf0093181195e628fce360e80dcd4d734c9f8b0f002be9340c8dc"
+            },
+            "masterSource": {
+              "bytes": 1038857,
+              "sha256": "2eb9a67cf9b13f48a46b505d7b5a3b6663ef800c36a4261a12eec2f9387dcfe6"
+            },
+            "material": {
+              "bytes": 1048623,
+              "sha256": "dad547f17f8a049ce55fddb4fc1d3a088ad2c57d01b7532b0c583a74ac081132"
+            },
+            "masterWhite": {
+              "bytes": 565580,
+              "sha256": "feea9ba188d8819eaa56f17254543b39c80251ae09aba50ae4a901569c0282de"
+            },
+            "preview-red": {
+              "bytes": 751575,
+              "sha256": "85dc3fca34cc9210d91aa7eeece874f89f7bc89481ef1a6e919d168c475a862c"
+            },
+            "preview-black": {
+              "bytes": 601896,
+              "sha256": "074e01fdccc0cbe3f1a0007ebaccbd7e9c1d6858cf7bb9ef572237470cbe47dc"
+            },
+            "preview-white": {
+              "bytes": 565580,
+              "sha256": "feea9ba188d8819eaa56f17254543b39c80251ae09aba50ae4a901569c0282de"
+            },
+            "preview-navy": {
+              "bytes": 658420,
+              "sha256": "72d39d00a57d38eea10a6845de56ada8e69df8e1b6ca3d8491ec120b16305cf9"
+            },
+            "edges-red-4x": {
+              "bytes": 101651,
+              "sha256": "7d3ad7d1752cbdcd138a3cbacd106ae2d06b9fb25485c9b4948b709e0fd1b781"
+            },
+            "edges-black-4x": {
+              "bytes": 87822,
+              "sha256": "050be9b18a189c0a1bdf63c35da72ad19ec7e687a7d2b0044faed63f7fe93876"
+            },
+            "edges-white-4x": {
+              "bytes": 86576,
+              "sha256": "667b614c08e807a0e977b4b0521bed6862d45fcaa5e465f5e4aa31712ee4342a"
+            },
+            "edges-navy-4x": {
+              "bytes": 94094,
+              "sha256": "4093dfe6a4359e17ff3a20d123f8ef2874c42d0a28635dc99ef630240347841b"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/hoodie-cordless-v2-back.png",
+          "sourceSha256": "c0e92dad3bef87df26e906976a7baee37b96248cf9af9192c68e642326d5cf91",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 1066183,
+            "solidPixels": 491499,
+            "partialPixels": 14834,
+            "borderNonZeroPixels": 0,
+            "borderMaxAlpha": 0
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.9530987514188421,
+            "sourceCrop": {
+              "left": 159,
+              "top": 204,
+              "width": 934,
+              "height": 842,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 23,
+              "discardedAlpha": {
+                "nonZeroPixels": 74,
+                "alphaSum": 74,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 65,
+              "top": 110,
+              "width": 890,
+              "height": 803
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 136,
+              "right": 930,
+              "bottom": 888,
+              "width": 839,
+              "height": 753
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 114,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 1015223,
+              "sha256": "5076ba69825e138f05bbfee1b4e9351f81cd2478766ee9a4af541a8853b5e1f6"
+            },
+            "backdrop": {
+              "bytes": 120063,
+              "sha256": "7b889169b5f06a713a456d35a04c9d9e57014af38e8169f4333c00a558b58f3f"
+            },
+            "masterSource": {
+              "bytes": 1004228,
+              "sha256": "b24f9770a78641e08b38c210e05c78b1735ac75cbf7dd57c81df0e0324d06b16"
+            },
+            "material": {
+              "bytes": 1035786,
+              "sha256": "99b799dc0076e0837c0dd25b2469f43917326a9240e6e0d4c0bc286bc0b3d3bd"
+            },
+            "masterWhite": {
+              "bytes": 550118,
+              "sha256": "95b047e731091b30a681dddf8fbbf34c48fe945fec4fd4433476704c718c4c6b"
+            },
+            "preview-red": {
+              "bytes": 733521,
+              "sha256": "bb6997fdf3830973ece03a680589d3a80f2556a696746d328975a97e75b57e42"
+            },
+            "preview-black": {
+              "bytes": 590524,
+              "sha256": "58d12443b3e693662df69e929a70aeb1a27975daaf5bdc1fab2f9a96fe0a484d"
+            },
+            "preview-white": {
+              "bytes": 550118,
+              "sha256": "95b047e731091b30a681dddf8fbbf34c48fe945fec4fd4433476704c718c4c6b"
+            },
+            "preview-navy": {
+              "bytes": 641040,
+              "sha256": "e3902c2405d2ec1362adb5784f18e4f6eb71d07b033096b0eccb86ac5505aace"
+            },
+            "edges-red-4x": {
+              "bytes": 101877,
+              "sha256": "ddd4b3a6f1a57c58e74ec8b3169db08ca88ffa29c9d5f84f3dc925f18a01bb77"
+            },
+            "edges-black-4x": {
+              "bytes": 87606,
+              "sha256": "3a27e62f926909f2249ed6306a46a28191e0e1c5ea0a2aa64483fdaad66105b5"
+            },
+            "edges-white-4x": {
+              "bytes": 86077,
+              "sha256": "390e4f95e0049dc07494650940091e279ca30f28a0cc900af4079f58b2a99c5f"
+            },
+            "edges-navy-4x": {
+              "bytes": 93799,
+              "sha256": "ef1eb87655f0866b85337ab9e50f9b0f34ad76151f003b048f974bf53c84ca71"
+            }
+          }
+        }
+      }
+    },
+    "mug": {
+      "files": {
+        "photo": {
+          "file": "mug.png",
+          "sha256": "8dd1e1baef2a35307a2022b008519140fe9295bc700c2374ac63888a7f8ae4d2"
+        },
+        "material": {
+          "file": "layers/mug-material.png",
+          "sha256": "6caf4e18f23f3d05deaa4dbedd26e525f65f853f0a68f0e388137bc9a698fd96"
+        },
+        "coverage": {
+          "file": "layers/mug-source.png",
+          "sha256": "8636b209b4b0dbe8499b618a4ef9dff050c07dbd93635bea617a8958bebae7f6"
+        },
+        "backdrop": {
+          "file": "layers/mug-backdrop.png",
+          "sha256": "750c384ba15830ccf480a36780fb65984d89af98afe42e1a9f3ce3fbb0c9c3e6"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/mug-satin-front.png",
+          "sourceSha256": "93faf55bd6789d24920bb5d1d8a76a106396381d5c2477310284634ba82c45e8",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 994843,
+            "solidPixels": 558167,
+            "partialPixels": 19506,
+            "borderNonZeroPixels": 12,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.9267991169977925,
+            "sourceCrop": {
+              "left": 201,
+              "top": 231,
+              "width": 961,
+              "height": 867,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 23,
+              "discardedAlpha": {
+                "nonZeroPixels": 99,
+                "alphaSum": 99,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 65,
+              "top": 113,
+              "width": 891,
+              "height": 804
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 137,
+              "right": 931,
+              "bottom": 887,
+              "width": 840,
+              "height": 751
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "ceramic",
+            "alphaWeightedBlurSigma": 22.528,
+            "whiteReference": 85,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.72,
+            "detailStrength": 0.28,
+            "maximumHighlight": 0.075
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 899318,
+              "sha256": "e72e4669a0119127eafa7195d14c22e4eca56d01c33ed6eb33cd974a3225b7b4"
+            },
+            "backdrop": {
+              "bytes": 32821,
+              "sha256": "33a38da60789675c3e3b463a1510db060917029cbfade832b5804e2f7a0fca0c"
+            },
+            "masterSource": {
+              "bytes": 869423,
+              "sha256": "b2bb3337ee8b57718a7da20b5bffdbdb27eebaedd2981432f85eef02a976c786"
+            },
+            "material": {
+              "bytes": 747580,
+              "sha256": "c05bd65b4afbf50a45a26e2ca36c080e0b604fc9f8e0f7174ac44abb8d0c70b7"
+            },
+            "masterWhite": {
+              "bytes": 391772,
+              "sha256": "ca5c0ce760f9b5c6e44a3d830b2e99d6f7df1e8b6cca6a5f1e75ca5340e27acf"
+            },
+            "preview-red": {
+              "bytes": 488136,
+              "sha256": "5e505be803ea1fca5abd11ca917e6ce7c76ebb4ae6ad09cff77b9ee748626e45"
+            },
+            "preview-black": {
+              "bytes": 318240,
+              "sha256": "676ee19400fdb7b367c25902fe38aca2f17709e6bad48c428e21aca9fd868d00"
+            },
+            "preview-white": {
+              "bytes": 391772,
+              "sha256": "ca5c0ce760f9b5c6e44a3d830b2e99d6f7df1e8b6cca6a5f1e75ca5340e27acf"
+            },
+            "preview-navy": {
+              "bytes": 396579,
+              "sha256": "385af5fc4e9ffe51ecdc1daddadcd66efca3041a22302539ec01afc2c2ec920e"
+            },
+            "edges-red-4x": {
+              "bytes": 74198,
+              "sha256": "f18441556dd100658791c0ca03d9d46316f7480be2f4bdb2a2249d8e114b597a"
+            },
+            "edges-black-4x": {
+              "bytes": 54564,
+              "sha256": "5b9676b1dc54845f354e7c2b8943d3aac6ae516a08b11fb1d34bd2e5b2fbd035"
+            },
+            "edges-white-4x": {
+              "bytes": 65417,
+              "sha256": "b969192ec42ede7ff6d77c2e454ed069668d26f582afeddd9fbacab567454e43"
+            },
+            "edges-navy-4x": {
+              "bytes": 64030,
+              "sha256": "8057e68654e7cb11b2f9766201cc0cf48563a0a120a0d6194d44b8de923bbeb3"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/mug-satin-back.png",
+          "sourceSha256": "d34cfbfde18e9ac94b136b546baab89540f5c1027f7eaeab32a652da106d3403",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 848348,
+            "solidPixels": 706904,
+            "partialPixels": 17264,
+            "borderNonZeroPixels": 3,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.8216046966731898,
+            "sourceCrop": {
+              "left": 56,
+              "top": 141,
+              "width": 1080,
+              "height": 990,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 26,
+              "discardedAlpha": {
+                "nonZeroPixels": 205,
+                "alphaSum": 205,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 68,
+              "top": 106,
+              "width": 887,
+              "height": 813
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 130,
+              "right": 930,
+              "bottom": 893,
+              "width": 839,
+              "height": 764
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "ceramic",
+            "alphaWeightedBlurSigma": 22.528,
+            "whiteReference": 91,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.72,
+            "detailStrength": 0.28,
+            "maximumHighlight": 0.075
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 880606,
+              "sha256": "52fa0137bb6679a88955da3507fcc63d5db3dedce79281ab56a073a6f6d3e8c6"
+            },
+            "backdrop": {
+              "bytes": 32417,
+              "sha256": "cd5a47f0cab20e1a8e05b29ca43ae9dd90adda0c382119bd9a0f14fbb74888dd"
+            },
+            "masterSource": {
+              "bytes": 844086,
+              "sha256": "812f17356eced53075fb14144d407790511b0052a3d7607814b16cd5f2842eac"
+            },
+            "material": {
+              "bytes": 784885,
+              "sha256": "25094ab5eb4a78bc695ebfdf6227a06044c6cb35027ebc82d60f5babeec647ff"
+            },
+            "masterWhite": {
+              "bytes": 405384,
+              "sha256": "6d49bcdf3b3ae756eea80635f4597b4b0a9ceb8edf55d7bb24122a7b3d95338f"
+            },
+            "preview-red": {
+              "bytes": 491588,
+              "sha256": "732c3ff72cb61cfa1e0bbed0b934fb8659bde27f07a21c0ef82f106307e76132"
+            },
+            "preview-black": {
+              "bytes": 322949,
+              "sha256": "0b6031bb3efd92d586b82e6dca0f76c3c5051b20605a0d1bedc87cd63391abab"
+            },
+            "preview-white": {
+              "bytes": 405384,
+              "sha256": "6d49bcdf3b3ae756eea80635f4597b4b0a9ceb8edf55d7bb24122a7b3d95338f"
+            },
+            "preview-navy": {
+              "bytes": 393505,
+              "sha256": "908ad6fe2d16aa8f20658a62ea09e098fd5d26c07f3a63a59fc710cb316765cc"
+            },
+            "edges-red-4x": {
+              "bytes": 72268,
+              "sha256": "79cef082844809d5fd5b7802493bc4ead3b28c7415c478bdd97450186b06d77a"
+            },
+            "edges-black-4x": {
+              "bytes": 52109,
+              "sha256": "0910613a176d1c8beeb3b51922a9fd7ad53646158682b8001721e5eac37a00ac"
+            },
+            "edges-white-4x": {
+              "bytes": 63443,
+              "sha256": "95d72018f9f7b627922a79d8254422890c9bedd5d8526ac0cbe0b527442e7a33"
+            },
+            "edges-navy-4x": {
+              "bytes": 62416,
+              "sha256": "a1dfcb68749a8abc2bfaba41d1ffd785a102db5e7696df8c599f93bba98c2bd5"
+            }
+          }
+        }
+      }
+    },
+    "tote": {
+      "files": {
+        "photo": {
+          "file": "tote.png",
+          "sha256": "1a4b6b443afef6f6cd8b28907f10c7958d56998f14c5b7b34e00ecee1af1fb5a"
+        },
+        "material": {
+          "file": "layers/tote-material.png",
+          "sha256": "886e5ea200064ad14b78eff45148806b101d9ed03eb7ff4915877cf1b77727a0"
+        },
+        "coverage": {
+          "file": "layers/tote-source.png",
+          "sha256": "a1f201bb78f2b4347f8c7b4f7ff8b94010a2efda3ece2b800dfccb384983e564"
+        },
+        "backdrop": {
+          "file": "layers/tote-backdrop.png",
+          "sha256": "219005663f567e475b80d5c3e2cc4f81f36a0818069579f3a44c785d47c841ed"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/tote-front.png",
+          "sourceSha256": "af594ae5f9cb9613abc0fefcd1ee59f410634d2dec6896bd2648549cfe9eaca4",
+          "source": {
+            "width": 887,
+            "height": 887,
+            "transparentPixels": 444547,
+            "solidPixels": 326128,
+            "partialPixels": 16094,
+            "borderNonZeroPixels": 3,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 1.0252503052503052,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 887,
+              "height": 887,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 31,
+              "top": 66,
+              "width": 909,
+              "height": 909
+            },
+            "productBounds": {
+              "left": 207,
+              "top": 93,
+              "right": 818,
+              "bottom": 931,
+              "width": 612,
+              "height": 839
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 101,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 746096,
+              "sha256": "fdd200b818edc9e4265673a7eac54d0fca6c678eff8acff10d4be9cd51f725fb"
+            },
+            "backdrop": {
+              "bytes": 107864,
+              "sha256": "e16369579d32beae89609cb79da1bacf5064a9134392d8725bac1bac428e5822"
+            },
+            "masterSource": {
+              "bytes": 737091,
+              "sha256": "b2f64744846fdd575d308f976907ad3d31216c88ef07f70bffc41228826e586b"
+            },
+            "material": {
+              "bytes": 813521,
+              "sha256": "1af442b2eef1fbf0eb1da2334908da71ad64c7dfe749d0806a522f2242c5d881"
+            },
+            "masterWhite": {
+              "bytes": 436352,
+              "sha256": "c3cc75fb67ef6fb49a8890105c821c8aaf0f65e0697efb7d6b7bcc3a74d04d82"
+            },
+            "preview-red": {
+              "bytes": 570262,
+              "sha256": "63723b9aeb78d4c83eeb348953946e4bc1b93d6333c10c9cc3bc33267edc3a1a"
+            },
+            "preview-black": {
+              "bytes": 468409,
+              "sha256": "de6b20bcb889e4dd668ff168d7feb1f3516dcaacf2846082723ffe7fe2857ea2"
+            },
+            "preview-white": {
+              "bytes": 436352,
+              "sha256": "c3cc75fb67ef6fb49a8890105c821c8aaf0f65e0697efb7d6b7bcc3a74d04d82"
+            },
+            "preview-navy": {
+              "bytes": 502505,
+              "sha256": "9b8d1485f1716228cb9cfe8b675ff192bf502516d17044daee020e948c099b94"
+            },
+            "edges-red-4x": {
+              "bytes": 87979,
+              "sha256": "56b55ba5f53650bc5fba9b4714a76c07074b7eaca29173226b7b8dc5596f503a"
+            },
+            "edges-black-4x": {
+              "bytes": 75292,
+              "sha256": "7e253bf3112e805d62102b468346e526eb79d6c8fd55fa48a54a468a020fb307"
+            },
+            "edges-white-4x": {
+              "bytes": 74911,
+              "sha256": "71eeb6043ae85536e041dc23643ffe033a84977de4c886c4d9e4f8b4fe03872f"
+            },
+            "edges-navy-4x": {
+              "bytes": 80588,
+              "sha256": "24fb1af5740016cb42b13df59931f9a576c45a1582df80845777b6fca9d90bd7"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/tote-back.png",
+          "sourceSha256": "b8651ca1cef7b51f5c25dc04c4a69c01cbda9470e8ddeeb9d8894e3a8e4e946b",
+          "source": {
+            "width": 887,
+            "height": 887,
+            "transparentPixels": 446606,
+            "solidPixels": 324786,
+            "partialPixels": 15377,
+            "borderNonZeroPixels": 0,
+            "borderMaxAlpha": 0
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 1.0252503052503052,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 887,
+              "height": 887,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 87,
+              "top": 66,
+              "width": 909,
+              "height": 909
+            },
+            "productBounds": {
+              "left": 207,
+              "top": 93,
+              "right": 817,
+              "bottom": 931,
+              "width": 611,
+              "height": 839
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 99,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 733888,
+              "sha256": "16263ca442fd88052fa21cb179eb3ba5472e1554c1d0a387aa68974f9f682eba"
+            },
+            "backdrop": {
+              "bytes": 106854,
+              "sha256": "0e38e65e0978bf5c60b2868a64ff8204ab74ae90414f98de9a1be095e048e569"
+            },
+            "masterSource": {
+              "bytes": 725406,
+              "sha256": "3521d9d23fc0eab75d7824548dbf3d5c6c7311e2f1d00b32ab3379c9d4ca4d75"
+            },
+            "material": {
+              "bytes": 806974,
+              "sha256": "e112cc41831fd2a9edb2fc65e803f0f64c682a01b8beb60b8702131775f7f561"
+            },
+            "masterWhite": {
+              "bytes": 434153,
+              "sha256": "64f7b4ebc1788b933b62e937178e7eba7f1a9612c54c9946f8d457cdc2d09d13"
+            },
+            "preview-red": {
+              "bytes": 563918,
+              "sha256": "712abea6f3817a2c3c67d6d14e1bd4b7394a150311f0cdccbdb80409acac9a53"
+            },
+            "preview-black": {
+              "bytes": 467827,
+              "sha256": "244df6299010e01eee8bb867b1407b2f300cce5d8f5f4333b01a81a4fdc34aaf"
+            },
+            "preview-white": {
+              "bytes": 434153,
+              "sha256": "64f7b4ebc1788b933b62e937178e7eba7f1a9612c54c9946f8d457cdc2d09d13"
+            },
+            "preview-navy": {
+              "bytes": 499726,
+              "sha256": "12bcd4e93b44625219b31803e59cbd37a8901565dbb4872a10e20b4a0867ae3f"
+            },
+            "edges-red-4x": {
+              "bytes": 90872,
+              "sha256": "2bc92aa0ee7fd17bb7fb33efe8ab03fa0283d94e7a257ab65f33cbe2508d5430"
+            },
+            "edges-black-4x": {
+              "bytes": 78923,
+              "sha256": "40d53ec175d62a2344df0da91df801be825c23a792d30de44fb9532d5c3c0865"
+            },
+            "edges-white-4x": {
+              "bytes": 77497,
+              "sha256": "b36f159f46c827142ee3cda0ce00feb3c74b081dc5b9fb37c711ff184738697d"
+            },
+            "edges-navy-4x": {
+              "bytes": 84284,
+              "sha256": "f7e2f66c1aac32eaaebb0b51c7b5ea1d3d30db34b548d2865566c911fb0349fd"
+            }
+          }
+        }
+      }
+    }
+  }
+}

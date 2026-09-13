@@ -1,0 +1,34 @@
+{
+  "product": {
+    "id": "qa-photo-tshirt",
+    "color": "#ad3b35",
+    "placement": {
+      "x": 0.15,
+      "y": 0.2375,
+      "width": 0.7,
+      "height": 0.525,
+      "rotation": 0
+    }
+  },
+  "mockup": {
+    "id": "a129a16f-0803-40c2-88fc-b11836071f6d",
+    "status": "approved",
+    "color": "#ad3b35",
+    "snapshot": {
+      "x": 0.15,
+      "y": 0.2375,
+      "width": 0.7,
+      "height": 0.525,
+      "rotation": 0
+    }
+  },
+  "webp": {
+    "sha256": "482a11e06e1dc1158a95ff74dbd0bed83a7c79f621836830f3b1a18399399865",
+    "bytes": 28930,
+    "format": "webp",
+    "width": 887,
+    "height": 887,
+    "downloadMatchesApproved": true
+  },
+  "signedAppLaunched": true
+}

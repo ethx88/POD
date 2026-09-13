@@ -1,0 +1,141 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/hoodie-cordless-v2-front.png",
+  "sourceSha256": "2cd2337bd7b1476df9d312cde27b9f95743926c3eadf5b75fb2ecb8b755feea7",
+  "source": {
+    "width": 1254,
+    "height": 1254,
+    "transparentPixels": 1055063,
+    "solidPixels": 502069,
+    "partialPixels": 15384,
+    "borderNonZeroPixels": 0,
+    "borderMaxAlpha": 0
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.9541818181818181,
+    "sourceCrop": {
+      "left": 161,
+      "top": 152,
+      "width": 931,
+      "height": 919,
+      "mode": "native-alpha-content-window",
+      "framingAlphaThreshold": 2,
+      "margin": 23,
+      "discardedAlpha": {
+        "nonZeroPixels": 318,
+        "alphaSum": 318,
+        "maxAlpha": 1
+      }
+    },
+    "placement": {
+      "left": 67,
+      "top": 74,
+      "width": 888,
+      "height": 877
+    },
+    "productBounds": {
+      "left": 92,
+      "top": 98,
+      "right": 930,
+      "bottom": 926,
+      "width": 839,
+      "height": 829
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "cloth",
+    "alphaWeightedBlurSigma": 9.216,
+    "whiteReference": 110,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.32,
+    "detailStrength": 0.7,
+    "maximumHighlight": 0.09,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 1050561,
+      "sha256": "2e85f013a8273289ea0014ad8a82d5ed8fba278ede9cf76c8bbd118f39e05520"
+    },
+    "backdrop": {
+      "bytes": 86790,
+      "sha256": "e32f02ee6062ee32b5167078e3179c48d00dc0d8c22d63422477fa0d163c43b9"
+    },
+    "shadow": {
+      "bytes": 47949,
+      "sha256": "12c13ed19f7aa65ccec516f89c36deacfa6db43b688f00e643fa2c1419c07faf"
+    },
+    "optical": {
+      "bytes": 817060,
+      "sha256": "d0e5a5c18cbe2c4daac14f6ae254e41274bbbfcc86999fd17c6ce9976554713c"
+    },
+    "masterSource": {
+      "bytes": 1028573,
+      "sha256": "8c10ed409d849d1e6a72bd8de077737fe95055a649d25360b8652aaabf59e961"
+    },
+    "material": {
+      "bytes": 1037332,
+      "sha256": "c24bdffac450236f04897ea28c9873cf69e1914fa2ec2014237559465a55bb0b"
+    },
+    "masterWhite": {
+      "bytes": 535016,
+      "sha256": "ab2e4b1937c692113ae5a7e16022fa5461a160ba9c95ad261b135f2cd8718eb9"
+    },
+    "preview-red": {
+      "bytes": 726595,
+      "sha256": "2a4aad921a8d22f3f0def07cc788ebf0be191241966a77df600525dcdd732173"
+    },
+    "preview-black": {
+      "bytes": 593015,
+      "sha256": "8bbaef972cf37f377c6de5d7153733423b18f5c6cc41fbcd5dac863e1a1210fe"
+    },
+    "preview-white": {
+      "bytes": 535016,
+      "sha256": "ab2e4b1937c692113ae5a7e16022fa5461a160ba9c95ad261b135f2cd8718eb9"
+    },
+    "preview-navy": {
+      "bytes": 670387,
+      "sha256": "a73bf8d2bf774767f51336b5185fa1d8a216d1ccbd581de106c1a2e9a4d6ee72"
+    },
+    "edges-red-4x": {
+      "bytes": 97741,
+      "sha256": "9ac0c8405abdd6f956f10c430c5e8d79142ad4669a8453926da9f2a20b4c8dc4"
+    },
+    "edges-black-4x": {
+      "bytes": 85299,
+      "sha256": "968549945f74cc84c89c5b7ab2f48c7d256646dfd06b27c83a6e6cddfe305488"
+    },
+    "edges-white-4x": {
+      "bytes": 81616,
+      "sha256": "d9552271c5bd0f7811e12081ee0eeface03fd67f61764fd718611d77d49c634f"
+    },
+    "edges-navy-4x": {
+      "bytes": 93255,
+      "sha256": "9d13225f1463c3b5ef7bd881672e46575f1869aa940d9f32ead464ea11723859"
+    }
+  }
+}

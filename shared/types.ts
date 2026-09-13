@@ -1,0 +1,16 @@
+export type ProductKind = 'tshirt' | 'sweatshirt' | 'hoodie' | 'mug' | 'tote' | 'poster';
+export interface Placement { x:number; y:number; width:number; height:number; rotation:number }
+export interface Design { id:string; title:string; imageUrl:string; createdAt:string; tags:string[]; source?:string; prompt?:string; version?:number }
+export interface CustomSlot { id:string; label:string; type:'text'|'image'; required:boolean; x:number; y:number; width:number; height:number; fontSize?:number; color?:string; maxLength?:number; fit?:'contain'|'cover'; }
+export interface Product { id:string; title:string; kind:ProductKind; color:string; mockupBackgroundColor?:string; price:number; artworkUrl:string; designId?:string; placement:Placement; createdAt:string; status:'draft'|'ready'|'synced'; description?:string; tags?:string[]; sizes?:string[]; slots?:CustomSlot[]; exportWidth?:number; exportHeight?:number; backArtworkUrl?:string; backPlacement?:Placement; }
+export interface PromptTemplate { id:string; title:string; category:string; prompt:string; version:number; variables?:string[]; createdAt:string }
+export interface Store { id:string; name:string; domain:string; authMode?:'token'|'client_credentials'; clientId?:string; hasSecret?:boolean; connected?:boolean; lastSync?:string; error?:string }
+export interface Connection { id:string; name:string; provider:'openai'|'anthropic'|'codex-acp'|'claude-acp'; model?:string; command?:string; args?:string[]; hasSecret?:boolean; connected?:boolean; error?:string }
+export interface Job { id:string; kind:string; status:'queued'|'running'|'succeeded'|'failed'|'cancelled'|'interrupted'; prompt:string; output?:string; error?:string; assetUrl?:string; createdAt:string; connectionId?:string }
+export interface Order { id:string; name:string; storeId:string; createdAt:string; total?:string; currency?:string; financialStatus?:string; fulfillmentStatus?:string; lineItems?:unknown[]; lineItemsIncomplete?:boolean; reviewStatus?:string }
+export interface MockupRecipe { version:1|2; backgroundUrl:string; backgroundName?:string; maskUrl?:string; quad:[{x:number;y:number},{x:number;y:number},{x:number;y:number},{x:number;y:number}]; texture:number; shadow:number; opacity:number; displacement:number; productSnapshot:{title:string;artworkUrl:string;placement:Placement;exportWidth?:number;exportHeight?:number} }
+export type MockupTemplateRecipe = {version:1;view:'front'|'back';product:Product}|{version:2;templateRevision:'native-alpha-v3'|'native-alpha-v4';view:'front'|'back';product:Product};
+export interface Mockup { id:string; title:string; productId:string; imageUrl:string; createdAt:string; source?:string; status?:'draft'|'approved'|'ready'; recipe?:MockupRecipe; templateRecipe?:MockupTemplateRecipe }
+export interface AppState { designs:Design[]; products:Product[]; templates:PromptTemplate[]; stores:Store[]; connections:Connection[]; orders:Order[]; jobs:Job[]; mockups:Mockup[] }
+export const INITIAL_PLACEMENT:Placement = {x:.2,y:.2,width:.6,height:.6,rotation:0};
+export const PRODUCT_LABELS:Record<ProductKind,string>={tshirt:'Áo thun',sweatshirt:'Sweatshirt',hoodie:'Hoodie',mug:'Cốc',tote:'Tote',poster:'Poster'};

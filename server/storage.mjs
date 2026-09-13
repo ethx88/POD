@@ -1,0 +1,214 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import initSqlJs from 'sql.js';
+import sharp from 'sharp';
+
+const require = createRequire(import.meta.url);
+
+const INTERNAL_COLLECTIONS = new Set([
+  'designs', 'products', 'templates', 'stores', 'connections', 'orders',
+  'jobs', 'mockups', 'remoteMaps', 'customizations', 'webhookEvents'
+]);
+
+function assertCollection(collection) {
+  if (!INTERNAL_COLLECTIONS.has(collection)) throw new Error('Unknown collection');
+}
+
+function clone(value) {
+  return value == null ? value : structuredClone(value);
+}
+
+function normalizeEncrypted(value) {
+  if (Buffer.isBuffer(value) || value instanceof Uint8Array) {
+    return JSON.stringify({ type: 'buffer', data: Buffer.from(value).toString('base64') });
+  }
+  return JSON.stringify({ type: 'string', data: String(value) });
+}
+
+function restoreEncrypted(value) {
+  const parsed = JSON.parse(value);
+  return parsed.type === 'buffer' ? Buffer.from(parsed.data, 'base64') : parsed.data;
+}
+
+export async function createStorage({ dataDir, encrypt, decrypt }) {
+  if (!dataDir) throw new Error('dataDir is required');
+  const root = path.resolve(dataDir);
+  const assetDir = path.join(root, 'assets');
+  const dbPath = path.join(root, 'pod-studio.sqlite');
+  await fs.mkdir(assetDir, { recursive: true });
+
+  const wasmPath = require.resolve('sql.js/dist/sql-wasm.wasm');
+  const SQL = await initSqlJs({ locateFile: () => wasmPath });
+  let initial;
+  try { initial = await fs.readFile(dbPath); } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  const db = initial ? new SQL.Database(initial) : new SQL.Database();
+  db.run(`
+    CREATE TABLE IF NOT EXISTS records (
+      collection TEXT NOT NULL,
+      id TEXT NOT NULL,
+      data TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (collection, id)
+    );
+    CREATE TABLE IF NOT EXISTS assets (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      file_name TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS secrets (
+      scope TEXT NOT NULL,
+      id TEXT NOT NULL,
+      encrypted TEXT NOT NULL,
+      PRIMARY KEY (scope, id)
+    );
+  `);
+  const sessionSecrets = new Map();
+  let closed = false;
+  let writeQueue = Promise.resolve();
+
+  async function persist() {
+    if (closed) return;
+    const bytes = Buffer.from(db.export());
+    const tempPath = `${dbPath}.${process.pid}.tmp`;
+    await fs.writeFile(tempPath, bytes, { mode: 0o600 });
+    await fs.rename(tempPath, dbPath);
+  }
+
+  function enqueuePersist() {
+    writeQueue = writeQueue.then(persist);
+    return writeQueue;
+  }
+
+  async function list(collection) {
+    assertCollection(collection);
+    const statement = db.prepare('SELECT data FROM records WHERE collection = ? ORDER BY updated_at DESC');
+    statement.bind([collection]);
+    const result = [];
+    while (statement.step()) result.push(JSON.parse(statement.getAsObject().data));
+    statement.free();
+    return clone(result);
+  }
+
+  async function get(collection, id) {
+    assertCollection(collection);
+    const statement = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?');
+    statement.bind([collection, id]);
+    const value = statement.step() ? JSON.parse(statement.getAsObject().data) : null;
+    statement.free();
+    return clone(value);
+  }
+
+  async function upsert(collection, record) {
+    assertCollection(collection);
+    if (!record || typeof record !== 'object' || Array.isArray(record) || !record.id) {
+      throw new Error('Record id is required');
+    }
+    const saved = clone(record);
+    const now = new Date().toISOString();
+    db.run(
+      `INSERT INTO records(collection,id,data,updated_at) VALUES(?,?,?,?)
+       ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`,
+      [collection, saved.id, JSON.stringify(saved), now]
+    );
+    await enqueuePersist();
+    return clone(saved);
+  }
+
+  async function remove(collection, id) {
+    assertCollection(collection);
+    db.run('DELETE FROM records WHERE collection = ? AND id = ?', [collection, id]);
+    await enqueuePersist();
+    return true;
+  }
+
+  async function saveAsset({ name, dataUrl }) {
+    if (typeof name !== 'string' || !name.trim() || name.length > 240) throw new Error('Invalid asset name');
+    if (typeof dataUrl !== 'string') throw new Error('dataUrl is required');
+    const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
+    if (!match) throw new Error('Only PNG, JPEG, and WebP data URLs are accepted');
+    const bytes = Buffer.from(match[2].replace(/\s/g, ''), 'base64');
+    if (!bytes.length || bytes.length > 25 * 1024 * 1024) throw new Error('Asset must be between 1 byte and 25 MB');
+    let metadata;
+    try { metadata = await sharp(bytes).metadata(); } catch { throw new Error('Asset image data is invalid'); }
+    const expectedFormat = { 'image/png': 'png', 'image/jpeg': 'jpeg', 'image/webp': 'webp' }[match[1]];
+    if (metadata.format !== expectedFormat) throw new Error('Asset media type does not match its image data');
+    const extensions = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+    const id = crypto.randomUUID();
+    const fileName = `${id}.${extensions[match[1]]}`;
+    await fs.writeFile(path.join(assetDir, fileName), bytes, { flag: 'wx', mode: 0o600 });
+    db.run('INSERT INTO assets(id,name,mime_type,file_name,created_at) VALUES(?,?,?,?,?)', [
+      id, path.basename(name), match[1], fileName, new Date().toISOString()
+    ]);
+    await enqueuePersist();
+    return { id, url: `/assets/${id}`, name: path.basename(name), mimeType: match[1], path: path.join(assetDir, fileName) };
+  }
+
+  async function assetById(id) {
+    const statement = db.prepare('SELECT id,name,mime_type,file_name,created_at FROM assets WHERE id = ?');
+    statement.bind([id]);
+    let value = null;
+    if (statement.step()) {
+      const row = statement.getAsObject();
+      const candidate = path.resolve(assetDir, row.file_name);
+      if (!candidate.startsWith(`${assetDir}${path.sep}`)) throw new Error('Invalid asset path');
+      value = { id: row.id, name: row.name, mimeType: row.mime_type, path: candidate, url: `/assets/${row.id}`, createdAt: row.created_at };
+    }
+    statement.free();
+    return value;
+  }
+
+  async function setSecret(scope, id, secret) {
+    if (!secret || typeof secret !== 'string') throw new Error('Secret is required');
+    const key = `${scope}:${id}`;
+    if (typeof encrypt !== 'function' || typeof decrypt !== 'function') {
+      sessionSecrets.set(key, secret);
+      return { persisted: false, warning: 'Secret is available for this session only because secure storage is unavailable.' };
+    }
+    const encrypted = await encrypt(secret);
+    db.run(
+      `INSERT INTO secrets(scope,id,encrypted) VALUES(?,?,?)
+       ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted`,
+      [scope, id, normalizeEncrypted(encrypted)]
+    );
+    await enqueuePersist();
+    return { persisted: true };
+  }
+
+  async function getSecret(scope, id) {
+    const key = `${scope}:${id}`;
+    if (sessionSecrets.has(key)) return sessionSecrets.get(key);
+    if (typeof decrypt !== 'function') return null;
+    const statement = db.prepare('SELECT encrypted FROM secrets WHERE scope = ? AND id = ?');
+    statement.bind([scope, id]);
+    const encrypted = statement.step() ? statement.getAsObject().encrypted : null;
+    statement.free();
+    if (!encrypted) return null;
+    return await decrypt(restoreEncrypted(encrypted));
+  }
+
+  async function hasSecret(scope, id) {
+    if (sessionSecrets.has(`${scope}:${id}`)) return true;
+    const statement = db.prepare('SELECT 1 FROM secrets WHERE scope = ? AND id = ?');
+    statement.bind([scope, id]);
+    const exists = statement.step();
+    statement.free();
+    return exists;
+  }
+
+  async function close() {
+    await writeQueue;
+    if (!closed) {
+      await persist();
+      closed = true;
+      db.close();
+    }
+  }
+
+  return { list, get, upsert, delete: remove, assetById, saveAsset, setSecret, getSecret, hasSecret, close, dataDir: root };
+}

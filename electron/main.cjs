@@ -1,0 +1,38 @@
+const {app,BrowserWindow,safeStorage,shell,dialog}=require('electron');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+let service;
+let closing=false;
+async function secureOperation(operation) {
+  let timer;
+  try {
+    return await Promise.race([operation(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Object.assign(new Error('Kho bảo mật chưa phản hồi. Kiểm tra quyền truy cập Keychain hoặc kho credential hệ điều hành rồi thử lại.'),{status:503})),15000);})]);
+  } finally { clearTimeout(timer); }
+}
+app.setName(process.defaultApp?'POD Studio Dev':'POD Studio Personal');
+if(process.env.POD_DATA_DIR) app.setPath('userData',path.resolve(process.env.POD_DATA_DIR));
+if(process.env.POD_DEBUG_PORT && /^\d+$/.test(process.env.POD_DEBUG_PORT)) app.commandLine.appendSwitch('remote-debugging-port',process.env.POD_DEBUG_PORT);
+if(!app.requestSingleInstanceLock()) app.quit();
+app.whenReady().then(async()=>{
+  const {startServer}=await import(pathToFileURL(path.join(__dirname,'../server/index.mjs')).href);
+  service=await startServer({port:0,host:'127.0.0.1',dataDir:app.getPath('userData'),staticDir:path.join(__dirname,'../dist'),encrypt:s=>secureOperation(async()=>{
+    if(!await safeStorage.isAsyncEncryptionAvailable()) throw new Error('Kho bảo mật hệ điều hành chưa sẵn sàng.');
+    return (await safeStorage.encryptStringAsync(s)).toString('base64');
+  }),decrypt:s=>secureOperation(async()=>(await safeStorage.decryptStringAsync(Buffer.from(s,'base64'))).result)});
+  const origin=`http://127.0.0.1:${service.port}`;
+  const win=new BrowserWindow({width:1440,height:960,minWidth:1050,minHeight:700,title:'POD Studio',backgroundColor:'#eeede7',titleBarStyle:'hiddenInset',trafficLightPosition:{x:21,y:20},webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
+  win.webContents.session.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
+  if(process.env.POD_DOWNLOAD_DIR) {
+    const directory=path.resolve(process.env.POD_DOWNLOAD_DIR);
+    require('node:fs').mkdirSync(directory,{recursive:true});
+    win.webContents.session.on('will-download',(_event,item)=>item.setSavePath(path.join(directory,path.basename(item.getFilename()))));
+  }
+  win.webContents.setWindowOpenHandler(({url})=>{try { const u=new URL(url); if(u.origin===origin) { const child=new BrowserWindow({width:1100,height:850,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}}); child.loadURL(url); } else if(u.protocol==='https:') shell.openExternal(url); } catch {} return {action:'deny'};});
+  win.webContents.on('will-navigate',(event,url)=>{if(new URL(url).origin!==origin)event.preventDefault();});
+  win.loadURL(origin);
+  app.on('second-instance',()=>{if(win.isMinimized())win.restore();win.focus();});
+}).catch(error=>{console.error('POD Studio startup failed:',error.message);dialog.showErrorBox('Không thể mở POD Studio',error.message);app.quit();});
+app.on('window-all-closed',()=>app.quit());
+app.on('before-quit',event=>{
+  if(service&&!closing){event.preventDefault();closing=true;Promise.resolve(service.close()).finally(()=>app.quit());}
+});

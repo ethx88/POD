@@ -1,0 +1,16 @@
+{
+  "mac": {
+    "sourceMatches": true,
+    "nativeTargetPresent": true,
+    "oppositeNativeAbsent": true,
+    "sourceFileCount": 5
+  },
+  "windows": {
+    "sourceMatches": true,
+    "nativeTargetPresent": true,
+    "oppositeNativeAbsent": true,
+    "sourceFileCount": 5,
+    "zipBytes": 413857871,
+    "zipSha256": "793c4dc341345d2e503de221aecd7fd0a37f999ac03eb16e76ad3be7b116a4fb"
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "checkedAt": "2026-09-12T19:29:00+07:00",
+  "session": "pod-mockup-qa",
+  "target": "http://127.0.0.1:4318",
+  "result": "pass",
+  "scope": "Live browser upload, 2D mapping, render, save, recipe reopen, approval, and PNG export",
+  "input": {
+    "backgroundFile": "artifacts/ai-live-output.png",
+    "backgroundPixels": {
+      "width": 1024,
+      "height": 1536
+    },
+    "productId": "509eb529-62e3-48c7-8938-9c1c45ed00ba",
+    "productTitle": "Slow Morning Club",
+    "artworkUrl": "/assets/f615c1fa-f473-4a93-abca-2b5e686dd4d3"
+  },
+  "recipe": {
+    "version": 1,
+    "backgroundUrl": "/assets/ab9cc1a7-7171-48fa-9a27-2c661e236b25",
+    "quad": [
+      {"x": 0.35, "y": 0.33},
+      {"x": 0.65, "y": 0.33},
+      {"x": 0.63, "y": 0.55},
+      {"x": 0.37, "y": 0.55}
+    ],
+    "texture": 38,
+    "shadow": 4,
+    "opacity": 90,
+    "displacement": 3,
+    "maskUrl": null
+  },
+  "persistence": {
+    "mockupId": "73598fd7-5536-4314-8ca4-f2f6e728ae1d",
+    "imageUrl": "/assets/931f7dbc-0f75-4998-9d23-c5a14d86f65d",
+    "recipeReopened": true,
+    "rereadGeometryMatched": true,
+    "rereadControlsMatched": true,
+    "productSnapshotMatched": true,
+    "statusAfterApproval": "approved",
+    "approvalControlAfterMutation": "Bỏ duyệt"
+  },
+  "artifacts": {
+    "studioScreenshot": {
+      "path": "artifacts/mockup-studio.png",
+      "bytes": 740694,
+      "sha256": "12e5e929b4a4b43a2b0a33cd0f77bc6013931b5a055e67905893f6ec0d14d643"
+    },
+    "browserExport": {
+      "path": "artifacts/mockup-final.png",
+      "pixels": {"width": 1024, "height": 1536},
+      "bytes": 2719119,
+      "sha256": "c547fb7519f7c0ae6a32f1a40f159fc218f07f8d13daea5dad5a88d0fc9a77e5"
+    },
+    "savedAssetDownload": {
+      "path": "artifacts/mockup-saved-asset.png",
+      "pixels": {"width": 1024, "height": 1536},
+      "bytes": 2719119,
+      "sha256": "c547fb7519f7c0ae6a32f1a40f159fc218f07f8d13daea5dad5a88d0fc9a77e5",
+      "matchesBrowserExportExactly": true
+    }
+  },
+  "visualInspection": {
+    "artworkText": "SLOW MORNING club / TAKE YOUR TIME.",
+    "textPreservedAndReadable": true,
+    "surfacePlacement": "Centered on the front chest and contained within the shirt body",
+    "surfaceTreatment": "Subtle luminance shading and low displacement retain lettering while following the photographed shirt tone",
+    "occlusion": "No mask needed because the mapped print surface does not intersect the model's arms or hair",
+    "limitation": "Deterministic 2D photo compositing with an approximate luminance displacement, not 3D cloth simulation or a claim of full photorealism"
+  },
+  "browserDiagnostics": {
+    "pageErrors": [],
+    "notes": [
+      "Console contained repeated THREE.Material map warnings emitted by existing product previews before opening Mockup Studio; no mockup exception or failed request was observed."
+    ]
+  }
+}

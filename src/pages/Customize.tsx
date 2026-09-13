@@ -1,0 +1,271 @@
+import {useEffect, useState} from 'react';
+import {Copy, ExternalLink, Image, Lock, Save, SlidersHorizontal, Trash2, Type} from 'lucide-react';
+import type {CustomSlot, Product} from '../../shared/types';
+import {api, newId, saveRecord} from '../lib/api';
+import {Empty, PageHeader} from '../components/ui';
+import {useStudio} from '../studio';
+
+export function CustomizePage() {
+  const studio = useStudio();
+  const {state} = studio;
+  const [selected, setSelected] = useState('');
+  const [draft, setDraft] = useState<Product | null>(null);
+  const [slotId, setSlotId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState('');
+
+  useEffect(() => {
+    if (!selected && state.products.length) setSelected(state.products[0].id);
+  }, [state.products, selected]);
+
+  useEffect(() => {
+    setDraft(state.products.find((product) => product.id === selected) ?? null);
+    setPreviewUrl('');
+    setSlotId('');
+    // the draft is intentionally re-seeded only when the selected product changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
+
+  const product = draft ?? state.products.find((item) => item.id === selected) ?? null;
+  const slots = product?.slots ?? [];
+  const slot = slots.find((item) => item.id === slotId);
+
+  function updateSlot(change: Partial<CustomSlot>) {
+    if (!product || !slot) return;
+    const next = {...slot, ...change};
+    next.width = Math.min(1, Math.max(.05, next.width));
+    next.height = Math.min(1, Math.max(.03, next.height));
+    next.x = Math.max(0, Math.min(1 - next.width, next.x));
+    next.y = Math.max(0, Math.min(1 - next.height, next.y));
+    setDraft({...product, slots: slots.map((item) => (item.id === slot.id ? next : item))});
+    setPreviewUrl('');
+  }
+
+  function addSlot(type: CustomSlot['type']) {
+    if (!product) return;
+    const created: CustomSlot = {
+      id: newId(),
+      type,
+      label: type === 'text' ? 'Tên của bạn' : 'Ảnh của bạn',
+      required: true,
+      x: .2,
+      y: type === 'text' ? .7 : .15,
+      width: .6,
+      height: type === 'text' ? .12 : .48,
+      fontSize: 64,
+      color: '#252820',
+      maxLength: 24,
+      fit: 'contain',
+    };
+    setDraft({...product, slots: [...slots, created]});
+    setSlotId(created.id);
+    setPreviewUrl('');
+  }
+
+  function removeSlot(target: CustomSlot) {
+    if (!product) return;
+    const rest = slots.filter((item) => item.id !== target.id);
+    setDraft({...product, slots: rest});
+    setSlotId('');
+    setPreviewUrl('');
+    studio.notify(`Đã xóa ô “${target.label}”`, {
+      undo: () => {
+        setDraft({...product, slots: [...rest, target]});
+        setSlotId(target.id);
+      },
+    });
+  }
+
+  async function save(openPreview = false) {
+    if (!product) return;
+    setBusy(true);
+    try {
+      await saveRecord('products', {...product, slots});
+      await studio.refresh();
+      if (openPreview) {
+        const result = await api<{url: string}>('/api/customize/publish', {productId: product.id});
+        setPreviewUrl(result.url);
+        studio.notify('Đã tạo liên kết preview theo phiên bản template');
+      } else {
+        studio.notify('Đã lưu template cá nhân hóa');
+      }
+    } catch (cause) {
+      studio.notify((cause as Error).message, {error: true});
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Cá nhân hóa"
+        description="Bạn đặt bố cục. Khách thêm tên, kỷ niệm và những điều ý nghĩa."
+        actions={product && (
+          <>
+            <button type="button" className="button" disabled={busy} onClick={() => save()}><Save size={16} />Lưu template</button>
+            <button type="button" className="button primary" disabled={busy || !slots.length} onClick={() => save(true)}>
+              <ExternalLink size={16} />Preview khách hàng
+            </button>
+          </>
+        )}
+      />
+
+      {!state.products.length ? (
+        <Empty
+          icon={<SlidersHorizontal size={26} />}
+          title="Bắt đầu từ một sản phẩm"
+          description="Tạo sản phẩm trong studio, sau đó thêm các ô text và ảnh ở vị trí cố định tại đây."
+          action="Tạo sản phẩm"
+          onAction={() => studio.goto('products')}
+        />
+      ) : (
+        <>
+          <div className="customize-bar">
+            <label className="field" style={{marginBottom: 0}}>Sản phẩm
+              <select value={selected} onChange={(event) => setSelected(event.target.value)}>
+                {state.products.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+              </select>
+            </label>
+            <span className="lock"><Lock size={13} />Khách chỉ thay nội dung, bố cục được khóa</span>
+          </div>
+
+          {product && (
+            <div className="customize-frame">
+              <aside className="slot-panel">
+                <span className="eyebrow">Các ô nội dung</span>
+                <div className="add-row">
+                  <button type="button" className="button" onClick={() => addSlot('text')}><Type size={14} />Thêm chữ</button>
+                  <button type="button" className="button" onClick={() => addSlot('image')}><Image size={14} />Thêm ảnh</button>
+                </div>
+                {slots.map((item, index) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    className={`slot-item ${slotId === item.id ? 'active' : ''}`}
+                    onClick={() => setSlotId(item.id)}
+                  >
+                    <span className="index">{index + 1}</span>
+                    <span className="grow"><strong>{item.label}</strong><small>{item.type === 'text' ? 'Chữ' : 'Ảnh'} · {item.required ? 'Bắt buộc' : 'Tùy chọn'}</small></span>
+                    <Lock size={13} />
+                  </button>
+                ))}
+                {!slots.length && <p className="subtle">Thêm một ô để khách nhập tên hoặc upload ảnh.</p>}
+                <div className="note-card">Vị trí ô nằm trong vùng artwork chuẩn. Dùng preview khách hàng để kiểm tra nội dung thật trước khi gắn lên Shopify.</div>
+              </aside>
+
+              <div className="canvas-stage">
+                <div className="canvas-caption">
+                  <span>Mặt thiết kế</span>
+                  <span>{product.exportWidth ?? 1800} × {product.exportHeight ?? 2400} px</span>
+                </div>
+                <div className="customize-canvas checker" style={{aspectRatio: `${product.exportWidth ?? 1800} / ${product.exportHeight ?? 2400}`}}>
+                  {product.artworkUrl && (
+                    <img
+                      className="base-artwork"
+                      src={product.artworkUrl}
+                      alt="Artwork nền"
+                      style={{
+                        left: `${product.placement.x * 100}%`,
+                        top: `${product.placement.y * 100}%`,
+                        width: `${product.placement.width * 100}%`,
+                        height: `${product.placement.height * 100}%`,
+                        transform: `rotate(${product.placement.rotation}deg)`,
+                      }}
+                    />
+                  )}
+                  {slots.map((item, index) => (
+                    <button
+                      type="button"
+                      key={item.id}
+                      className={`custom-slot ${item.type} ${item.id === slotId ? 'selected' : ''}`}
+                      onClick={() => setSlotId(item.id)}
+                      style={{
+                        left: `${item.x * 100}%`,
+                        top: `${item.y * 100}%`,
+                        width: `${item.width * 100}%`,
+                        height: `${item.height * 100}%`,
+                        color: item.color,
+                      }}
+                    >
+                      {item.type === 'image' ? <><Image size={24} /><small>{item.label}</small></> : <span>{item.label}</span>}
+                      <i>{index + 1}</i>
+                    </button>
+                  ))}
+                </div>
+                <p className="canvas-hint">Các khung đánh dấu chỉ hiển thị trong editor.</p>
+              </div>
+
+              <aside className="slot-props">
+                <span className="eyebrow">Thuộc tính ô</span>
+                {slot ? (
+                  <>
+                    <label className="field">Nhãn khách nhìn thấy
+                      <input value={slot.label} onChange={(event) => updateSlot({label: event.target.value})} />
+                    </label>
+                    <label className="checkbox-field">
+                      <input type="checkbox" checked={slot.required} onChange={(event) => updateSlot({required: event.target.checked})} />
+                      Bắt buộc nhập
+                    </label>
+                    <div className="field-row">
+                      {(['x', 'y', 'width', 'height'] as const).map((key, index) => (
+                        <label className="field" key={key}>{['Vị trí X (%)', 'Vị trí Y (%)', 'Rộng (%)', 'Cao (%)'][index]}
+                          <input
+                            type="number"
+                            min={key === 'x' || key === 'y' ? 0 : 3}
+                            max={100}
+                            step={1}
+                            value={Math.round(slot[key] * 100)}
+                            onChange={(event) => updateSlot({[key]: Number(event.target.value) / 100})}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    {slot.type === 'text' ? (
+                      <>
+                        <label className="field">Tối đa ký tự
+                          <input type="number" min={1} max={160} value={slot.maxLength ?? 24} onChange={(event) => updateSlot({maxLength: Number(event.target.value)})} />
+                        </label>
+                        <label className="field">Cỡ chữ (px trên artwork)
+                          <input type="number" min={12} max={240} value={slot.fontSize ?? 64} onChange={(event) => updateSlot({fontSize: Number(event.target.value)})} />
+                        </label>
+                        <label className="color-field">Màu chữ
+                          <input type="color" value={slot.color ?? '#252820'} onChange={(event) => updateSlot({color: event.target.value})} />
+                        </label>
+                      </>
+                    ) : (
+                      <label className="field">Cách ảnh vừa khung
+                        <select value={slot.fit ?? 'contain'} onChange={(event) => updateSlot({fit: event.target.value as CustomSlot['fit']})}>
+                          <option value="contain">Giữ toàn ảnh</option>
+                          <option value="cover">Lấp đầy, cắt giữa</option>
+                        </select>
+                      </label>
+                    )}
+                    <button type="button" className="button danger-outline" onClick={() => removeSlot(slot)}><Trash2 size={15} />Xóa ô khỏi template</button>
+                  </>
+                ) : (
+                  <p className="subtle">Chọn một ô trên canvas hoặc trong danh sách để chỉnh sửa.</p>
+                )}
+              </aside>
+            </div>
+          )}
+
+          {previewUrl && (
+            <div className="preview-link">
+              <div className="grow">
+                <strong>Preview template đã lưu</strong>
+                <p>{previewUrl}</p>
+                <small>Liên kết local chỉ hoạt động khi dịch vụ trên máy đang chạy. Storefront thật cần backend HTTPS.</small>
+              </div>
+              <button type="button" className="button" onClick={async () => {
+                await navigator.clipboard.writeText(new URL(previewUrl, location.origin).href);
+                studio.notify('Đã sao chép liên kết');
+              }}><Copy size={15} />Sao chép</button>
+              <a className="button primary" href={previewUrl} target="_blank" rel="noreferrer">Mở preview<ExternalLink size={15} /></a>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,741 @@
+{
+  "metadata": {
+    "format": "png",
+    "mediaType": "image/png",
+    "width": 1774,
+    "height": 887,
+    "space": "srgb",
+    "channels": 4,
+    "depth": "uchar",
+    "density": 72,
+    "isProgressive": false,
+    "isPalette": false,
+    "bitsPerSample": 8,
+    "hasProfile": false,
+    "hasAlpha": true,
+    "autoOrient": {
+      "width": 1774,
+      "height": 887
+    }
+  },
+  "views": {
+    "front": {
+      "alphaHist": {
+        "zero": 319872,
+        "partial": 465696,
+        "opaque": 1201
+      },
+      "whiteishPartial": {
+        "pixels": 314,
+        "maxAlpha": 4
+      },
+      "thresholds": {
+        "1": {
+          "components": 194,
+          "main": {
+            "pixels": 466343,
+            "bbox": [
+              57,
+              40,
+              867,
+              827
+            ],
+            "maxAlpha": 255,
+            "meanAlpha": 247.1
+          },
+          "detachedPixels": 554,
+          "largestDetached": [
+            {
+              "pixels": 64,
+              "bbox": [
+                80,
+                489,
+                92,
+                539
+              ],
+              "maxAlpha": 4,
+              "meanAlpha": 1.9
+            },
+            {
+              "pixels": 45,
+              "bbox": [
+                168,
+                746,
+                175,
+                757
+              ],
+              "maxAlpha": 4,
+              "meanAlpha": 1.6
+            },
+            {
+              "pixels": 26,
+              "bbox": [
+                259,
+                196,
+                274,
+                204
+              ],
+              "maxAlpha": 5,
+              "meanAlpha": 2.3
+            },
+            {
+              "pixels": 12,
+              "bbox": [
+                704,
+                227,
+                709,
+                232
+              ],
+              "maxAlpha": 4,
+              "meanAlpha": 2.3
+            },
+            {
+              "pixels": 12,
+              "bbox": [
+                439,
+                815,
+                446,
+                816
+              ],
+              "maxAlpha": 1,
+              "meanAlpha": 1
+            }
+          ],
+          "holes": 909,
+          "largestHoles": [
+            {
+              "pixels": 47,
+              "bbox": [
+                486,
+                812,
+                532,
+                812
+              ]
+            },
+            {
+              "pixels": 33,
+              "bbox": [
+                409,
+                812,
+                441,
+                812
+              ]
+            },
+            {
+              "pixels": 29,
+              "bbox": [
+                212,
+                627,
+                212,
+                655
+              ]
+            },
+            {
+              "pixels": 25,
+              "bbox": [
+                75,
+                774,
+                75,
+                798
+              ]
+            },
+            {
+              "pixels": 24,
+              "bbox": [
+                713,
+                648,
+                713,
+                671
+              ]
+            }
+          ]
+        },
+        "8": {
+          "components": 31,
+          "main": {
+            "pixels": 458272,
+            "bbox": [
+              62,
+              43,
+              862,
+              823
+            ],
+            "maxAlpha": 255,
+            "meanAlpha": 251.4
+          },
+          "detachedPixels": 59,
+          "largestDetached": [
+            {
+              "pixels": 7,
+              "bbox": [
+                714,
+                658,
+                714,
+                664
+              ],
+              "maxAlpha": 8,
+              "meanAlpha": 8
+            },
+            {
+              "pixels": 5,
+              "bbox": [
+                715,
+                631,
+                715,
+                635
+              ],
+              "maxAlpha": 8,
+              "meanAlpha": 8
+            },
+            {
+              "pixels": 5,
+              "bbox": [
+                207,
+                634,
+                207,
+                638
+              ],
+              "maxAlpha": 9,
+              "meanAlpha": 8.6
+            },
+            {
+              "pixels": 5,
+              "bbox": [
+                207,
+                652,
+                207,
+                656
+              ],
+              "maxAlpha": 9,
+              "meanAlpha": 8.4
+            },
+            {
+              "pixels": 5,
+              "bbox": [
+                852,
+                777,
+                852,
+                781
+              ],
+              "maxAlpha": 8,
+              "meanAlpha": 8
+            }
+          ],
+          "holes": 5,
+          "largestHoles": [
+            {
+              "pixels": 2,
+              "bbox": [
+                618,
+                177,
+                619,
+                177
+              ]
+            },
+            {
+              "pixels": 2,
+              "bbox": [
+                621,
+                179,
+                622,
+                179
+              ]
+            },
+            {
+              "pixels": 1,
+              "bbox": [
+                620,
+                178,
+                620,
+                178
+              ]
+            },
+            {
+              "pixels": 1,
+              "bbox": [
+                721,
+                246,
+                721,
+                246
+              ]
+            },
+            {
+              "pixels": 1,
+              "bbox": [
+                737,
+                269,
+                737,
+                269
+              ]
+            }
+          ]
+        },
+        "16": {
+          "components": 1,
+          "main": {
+            "pixels": 457902,
+            "bbox": [
+              63,
+              43,
+              862,
+              823
+            ],
+            "maxAlpha": 255,
+            "meanAlpha": 251.6
+          },
+          "detachedPixels": 0,
+          "largestDetached": [],
+          "holes": 0,
+          "largestHoles": []
+        },
+        "32": {
+          "components": 1,
+          "main": {
+            "pixels": 457369,
+            "bbox": [
+              63,
+              44,
+              862,
+              823
+            ],
+            "maxAlpha": 255,
+            "meanAlpha": 251.9
+          },
+          "detachedPixels": 0,
+          "largestDetached": [],
+          "holes": 0,
+          "largestHoles": []
+        },
+        "128": {
+          "components": 1,
+          "main": {
+            "pixels": 455394,
+            "bbox": [
+              63,
+              44,
+              861,
+              822
+            ],
+            "maxAlpha": 255,
+            "meanAlpha": 252.7
+          },
+          "detachedPixels": 0,
+          "largestDetached": [],
+          "holes": 0,
+          "largestHoles": []
+        },
+        "240": {
+          "components": 1,
+          "main": {
+            "pixels": 452818,
+            "bbox": [
+              64,
+              45,
+              860,
+              821
+            ],
+            "maxAlpha": 255,
+            "meanAlpha": 253
+          },
+          "detachedPixels": 0,
+          "largestDetached": [],
+          "holes": 6,
+          "largestHoles": [
+            {
+              "pixels": 3,
+              "bbox": [
+                139,
+                811,
+                141,
+                811
+              ]
+            },
+            {
+              "pixels": 1,
+              "bbox": [
+                575,
+                73,
+                575,
+                73
+              ]
+            },
+            {
+              "pixels": 1,
+              "bbox": [
+                579,
+                76,
+                579,
+                76
+              ]
+            },
+            {
+              "pixels": 1,
+              "bbox": [
+                209,
+                253,
+                209,
+                253
+              ]
+            },
+            {
+              "pixels": 1,
+              "bbox": [
+                798,
+                395,
+                798,
+                395
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "back": {
+      "alphaHist": {
+        "zero": 319620,
+        "partial": 465829,
+        "opaque": 1320
+      },
+      "whiteishPartial": {
+        "pixels": 314,
+        "maxAlpha": 6
+      },
+      "thresholds": {
+        "1": {
+          "components": 213,
+          "main": {
+            "pixels": 466676,
+            "bbox": [
+              21,
+              64,
+              827,
+              838
+            ],
+            "maxAlpha": 255,
+            "meanAlpha": 246.6
+          },
+          "detachedPixels": 473,
+          "largestDetached": [
+            {
+              "pixels": 24,
+              "bbox": [
+                191,
+                209,
+                203,
+                218
+              ],
+              "maxAlpha": 3,
+              "meanAlpha": 1.7
+            },
+            {
+              "pixels": 14,
+              "bbox": [
+                149,
+                728,
+                152,
+                735
+              ],
+              "maxAlpha": 3,
+              "meanAlpha": 1.6
+            },
+            {
+              "pixels": 13,
+              "bbox": [
+                89,
+                384,
+                92,
+                392
+              ],
+              "maxAlpha": 3,
+              "meanAlpha": 1.9
+            },
+            {
+              "pixels": 11,
+              "bbox": [
+                665,
+                755,
+                666,
+                764
+              ],
+              "maxAlpha": 3,
+              "meanAlpha": 1.8
+            },
+            {
+              "pixels": 10,
+              "bbox": [
+                219,
+                195,
+                225,
+                198
+              ],
+              "maxAlpha": 5,
+              "meanAlpha": 2.5
+            }
+          ],
+          "holes": 821,
+          "largestHoles": [
+            {
+              "pixels": 82,
+              "bbox": [
+                166,
+                668,
+                173,
+                683
+              ]
+            },
+            {
+              "pixels": 46,
+              "bbox": [
+                354,
+                812,
+                399,
+                812
+              ]
+            },
+            {
+              "pixels": 41,
+              "bbox": [
+                448,
+                812,
+                488,
+                812
+              ]
+            },
+            {
+              "pixels": 35,
+              "bbox": [
+                38,
+                775,
+                38,
+                809
+              ]
+            },
+            {
+              "pixels": 33,
+              "bbox": [
+                515,
+                75,
+                543,
+                79
+              ]
+            }
+          ]
+        },
+        "8": {
+          "components": 41,
+          "main": {
+            "pixels": 457507,
+            "bbox": [
+              26,
+              68,
+              823,
+              823
+            ],
+            "maxAlpha": 255,
+            "meanAlpha": 251.5
+          },
+          "detachedPixels": 55,
+          "largestDetached": [
+            {
+              "pixels": 6,
+              "bbox": [
+                37,
+                782,
+                37,
+                787
+              ],
+              "maxAlpha": 10,
+              "meanAlpha": 8.8
+            },
+            {
+              "pixels": 3,
+              "bbox": [
+                173,
+                658,
+                173,
+                660
+              ],
+              "maxAlpha": 9,
+              "meanAlpha": 8.3
+            },
+            {
+              "pixels": 3,
+              "bbox": [
+                36,
+                767,
+                36,
+                769
+              ],
+              "maxAlpha": 8,
+              "meanAlpha": 8
+            },
+            {
+              "pixels": 2,
+              "bbox": [
+                581,
+                172,
+                582,
+                172
+              ],
+              "maxAlpha": 9,
+              "meanAlpha": 8.5
+            },
+            {
+              "pixels": 2,
+              "bbox": [
+                27,
+                647,
+                27,
+                648
+              ],
+              "maxAlpha": 8,
+              "meanAlpha": 8
+            }
+          ],
+          "holes": 4,
+          "largestHoles": [
+            {
+              "pixels": 1,
+              "bbox": [
+                274,
+                170,
+                274,
+                170
+              ]
+            },
+            {
+              "pixels": 1,
+              "bbox": [
+                579,
+                171,
+                579,
+                171
+              ]
+            },
+            {
+              "pixels": 1,
+              "bbox": [
+                580,
+                172,
+                580,
+                172
+              ]
+            },
+            {
+              "pixels": 1,
+              "bbox": [
+                680,
+                635,
+                680,
+                635
+              ]
+            }
+          ]
+        },
+        "16": {
+          "components": 1,
+          "main": {
+            "pixels": 457167,
+            "bbox": [
+              26,
+              68,
+              823,
+              823
+            ],
+            "maxAlpha": 255,
+            "meanAlpha": 251.6
+          },
+          "detachedPixels": 0,
+          "largestDetached": [],
+          "holes": 0,
+          "largestHoles": []
+        },
+        "32": {
+          "components": 1,
+          "main": {
+            "pixels": 456680,
+            "bbox": [
+              26,
+              68,
+              823,
+              823
+            ],
+            "maxAlpha": 255,
+            "meanAlpha": 251.9
+          },
+          "detachedPixels": 0,
+          "largestDetached": [],
+          "holes": 0,
+          "largestHoles": []
+        },
+        "128": {
+          "components": 1,
+          "main": {
+            "pixels": 454617,
+            "bbox": [
+              27,
+              69,
+              823,
+              822
+            ],
+            "maxAlpha": 255,
+            "meanAlpha": 252.7
+          },
+          "detachedPixels": 0,
+          "largestDetached": [],
+          "holes": 0,
+          "largestHoles": []
+        },
+        "240": {
+          "components": 2,
+          "main": {
+            "pixels": 452087,
+            "bbox": [
+              28,
+              70,
+              822,
+              821
+            ],
+            "maxAlpha": 255,
+            "meanAlpha": 253
+          },
+          "detachedPixels": 1,
+          "largestDetached": [
+            {
+              "pixels": 1,
+              "bbox": [
+                720,
+                763,
+                720,
+                763
+              ],
+              "maxAlpha": 251,
+              "meanAlpha": 251
+            }
+          ],
+          "holes": 2,
+          "largestHoles": [
+            {
+              "pixels": 1,
+              "bbox": [
+                720,
+                762,
+                720,
+                762
+              ]
+            },
+            {
+              "pixels": 1,
+              "bbox": [
+                807,
+                809,
+                807,
+                809
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

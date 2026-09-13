@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "materialType": "ceramic",
+  "occupancy": 0.82,
+  "coordinateSpace": "normalized-stage-1024",
+  "printGuidance": {
+    "front": {
+      "quad": {
+        "left": 0.18,
+        "top": 0.28,
+        "right": 0.58,
+        "bottom": 0.73
+      }
+    },
+    "back": {
+      "quad": {
+        "left": 0.43,
+        "top": 0.28,
+        "right": 0.83,
+        "bottom": 0.73
+      }
+    }
+  },
+  "views": {
+    "front": {
+      "sourcePath": "artifacts/material-v3/source/mug-satin-front.png",
+      "sourceSha256": "93faf55bd6789d24920bb5d1d8a76a106396381d5c2477310284634ba82c45e8",
+      "rgbaSha256": "01f4754f8544d1e6371aff4d52904b3f30ac93ce8f8d75e762eb21c151f3fb48",
+      "compiledPath": "artifacts/material-v3/compiled/mug/front",
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.9267991169977925,
+        "sourceCrop": {
+          "left": 201,
+          "top": 231,
+          "width": 961,
+          "height": 867,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 23,
+          "discardedAlpha": {
+            "nonZeroPixels": 99,
+            "alphaSum": 99,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 65,
+          "top": 113,
+          "width": 891,
+          "height": 804
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 137,
+          "right": 931,
+          "bottom": 887,
+          "width": 840,
+          "height": 751
+        }
+      },
+      "whiteReference": 85,
+      "materialSha256": "dfedec73e1055c76dfc6e22a50183750ade76eb547deb1e268dc2ae4cd65c023"
+    },
+    "back": {
+      "sourcePath": "artifacts/material-v3/source/mug-satin-back.png",
+      "sourceSha256": "d34cfbfde18e9ac94b136b546baab89540f5c1027f7eaeab32a652da106d3403",
+      "rgbaSha256": "60959ce0023bcb4d0741bff40f0ffbf86cb803d6d586f356df3b176015a876e8",
+      "compiledPath": "artifacts/material-v3/compiled/mug/back",
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.8216046966731898,
+        "sourceCrop": {
+          "left": 56,
+          "top": 141,
+          "width": 1080,
+          "height": 990,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 26,
+          "discardedAlpha": {
+            "nonZeroPixels": 205,
+            "alphaSum": 205,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 68,
+          "top": 106,
+          "width": 887,
+          "height": 813
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 130,
+          "right": 930,
+          "bottom": 893,
+          "width": 839,
+          "height": 764
+        }
+      },
+      "whiteReference": 91,
+      "materialSha256": "4ff6bc554f922b4f37f7c441d25759ef23a6a334515ded4228176ee0050a5b1e"
+    }
+  }
+}

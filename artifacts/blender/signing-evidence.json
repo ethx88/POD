@@ -1,0 +1,33 @@
+{
+  "date": "2026-09-12T23:10:18.344Z",
+  "app": "/Users/ethan/VibeCoding/POD-Shopify/release-blender/mac-arm64/POD Studio.app",
+  "identity": "Developer ID Application: Dat Tran (ZZUFQ976MV)",
+  "teamId": "ZZUFQ976MV",
+  "deepStrictVerify": "PASS",
+  "nestedMachOVerify": "PASS",
+  "nestedMachOCount": 20,
+  "nested": [
+    "Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework",
+    "Contents/Frameworks/Electron Framework.framework/Versions/A/Helpers/chrome_crashpad_handler",
+    "Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries/libffmpeg.dylib",
+    "Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries/libvk_swiftshader.dylib",
+    "Contents/Frameworks/Mantle.framework/Versions/A/Mantle",
+    "Contents/Frameworks/POD Studio Helper (GPU).app/Contents/MacOS/POD Studio Helper (GPU)",
+    "Contents/Frameworks/POD Studio Helper (Plugin).app/Contents/MacOS/POD Studio Helper (Plugin)",
+    "Contents/Frameworks/POD Studio Helper (Renderer).app/Contents/MacOS/POD Studio Helper (Renderer)",
+    "Contents/Frameworks/POD Studio Helper.app/Contents/MacOS/POD Studio Helper",
+    "Contents/Frameworks/ReactiveObjC.framework/Versions/A/ReactiveObjC",
+    "Contents/Frameworks/Squirrel.framework/Versions/A/Resources/ShipIt",
+    "Contents/Frameworks/Squirrel.framework/Versions/A/Squirrel",
+    "Contents/MacOS/POD Studio",
+    "Contents/Resources/app.asar.unpacked/node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64/claude",
+    "Contents/Resources/app.asar.unpacked/node_modules/@img/sharp-darwin-arm64/lib/sharp-darwin-arm64-0.35.4.node",
+    "Contents/Resources/app.asar.unpacked/node_modules/@img/sharp-libvips-darwin-arm64/lib/libvips-cpp.8.18.6.dylib",
+    "Contents/Resources/app.asar.unpacked/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex",
+    "Contents/Resources/app.asar.unpacked/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex-code-mode-host",
+    "Contents/Resources/app.asar.unpacked/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/codex-path/rg",
+    "Contents/Resources/app.asar.unpacked/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/codex-resources/zsh/bin/zsh"
+  ],
+  "notarization": "Not requested; not performed",
+  "runtimeAfterSigning": "Not launched; user requested app remain quit"
+}

@@ -1,0 +1,17 @@
+{
+  "packagedApp": true,
+  "credentialWriteStatus": 200,
+  "secretAbsentFromDatabase": true,
+  "secretAbsentFromState": true,
+  "hasSecret": true,
+  "codexChatSucceeded": true,
+  "finalPackagedRestart": true,
+  "designsAfterRestart": 3,
+  "productsAfterRestart": 1,
+  "asyncCredentialWriteStatus": 500,
+  "asyncCredentialWriteMs": 15025,
+  "asyncCredentialPersisted": false,
+  "asyncSecretAbsentFromDatabase": true,
+  "asyncSecretAbsentFromState": true,
+  "error": "Internal server error"
+}

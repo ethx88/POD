@@ -1,0 +1,19 @@
+{
+  "path": "artifacts/blender/exports/Kiểm tra bề mặt tshirt-artwork.png",
+  "width": 1800,
+  "height": 2400,
+  "alphaBounds": {
+    "minX": 79,
+    "minY": 351,
+    "maxX": 1739,
+    "maxY": 2012
+  },
+  "hasMargin": true,
+  "placement": {
+    "x": 0.155025,
+    "y": 0.23,
+    "width": 0.7,
+    "height": 0.525,
+    "rotation": 45
+  }
+}

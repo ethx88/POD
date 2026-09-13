@@ -1,0 +1,141 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/mug-satin-back.png",
+  "sourceSha256": "d34cfbfde18e9ac94b136b546baab89540f5c1027f7eaeab32a652da106d3403",
+  "source": {
+    "width": 1254,
+    "height": 1254,
+    "transparentPixels": 848348,
+    "solidPixels": 706904,
+    "partialPixels": 17264,
+    "borderNonZeroPixels": 3,
+    "borderMaxAlpha": 1
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.8216046966731898,
+    "sourceCrop": {
+      "left": 56,
+      "top": 141,
+      "width": 1080,
+      "height": 990,
+      "mode": "native-alpha-content-window",
+      "framingAlphaThreshold": 2,
+      "margin": 26,
+      "discardedAlpha": {
+        "nonZeroPixels": 205,
+        "alphaSum": 205,
+        "maxAlpha": 1
+      }
+    },
+    "placement": {
+      "left": 68,
+      "top": 106,
+      "width": 887,
+      "height": 813
+    },
+    "productBounds": {
+      "left": 92,
+      "top": 130,
+      "right": 930,
+      "bottom": 893,
+      "width": 839,
+      "height": 764
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "ceramic",
+    "alphaWeightedBlurSigma": 22.528,
+    "whiteReference": 91,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.72,
+    "detailStrength": 0.28,
+    "maximumHighlight": 0.075,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 880606,
+      "sha256": "52fa0137bb6679a88955da3507fcc63d5db3dedce79281ab56a073a6f6d3e8c6"
+    },
+    "backdrop": {
+      "bytes": 31899,
+      "sha256": "d5054789aa9066c788d906e1039dc7d28c11453c5cebc2d58575fa34929b36e8"
+    },
+    "shadow": {
+      "bytes": 7997,
+      "sha256": "e4e482cfa771996c3b04f223e6246f5bc8565e506ac5ba97439e9fb4ccf6007c"
+    },
+    "optical": {
+      "bytes": 611587,
+      "sha256": "4229c7389dd8c6b0da133c8a53a80e8b4a164be4d6ba2d681303c46ff3e05314"
+    },
+    "masterSource": {
+      "bytes": 843534,
+      "sha256": "dab7005eb6140761178f82fd37c16c8a00efcf079aa3aa6f3fc767d9648a363e"
+    },
+    "material": {
+      "bytes": 794704,
+      "sha256": "4ff6bc554f922b4f37f7c441d25759ef23a6a334515ded4228176ee0050a5b1e"
+    },
+    "masterWhite": {
+      "bytes": 383409,
+      "sha256": "3a83552ac211863de6c482e653c1f93e4bac51086f0f933a382f152ad3017e15"
+    },
+    "preview-red": {
+      "bytes": 490519,
+      "sha256": "957f741e5e49ecace843fd9306cbc2c32282a4adb80872819d0a2a4e0aa024a0"
+    },
+    "preview-black": {
+      "bytes": 331166,
+      "sha256": "1fe1f72340b619b0d2c03b8fd805b2fe0bf6327a7f29393775e0bffdfa61294f"
+    },
+    "preview-white": {
+      "bytes": 383409,
+      "sha256": "3a83552ac211863de6c482e653c1f93e4bac51086f0f933a382f152ad3017e15"
+    },
+    "preview-navy": {
+      "bytes": 405832,
+      "sha256": "64448c103204ee983bb06b17f45692b411810f2eae44fbe0a643cb0faeb550f5"
+    },
+    "edges-red-4x": {
+      "bytes": 71311,
+      "sha256": "2e27cb76697c20f4a4c335615c2cafc9dbda51410d8f0fe68e4c0171ebf376eb"
+    },
+    "edges-black-4x": {
+      "bytes": 54265,
+      "sha256": "bdf0890f7bfbe65206555c2ea35f828e8d9cf1db2a523be2c0b421e6f4cdd434"
+    },
+    "edges-white-4x": {
+      "bytes": 59470,
+      "sha256": "907940621a9469beb1b10df76c718ce374cf8062e848a053ae96356e8dfb733b"
+    },
+    "edges-navy-4x": {
+      "bytes": 63619,
+      "sha256": "1087e98e2c67c748d8c0d253c87fa9ca2cf2883bfd615306601404ce79837703"
+    }
+  }
+}

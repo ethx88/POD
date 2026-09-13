@@ -1,0 +1,124 @@
+{
+  "version": 2,
+  "blendMode": "source-over",
+  "colorIndependent": true,
+  "background": "opaque-photo",
+  "base": "full-canvas-solid-color",
+  "products": {
+    "tshirt": {
+      "width": 1774,
+      "height": 887,
+      "activePixels": 820949,
+      "translucentPixels": 820629,
+      "files": {
+        "material": {
+          "file": "tshirt-material.png",
+          "sha256": "9731636ae892a1a096e374cdc54979962f5b43682fe5ad5f0c061c368f234790",
+          "bytes": 1923731
+        },
+        "shadow": {
+          "file": "tshirt-shadow.png",
+          "sha256": "7cc94e38713daf48aa5cffcae934170da36a6c3db90b21b36bb2e51542d44e39",
+          "bytes": 566234
+        },
+        "highlight": {
+          "file": "tshirt-highlight.png",
+          "sha256": "8e6bffff1cc8681081755a4d90d5bc2ef8dc25c7a57e2d8b9dbfa44aec142295",
+          "bytes": 285466
+        }
+      }
+    },
+    "sweatshirt": {
+      "width": 1774,
+      "height": 887,
+      "activePixels": 889026,
+      "translucentPixels": 888433,
+      "files": {
+        "material": {
+          "file": "sweatshirt-material.png",
+          "sha256": "2ceb89e3ff0ada4a576ca6ba35d75ed4d48287a1b4021f8df65b564b4121d4c5",
+          "bytes": 2191717
+        },
+        "shadow": {
+          "file": "sweatshirt-shadow.png",
+          "sha256": "949d6460101327df09edb54b4211a0ef3d6330f39e40bb2996e0807276e2a028",
+          "bytes": 651185
+        },
+        "highlight": {
+          "file": "sweatshirt-highlight.png",
+          "sha256": "d7929b234d70df83b7a239d0610378c3a8098768affb5871a73275c71567a423",
+          "bytes": 291661
+        }
+      }
+    },
+    "hoodie": {
+      "width": 1774,
+      "height": 887,
+      "activePixels": 966832,
+      "translucentPixels": 966329,
+      "files": {
+        "material": {
+          "file": "hoodie-material.png",
+          "sha256": "a6aef448ec72f47f60db1a0f473739b7e3cbdb9c31dd73adba4ef232b0473aff",
+          "bytes": 2256502
+        },
+        "shadow": {
+          "file": "hoodie-shadow.png",
+          "sha256": "160b1a11b2ff2afa56edea9d235789e3a810fb3f4b52ba91409a4745c24d58ab",
+          "bytes": 715915
+        },
+        "highlight": {
+          "file": "hoodie-highlight.png",
+          "sha256": "b1576cdc333ef1238ac01ad91f868a5aa0ee1cee0231c79f7aa1caaa75d545a8",
+          "bytes": 356336
+        }
+      }
+    },
+    "mug": {
+      "width": 1774,
+      "height": 887,
+      "activePixels": 587261,
+      "translucentPixels": 586919,
+      "files": {
+        "material": {
+          "file": "mug-material.png",
+          "sha256": "317c1082a56e7dee4b59f6d5861e1124a874cf951de73568a70e1c441c891509",
+          "bytes": 1810211
+        },
+        "shadow": {
+          "file": "mug-shadow.png",
+          "sha256": "e877d4442b249ffb38852ceb13ed06308a167ab7897632605f33fb3c4fc18581",
+          "bytes": 389400
+        },
+        "highlight": {
+          "file": "mug-highlight.png",
+          "sha256": "5fb42d149bd90365f23233c09dbcd9d40b1c16768a5e8302e02824ddffc907c3",
+          "bytes": 152541
+        }
+      }
+    },
+    "tote": {
+      "width": 1774,
+      "height": 887,
+      "activePixels": 618536,
+      "translucentPixels": 618244,
+      "files": {
+        "material": {
+          "file": "tote-material.png",
+          "sha256": "95093b5eb08866b263c21b7780dd9125aab0738d53befa34e051251a2425649a",
+          "bytes": 2545797
+        },
+        "shadow": {
+          "file": "tote-shadow.png",
+          "sha256": "efae85c2da6d5fdc2d356d55757eee62735f3a62ed9f7562977f6446ebea53e3",
+          "bytes": 634930
+        },
+        "highlight": {
+          "file": "tote-highlight.png",
+          "sha256": "0bd6b5e18900e2af32b86029784e5aff7858c6e248f306338b3b86b9d9b8b207",
+          "bytes": 448268
+        }
+      }
+    }
+  }
+}

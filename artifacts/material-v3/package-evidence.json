@@ -1,0 +1,215 @@
+{
+  "date": "2026-09-13T03:13:15.596Z",
+  "archives": {
+    "mac": {
+      "asarSha256": "0fdeb5a60ef6a61df127e60d5f72fd5aff35a0899e53744e3858cac40dd28bec",
+      "matched": [
+        {
+          "file": "server/shopify.mjs",
+          "sha256": "0315ecc025922d0afcda689350e232e9168e7ed15f03e406b4e098d5afef0d9e"
+        },
+        {
+          "file": "dist/assets/index-B4sH7KPE.js",
+          "sha256": "643083a2437319d372b715d8a91d46d3f8d8557f692aa14fb6cfdbc6c79860b8"
+        },
+        {
+          "file": "dist/assets/index-J5nzyypx.css",
+          "sha256": "7350dfb42837e443e6a9db814964e87cb1fb72dcdc98323021252fa85bd3b208"
+        },
+        {
+          "file": "dist/mockup-templates/v4/manifest.json",
+          "sha256": "90b51946ba79d5339826ef3133f36b4885d0b9929979765fdc46b49fb033c666"
+        },
+        {
+          "file": "dist/mockup-templates/v4/tshirt.png",
+          "sha256": "2cdf67a786e430a6e50409dfd576264dc956944651ffda7805f0b6add5ac1021"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/tshirt-optical.png",
+          "sha256": "860ff0fc56cf0fe3028c6f84418ae667e9c499c685295915fca4211caf78c428"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/tshirt-source.png",
+          "sha256": "21f2156755dc957b9c459c9dd7d29ef573df8fd85eac5191ff59364568731c68"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/tshirt-shadow.png",
+          "sha256": "e80bf04e669968d815c1b3b88244ab8f0a211380c2321d7bb67c0c9e8a92c118"
+        },
+        {
+          "file": "dist/mockup-templates/v4/sweatshirt.png",
+          "sha256": "c74fe570fb5f90f97ebb012c04cfc16b999f9e259baed8661323992216be5214"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/sweatshirt-optical.png",
+          "sha256": "5807d66b3ad5317528c43b0c169fbf2e33f1ea2dde98a38a61f5448ad52b6abf"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/sweatshirt-source.png",
+          "sha256": "9899e9792bc3d49c5c53eec244c9667018452e2e9718e1b72fea14fc29dcf1df"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/sweatshirt-shadow.png",
+          "sha256": "d1a72ab10d49ca12f3eabb896b71b3e091fd77ba32bbccca7aece8445b19e34f"
+        },
+        {
+          "file": "dist/mockup-templates/v4/hoodie.png",
+          "sha256": "f75530548d2d83455f65ad9b08b7f30ee12bf88d3f6e23d79492dc395491288c"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/hoodie-optical.png",
+          "sha256": "5d97dea7fcb977592ea1dd902521a1e273fe2046ad0a2c85b4942a658db571cb"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/hoodie-source.png",
+          "sha256": "e962ceafbd317d5aa3f4533de71698750fb733d26eb5a4696335f810b3f9eb2d"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/hoodie-shadow.png",
+          "sha256": "937b20c26399805b4172e30befb757e9118c9b0e18522bd7b77eca1a63d03340"
+        },
+        {
+          "file": "dist/mockup-templates/v4/mug.png",
+          "sha256": "82b4f764f92b8f3153d3ae3dc3096acde133ec512934fb9d0e2eb53e18c175c6"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/mug-optical.png",
+          "sha256": "a885fdec33287fc9d87cc25803a320fc60536a3b99bab247eb53c28edc501326"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/mug-source.png",
+          "sha256": "8636b209b4b0dbe8499b618a4ef9dff050c07dbd93635bea617a8958bebae7f6"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/mug-shadow.png",
+          "sha256": "f6921178a255da13cf34efba8cac436a9c0808682392c7d43016a5a0479a9d33"
+        },
+        {
+          "file": "dist/mockup-templates/v4/tote.png",
+          "sha256": "58b7fc1b0f97beb271d4e4f1aaa080c24496105dae9459ab9c36b15e351d4d6e"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/tote-optical.png",
+          "sha256": "e5d66d4df83f43b3e5f0b442482ac8d314ac00cbd4b8df800aa361aff392ff0c"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/tote-source.png",
+          "sha256": "a1f201bb78f2b4347f8c7b4f7ff8b94010a2efda3ece2b800dfccb384983e564"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/tote-shadow.png",
+          "sha256": "5f25144a0309d4c9ca62d87586367df7e862adc5490bfe4a1995bae9f9fb16c4"
+        }
+      ]
+    },
+    "windows": {
+      "asarSha256": "bdb90415901d78c5b4c3b1b185b62ce364b9fbea8fc6b0f10b3245e223c93f97",
+      "matched": [
+        {
+          "file": "server/shopify.mjs",
+          "sha256": "0315ecc025922d0afcda689350e232e9168e7ed15f03e406b4e098d5afef0d9e"
+        },
+        {
+          "file": "dist/assets/index-B4sH7KPE.js",
+          "sha256": "643083a2437319d372b715d8a91d46d3f8d8557f692aa14fb6cfdbc6c79860b8"
+        },
+        {
+          "file": "dist/assets/index-J5nzyypx.css",
+          "sha256": "7350dfb42837e443e6a9db814964e87cb1fb72dcdc98323021252fa85bd3b208"
+        },
+        {
+          "file": "dist/mockup-templates/v4/manifest.json",
+          "sha256": "90b51946ba79d5339826ef3133f36b4885d0b9929979765fdc46b49fb033c666"
+        },
+        {
+          "file": "dist/mockup-templates/v4/tshirt.png",
+          "sha256": "2cdf67a786e430a6e50409dfd576264dc956944651ffda7805f0b6add5ac1021"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/tshirt-optical.png",
+          "sha256": "860ff0fc56cf0fe3028c6f84418ae667e9c499c685295915fca4211caf78c428"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/tshirt-source.png",
+          "sha256": "21f2156755dc957b9c459c9dd7d29ef573df8fd85eac5191ff59364568731c68"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/tshirt-shadow.png",
+          "sha256": "e80bf04e669968d815c1b3b88244ab8f0a211380c2321d7bb67c0c9e8a92c118"
+        },
+        {
+          "file": "dist/mockup-templates/v4/sweatshirt.png",
+          "sha256": "c74fe570fb5f90f97ebb012c04cfc16b999f9e259baed8661323992216be5214"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/sweatshirt-optical.png",
+          "sha256": "5807d66b3ad5317528c43b0c169fbf2e33f1ea2dde98a38a61f5448ad52b6abf"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/sweatshirt-source.png",
+          "sha256": "9899e9792bc3d49c5c53eec244c9667018452e2e9718e1b72fea14fc29dcf1df"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/sweatshirt-shadow.png",
+          "sha256": "d1a72ab10d49ca12f3eabb896b71b3e091fd77ba32bbccca7aece8445b19e34f"
+        },
+        {
+          "file": "dist/mockup-templates/v4/hoodie.png",
+          "sha256": "f75530548d2d83455f65ad9b08b7f30ee12bf88d3f6e23d79492dc395491288c"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/hoodie-optical.png",
+          "sha256": "5d97dea7fcb977592ea1dd902521a1e273fe2046ad0a2c85b4942a658db571cb"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/hoodie-source.png",
+          "sha256": "e962ceafbd317d5aa3f4533de71698750fb733d26eb5a4696335f810b3f9eb2d"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/hoodie-shadow.png",
+          "sha256": "937b20c26399805b4172e30befb757e9118c9b0e18522bd7b77eca1a63d03340"
+        },
+        {
+          "file": "dist/mockup-templates/v4/mug.png",
+          "sha256": "82b4f764f92b8f3153d3ae3dc3096acde133ec512934fb9d0e2eb53e18c175c6"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/mug-optical.png",
+          "sha256": "a885fdec33287fc9d87cc25803a320fc60536a3b99bab247eb53c28edc501326"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/mug-source.png",
+          "sha256": "8636b209b4b0dbe8499b618a4ef9dff050c07dbd93635bea617a8958bebae7f6"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/mug-shadow.png",
+          "sha256": "f6921178a255da13cf34efba8cac436a9c0808682392c7d43016a5a0479a9d33"
+        },
+        {
+          "file": "dist/mockup-templates/v4/tote.png",
+          "sha256": "58b7fc1b0f97beb271d4e4f1aaa080c24496105dae9459ab9c36b15e351d4d6e"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/tote-optical.png",
+          "sha256": "e5d66d4df83f43b3e5f0b442482ac8d314ac00cbd4b8df800aa361aff392ff0c"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/tote-source.png",
+          "sha256": "a1f201bb78f2b4347f8c7b4f7ff8b94010a2efda3ece2b800dfccb384983e564"
+        },
+        {
+          "file": "dist/mockup-templates/v4/layers/tote-shadow.png",
+          "sha256": "5f25144a0309d4c9ca62d87586367df7e862adc5490bfe4a1995bae9f9fb16c4"
+        }
+      ]
+    }
+  },
+  "macSignatureVerified": true,
+  "windows": {
+    "path": "/Users/ethan/VibeCoding/POD-Shopify/release-2d/POD Studio-0.1.0-win.zip",
+    "bytes": 440428028,
+    "asarMatchesZip": true,
+    "nativeComponentsVerified": true,
+    "runtimeTested": false
+  }
+}

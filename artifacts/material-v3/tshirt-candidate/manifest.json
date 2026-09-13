@@ -1,0 +1,106 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "/Users/ethan/.codex/generated_images/01a09552-7967-7d51-9083-721c340b39fb/exec-7ee2ec80-7aa0-46d2-9a70-a5a37cb65c2a.png",
+  "sourceSha256": "6f1c8ab6525096828bd7d1b1ee82c9daac7a338e57797bf9469b23faec160186",
+  "source": {
+    "width": 1254,
+    "height": 1254,
+    "transparentPixels": 646059,
+    "solidPixels": 909220,
+    "partialPixels": 17237,
+    "borderNonZeroPixels": 5,
+    "borderMaxAlpha": 1
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.6939504132231404,
+    "placement": {
+      "left": 77,
+      "top": 77,
+      "width": 870,
+      "height": 870
+    },
+    "productBounds": {
+      "left": 93,
+      "top": 131,
+      "right": 931,
+      "bottom": 892,
+      "width": 839,
+      "height": 762
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "alphaWeightedBlurSigma": 9.216,
+    "whiteReference": 103,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.32,
+    "detailStrength": 0.7,
+    "maximumHighlight": 0.09
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 779200,
+      "sha256": "2a285ee45882aa29c59d9667e4c0429bd3bbe4650d4c200693284409c3bdcd3e"
+    },
+    "backdrop": {
+      "bytes": 99226,
+      "sha256": "33981d2878562de768d03f34bfb8c58acba0c42e61a044906dada77c009d6136"
+    },
+    "masterSource": {
+      "bytes": 769122,
+      "sha256": "3c60f403711657064e40dec91e25ddeb1dea1e64034a6d41676b470e34c5eb60"
+    },
+    "material": {
+      "bytes": 931834,
+      "sha256": "53cb1dcc14596f994f5da7c508c53c553dfd9eaed8f98becdef69dd96a4e6229"
+    },
+    "masterWhite": {
+      "bytes": 481255,
+      "sha256": "89ec3ebfa9cc9e51988fe126a82b36621e4d694b1b51be1c3e6ff806e61a3d82"
+    },
+    "preview-red": {
+      "bytes": 611473,
+      "sha256": "d032fdb6d16fce6251045995cf3767c90845f0725d6083b7f1369faf8b824315"
+    },
+    "preview-black": {
+      "bytes": 522875,
+      "sha256": "0dc24a1f0617109c871d0ed58063c271f49b29c5ff72a109b3fe9cc20d5623e8"
+    },
+    "preview-white": {
+      "bytes": 481255,
+      "sha256": "89ec3ebfa9cc9e51988fe126a82b36621e4d694b1b51be1c3e6ff806e61a3d82"
+    },
+    "preview-navy": {
+      "bytes": 549835,
+      "sha256": "3561153a4e944daf5389841e53ae5cffde17f583121f411938814452f55c0961"
+    },
+    "edges-red-4x": {
+      "bytes": 84380,
+      "sha256": "ffdb032e46f49b8ab5dfbdb4eac7edad883a0488a64cfb6075a1da23b7ee423f"
+    },
+    "edges-black-4x": {
+      "bytes": 76102,
+      "sha256": "c36c86f2c66c6f3e052335cb54ecb5ff990e0f96602fe7f15495ed55d14380ad"
+    },
+    "edges-white-4x": {
+      "bytes": 71820,
+      "sha256": "932e634d79dbf6432895e10fef861f777da419137d3fd2ef0d53964acee6b509"
+    },
+    "edges-navy-4x": {
+      "bytes": 79304,
+      "sha256": "04166b84ccbd000c3ec09a5c3df551ebb2849f71e544f8a48f169b87c9967322"
+    }
+  }
+}

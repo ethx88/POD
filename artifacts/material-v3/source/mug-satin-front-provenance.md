@@ -1,0 +1,25 @@
+# Mug satin front provenance
+
+- Generator: built-in `image_gen`
+- Generation date: 2026-09-13
+- Generation mode: brand-new generation with no reference image
+- Original output preserved at: `/Users/ethan/.codex/generated_images/01a09854-20e1-7443-a044-1f4537d7864d/exec-c7ed0d66-1722-4af6-90c2-01db8e4670da.png`
+- Project copy: `artifacts/material-v3/source/mug-satin-front.png`
+- SHA-256: `93faf55bd6789d24920bb5d1d8a76a106396381d5c2477310284634ba82c45e8`
+- The project copy is byte-for-byte identical to the original output. No alpha cleanup, masking, contour edit, thresholding, retouching or resizing was applied.
+
+## Prompt
+
+```text
+Use case: product-mockup
+Asset type: native-RGBA front-view source for a 2D mug mockup compiler
+Primary request: Create one brand-new single square commercial studio photograph of one blank 11 oz ceramic coffee mug in satin-matte charcoal gray, with its handle on the RIGHT.
+Scene/backdrop: genuinely transparent background across the entire square canvas, including all space outside the mug and through the handle hole; no floor.
+Subject: one real ceramic mug with a straight cylindrical body, thin softly rounded circular lip, modest stable foot, and one continuous smooth D-shaped handle joined naturally to the body at two clean organic attachment points. The mug is blank and visually opaque.
+Style/medium: premium commercial product photography of real ceramic with a soft satin-matte finish, not an illustration or computer-generated render.
+Composition/framing: centered straight-on view with camera only slightly above level so the thin elliptical opening is visible; the full mug and handle occupy about 70 percent of the square frame and have generous transparent margin on every side.
+Lighting/mood: large soft neutral studio source producing only a smooth diffuse tonal gradient over the matte ceramic; controlled low-contrast shading; no cast shadow outside the silhouette.
+Color palette: charcoal gray satin-matte ceramic, neutral white balance.
+Materials/textures: convincing fine matte ceramic surface with subtle natural glaze variation, no plastic shine.
+Constraints: true native RGBA transparency outside the mug and inside the handle hole; mug body and handle visually opaque; one mug only; square canvas; handle right; blank artwork area; naturally continuous curved handle with no broken edge; no glossy glaze, specular streak, vertical reflective band, window-shaped panel, hard highlight stripe, text, logo, print, label, watermark, props, hand, saucer, spoon, liquid, steam, background floor, backdrop, border, cast shadow, cropped edge, fake checkerboard, crooked rim, warped body, jagged handle, plastic appearance, obvious CGI, or mug touching canvas edges.
+```

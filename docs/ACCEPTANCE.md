@@ -1,0 +1,78 @@
+# POD Studio v0.1: kết quả nghiệm thu local
+
+## Bản thiết kế lại native-alpha-v4, ngày 13/09/2026
+
+Bộ nguồn cũ với contour SVG đã bị user từ chối. Bản hiện tại dùng nguồn RGBA mới, lớp optical và shadow tách nền, native coverage áp đúng một lần. Các artifact `artifacts/alpha/` và `artifacts/2d/` là lịch sử, không chứng minh chất lượng bản mới.
+
+| Hạng mục | Kết quả và evidence |
+|---|---|
+| Nguồn mới | Áo thun, sweatshirt, hoodie không dây, cốc men mờ và tote, đủ front/back; source/provenance trong `artifacts/material-v3/source/` |
+| Layer và vùng in | 65/65 test pass; gồm hash, dựng lại native coverage, optical/shadow tách nền, alpha và 21x21 điểm mỗi vùng in |
+| Renderer Electron | 17/17 trường hợp; artwork không ra ngoài vùng, không rò front sang back, lỗ quai/nền giữ đúng; 0 GLB request |
+| Thay background | 80/80 tổ hợp gồm 5 loại x 2 mặt x 2 màu sản phẩm x 4 nền; sai số lớn nhất 1.546/255 so với phép ghép alpha từng pixel; poster thêm 2 kiểm tra nền |
+| Kiểm tra hình ảnh | Đã xem nguồn mới, full-size, biên phóng lớn và nền tương phản; proof tương tác tại `artifacts/material-v3/material-proof.html` |
+| UI macOS đã ký | Màu sản phẩm và màu nền nhập riêng; undo/redo, lưu màu nền, xem mockup, lưu và duyệt WebP đã chạy thực |
+| WebP thực | Cốc nền teal 1024x1024; asset đã lưu và file tải cùng byte/SHA; nền đúng. `artifacts/material-v3/native-webp-evidence.json` |
+| Quit/restart | Đã Quit hoàn toàn rồi mở lại, giữ nền sản phẩm và mockup đã duyệt. Bản app được Quit sau kiểm tra |
+| Recipe cũ | Mở recipe v1 có cảnh báo, đổi mặt vẫn giữ cảnh báo, lưu tạo record mới; tất cả record cũ không đổi. `native-migration-evidence.json` |
+| Ký macOS | Developer ID Application: Dat Tran (ZZUFQ976MV), deep/strict verify và các Mach-O pass. Chưa notarize |
+| Gói Windows | ZIP x64 đã build, native components và app.asar khớp; chưa chạy trên Windows, chưa có chữ ký Windows |
+| Gói app | 24 file hiện tại khớp trong cả Mac/Windows, không GLB/Three hoặc template bị loại. `package-evidence.json` |
+| Shopify | Không ghi live store trong lượt này; mockup vẫn xuất/đồng bộ WebP qua flow hiện có |
+| Quy trình mở rộng | `docs/PRODUCT-TEMPLATE-WORKFLOW.md`, CLI spec-based và regression tạo lại 6 lớp T-shirt khớp byte |
+
+Artifacts bản hiện tại đều ở `artifacts/material-v3/`; tên thư mục phản ánh giai đoạn tạo nguồn, còn runtime và recipe hiện là v4. Bản đóng gói ở `release-2d/`. Kiểm tra local và đánh giá hình ảnh trên không thay thế đánh giá của user hoặc chứng minh runtime Windows.
+
+## Lịch sử ngày 12/09/2026
+
+Ngày kiểm tra: 12/09/2026. Đây là bản dành cho cá nhân đã chạy trên macOS, kèm ZIP Windows x64. Chưa phát hành store hay triển khai storefront HTTPS. Bản macOS đã được mở bằng workspace sử dụng bình thường, không chứa dữ liệu QA.
+
+| Hạng mục | Kết quả | Evidence và giới hạn |
+|---|---|---|
+| Build TypeScript + Vite | PASS | Build production thành công; còn cảnh báo chunk Three.js khoảng 866 kB |
+| Kiểm thử tự động | PASS | 37/37, gồm API, storage, constraints, snapshot, AI cancellation, Shopify fixture và recovery |
+| Dependency audit production | PASS | `npm audit --omit=dev --audit-level=high`: 0 vulnerabilities tại thời điểm kiểm |
+| macOS Apple Silicon | PASS | Chạy ứng dụng Electron đóng gói, điều khiển UI thực, Quit bằng menu và mở lại |
+| Lưu dữ liệu qua restart | PASS | 3 design, 1 product và 2 slot còn nguyên trong dữ liệu nghiệm thu |
+| Credential trên bản cuối | PASS | `safeStorage` async lưu credential kiểm thử trong 44 ms; không thấy plaintext trong database/state; template token mã hóa vẫn đọc được sau Quit/restart |
+| Upload và editor | PASS | UI import/upload, chọn design, căn chỉnh, lưu metadata; nhập X=90 với width=60 bị clamp thành 40 |
+| Export artwork | PASS | File tải xuống thực tế PNG RGBA 1800 × 2400; bounds alpha nằm trong vùng hợp lệ |
+| Preview cũ | Không đạt chất lượng hình ảnh | User đã từ chối model procedural. Việc render chạy được không đủ để nghiệm thu chất lượng. Đang thay bằng mesh Blender GLB; xem `docs/BLENDER.md` và evidence mới trong `artifacts/blender/` |
+| Mockup người mẫu 2D | PASS | Upload ảnh người mẫu, sửa quad và surface controls, lưu, mở recipe, approve, export; saved asset và export cùng SHA-256 |
+| Customize khách hàng | PASS local | Form thực nhận text `Ethan` và PNG upload, lưu snapshot, render đúng slot; không có controls đổi vị trí/scale/rotate cho khách |
+| Desktop tới remote storefront | PASS bằng hai HTTP server local | Asset được chuyển sang database remote riêng, template bất biến, snapshot truy xuất qua bridge; không thay thế kiểm HTTPS thực |
+| Codex ACP | PASS live | Chat và sinh ảnh qua backend; chat `POD_DESKTOP_OK` thành công từ app macOS đóng gói |
+| Claude ACP | PASS live | Backend adapter trả `ACP_LIVE_OK` qua phiên CLI trên máy |
+| OpenAI/Claude API key | Chưa kiểm live | Adapter và fixture đã kiểm; chưa có API key thật dành cho task |
+| Shopify sync/orders | PASS fixture, chưa kiểm live | Mapping store/product, giá/size, xóa variant thừa, draft, media đã duyệt, checkpoint, conflict, hard-crash recovery, order ID và customization token |
+| Shopify Theme App Extension | Chưa kiểm live theme | Có widget và hướng dẫn tích hợp; cần Shopify app/store thật và HTTPS backend |
+| Windows x64 | PASS đóng gói, chưa kiểm runtime | ZIP 413,857,871 bytes. Đã xác minh có Sharp/Codex/Claude native Windows và loại native macOS; không có máy Windows trong phiên để chạy `.exe` |
+| Ký phát hành | Chưa thực hiện | macOS ad-hoc, chưa notarize; Windows chưa có chứng chỉ phát hành |
+
+## Artifact
+
+- [Giao diện desktop](../artifacts/desktop-home.png)
+- [Editor sản phẩm](../artifacts/editor.png)
+- [Mockup Studio](../artifacts/mockup-studio.png)
+- [Mockup xuất ra](../artifacts/mockup-final.png)
+- [Form khách hàng](../artifacts/customization-preview.png)
+- [Artwork cá nhân hóa](../artifacts/customization-artwork.png)
+- [Chat từ app đóng gói](../artifacts/packaged-ai-chat.png)
+- [Ảnh sinh qua Codex ACP](../artifacts/ai-live-output.png)
+- [Evidence vault và restart bản cuối](../artifacts/final-vault-evidence.json)
+- [Evidence đóng gói và source match](../artifacts/package-evidence.json)
+- [Evidence mockup](../artifacts/mockup-evidence.json)
+
+Các dữ liệu QA được cô lập trong `artifacts/*-data/` và không được đóng gói vào app. `desktop-runtime-evidence.json` ghi cả lượt thử namespace ad-hoc cũ bị Keychain từ chối; evidence bản cuối là `final-vault-evidence.json`.
+
+## Những lỗi đã phát hiện và sửa trong nghiệm thu
+
+- UV đảo chữ, tay áo quay vào trong và biên áo dạng bậc thang.
+- Letterbox đen khi Sharp resize artwork trong storefront.
+- Cancel trước khi ACP đăng ký callback vẫn spawn provider.
+- Variant cũ còn tồn tại khi giảm size; xóa lặp standalone variant.
+- Retry upload lại media đã thành công; bỏ qua conflict sau sync gián đoạn.
+- Binary native sai nền tảng khi build Windows trên macOS.
+- Khởi động treo tại Keychain: chuyển sang lazy async, không decrypt credential khi chỉ đọc state, timeout có thông báo và không fallback plaintext.
+
+Bản ad-hoc có thể cần cấp lại quyền Keychain sau khi build lại do chữ ký thay đổi. Bản phân phối cần chứng chỉ ký ổn định. Sản xuất, nhà in, tồn kho và fulfillment không thuộc phạm vi v0.1.

@@ -1,0 +1,787 @@
+{
+  "images": [
+    {
+      "background": "#ffffff",
+      "kind": "tshirt"
+    },
+    {
+      "background": "#0c0f14",
+      "kind": "tshirt"
+    },
+    {
+      "background": "#ef4bbb",
+      "kind": "tshirt"
+    },
+    {
+      "background": "#ffffff",
+      "kind": "tote"
+    },
+    {
+      "background": "#0c0f14",
+      "kind": "tote"
+    },
+    {
+      "background": "#ef4bbb",
+      "kind": "tote"
+    },
+    {
+      "background": "#ffffff",
+      "kind": "mug"
+    },
+    {
+      "background": "#0c0f14",
+      "kind": "mug"
+    },
+    {
+      "background": "#ef4bbb",
+      "kind": "mug"
+    },
+    {
+      "background": "#ffffff",
+      "kind": "hoodie"
+    },
+    {
+      "background": "#0c0f14",
+      "kind": "hoodie"
+    },
+    {
+      "background": "#ef4bbb",
+      "kind": "hoodie"
+    },
+    {
+      "background": "#ffffff",
+      "kind": "sweatshirt"
+    },
+    {
+      "background": "#0c0f14",
+      "kind": "sweatshirt"
+    },
+    {
+      "background": "#ef4bbb",
+      "kind": "sweatshirt"
+    }
+  ],
+  "posterBackground": true,
+  "results": [
+    {
+      "background": "#ffffff",
+      "color": "#24394a",
+      "kind": "tshirt",
+      "maxError": 1.4629142637447077,
+      "outside": 602366,
+      "partial": 8809,
+      "view": "front"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#24394a",
+      "kind": "tshirt",
+      "maxError": 1.3841445597846942,
+      "outside": 602366,
+      "partial": 8809,
+      "view": "front"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#24394a",
+      "kind": "tshirt",
+      "maxError": 1.4238985005766909,
+      "outside": 602366,
+      "partial": 8809,
+      "view": "front"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#24394a",
+      "kind": "tshirt",
+      "maxError": 1.4339254133025747,
+      "outside": 602366,
+      "partial": 8809,
+      "view": "front"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#ad3b35",
+      "kind": "tshirt",
+      "maxError": 1.486136101499433,
+      "outside": 602366,
+      "partial": 8809,
+      "view": "front"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#ad3b35",
+      "kind": "tshirt",
+      "maxError": 1.4349404075355636,
+      "outside": 602366,
+      "partial": 8809,
+      "view": "front"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#ad3b35",
+      "kind": "tshirt",
+      "maxError": 1.4620991926182256,
+      "outside": 602366,
+      "partial": 8809,
+      "view": "front"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#ad3b35",
+      "kind": "tshirt",
+      "maxError": 1.455378700499807,
+      "outside": 602366,
+      "partial": 8809,
+      "view": "front"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#24394a",
+      "kind": "tshirt",
+      "maxError": 1.4550711264898195,
+      "outside": 587585,
+      "partial": 8986,
+      "view": "back"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#24394a",
+      "kind": "tshirt",
+      "maxError": 1.4131026528258364,
+      "outside": 587585,
+      "partial": 8986,
+      "view": "back"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#24394a",
+      "kind": "tshirt",
+      "maxError": 1.47052672049211,
+      "outside": 587585,
+      "partial": 8986,
+      "view": "back"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#24394a",
+      "kind": "tshirt",
+      "maxError": 1.456670511341784,
+      "outside": 587585,
+      "partial": 8986,
+      "view": "back"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#ad3b35",
+      "kind": "tshirt",
+      "maxError": 1.486136101499433,
+      "outside": 587585,
+      "partial": 8986,
+      "view": "back"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#ad3b35",
+      "kind": "tshirt",
+      "maxError": 1.4200692041522558,
+      "outside": 587585,
+      "partial": 8986,
+      "view": "back"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#ad3b35",
+      "kind": "tshirt",
+      "maxError": 1.462745098039214,
+      "outside": 587585,
+      "partial": 8986,
+      "view": "back"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#ad3b35",
+      "kind": "tshirt",
+      "maxError": 1.4765090349865488,
+      "outside": 587585,
+      "partial": 8986,
+      "view": "back"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#24394a",
+      "kind": "tote",
+      "maxError": 1.4628988850442255,
+      "outside": 688428,
+      "partial": 18284,
+      "view": "front"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#24394a",
+      "kind": "tote",
+      "maxError": 1.4282352941176484,
+      "outside": 688428,
+      "partial": 18284,
+      "view": "front"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#24394a",
+      "kind": "tote",
+      "maxError": 1.4586697424067625,
+      "outside": 688428,
+      "partial": 18284,
+      "view": "front"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#24394a",
+      "kind": "tote",
+      "maxError": 1.4389081122645138,
+      "outside": 688428,
+      "partial": 18284,
+      "view": "front"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#ad3b35",
+      "kind": "tote",
+      "maxError": 1.486136101499433,
+      "outside": 688428,
+      "partial": 18284,
+      "view": "front"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#ad3b35",
+      "kind": "tote",
+      "maxError": 1.4361707035755489,
+      "outside": 688428,
+      "partial": 18284,
+      "view": "front"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#ad3b35",
+      "kind": "tote",
+      "maxError": 1.4527335640138546,
+      "outside": 688428,
+      "partial": 18284,
+      "view": "front"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#ad3b35",
+      "kind": "tote",
+      "maxError": 1.4425221068819667,
+      "outside": 688428,
+      "partial": 18284,
+      "view": "front"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#24394a",
+      "kind": "tote",
+      "maxError": 1.4550711264898195,
+      "outside": 690470,
+      "partial": 17472,
+      "view": "back"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#24394a",
+      "kind": "tote",
+      "maxError": 1.4334486735870795,
+      "outside": 690470,
+      "partial": 17472,
+      "view": "back"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#24394a",
+      "kind": "tote",
+      "maxError": 1.4520722798923416,
+      "outside": 690470,
+      "partial": 17472,
+      "view": "back"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#24394a",
+      "kind": "tote",
+      "maxError": 1.4825682429834686,
+      "outside": 690470,
+      "partial": 17472,
+      "view": "back"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#ad3b35",
+      "kind": "tote",
+      "maxError": 1.486136101499433,
+      "outside": 690470,
+      "partial": 17472,
+      "view": "back"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#ad3b35",
+      "kind": "tote",
+      "maxError": 1.4403229527105026,
+      "outside": 690470,
+      "partial": 17472,
+      "view": "back"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#ad3b35",
+      "kind": "tote",
+      "maxError": 1.4369088811995423,
+      "outside": 690470,
+      "partial": 17472,
+      "view": "back"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#ad3b35",
+      "kind": "tote",
+      "maxError": 1.4668050749711623,
+      "outside": 690470,
+      "partial": 17472,
+      "view": "back"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#24394a",
+      "kind": "mug",
+      "maxError": 1.3727489427143524,
+      "outside": 552058,
+      "partial": 16871,
+      "view": "front"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#24394a",
+      "kind": "mug",
+      "maxError": 1.5206766628220052,
+      "outside": 552058,
+      "partial": 16871,
+      "view": "front"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#24394a",
+      "kind": "mug",
+      "maxError": 1.5210303729334669,
+      "outside": 552058,
+      "partial": 16871,
+      "view": "front"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#24394a",
+      "kind": "mug",
+      "maxError": 1.5265051903114113,
+      "outside": 552058,
+      "partial": 16871,
+      "view": "front"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#ad3b35",
+      "kind": "mug",
+      "maxError": 1.434832756632062,
+      "outside": 552058,
+      "partial": 16871,
+      "view": "front"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#ad3b35",
+      "kind": "mug",
+      "maxError": 1.4820299884659676,
+      "outside": 552058,
+      "partial": 16871,
+      "view": "front"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#ad3b35",
+      "kind": "mug",
+      "maxError": 1.4504267589388746,
+      "outside": 552058,
+      "partial": 16871,
+      "view": "front"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#ad3b35",
+      "kind": "mug",
+      "maxError": 1.5458823529411774,
+      "outside": 552058,
+      "partial": 16871,
+      "view": "front"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#24394a",
+      "kind": "mug",
+      "maxError": 1.3843444828912013,
+      "outside": 559890,
+      "partial": 12516,
+      "view": "back"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#24394a",
+      "kind": "mug",
+      "maxError": 1.3892041522491354,
+      "outside": 559890,
+      "partial": 12516,
+      "view": "back"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#24394a",
+      "kind": "mug",
+      "maxError": 1.423575547866221,
+      "outside": 559890,
+      "partial": 12516,
+      "view": "back"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#24394a",
+      "kind": "mug",
+      "maxError": 1.5265051903114113,
+      "outside": 559890,
+      "partial": 12516,
+      "view": "back"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#ad3b35",
+      "kind": "mug",
+      "maxError": 1.431557093425603,
+      "outside": 559890,
+      "partial": 12516,
+      "view": "back"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#ad3b35",
+      "kind": "mug",
+      "maxError": 1.4179008073817556,
+      "outside": 559890,
+      "partial": 12516,
+      "view": "back"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#ad3b35",
+      "kind": "mug",
+      "maxError": 1.4483044982698985,
+      "outside": 559890,
+      "partial": 12516,
+      "view": "back"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#ad3b35",
+      "kind": "mug",
+      "maxError": 1.5072664359861534,
+      "outside": 559890,
+      "partial": 12516,
+      "view": "back"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#24394a",
+      "kind": "hoodie",
+      "maxError": 1.4629142637447077,
+      "outside": 578085,
+      "partial": 13820,
+      "view": "front"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#24394a",
+      "kind": "hoodie",
+      "maxError": 1.447397154940404,
+      "outside": 578085,
+      "partial": 13820,
+      "view": "front"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#24394a",
+      "kind": "hoodie",
+      "maxError": 1.4636063052671986,
+      "outside": 578085,
+      "partial": 13820,
+      "view": "front"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#24394a",
+      "kind": "hoodie",
+      "maxError": 1.4846597462514453,
+      "outside": 578085,
+      "partial": 13820,
+      "view": "front"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#ad3b35",
+      "kind": "hoodie",
+      "maxError": 1.486136101499433,
+      "outside": 578085,
+      "partial": 13820,
+      "view": "front"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#ad3b35",
+      "kind": "hoodie",
+      "maxError": 1.4306189926951165,
+      "outside": 578085,
+      "partial": 13820,
+      "view": "front"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#ad3b35",
+      "kind": "hoodie",
+      "maxError": 1.462745098039214,
+      "outside": 578085,
+      "partial": 13820,
+      "view": "front"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#ad3b35",
+      "kind": "hoodie",
+      "maxError": 1.4387543252595378,
+      "outside": 578085,
+      "partial": 13820,
+      "view": "front"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#24394a",
+      "kind": "hoodie",
+      "maxError": 1.4629142637447077,
+      "outside": 588711,
+      "partial": 13458,
+      "view": "back"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#24394a",
+      "kind": "hoodie",
+      "maxError": 1.4193310265282584,
+      "outside": 588711,
+      "partial": 13458,
+      "view": "back"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#24394a",
+      "kind": "hoodie",
+      "maxError": 1.4636063052671986,
+      "outside": 588711,
+      "partial": 13458,
+      "view": "back"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#24394a",
+      "kind": "hoodie",
+      "maxError": 1.4464744329104209,
+      "outside": 588711,
+      "partial": 13458,
+      "view": "back"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#ad3b35",
+      "kind": "hoodie",
+      "maxError": 1.486136101499433,
+      "outside": 588711,
+      "partial": 13458,
+      "view": "back"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#ad3b35",
+      "kind": "hoodie",
+      "maxError": 1.441322568242981,
+      "outside": 588711,
+      "partial": 13458,
+      "view": "back"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#ad3b35",
+      "kind": "hoodie",
+      "maxError": 1.454901960784312,
+      "outside": 588711,
+      "partial": 13458,
+      "view": "back"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#ad3b35",
+      "kind": "hoodie",
+      "maxError": 1.4738946559015744,
+      "outside": 588711,
+      "partial": 13458,
+      "view": "back"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#24394a",
+      "kind": "sweatshirt",
+      "maxError": 1.5089734717416547,
+      "outside": 559338,
+      "partial": 14627,
+      "view": "front"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#24394a",
+      "kind": "sweatshirt",
+      "maxError": 1.4387697039600198,
+      "outside": 559338,
+      "partial": 14627,
+      "view": "front"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#24394a",
+      "kind": "sweatshirt",
+      "maxError": 1.4682199154171371,
+      "outside": 559338,
+      "partial": 14627,
+      "view": "front"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#24394a",
+      "kind": "sweatshirt",
+      "maxError": 1.4909342560553682,
+      "outside": 559338,
+      "partial": 14627,
+      "view": "front"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#ad3b35",
+      "kind": "sweatshirt",
+      "maxError": 1.486136101499433,
+      "outside": 559338,
+      "partial": 14627,
+      "view": "front"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#ad3b35",
+      "kind": "sweatshirt",
+      "maxError": 1.432787389465588,
+      "outside": 559338,
+      "partial": 14627,
+      "view": "front"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#ad3b35",
+      "kind": "sweatshirt",
+      "maxError": 1.4604382929642412,
+      "outside": 559338,
+      "partial": 14627,
+      "view": "front"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#ad3b35",
+      "kind": "sweatshirt",
+      "maxError": 1.4738946559015744,
+      "outside": 559338,
+      "partial": 14627,
+      "view": "front"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#24394a",
+      "kind": "sweatshirt",
+      "maxError": 1.4629142637447077,
+      "outside": 559323,
+      "partial": 15055,
+      "view": "back"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#24394a",
+      "kind": "sweatshirt",
+      "maxError": 1.4203306420607331,
+      "outside": 559323,
+      "partial": 15055,
+      "view": "back"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#24394a",
+      "kind": "sweatshirt",
+      "maxError": 1.45668589004228,
+      "outside": 559323,
+      "partial": 15055,
+      "view": "back"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#24394a",
+      "kind": "sweatshirt",
+      "maxError": 1.4360169165705514,
+      "outside": 559323,
+      "partial": 15055,
+      "view": "back"
+    },
+    {
+      "background": "#ffffff",
+      "color": "#ad3b35",
+      "kind": "sweatshirt",
+      "maxError": 1.486136101499433,
+      "outside": 559323,
+      "partial": 15055,
+      "view": "back"
+    },
+    {
+      "background": "#0c0f14",
+      "color": "#ad3b35",
+      "kind": "sweatshirt",
+      "maxError": 1.4435524798154518,
+      "outside": 559323,
+      "partial": 15055,
+      "view": "back"
+    },
+    {
+      "background": "#ef4bbb",
+      "color": "#ad3b35",
+      "kind": "sweatshirt",
+      "maxError": 1.462745098039214,
+      "outside": 559323,
+      "partial": 15055,
+      "view": "back"
+    },
+    {
+      "background": "#22d3aa",
+      "color": "#ad3b35",
+      "kind": "sweatshirt",
+      "maxError": 1.4668050749711623,
+      "outside": 559323,
+      "partial": 15055,
+      "view": "back"
+    }
+  ]
+}

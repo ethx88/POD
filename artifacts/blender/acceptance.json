@@ -1,0 +1,50 @@
+{
+  "models": {
+    "tshirt": {
+      "sha256": "9a8cb6136431b2fc68c8ef026d3f31f3ad28e6b02ce825bc6a9bf7ee11ce2919",
+      "macMatches": true,
+      "windowsMatches": true
+    },
+    "sweatshirt": {
+      "sha256": "b2e995d0836170fd593d8ef8ab4da00cabe11bcb4a2e9105597a4f177c719953",
+      "macMatches": true,
+      "windowsMatches": true
+    },
+    "hoodie": {
+      "sha256": "191b15b6f791928a0b50e03878eeeedf53fcfc293e023b73609bcea0cf2183fb",
+      "macMatches": true,
+      "windowsMatches": true
+    },
+    "mug": {
+      "sha256": "4009b0313430c1ed0526be60097a4d782eeb463ff6f7af4561dc6e30b059ae0b",
+      "macMatches": true,
+      "windowsMatches": true
+    },
+    "tote": {
+      "sha256": "f34f7de4fc694e07fae059259c146925cdda33fb34e88462227dd4961841a545",
+      "macMatches": true,
+      "windowsMatches": true
+    }
+  },
+  "build": "TypeScript and Vite PASS",
+  "tests": "46/46 PASS",
+  "macRuntime": "In progress",
+  "windowsRuntime": "Not tested",
+  "sourceMatches": [
+    {
+      "path": "server/index.mjs",
+      "mac": true,
+      "windows": true
+    },
+    {
+      "path": "dist/assets/index-DeaUO5u-.js",
+      "mac": true,
+      "windows": true
+    }
+  ],
+  "windowsPackage": {
+    "path": "release-blender/POD Studio-0.1.0-win.zip",
+    "bytes": 425107594,
+    "sha256": "a599cba6cd59e23c5353f2d8198d6ebf711605da6237f4d87b500df948f420ce"
+  }
+}

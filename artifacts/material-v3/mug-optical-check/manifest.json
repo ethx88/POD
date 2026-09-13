@@ -1,0 +1,74 @@
+{
+  "version": 3,
+  "compiler": "registered-optical-passes",
+  "view": "front",
+  "stage": {
+    "width": 1024,
+    "height": 1024
+  },
+  "colorIndependent": true,
+  "nativeAlphaDirect": true,
+  "inputs": {
+    "white": {
+      "file": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/mug/white-front.png",
+      "sha256": "0a82006d75dbf290d17f1c82ac41ae62db48d19ea20132a91d72b562a23d194f"
+    },
+    "black": {
+      "file": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/mug/black-front.png",
+      "sha256": "df09667da20cb064adae0c120993a021cdb6385e81f1eaf96bc759bac3164f22"
+    },
+    "background": {
+      "file": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/mug/background-front.png",
+      "sha256": "98aa4bc4fe4af6297c4fa4abdb4ef98b21c27a83a0d9afebfe256d58bea428d4"
+    }
+  },
+  "verification": {
+    "emptyPixels": 558215,
+    "solidPixels": 483009,
+    "alphaMismatches": 0,
+    "clippedResponsePixels": 8,
+    "reconstructionMaxError": 0.8758169934640456
+  },
+  "outputs": {
+    "material": {
+      "file": "material.png",
+      "sha256": "17b44bc538fe1af3609011b3e816fdf4ddacf9968186aff513af7ff211bb2986",
+      "bytes": 886766
+    },
+    "source": {
+      "file": "source.png",
+      "sha256": "0a82006d75dbf290d17f1c82ac41ae62db48d19ea20132a91d72b562a23d194f",
+      "bytes": 641527
+    },
+    "backdrop": {
+      "file": "backdrop.png",
+      "sha256": "98aa4bc4fe4af6297c4fa4abdb4ef98b21c27a83a0d9afebfe256d58bea428d4",
+      "bytes": 943858
+    },
+    "preview-white": {
+      "file": "preview-white.png",
+      "sha256": "5259a96791bb0aa6457958c766b47f5f1b62a8e91770768272a3e1aea6a7c78a",
+      "bytes": 541320
+    },
+    "preview-black": {
+      "file": "preview-black.png",
+      "sha256": "cd9ca27c6b1a6bd9d516e22632e69cac175111348eec21fc6859ceee8c952c19",
+      "bytes": 686738
+    },
+    "preview-red": {
+      "file": "preview-red.png",
+      "sha256": "06f0a85f93dfee315651d39161cb307b542e32bc46514860704fcfdf72e325fe",
+      "bytes": 769180
+    },
+    "preview-navy": {
+      "file": "preview-navy.png",
+      "sha256": "56b50ae7ae65a714e728a5782662783494d8bac45a4bde05ae06bba06ba49787",
+      "bytes": 727891
+    },
+    "master-white": {
+      "file": "master-white.png",
+      "sha256": "5259a96791bb0aa6457958c766b47f5f1b62a8e91770768272a3e1aea6a7c78a",
+      "bytes": 541320
+    }
+  }
+}

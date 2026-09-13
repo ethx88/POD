@@ -1,0 +1,149 @@
+{
+  "glbRequests": 0,
+  "results": [
+    {
+      "changed": 19666,
+      "height": 887,
+      "kind": "poster",
+      "ms": 88,
+      "outside": 0,
+      "view": "front",
+      "width": 887
+    },
+    {
+      "changed": 19666,
+      "height": 887,
+      "kind": "poster",
+      "ms": 84,
+      "outside": 0,
+      "view": "back",
+      "width": 887
+    },
+    {
+      "changed": 6607,
+      "height": 887,
+      "kind": "tote",
+      "ms": 335,
+      "outside": 0,
+      "view": "front",
+      "width": 887
+    },
+    {
+      "changed": 6575,
+      "height": 887,
+      "kind": "tote",
+      "ms": 326,
+      "outside": 0,
+      "view": "back",
+      "width": 887
+    },
+    {
+      "backgroundUnchanged": true,
+      "handleOpeningUnchanged": true,
+      "kind": "tote",
+      "noBackFallback": true,
+      "view": "dark-front"
+    },
+    {
+      "changed": 8828,
+      "height": 887,
+      "kind": "mug",
+      "ms": 376,
+      "outside": 0,
+      "view": "front",
+      "width": 887
+    },
+    {
+      "changed": 9044,
+      "height": 887,
+      "kind": "mug",
+      "ms": 361,
+      "outside": 0,
+      "view": "back",
+      "width": 887
+    },
+    {
+      "backgroundUnchanged": true,
+      "handleOpeningUnchanged": true,
+      "kind": "mug",
+      "noBackFallback": true,
+      "view": "dark-front"
+    },
+    {
+      "changed": 3598,
+      "height": 887,
+      "kind": "hoodie",
+      "ms": 256,
+      "outside": 0,
+      "view": "front",
+      "width": 887
+    },
+    {
+      "changed": 5586,
+      "height": 887,
+      "kind": "hoodie",
+      "ms": 286,
+      "outside": 0,
+      "view": "back",
+      "width": 887
+    },
+    {
+      "backgroundUnchanged": true,
+      "handleOpeningUnchanged": null,
+      "kind": "hoodie",
+      "noBackFallback": true,
+      "view": "dark-front"
+    },
+    {
+      "changed": 6600,
+      "height": 887,
+      "kind": "sweatshirt",
+      "ms": 297,
+      "outside": 0,
+      "view": "front",
+      "width": 887
+    },
+    {
+      "changed": 7517,
+      "height": 887,
+      "kind": "sweatshirt",
+      "ms": 320,
+      "outside": 0,
+      "view": "back",
+      "width": 887
+    },
+    {
+      "backgroundUnchanged": true,
+      "handleOpeningUnchanged": null,
+      "kind": "sweatshirt",
+      "noBackFallback": true,
+      "view": "dark-front"
+    },
+    {
+      "changed": 7043,
+      "height": 887,
+      "kind": "tshirt",
+      "ms": 293,
+      "outside": 0,
+      "view": "front",
+      "width": 887
+    },
+    {
+      "changed": 7112,
+      "height": 887,
+      "kind": "tshirt",
+      "ms": 331,
+      "outside": 0,
+      "view": "back",
+      "width": 887
+    },
+    {
+      "backgroundUnchanged": true,
+      "handleOpeningUnchanged": null,
+      "kind": "tshirt",
+      "noBackFallback": true,
+      "view": "dark-front"
+    }
+  ],
+  "status": "done"
+}

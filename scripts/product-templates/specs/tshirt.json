@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "kind": "tshirt",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82
+  },
+  "views": {
+    "front": {
+      "source": "artifacts/material-v3/source/tshirt-front.png",
+      "printQuad": { "left": 0.32, "top": 0.29, "right": 0.68, "bottom": 0.72 }
+    },
+    "back": {
+      "source": "artifacts/material-v3/source/tshirt-back.png",
+      "printQuad": { "left": 0.32, "top": 0.27, "right": 0.68, "bottom": 0.72 }
+    }
+  }
+}
