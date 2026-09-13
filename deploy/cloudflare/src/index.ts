@@ -1,5 +1,6 @@
 import { Container } from '@cloudflare/containers';
 import { env } from 'cloudflare:workers';
+import { forwardedContainerRequest } from './request-forwarding';
 import { handleAssetRequest } from './storage-assets';
 
 export { ContainerProxy } from '@cloudflare/containers';
@@ -184,7 +185,7 @@ PodStorefrontContainer.outboundByHost = {
 export default {
   async fetch(request: Request, bindings: Bindings): Promise<Response> {
     try {
-      const response = await bindings.STOREFRONT.getByName('storefront').fetch(request);
+      const response = await bindings.STOREFRONT.getByName('storefront').fetch(forwardedContainerRequest(request));
       if (response.status >= 500) return error(503, 'Storefront is temporarily unavailable');
       return response;
     } catch {

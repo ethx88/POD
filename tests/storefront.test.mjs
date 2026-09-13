@@ -41,6 +41,7 @@ function createMemoryStore(root) {
       return clone(asset);
     },
     async assetById(id) { return clone(assets.get(id)); },
+    assetCount() { return assets.size; },
     async getSecret(scope, id) { return secrets.get(`${scope}:${id}`); },
     async setSecret(scope, id, value) { secrets.set(`${scope}:${id}`, value); },
     async close() {},
@@ -73,6 +74,14 @@ async function publish(base) {
   const response = await fetch(`${base}/api/customize/publish`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${ADMIN_TOKEN}` }, body: JSON.stringify({ productId: 'product-1' }) });
   assert.equal(response.status, 201);
   return response.json();
+}
+
+function snapshotBody(token, overrides = {}) {
+  return {
+    token,
+    values: [{ slotId: 'name', value: 'An' }, { slotId: 'photo', dataUrl: pixel }],
+    ...overrides,
+  };
 }
 
 test('published template is immutable and public URL uses a random token', async t => {
@@ -146,6 +155,146 @@ test('snapshot enforces text overflow and owns uploaded image in immutable recor
   assert.equal(preview.status, 200);
   assert.equal(preview.headers.get('content-type'), 'image/png');
   assert.ok((await preview.arrayBuffer()).byteLength > 500);
+});
+
+test('snapshot attempt replay returns the completed result without adding records or assets', async t => {
+  const fixture = await startFixture();
+  t.after(fixture.close);
+  const { token } = await publish(fixture.base);
+  const attemptId = '11111111-1111-4111-8111-111111111111';
+  const body = snapshotBody(token, { attemptId });
+
+  const first = await fetch(`${fixture.base}/api/customize/snapshots`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  assert.equal(first.status, 201);
+  const firstResult = await first.json();
+  const recordCount = (await fixture.store.list('customizations')).length;
+  const assetCount = fixture.store.assetCount();
+
+  const replay = await fetch(`${fixture.base}/api/customize/snapshots`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  assert.equal(replay.status, 201);
+  assert.deepEqual(await replay.json(), firstResult);
+  assert.equal((await fixture.store.list('customizations')).length, recordCount);
+  assert.equal(fixture.store.assetCount(), assetCount);
+
+  const changed = await fetch(`${fixture.base}/api/customize/snapshots`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(snapshotBody(token, { attemptId, values: [{ slotId: 'name', value: 'Bình' }, { slotId: 'photo', dataUrl: pixel }] })),
+  });
+  assert.equal(changed.status, 409);
+  assert.equal((await fixture.store.list('customizations')).length, recordCount);
+  assert.equal(fixture.store.assetCount(), assetCount);
+});
+
+test('snapshot concurrency guard rejects before Sharp or asset storage starts', async t => {
+  const fixture = await startFixture({ snapshotLimits: { concurrent: 1 } });
+  t.after(fixture.close);
+  const { token } = await publish(fixture.base);
+  const originalSaveAsset = fixture.store.saveAsset;
+  let release;
+  let markEntered;
+  let held = false;
+  const entered = new Promise(resolve => { markEntered = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  fixture.store.saveAsset = async input => {
+    if (!held) {
+      held = true;
+      markEntered();
+      await gate;
+    }
+    return originalSaveAsset(input);
+  };
+
+  const first = fetch(`${fixture.base}/api/customize/snapshots`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(snapshotBody(token)),
+  });
+  await entered;
+  const overloaded = await fetch(`${fixture.base}/api/customize/snapshots`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(snapshotBody(token)),
+  });
+  assert.equal(overloaded.status, 429);
+  assert.equal(overloaded.headers.get('retry-after'), '1');
+  assert.equal(fixture.store.assetCount(), 0);
+  release();
+  assert.equal((await first).status, 201);
+});
+
+test('concurrent replay of one snapshot attempt shares the in-flight render', async t => {
+  const fixture = await startFixture({ snapshotLimits: { concurrent: 1 } });
+  t.after(fixture.close);
+  const { token } = await publish(fixture.base);
+  const originalSaveAsset = fixture.store.saveAsset;
+  let release;
+  let markEntered;
+  let held = false;
+  const entered = new Promise(resolve => { markEntered = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  fixture.store.saveAsset = async input => {
+    if (!held) {
+      held = true;
+      markEntered();
+      await gate;
+    }
+    return originalSaveAsset(input);
+  };
+  const body = JSON.stringify(snapshotBody(token, { attemptId: '22222222-2222-4222-8222-222222222222' }));
+  const send = () => fetch(`${fixture.base}/api/customize/snapshots`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body,
+  });
+
+  const first = send();
+  await entered;
+  const replay = send();
+  await new Promise(resolve => setTimeout(resolve, 10));
+  release();
+  const [firstResponse, replayResponse] = await Promise.all([first, replay]);
+  assert.equal(firstResponse.status, 201);
+  assert.equal(replayResponse.status, 201);
+  assert.deepEqual(await replayResponse.json(), await firstResponse.json());
+  assert.equal((await fixture.store.list('customizations')).filter(record => record.kind === 'snapshot').length, 1);
+  assert.equal(fixture.store.assetCount(), 2);
+});
+
+test('snapshot rate limits per client and template before creating more assets', async t => {
+  const clientFixture = await startFixture({ snapshotLimits: { perClient: 2, perTemplate: 10 } });
+  t.after(clientFixture.close);
+  const clientPublished = await publish(clientFixture.base);
+  for (let index = 0; index < 2; index += 1) {
+    const response = await fetch(`${clientFixture.base}/api/customize/snapshots`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(snapshotBody(clientPublished.token)),
+    });
+    assert.equal(response.status, 201);
+  }
+  const clientAssets = clientFixture.store.assetCount();
+  const clientLimited = await fetch(`${clientFixture.base}/api/customize/snapshots`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(snapshotBody(clientPublished.token)),
+  });
+  assert.equal(clientLimited.status, 429);
+  assert.equal(clientFixture.store.assetCount(), clientAssets);
+
+  const templateFixture = await startFixture({
+    trustedClientIpHeader: 'x-test-client-ip',
+    snapshotLimits: { perClient: 10, perTemplate: 2 },
+  });
+  t.after(templateFixture.close);
+  const templatePublished = await publish(templateFixture.base);
+  for (const address of ['192.0.2.1', '192.0.2.2']) {
+    const response = await fetch(`${templateFixture.base}/api/customize/snapshots`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-test-client-ip': address },
+      body: JSON.stringify(snapshotBody(templatePublished.token)),
+    });
+    assert.equal(response.status, 201);
+  }
+  const templateAssets = templateFixture.store.assetCount();
+  const templateLimited = await fetch(`${templateFixture.base}/api/customize/snapshots`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-test-client-ip': '192.0.2.3' },
+    body: JSON.stringify(snapshotBody(templatePublished.token)),
+  });
+  assert.equal(templateLimited.status, 429);
+  assert.equal(templateFixture.store.assetCount(), templateAssets);
 });
 
 test('admin reads a sanitized snapshot by order customization token', async t => {

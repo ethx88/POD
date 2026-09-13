@@ -6,7 +6,7 @@ D1 giữ records, metadata asset và secret đã mã hóa. R2 giữ bytes ảnh.
 
 ## Chuẩn bị
 
-Yêu cầu Cloudflare Containers đã được bật cho account `Ho@thuongtin.com` (`31c6286f65f3f17c109c51e75c4a228e`), Node.js/npm và Docker daemon đang chạy. D1 `pod-shopify-storefront` (`037f47d0-14f7-4ef5-8517-be292da79f94`) và R2 `pod-shopify-storefront-assets` đã được tạo. Migration, secret và deployment chưa được chạy lên account trong lúc implementation.
+Yêu cầu Cloudflare Containers đã được bật cho account `Ho@thuongtin.com` (`31c6286f65f3f17c109c51e75c4a228e`), Node.js/npm và Docker daemon đang chạy. D1 `pod-shopify-storefront` (`037f47d0-14f7-4ef5-8517-be292da79f94`) và R2 `pod-shopify-storefront-assets` đã được tạo. Migration `0001_storefront.sql` đã áp dụng, hai secret độc lập đã cấu hình và Worker/Container đã triển khai ngày 2026-09-13. HTTPS endpoint: `https://pod-shopify-storefront.ho-31c.workers.dev`. Health và admin status đã trả 200 trên dịch vụ thật.
 
 ```bash
 cd /Users/ethan/VibeCoding/POD-Shopify/deploy/cloudflare
@@ -14,7 +14,7 @@ npm ci
 npx wrangler whoami
 ```
 
-Đặt `database_id` trong `wrangler.jsonc` thành `037f47d0-14f7-4ef5-8517-be292da79f94`. Thay `POD_STOREFRONT_PUBLIC_URL` bằng HTTPS origin chính xác sẽ phục vụ storefront, không có path hoặc dấu `/` cuối. Nếu dùng `workers.dev`, giá trị có dạng `https://pod-shopify-storefront.<account-subdomain>.workers.dev`. Sau khi xác minh domain, đặt `POD_STOREFRONT_ORIGINS` thành `https://ecuzy.myshopify.com,https://ecuzy.com` để Shopify storefront được phép gọi backend.
+Đặt `database_id` trong `wrangler.jsonc` thành `037f47d0-14f7-4ef5-8517-be292da79f94`. Thay `POD_STOREFRONT_PUBLIC_URL` bằng HTTPS origin chính xác sẽ phục vụ storefront, không có path hoặc dấu `/` cuối. Nếu dùng `workers.dev`, giá trị có dạng `https://pod-shopify-storefront.ho-31c.workers.dev`. Sau khi xác minh domain, đặt `POD_STOREFRONT_ORIGINS` thành `https://ecuzy.myshopify.com` để Shopify storefront được phép gọi backend.
 
 Giữ hai giá trị ngẫu nhiên, khác nhau, dài ít nhất 32 ký tự trong password manager. Admin token phải được cấu hình cùng giá trị trong POD Studio để desktop bridge có thể publish. Không ghi hai giá trị này vào repo hoặc command history.
 
@@ -36,7 +36,7 @@ Deploy đầu tiên tạo Worker/Container binding. Không gửi request vào UR
 Kiểm tra health và lỗi public đã được rút gọn:
 
 ```bash
-export POD_STOREFRONT_URL='https://pod-shopify-storefront.<account-subdomain>.workers.dev'
+export POD_STOREFRONT_URL='https://pod-shopify-storefront.ho-31c.workers.dev'
 curl --fail-with-body "$POD_STOREFRONT_URL/health"
 curl --fail-with-body "$POD_STOREFRONT_URL/customize/not-a-valid-token"
 ```
@@ -47,6 +47,8 @@ Lệnh thứ hai phải trả `404` với thông báo chung, không có stack, D
 2. Tạo snapshot, xác nhận preview render đúng và thêm sản phẩm vào Shopify cart.
 3. Xác nhận line item trong cart/order có customization token, rồi dùng luồng admin hiện tại đọc snapshot bằng token đó. Cloud backend lưu snapshot và asset; Shopify giữ cart/order cùng line-item property.
 4. Lưu publish URL, customization token và ảnh preview làm evidence, nhưng không lưu admin token hay encryption key.
+
+Client có thể gửi `attemptId` optional bằng `crypto.randomUUID()` trong `POST /api/customize/snapshots`. Giữ cùng UUID khi retry một payload không đổi: backend trả lại kết quả đã hoàn tất hoặc chờ cùng render đang chạy mà không tạo thêm asset/snapshot. Dùng lại UUID với payload khác trả `409`. Backend cho tối đa 2 snapshot render đồng thời, 20 snapshot trong 10 phút cho mỗi IP/template và 120 snapshot mỗi giờ cho mỗi template; request vượt giới hạn trả `429` cùng `Retry-After` trước khi Sharp hoặc asset write chạy.
 
 Để chứng minh không phụ thuộc desktop hoặc disk tạm, tắt POD Studio và máy desktop sau khi publish. Không gửi request trong hơn 10 phút để singleton Container đi vào sleep, sau đó mở lại chính publish URL, tạo snapshot mới và đọc lại snapshot cũ qua luồng admin. Cả dữ liệu chữ, ảnh upload và preview cũ phải còn nguyên. Kiểm tra D1/R2 trực tiếp nếu cần:
 

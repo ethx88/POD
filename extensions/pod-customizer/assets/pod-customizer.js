@@ -37,24 +37,67 @@
     return wrap;
   }
 
+  const addButtonSelector = 'button[type="submit"][name="add"], button[type="submit"][id*="ProductSubmitButton"], input[type="submit"][name="add"]';
+
+  function isProductForm(form) {
+    if (!form || /product-form-installment/i.test(form.id || '')) return false;
+    return Boolean(form.querySelector(addButtonSelector));
+  }
+
+  function isInstallmentForm(form) {
+    return /product-form-installment/i.test(form?.id || '');
+  }
+
+  function findProductForm(root) {
+    const localScope = root.closest('section') || root.closest('main');
+    const scopes = localScope ? [localScope, document] : [document];
+    for (const scope of scopes) {
+      const preferred = scope.querySelector('product-form form[action*="/cart/add"]');
+      if (preferred && !isInstallmentForm(preferred)) return preferred;
+      const addButton = scope.querySelector(addButtonSelector);
+      if (isProductForm(addButton?.form)) return addButton.form;
+      const fallback = [...(scope.querySelectorAll?.('form[action*="/cart/add"]') || [])].find(isProductForm);
+      if (fallback) return fallback;
+    }
+    return null;
+  }
+
+  function hideAcceleratedCheckout(productForm) {
+    if (!productForm) return;
+    const selector = '.shopify-payment-button, shopify-accelerated-checkout, shopify-buy-it-now-button, [data-shopify="payment-button"]';
+    const hide = () => {
+      (productForm.querySelectorAll?.(selector) || []).forEach(element => {
+        element.hidden = true;
+        element.setAttribute('aria-hidden', 'true');
+        element.style.display = 'none';
+        element.querySelectorAll?.('button').forEach(button => { button.disabled = true; });
+      });
+    };
+    hide();
+    if (typeof MutationObserver !== 'undefined') new MutationObserver(hide).observe(productForm, {childList: true, subtree: true});
+  }
+
   async function initialize(root) {
     if (root.dataset.initialized) return;
     root.dataset.initialized = 'true';
     const endpoint = root.dataset.apiEndpoint.replace(/\/$/, '');
     const token = root.dataset.publicToken;
     const save = root.querySelector('[data-pod-save]');
-    const productForm = root.closest('section')?.querySelector('form[action*="/cart/add"]') || document.querySelector('form[action*="/cart/add"]');
+    const productForm = findProductForm(root);
     let hidden = productForm?.querySelector('input[name="properties[_pod_customization_token]"]');
     let revision = 0;
+    let attemptId = '';
     if (productForm && !hidden) {
       hidden = document.createElement('input');
       hidden.type = 'hidden';
       hidden.name = 'properties[_pod_customization_token]';
       productForm.append(hidden);
     }
+    hideAcceleratedCheckout(productForm);
     save.disabled = true;
     root.addEventListener('input', () => {
       revision += 1;
+      attemptId = '';
       if (hidden) hidden.value = '';
       root.querySelector('[data-pod-preview]').hidden = true;
     });
@@ -89,6 +132,8 @@
       const inputs = [...root.querySelectorAll('[data-slot-id]')];
       if (inputs.some(input => !input.reportValidity())) return;
       const submittedRevision = revision;
+      attemptId ||= crypto.randomUUID();
+      const submittedAttemptId = attemptId;
       save.disabled = true;
       save.textContent = 'Đang tạo bản xem trước…';
       try {
@@ -101,7 +146,7 @@
           }
         }
         const response = await fetch(`${endpoint}/api/customize/snapshots`, {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, values }),
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, values, attemptId: submittedAttemptId }),
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'Không lưu được bản tùy chỉnh.');
@@ -111,6 +156,7 @@
         const previewWrap = root.querySelector('[data-pod-preview]');
         root.querySelector('[data-pod-preview-image]').src = result.previewUrl;
         previewWrap.hidden = false;
+        attemptId = '';
         showMessage(root, 'Đã lưu tùy chỉnh. Bạn có thể dùng nút thêm vào giỏ hàng của cửa hàng.');
       } catch (error) {
         showMessage(root, error.message, true);

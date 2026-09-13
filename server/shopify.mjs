@@ -8,6 +8,9 @@ const APPROVED_MOCKUP_STATUSES = new Set(['approved', 'ready']);
 const MAX_SHOPIFY_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_SHOPIFY_IMAGE_EDGE = 2048;
 const MEDIA_STATUS_BACKOFF_MS = [1000, 2000, 4000];
+const REQUEST_RETRY_BACKOFF_MS = [250, 1000];
+const DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
+const MAX_RETRY_AFTER_MS = 5000;
 const syncLocks = new Map();
 const clientCredentialTokens = new Map();
 
@@ -19,12 +22,87 @@ export function normalizeShopDomain(value) {
   return domain;
 }
 
-async function parseResponse(response) {
+async function responseValue(response) {
   const text = await response.text();
   let value;
   try { value = text ? JSON.parse(text) : {}; } catch { value = {}; }
-  if (!response.ok) throw new Error(value?.error_description || value?.errors || `Shopify request failed (${response.status})`);
   return value;
+}
+
+function requestError(response, value) {
+  const errors = Array.isArray(value?.errors) ? value.errors.map(error => error.message || String(error)).join('; ') : value?.errors;
+  return new Error(value?.error_description || errors || `Shopify request failed (${response.status})`);
+}
+
+function retryAfterMs(response, fallback) {
+  const value = response.headers.get('retry-after');
+  if (!value) return fallback;
+  const seconds = Number(value);
+  const parsed = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(value) - Date.now();
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.max(0, Math.min(parsed, MAX_RETRY_AFTER_MS));
+}
+
+function requestTimeout(storage) {
+  const configured = Number(storage.shopifyRequestTimeoutMs);
+  return Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_REQUEST_TIMEOUT_MS;
+}
+
+async function requestWait(storage, milliseconds, signal) {
+  const wait = typeof storage.shopifyRequestWait === 'function'
+    ? storage.shopifyRequestWait
+    : delay => new Promise(resolve => setTimeout(resolve, delay));
+  if (signal?.aborted) throw signal.reason || new Error('Shopify request aborted');
+  if (!signal) return await wait(milliseconds);
+  await new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason || new Error('Shopify request aborted'));
+    signal.addEventListener('abort', abort, { once: true });
+    Promise.resolve(wait(milliseconds)).then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
+}
+
+async function fetchWithTimeout(url, options, storage, callerSignal, consumeResponse) {
+  const controller = new AbortController();
+  let timedOut = false;
+  const abortFromCaller = () => controller.abort(callerSignal.reason);
+  if (callerSignal?.aborted) abortFromCaller();
+  else callerSignal?.addEventListener('abort', abortFromCaller, { once: true });
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, requestTimeout(storage));
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    return consumeResponse ? await consumeResponse(response) : response;
+  } catch (error) {
+    if (timedOut && !callerSignal?.aborted) {
+      throw Object.assign(new Error('Shopify request timed out'), { status: 504, cause: error });
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    callerSignal?.removeEventListener('abort', abortFromCaller);
+  }
+}
+
+async function jsonRequest(url, options, storage, signal, { retryable = false, retryOnValue } = {}) {
+  for (let attempt = 0; ; attempt += 1) {
+    const { response, value } = await fetchWithTimeout(
+      url,
+      options,
+      storage,
+      signal,
+      async response => ({ response, value: await responseValue(response) })
+    );
+    const retryHttp = response.status === 429 || response.status >= 500;
+    const retryPayload = response.ok && retryOnValue?.(value) === true;
+    if (retryable && attempt < REQUEST_RETRY_BACKOFF_MS.length && (retryHttp || retryPayload)) {
+      await requestWait(storage, retryAfterMs(response, REQUEST_RETRY_BACKOFF_MS[attempt]), signal);
+      continue;
+    }
+    if (!response.ok) throw requestError(response, value);
+    return value;
+  }
 }
 
 async function accessToken(storeRecord, storage, signal) {
@@ -41,9 +119,9 @@ async function accessToken(storeRecord, storage, signal) {
   const body = new URLSearchParams({
     grant_type: 'client_credentials', client_id: storeRecord.clientId, client_secret: secret
   });
-  const value = await parseResponse(await fetch(`https://${domain}/admin/oauth/access_token`, {
+  const value = await jsonRequest(`https://${domain}/admin/oauth/access_token`, {
     method: 'POST', signal, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body
-  }));
+  }, storage, signal, { retryable: true });
   if (!value.access_token) throw new Error('Shopify did not return an access token');
   const expiresIn = Number(value.expires_in);
   if (Number.isFinite(expiresIn) && expiresIn > 60) {
@@ -55,11 +133,16 @@ async function accessToken(storeRecord, storage, signal) {
 async function graphql(storeRecord, storage, query, variables = {}, signal) {
   const domain = normalizeShopDomain(storeRecord.domain);
   const token = await accessToken(storeRecord, storage, signal);
-  const value = await parseResponse(await fetch(`https://${domain}/admin/api/${API_VERSION}/graphql.json`, {
+  const retryable = !/^\s*mutation\b/.test(query);
+  const value = await jsonRequest(`https://${domain}/admin/api/${API_VERSION}/graphql.json`, {
     method: 'POST', signal,
     headers: { 'content-type': 'application/json', 'x-shopify-access-token': token },
     body: JSON.stringify({ query, variables })
-  }));
+  }, storage, signal, {
+    retryable,
+    retryOnValue: response => response.errors?.length > 0
+      && response.errors.every(error => error.extensions?.code === 'THROTTLED')
+  });
   if (value.errors?.length) throw new Error(value.errors.map(item => item.message).join('; '));
   return value.data;
 }
@@ -104,7 +187,7 @@ async function uploadProductMedia(storeRecord, storage, productId, asset, signal
   const form = new FormData();
   for (const parameter of target.parameters || []) form.append(parameter.name, parameter.value);
   form.append('file', new Blob([asset.bytes], { type: asset.mimeType }), asset.markerFilename);
-  const upload = await fetch(uploadUrl, { method: 'POST', signal, body: form, redirect: 'error' });
+  const upload = await fetchWithTimeout(uploadUrl, { method: 'POST', body: form, redirect: 'error' }, storage, signal);
   if (!upload.ok) throw new Error(`Shopify media upload failed (${upload.status})`);
   await beforeRegister?.();
   const mediaData = await graphql(storeRecord, storage, `

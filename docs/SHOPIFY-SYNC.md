@@ -33,6 +33,8 @@ Mapping cục bộ dùng key `<storeId>:<productId>`. Ở lần đầu, adapter 
 
 Mỗi WebP dùng staged filename `pod-studio-<sha256>.webp`, lấy từ chính byte sẽ tải lên; alt text vẫn là tên mockup dễ đọc. Adapter ghi marker vào checkpoint trước mutation đăng ký media. Nếu client mất response sau khi Shopify đã tạo media, lần retry duyệt product media và khôi phục đúng media ID qua filename hash, không staged upload hay đăng ký lần hai. Nếu Shopify không trả đủ URL để xác minh marker, adapter trả `409` và yêu cầu review/reconcile, thay vì đoán rồi tải trùng.
 
+Mỗi request lấy access token, gọi Admin GraphQL hoặc tải staged media có timeout nội bộ 20 giây và vẫn nhận tín hiệu hủy từ caller. Lấy access token và query chỉ đọc được retry tối đa hai lần khi Shopify trả `429`, `5xx` hoặc GraphQL `THROTTLED`; `Retry-After` được tôn trọng nhưng giới hạn tối đa 5 giây. Mutation và staged media upload không tự retry vì response bị mất có thể che một lần ghi đã thành công.
+
 POD Studio không xóa ảnh đã tải lên Shopify khi mockup cục bộ bị bỏ duyệt về sau. Quy tắc này tránh âm thầm xóa product media mà merchant đã chỉnh trên Shopify.
 
 ## Conflict và recovery

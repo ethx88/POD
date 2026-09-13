@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { isIP } from 'node:net';
 import path from 'node:path';
 
 import sharp from 'sharp';
@@ -12,6 +13,16 @@ const IMAGE_LIMIT = 12 * 1024 * 1024;
 const ACCESS_TTL_MS = 30 * 60 * 1000;
 const REMOTE_RESPONSE_LIMIT = 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const ATTEMPT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DEFAULT_SNAPSHOT_LIMITS = Object.freeze({
+  concurrent: 2,
+  perClient: 20,
+  clientWindowMs: 10 * 60 * 1000,
+  perTemplate: 120,
+  templateWindowMs: 60 * 60 * 1000,
+  maxClientKeys: 10_000,
+  maxTemplateKeys: 2_000,
+});
 
 function randomToken() {
   return crypto.randomBytes(32).toString('base64url');
@@ -153,6 +164,37 @@ function publicTemplate(record) {
 
 function exactKeys(value, allowed) {
   return value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(key => allowed.includes(key));
+}
+
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function snapshotPayloadHash(values) {
+  const normalized = Array.isArray(values)
+    ? [...values].sort((left, right) => String(left?.slotId || '').localeCompare(String(right?.slotId || '')))
+    : values;
+  return tokenKey(canonicalJson(normalized));
+}
+
+function clientAddress(req, trustedHeader) {
+  if (trustedHeader) {
+    const trusted = String(req.headers[trustedHeader] || '').trim();
+    if (isIP(trusted)) return trusted;
+  }
+  return String(req.socket?.remoteAddress || 'unknown').slice(0, 64);
+}
+
+function trimRateMap(map, cutoff, maxKeys) {
+  for (const [key, entry] of map) {
+    entry.timestamps = entry.timestamps.filter(timestamp => timestamp > cutoff);
+    if (!entry.timestamps.length) map.delete(key);
+  }
+  while (map.size >= maxKeys) map.delete(map.keys().next().value);
 }
 
 function escapeXml(value) {
@@ -506,6 +548,9 @@ export function createStorefrontHandler({
   remoteUrl = process.env.POD_CUSTOMIZE_REMOTE_URL || '',
   remoteToken = process.env.POD_CUSTOMIZE_REMOTE_TOKEN || '',
   resolveRemote,
+  trustedClientIpHeader = '',
+  snapshotLimits = {},
+  now = Date.now,
 } = {}) {
   if (!store) throw new TypeError('createStorefrontHandler requires store');
   let publicUrl = null;
@@ -519,6 +564,35 @@ export function createStorefrontHandler({
   const normalizedOrigins = [...new Set(allowedOrigins.map(parseOrigin).filter(Boolean))];
   if (publicUrl) normalizedOrigins.push(publicUrl.origin);
   const remote = normalizeRemote(remoteUrl, remoteToken);
+  const limits = { ...DEFAULT_SNAPSHOT_LIMITS, ...snapshotLimits };
+  for (const name of Object.keys(DEFAULT_SNAPSHOT_LIMITS)) {
+    if (!Number.isInteger(limits[name]) || limits[name] < 1) throw new TypeError(`snapshotLimits.${name} must be a positive integer`);
+  }
+  const clientRates = new Map();
+  const templateRates = new Map();
+  const snapshotAttempts = new Map();
+  let activeSnapshots = 0;
+
+  function consumeSnapshotRate(req, token) {
+    const timestamp = now();
+    trimRateMap(clientRates, timestamp - limits.clientWindowMs, limits.maxClientKeys);
+    trimRateMap(templateRates, timestamp - limits.templateWindowMs, limits.maxTemplateKeys);
+    const clientKey = tokenKey(`${clientAddress(req, trustedClientIpHeader)}:${token}`);
+    const templateKey = tokenKey(token);
+    const client = clientRates.get(clientKey) || { timestamps: [] };
+    const template = templateRates.get(templateKey) || { timestamps: [] };
+    if (client.timestamps.length >= limits.perClient) {
+      return Math.max(1, Math.ceil((client.timestamps[0] + limits.clientWindowMs - timestamp) / 1000));
+    }
+    if (template.timestamps.length >= limits.perTemplate) {
+      return Math.max(1, Math.ceil((template.timestamps[0] + limits.templateWindowMs - timestamp) / 1000));
+    }
+    client.timestamps.push(timestamp);
+    template.timestamps.push(timestamp);
+    clientRates.set(clientKey, client);
+    templateRates.set(templateKey, template);
+    return 0;
+  }
   const adminAuthorized = req => {
     const bearer = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
     if (baseUrl) return secretMatches(bearer, adminToken);
@@ -615,21 +689,60 @@ export function createStorefrontHandler({
       if (req.method === 'POST' && pathname === '/api/customize/snapshots') {
         assertJsonRequest(req);
         const body = await readJson(req);
-        if (!exactKeys(body, ['token', 'values']) || typeof body.token !== 'string') return sendError(res, 400, 'Yêu cầu tùy chỉnh không hợp lệ.'), true;
+        if (!exactKeys(body, ['token', 'values', 'attemptId']) || typeof body.token !== 'string' ||
+          (body.attemptId !== undefined && (typeof body.attemptId !== 'string' || !ATTEMPT_ID_PATTERN.test(body.attemptId)))) {
+          return sendError(res, 400, 'Yêu cầu tùy chỉnh không hợp lệ.'), true;
+        }
         const published = await resolvePublished(store, body.token);
         if (!published) return sendError(res, 404, 'Template đã phát hành không tồn tại.'), true;
         const template = clone(published.template);
-        const values = await validateValues(store, template, body.values);
-        const preview = await renderArtwork(store, template, values);
-        const previewAsset = await store.saveAsset({ name: 'customization-preview.png', dataUrl: `data:image/png;base64,${preview.toString('base64')}` });
-        const id = crypto.randomUUID();
-        const customizationToken = randomToken();
-        const now = new Date().toISOString();
-        await store.upsert('customizations', { id, kind: 'snapshot', productId: template.product.id, templateId: published.id, template, values, previewAssetId: previewAsset.id, createdAt: now });
-        await store.setSecret('storefront-snapshot', tokenKey(customizationToken), id);
-        const origin = baseUrl || `http://${req.headers.host || '127.0.0.1'}`;
-        const previewGrant = await grantAssetAccess(store, { assetId: previewAsset.id, snapshotId: id, origin });
-        return sendJson(res, 201, { customizationToken, previewUrl: previewGrant.url, expiresIn: ACCESS_TTL_MS / 1000 }), true;
+        const payloadHash = body.attemptId ? snapshotPayloadHash(body.values) : '';
+        const attemptKey = body.attemptId ? tokenKey(`${body.token}:${body.attemptId}`) : '';
+        if (attemptKey) {
+          const completed = await store.getSecret('storefront-attempt', attemptKey);
+          if (completed) {
+            let replay;
+            try { replay = JSON.parse(completed); } catch { throw new Error('Invalid snapshot attempt state'); }
+            if (replay.payloadHash !== payloadHash) return sendError(res, 409, 'attemptId đã được dùng với nội dung khác.'), true;
+            return sendJson(res, 201, replay.result), true;
+          }
+          const inflight = snapshotAttempts.get(attemptKey);
+          if (inflight) {
+            if (inflight.payloadHash !== payloadHash) return sendError(res, 409, 'attemptId đã được dùng với nội dung khác.'), true;
+            return sendJson(res, 201, await inflight.promise), true;
+          }
+        }
+
+        const createSnapshot = async () => {
+          if (activeSnapshots >= limits.concurrent) {
+            throw Object.assign(new Error('Hệ thống đang xử lý nhiều bản xem trước. Vui lòng thử lại.'), { status: 429, retryAfter: 1 });
+          }
+          const retryAfter = consumeSnapshotRate(req, body.token);
+          if (retryAfter) throw Object.assign(new Error('Bạn đã tạo quá nhiều bản xem trước. Vui lòng thử lại sau.'), { status: 429, retryAfter });
+          activeSnapshots += 1;
+          try {
+            const values = await validateValues(store, template, body.values);
+            const preview = await renderArtwork(store, template, values);
+            const previewAsset = await store.saveAsset({ name: 'customization-preview.png', dataUrl: `data:image/png;base64,${preview.toString('base64')}` });
+            const id = crypto.randomUUID();
+            const customizationToken = randomToken();
+            const createdAt = new Date().toISOString();
+            await store.upsert('customizations', { id, kind: 'snapshot', productId: template.product.id, templateId: published.id, template, values, previewAssetId: previewAsset.id, createdAt });
+            await store.setSecret('storefront-snapshot', tokenKey(customizationToken), id);
+            const origin = baseUrl || `http://${req.headers.host || '127.0.0.1'}`;
+            const previewGrant = await grantAssetAccess(store, { assetId: previewAsset.id, snapshotId: id, origin });
+            const result = { customizationToken, previewUrl: previewGrant.url, expiresIn: ACCESS_TTL_MS / 1000 };
+            if (attemptKey) await store.setSecret('storefront-attempt', attemptKey, JSON.stringify({ payloadHash, result }));
+            return result;
+          } finally {
+            activeSnapshots -= 1;
+          }
+        };
+
+        const promise = createSnapshot();
+        if (attemptKey) snapshotAttempts.set(attemptKey, { payloadHash, promise });
+        try { return sendJson(res, 201, await promise), true; }
+        finally { if (attemptKey && snapshotAttempts.get(attemptKey)?.promise === promise) snapshotAttempts.delete(attemptKey); }
       }
 
       if (req.method === 'GET' && pathname.startsWith('/api/customize/snapshots/')) {
@@ -717,7 +830,10 @@ export function createStorefrontHandler({
 
       return sendError(res, 405, 'Phương thức không được hỗ trợ.'), true;
     } catch (error) {
-      if (!res.headersSent) sendError(res, error.status || 500, error.status ? error.message : 'Không thể xử lý yêu cầu tùy chỉnh.');
+      if (!res.headersSent) {
+        if (error.retryAfter) res.setHeader('retry-after', String(error.retryAfter));
+        sendError(res, error.status || 500, error.status ? error.message : 'Không thể xử lý yêu cầu tùy chỉnh.');
+      }
       else res.end();
       return true;
     }

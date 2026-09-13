@@ -19,6 +19,7 @@ const handler = createStorefrontHandler({
   adminToken,
   remoteUrl: '',
   remoteToken: '',
+  trustedClientIpHeader: 'x-pod-client-ip',
 });
 
 const server = http.createServer(async (req, res) => {

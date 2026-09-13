@@ -6,6 +6,8 @@ const successBox = document.querySelector('#success-message');
 const preview = document.querySelector('#preview-image');
 const emptyPreview = document.querySelector('.empty-preview');
 let template;
+let revision = 0;
+let attemptId = '';
 
 function fieldFor(slot) {
   const container = document.createElement('div');
@@ -59,6 +61,14 @@ function fileAsDataUrl(file) {
   });
 }
 
+form.addEventListener('input', () => {
+  revision += 1;
+  attemptId = '';
+  preview.hidden = true;
+  emptyPreview.hidden = false;
+  successBox.hidden = true;
+});
+
 async function loadTemplate() {
   const response = await fetch(`/api/customize/template/${encodeURIComponent(token)}`);
   const data = await response.json();
@@ -74,6 +84,9 @@ form.addEventListener('submit', async event => {
   errorBox.hidden = true;
   successBox.hidden = true;
   if (!form.reportValidity()) return;
+  const submittedRevision = revision;
+  attemptId ||= crypto.randomUUID();
+  const submittedAttemptId = attemptId;
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true;
   button.textContent = 'Đang tạo bản xem trước…';
@@ -89,15 +102,17 @@ form.addEventListener('submit', async event => {
       }
     }
     const response = await fetch('/api/customize/snapshots', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, values }),
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, values, attemptId: submittedAttemptId }),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Không tạo được bản xem trước.');
+    if (submittedRevision !== revision) throw new Error('Nội dung đã thay đổi trong lúc lưu. Vui lòng tạo lại bản xem trước mới.');
     preview.src = result.previewUrl;
     preview.hidden = false;
     emptyPreview.hidden = true;
     successBox.textContent = 'Đã lưu bản tùy chỉnh. Đây là bản xem trước, không tạo đơn Shopify.';
     successBox.hidden = false;
+    attemptId = '';
   } catch (error) {
     errorBox.textContent = error.message;
     errorBox.hidden = false;

@@ -151,11 +151,24 @@ test('customizer metafield requires a mapped product and writes the explicit JSO
     ownerId: 'gid://shopify/Product/42', namespace: 'pod_studio', key: 'customizer', type: 'json',
     value: JSON.stringify({ endpoint: 'https://custom.example.com/session', token: 'public-token' })
   });
+
+  let failedMutationRequests = 0;
+  globalThis.fetch = async () => {
+    failedMutationRequests += 1;
+    return Response.json({ errors: 'temporary' }, { status: 503 });
+  };
+  await assert.rejects(
+    attachShopifyCustomizer(store, product, storage, { endpoint: 'https://custom.example.com/session', token: 'public-token' }),
+    /temporary/
+  );
+  assert.equal(failedMutationRequests, 1, 'ambiguous mutations must never be retried automatically');
 });
 
 test('client credentials reuse the expiring access token instead of exchanging per query', async t => {
   t.after(() => { globalThis.fetch = nativeFetch; });
   const storage = fakeStorage({ 'secret:store:client-store': 'client-secret' });
+  const waits = [];
+  storage.shopifyRequestWait = async milliseconds => { waits.push(milliseconds); };
   const store = { id: 'client-store', domain: 'fixture.myshopify.com', authMode: 'client_credentials', clientId: 'client-id' };
   let tokenRequests = 0;
   let graphRequests = 0;
@@ -163,15 +176,88 @@ test('client credentials reuse the expiring access token instead of exchanging p
     if (String(url).endsWith('/admin/oauth/access_token')) {
       tokenRequests += 1;
       assert.equal(options.body.get('grant_type'), 'client_credentials');
+      if (tokenRequests === 1) return Response.json({ errors: 'temporary' }, { status: 503, headers: { 'retry-after': '60' } });
       return Response.json({ access_token: 'short-lived-access-token', expires_in: 86399 });
     }
     graphRequests += 1;
     assert.equal(options.headers['x-shopify-access-token'], 'short-lived-access-token');
+    if (graphRequests === 1) return Response.json({ errors: [{ message: 'Throttled', extensions: { code: 'THROTTLED' } }] });
     return Response.json({ data: { shop: { id: 'gid://shopify/Shop/1', name: 'Fixture', myshopifyDomain: 'fixture.myshopify.com' } } });
   };
 
   await testShopifyStore(store, storage);
   await testShopifyStore(store, storage);
-  assert.equal(tokenRequests, 1);
-  assert.equal(graphRequests, 2);
+  assert.equal(tokenRequests, 2);
+  assert.equal(graphRequests, 3);
+  assert.deepEqual(waits, [5000, 250]);
+});
+
+test('request timeout aborts a hanging sync and releases its product lock', async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-shopify-timeout-'));
+  const assetPath = path.join(directory, 'approved.webp');
+  await sharp({ create: { width: 2, height: 2, channels: 4, background: '#334455' } }).webp().toFile(assetPath);
+  t.after(async () => { globalThis.fetch = nativeFetch; await fs.rm(directory, { recursive: true, force: true }); });
+  const storage = fakeStorage({
+    'secret:store:timeout-store': 'token',
+    'remoteMaps:timeout-store:timeout-product': {
+      id: 'timeout-store:timeout-product', storeId: 'timeout-store', productId: 'timeout-product',
+      remoteId: 'gid://shopify/Product/99', remoteUpdatedAt: '2026-09-13T00:00:00Z'
+    },
+    'mockups:timeout-mockup': { id: 'timeout-mockup', productId: 'timeout-product', imageUrl: '/assets/a22', status: 'approved' },
+    'asset:a22': { id: 'a22', name: 'approved.webp', mimeType: 'image/webp', path: assetPath }
+  });
+  storage.shopifyRequestTimeoutMs = 1000;
+  const store = { id: 'timeout-store', domain: 'fixture.myshopify.com' };
+  const product = { id: 'timeout-product', title: 'Timeout', price: 24, sizes: ['S'], status: 'ready', mockupIds: ['timeout-mockup'] };
+  globalThis.fetch = async (_url, options) => {
+    if (options.signal.aborted) throw options.signal.reason || new Error('aborted');
+    return await new Promise((resolve, reject) => {
+      options.signal.addEventListener('abort', () => reject(options.signal.reason || new Error('aborted')), { once: true });
+    });
+  };
+
+  const caller = new AbortController();
+  const callerAbortedSync = syncShopifyProduct(store, product, storage, { signal: caller.signal });
+  caller.abort(new Error('caller aborted sync'));
+  await assert.rejects(callerAbortedSync, /caller aborted sync/);
+
+  storage.shopifyRequestTimeoutMs = 15;
+  let stagedUploadAborted = false;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).startsWith('https://storage.googleapis.com/')) {
+      return await new Promise((resolve, reject) => {
+        options.signal.addEventListener('abort', () => {
+          stagedUploadAborted = true;
+          reject(options.signal.reason || new Error('aborted'));
+        }, { once: true });
+      });
+    }
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioRemoteProduct')) {
+      return Response.json({ data: { product: {
+        id: 'gid://shopify/Product/99', title: 'Timeout', status: 'DRAFT', updatedAt: '2026-09-13T00:00:00Z',
+        options: [{ id: 'gid://shopify/ProductOption/99', name: 'Size', optionValues: [{ id: 'gid://shopify/ProductOptionValue/99', name: 'S' }] }],
+        variants: { nodes: [{ id: 'gid://shopify/ProductVariant/99', selectedOptions: [{ name: 'Size', value: 'S' }] }], pageInfo: { hasNextPage: false } }
+      } } });
+    }
+    if (body.query.includes('PodStudioProductUpdate')) {
+      return Response.json({ data: { productUpdate: { product: { id: 'gid://shopify/Product/99', title: 'Timeout', status: 'DRAFT' }, userErrors: [] } } });
+    }
+    if (body.query.includes('PodStudioVariantPrices')) {
+      return Response.json({ data: { productVariantsBulkUpdate: { userErrors: [] } } });
+    }
+    if (body.query.includes('PodStudioStage')) {
+      return Response.json({ data: { stagedUploadsCreate: { stagedTargets: [{
+        url: 'https://storage.googleapis.com/timeout.webp',
+        resourceUrl: 'https://storage.googleapis.com/resource-timeout.webp',
+        parameters: []
+      }], userErrors: [] } } });
+    }
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(syncShopifyProduct(store, product, storage), error => error.status === 504 && /timed out/.test(error.message));
+  assert.equal(stagedUploadAborted, true);
+  globalThis.fetch = async () => { throw new Error('subsequent sync reached transport'); };
+  await assert.rejects(syncShopifyProduct(store, product, storage), /subsequent sync reached transport/);
 });
