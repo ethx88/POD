@@ -307,7 +307,7 @@ async function remoteProductState(storeRecord, storage, identifier, signal) {
       product: productByIdentifier(identifier: $identifier) {
         id title descriptionHtml tags status handle updatedAt
         options { id name optionValues { id name } }
-        variants(first: 100) { nodes { id price selectedOptions { name value } } pageInfo { hasNextPage } }
+        variants(first: 100) { nodes { id price inventoryPolicy selectedOptions { name value } } pageInfo { hasNextPage } }
       }
     }`, { identifier }, signal);
   return data.product;
@@ -323,7 +323,11 @@ async function syncVariants(storeRecord, storage, remoteProduct, product, signal
     const data = await graphql(storeRecord, storage, `
       mutation PodStudioVariantPrices($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
         productVariantsBulkUpdate(productId: $productId, variants: $variants) { userErrors { field message } }
-      }`, { productId: remoteProduct.id, variants: [{ id: existing[0].id, price }] }, signal);
+      }`, { productId: remoteProduct.id, variants: [{
+        id: existing[0].id,
+        price,
+        inventoryPolicy: existing[0].inventoryPolicy
+      }] }, signal);
     assertNoUserErrors(data.productVariantsBulkUpdate, 'productVariantsBulkUpdate');
     const staleIds = existing.slice(1).map(variant => variant.id);
     if (staleIds.length) {
@@ -378,7 +382,11 @@ async function syncVariants(storeRecord, storage, remoteProduct, product, signal
     }
   }
   const bySize = new Map(existing.map(variant => [variant.selectedOptions?.find(option => option.name === 'Size')?.value, variant]));
-  const updates = sizes.filter(size => bySize.has(size)).map(size => ({ id: bySize.get(size).id, price }));
+  const updates = sizes.filter(size => bySize.has(size)).map(size => ({
+    id: bySize.get(size).id,
+    price,
+    inventoryPolicy: bySize.get(size).inventoryPolicy
+  }));
   if (updates.length) {
     const data = await graphql(storeRecord, storage, `
       mutation PodStudioVariantPrices($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {

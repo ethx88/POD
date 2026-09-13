@@ -120,6 +120,7 @@ test('owned-field fingerprint permits timestamp-only drift and blocks remote tit
   let remoteTitle = product.title;
   let remotePrice = '24.00';
   let mutations = 0;
+  const priceUpdates = [];
   globalThis.fetch = async (_url, options) => {
     const body = JSON.parse(options.body);
     if (body.query.includes('PodStudioRemoteProduct')) {
@@ -127,7 +128,10 @@ test('owned-field fingerprint permits timestamp-only drift and blocks remote tit
         id: 'gid://shopify/Product/77', title: remoteTitle, descriptionHtml: product.description,
         tags: ['tag-a', 'tag-b'], status: 'DRAFT', handle: 'pod-studio-fingerprint-product', updatedAt: remoteUpdatedAt,
         options: [{ id: 'gid://shopify/ProductOption/77', name: 'Size', optionValues: [{ id: 'gid://shopify/ProductOptionValue/77', name: 'S' }] }],
-        variants: { nodes: [{ id: 'gid://shopify/ProductVariant/77', price: remotePrice, selectedOptions: [{ name: 'Size', value: 'S' }] }], pageInfo: { hasNextPage: false } }
+        variants: { nodes: [{
+          id: 'gid://shopify/ProductVariant/77', price: remotePrice, inventoryPolicy: 'CONTINUE',
+          selectedOptions: [{ name: 'Size', value: 'S' }]
+        }], pageInfo: { hasNextPage: false } }
       } } });
     }
     if (body.query.includes('PodStudioProductUpdate')) {
@@ -138,6 +142,7 @@ test('owned-field fingerprint permits timestamp-only drift and blocks remote tit
     }
     if (body.query.includes('PodStudioVariantPrices')) {
       mutations += 1;
+      priceUpdates.push(...body.variables.variants);
       return Response.json({ data: { productVariantsBulkUpdate: { userErrors: [] } } });
     }
     throw new Error(`Unexpected operation: ${body.query}`);
@@ -154,6 +159,10 @@ test('owned-field fingerprint permits timestamp-only drift and blocks remote tit
   remoteUpdatedAt = '2026-09-13T00:00:02Z';
   await syncShopifyProduct(store, product, storage);
   assert.equal(mutations, 4, 'timestamp-only drift with the same owned fields may proceed');
+  assert.deepEqual(priceUpdates, [
+    { id: 'gid://shopify/ProductVariant/77', price: '24.00', inventoryPolicy: 'CONTINUE' },
+    { id: 'gid://shopify/ProductVariant/77', price: '24.00', inventoryPolicy: 'CONTINUE' }
+  ], 'price updates preserve the inventory policy read from each existing variant');
 
   remoteUpdatedAt = '2026-09-13T00:00:03Z';
   remoteTitle = 'Merchant title';
