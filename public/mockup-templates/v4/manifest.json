@@ -37,7 +37,7 @@
         "front": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/tshirt-front.png",
+          "sourcePath": "artifacts/material-v3/source/tshirt-front.png",
           "sourceSha256": "6f1c8ab6525096828bd7d1b1ee82c9daac7a338e57797bf9469b23faec160186",
           "source": {
             "width": 1254,
@@ -171,7 +171,7 @@
         "back": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/tshirt-back.png",
+          "sourcePath": "artifacts/material-v3/source/tshirt-back.png",
           "sourceSha256": "4946695e653386ac43d7794815463ab7dfed85562f30bd41260611c829b33e67",
           "source": {
             "width": 1254,
@@ -335,7 +335,7 @@
         "front": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/sweatshirt-front.png",
+          "sourcePath": "artifacts/material-v3/source/sweatshirt-front.png",
           "sourceSha256": "19a3b8dea585361697a3e0cd27ceccc52681b79ce5272e691322ec55d2bfd520",
           "source": {
             "width": 887,
@@ -469,7 +469,7 @@
         "back": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/sweatshirt-back.png",
+          "sourcePath": "artifacts/material-v3/source/sweatshirt-back.png",
           "sourceSha256": "fe1eaf641ec138192b23d1909dbff592ac529fb8d2e8f8e5450e27ff58d1026a",
           "source": {
             "width": 887,
@@ -633,7 +633,7 @@
         "front": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/hoodie-cordless-v2-front.png",
+          "sourcePath": "artifacts/material-v3/source/hoodie-cordless-v2-front.png",
           "sourceSha256": "2cd2337bd7b1476df9d312cde27b9f95743926c3eadf5b75fb2ecb8b755feea7",
           "source": {
             "width": 1254,
@@ -774,7 +774,7 @@
         "back": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/hoodie-cordless-v2-back.png",
+          "sourcePath": "artifacts/material-v3/source/hoodie-cordless-v2-back.png",
           "sourceSha256": "c0e92dad3bef87df26e906976a7baee37b96248cf9af9192c68e642326d5cf91",
           "source": {
             "width": 1254,
@@ -945,7 +945,7 @@
         "front": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/mug-satin-front.png",
+          "sourcePath": "artifacts/material-v3/source/mug-satin-front.png",
           "sourceSha256": "93faf55bd6789d24920bb5d1d8a76a106396381d5c2477310284634ba82c45e8",
           "source": {
             "width": 1254,
@@ -1086,7 +1086,7 @@
         "back": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/mug-satin-back.png",
+          "sourcePath": "artifacts/material-v3/source/mug-satin-back.png",
           "sourceSha256": "d34cfbfde18e9ac94b136b546baab89540f5c1027f7eaeab32a652da106d3403",
           "source": {
             "width": 1254,
@@ -1257,7 +1257,7 @@
         "front": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/tote-front.png",
+          "sourcePath": "artifacts/material-v3/source/tote-front.png",
           "sourceSha256": "af594ae5f9cb9613abc0fefcd1ee59f410634d2dec6896bd2648549cfe9eaca4",
           "source": {
             "width": 887,
@@ -1391,7 +1391,7 @@
         "back": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/tote-back.png",
+          "sourcePath": "artifacts/material-v3/source/tote-back.png",
           "sourceSha256": "b8651ca1cef7b51f5c25dc04c4a69c01cbda9470e8ddeeb9d8894e3a8e4e946b",
           "source": {
             "width": 887,

@@ -48,8 +48,15 @@ export function createCloudStorage({
     return new URL(pathname, baseUrl);
   }
 
-  function storageFetch(input, init = {}) {
-    return fetchImpl(input, { ...init, signal: init.signal || AbortSignal.timeout(timeoutMs) });
+  async function storageFetch(input, init = {}) {
+    if (init.signal) return fetchImpl(input, init);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new DOMException('Cloud storage request timed out', 'TimeoutError')), timeoutMs);
+    try {
+      return await fetchImpl(input, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async function list(collection) {
