@@ -1181,3 +1181,24 @@ test('catalog sync keeps an approved mockup of images saved by an earlier compos
   );
   assert.ok(operations.length > 1, 'a stack without text passes the visual preflight whatever compositor it names');
 });
+
+test('catalog sync retires an image a color override reached after the compositor that drew it', async t => {
+  const media = await mediaFixture(t);
+  const placement = {x: .2, y: .2, width: .6, height: .6, rotation: 0};
+  const image = {id: 'layer-1', type: 'image', name: 'Thiết kế', visible: true, locked: false, src: '/assets/a11', ...placement};
+  // The source of the base image layer did move inside layers-v1: the artwork of the selected color took it over.
+  // A recipe recorded there drew the source stored on the layer, which is not the image the renderer draws now.
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  const layout = {artworkUrl: '', layers: [image], colorArtworks: {red: '/assets/red'}};
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.catalog.layouts = [{...approved.catalog.layouts[0], ...layout}];
+  const product = withCatalog();
+  product.catalog.layouts = [{...product.catalog.layouts[0], ...layout}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = shopFetch([]);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    /older visual layout/
+  );
+});

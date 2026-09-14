@@ -123,16 +123,24 @@ export function resizeLayer(base,mode,dx,dy,lockAspect=false,aspect=1) {
  return {...base,x,y,width:width/ratio,height};
 }
 
+// Index of the base image layer the artwork of a color replaces, or -1 where that color draws the stack as it is
+// stored. Anything that needs to know whether a color changes what the layers draw reads this rather than
+// comparing two stacks.
+export function colorOverrideIndex(layout,colorId) {
+ const override=layout?.colorArtworks?.[colorId];
+ // A blank override is a deliberate one: the color prints without the base image, the same reading
+ // resolveLayoutArtwork gives it, so only a missing entry falls back to the artwork of the layout.
+ if(override===undefined||override===layout?.artworkUrl)return -1;
+ return (layout?.layers??[]).findIndex(layer=>layer.type==='image');
+}
+
 // A layout can hold one artwork per product color. That override replaces the source of the base image layer,
 // the same layer layoutWithLayers keeps in sync with layout.artworkUrl.
 export function layersForColor(layout,colorId) {
  const layers=layout?.layers??[];
- const override=layout?.colorArtworks?.[colorId];
- // A blank override is a deliberate one: the color prints without the base image, the same reading
- // resolveLayoutArtwork gives it, so only a missing entry falls back to the artwork of the layout.
- if(override===undefined||override===layout?.artworkUrl)return layers;
- const base=layers.findIndex(layer=>layer.type==='image');
+ const base=colorOverrideIndex(layout,colorId);
  if(base<0)return layers;
+ const override=layout?.colorArtworks?.[colorId];
  return layers.map((layer,index)=>index===base?{...layer,src:override}:layer);
 }
 

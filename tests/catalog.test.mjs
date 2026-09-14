@@ -418,4 +418,13 @@ test('the compositor of a recipe is normalized on a surface whose layers draw no
   // flat-v1 names the renderer that drew a recipe before the compositor read a layer at all, so an image it drew is
   // not the image the compositor draws and the recipe stays stale.
   assert.equal(mockupCompositor(withLayers([image()], {}), undefined, 'front'), 'flat-v1');
+
+  // The source the image branch reads did change inside layers-v1: the base image layer took the artwork of the
+  // selected color, and a blank entry there began to clear it. A recipe recorded under that version drew whatever the
+  // layer held, so a color that resolves to an artwork of its own may hold an image the renderer no longer draws.
+  assert.equal(mockupCompositor(withLayers([image()], { colorArtworks: { red: '/assets/red' } }), 'layers-v1', 'front'), 'layers-v1');
+  // That override reached the renderer well before layers-v2, so a recipe recorded there drew it too.
+  assert.equal(mockupCompositor(withLayers([image()], { colorArtworks: { red: '/assets/red' } }), 'layers-v2', 'front'), MOCKUP_COMPOSITOR);
+  // An artwork another color names never reached this recipe, so the image it drew is the one the renderer draws.
+  assert.equal(mockupCompositor(withLayers([image()], { colorArtworks: { blue: '/assets/blue' } }), 'layers-v1', 'front'), MOCKUP_COMPOSITOR);
 });
