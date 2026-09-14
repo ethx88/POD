@@ -18,6 +18,7 @@ const MEASURE_SIZE = 100;
 const ESTIMATED_EM = .58;
 const sources = new Map<string, Promise<CanvasImageSource>>();
 let measureContext: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null | undefined;
+let segmenter: Intl.Segmenter | null | undefined;
 
 export function layersFingerprint(layers: Layer[]) {
   return layers.map((layer) => layer.visible === false ? '' : layer.type === 'image'
@@ -121,17 +122,46 @@ function drawTextLayer(context: OffscreenCanvasRenderingContext2D | CanvasRender
   const blockWidth = Math.max(...widths, 0) * scale;
   for (const [index, line] of lines.entries()) {
     const lineWidth = widths[index] * scale;
-    let cursor = textLineOffset(lineWidth, blockWidth, layer.align);
     const y = top + index * lineHeight;
-    for (const character of [...line]) {
-      context.save();
-      context.translate(cursor, y);
-      context.scale(scale, scale);
-      context.fillText(character, 0, 0);
-      context.restore();
-      cursor += (context.measureText(character).width + spacing) * scale;
-    }
+    context.save();
+    context.translate(textLineOffset(lineWidth, blockWidth, layer.align), y);
+    context.scale(scale, scale);
+    drawTrackedLine(context, line, spacing);
+    context.restore();
   }
+  resetTracking(context);
+}
+
+// A line reaches the canvas whole wherever the canvas spaces the glyphs itself, so the browser shapes it the way the
+// stage does: the letters of a joined script stay connected, a combining mark stays on the letter it belongs to and an
+// emoji built from several code points stays one glyph. Drawing the code points one at a time broke all three, and no
+// font setting turns that shaping off. A canvas that cannot space the glyphs falls back to drawing whole grapheme
+// clusters, which at least keeps a mark and an emoji together.
+function drawTrackedLine(context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, line: string, spacing: number) {
+  if (tracksWholeLine(context, spacing)) { context.fillText(line, 0, 0); return; }
+  let cursor = 0;
+  for (const cluster of graphemes(line)) {
+    context.fillText(cluster, cursor, 0);
+    cursor += context.measureText(cluster).width + spacing;
+  }
+}
+
+function tracksWholeLine(context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, spacing: number) {
+  return !spacing || 'letterSpacing' in context;
+}
+
+// The tracking of a layer belongs to that layer alone, and the measuring context outlives every one of them.
+function applyTracking(context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, spacing: number) {
+  if ('letterSpacing' in context) (context as CanvasRenderingContext2D).letterSpacing = `${spacing}px`;
+}
+
+function resetTracking(context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D) {
+  applyTracking(context, 0);
+}
+
+function graphemes(line: string) {
+  if (segmenter === undefined) segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+  return segmenter ? Array.from(segmenter.segment(line), (part) => part.segment) : [...line];
 }
 
 // Widths of every line of a text layer at a font size, measured with the glyphs the browser will draw. Passing the
@@ -141,9 +171,12 @@ export function textLineWidths(layer: TextLayer, size: number, context = measuri
   const family = normalizeFont(layer.font);
   const spacing = size * (layer.tracking || 0) / 100;
   // Without a canvas nothing can measure a glyph, so the lines fall back to the estimate the stage used before.
-  if (!context) return lines.map((line) => [...line].length * (ESTIMATED_EM * size + spacing) - spacing);
+  if (!context) return lines.map((line) => graphemes(line).length * (ESTIMATED_EM * size + spacing) - spacing);
   context.font = `${normalizeWeight(family, layer.weight)} ${size}px ${fontStack(family)}`;
-  return lines.map((line) => measureTracked(context, line, spacing));
+  applyTracking(context, spacing);
+  const widths = lines.map((line) => measureTracked(context, line, spacing));
+  resetTracking(context);
+  return widths;
 }
 
 // How much a block of text must shrink to fit across its box. The stage and the compositor both fit a text layer this
@@ -166,7 +199,10 @@ function measuringContext() {
   return measureContext;
 }
 
+// Measured the way the line will be drawn: the canvas that spaces the glyphs itself reports the tracking inside the
+// width, and the fallback adds it between the clusters it draws one at a time.
 function measureTracked(context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, line: string, spacing: number) {
-  const characters = [...line];
-  return characters.reduce((total, character) => total + context.measureText(character).width, 0) + spacing * Math.max(0, characters.length - 1);
+  if (tracksWholeLine(context, spacing)) return context.measureText(line).width;
+  const clusters = graphemes(line);
+  return clusters.reduce((total, cluster) => total + context.measureText(cluster).width, 0) + spacing * Math.max(0, clusters.length - 1);
 }

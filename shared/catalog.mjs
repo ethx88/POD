@@ -94,17 +94,16 @@ function defaultSurfaces(kind, dimensions) {
 }
 
 // Layer compositing changed what a stored layout renders, so a mockup recipe carries the compositor that drew it.
-// layers-v3 centers the block of text lines in its box and aligns each line inside that block, the way the flex
-// box of the editor stage does; layers-v2 anchored a left or right aligned line to the edge of the box and
-// layers-v1 also painted the glyphs that fell outside it, so an image either one drew can differ from the one the
-// editor showed.
-export const MOCKUP_COMPOSITOR = 'layers-v3';
+// layers-v4 hands a whole line to the canvas and lets it space the glyphs, so the browser shapes the line the way the
+// stage does and kerning, ligatures and joined scripts reach the print; every release before it drew the code points
+// one at a time, which placed the glyphs of any line differently.
+export const MOCKUP_COMPOSITOR = 'layers-v4';
 
-// Since layers-v2 every release of the layer compositor changed only how it draws text: layers-v2 clipped the glyphs
-// that layers-v1 painted outside the box, and layers-v3 centers the block of lines the way the stage does. The image
-// branch has drawn the same rectangle throughout, so a stack of images alone renders the same pixels under either of
-// them. A release that changes how an image is drawn drops its predecessors from here.
-const TEXT_ONLY_COMPOSITORS = new Set(['layers-v2', 'layers-v3']);
+// Every release of the layer compositor changed only how it draws text: layers-v2 clipped the glyphs that layers-v1
+// painted outside the box, layers-v3 centers the block of lines the way the stage does, and layers-v4 shapes a line
+// whole. The image branch has drawn the same rectangle throughout, so a stack of images alone renders the same pixels
+// under any of them. A release that changes how an image is drawn drops its predecessors from here.
+const TEXT_ONLY_COMPOSITORS = new Set(['layers-v2', 'layers-v3', 'layers-v4']);
 
 // layers-v1 draws an image through the same branch, but it spans two changes to the source that branch reads which
 // shipped without a version of their own: f17c1e9 gave the base image layer the artwork of the selected color, and
@@ -112,20 +111,24 @@ const TEXT_ONLY_COMPOSITORS = new Set(['layers-v2', 'layers-v3']);
 // is the image the renderer draws today wherever the artwork of the color changes no ink on that layer.
 const PRE_OVERRIDE_COMPOSITOR = 'layers-v1';
 
-// layers-v3 moved a line of text off the edge of its box and into the block of lines the stage centers; a line the
-// layer centers was already drawn from the middle of its own width, so layers-v2 painted it exactly where layers-v3
-// does and only a left or right aligned line moved.
-const CENTERED_TEXT_COMPOSITOR = 'layers-v2';
-
 // flat-v1 names the renderer that drew a recipe before the compositor existed. It read no layer at all and drew the
 // artwork the layout resolves for the color, which is what the renderer still draws for a layout without layers. Once
 // a layout carries layers the compositor draws those and never that artwork, so a stack that puts no ink on the
 // product now leaves it plain where flat-v1 painted the artwork the layout still holds.
 const FLAT_COMPOSITOR = 'flat-v1';
 
-function drawsTheSameFlatArtwork(layouts, colorId, drawn) {
+// That renderer reached the second artwork of an opposed wrap inside the branch it entered only for a resolved
+// artwork, so a layout that names one without the other stayed plain under it. The renderer enters that branch for
+// the second artwork on its own now and paints it.
+function drawsTheSameSecondArtwork(layout, surface, colorId) {
+  if (surface?.kind !== 'wrap' || layout.mode !== 'opposed' || !layout.secondaryArtworkUrl) return true;
+  return !!resolveLayoutArtwork(layout, colorId);
+}
+
+function drawsTheSameFlatArtwork(layouts, surface, colorId, drawn) {
   if (drawn.length) return false;
-  return !layouts.some(layout => layout.layers?.length && resolveLayoutArtwork(layout, colorId));
+  return layouts.every(layout => !(layout.layers?.length && resolveLayoutArtwork(layout, colorId))
+    && drawsTheSameSecondArtwork(layout, surface, colorId));
 }
 
 // flat-v1 reaches neither of these: it is answered on its own above.
@@ -134,12 +137,11 @@ function drawsTheSameImage(recorded, layouts, colorId) {
   return recorded === PRE_OVERRIDE_COMPOSITOR && !layouts.some(layout => colorChangesInk(layout, colorId));
 }
 
-// layers-v1 painted the glyphs that fell outside the box its successor clips, so a line it drew can differ wherever it
-// is aligned; every later release places a centered line identically.
+// Shaping a line whole moves the glyphs of every line: a pair the font kerns closes up, a pair it joins becomes one
+// glyph and a mark lands on its letter. No release before layers-v4 drew any of that, so a recipe that put text on the
+// product holds an image the compositor no longer draws unless it recorded this release.
 function drawsTheSameText(recorded, drawn) {
-  const text = drawn.filter(layer => layer.type === 'text');
-  if (!text.length || recorded === MOCKUP_COMPOSITOR) return true;
-  return recorded === CENTERED_TEXT_COMPOSITOR && text.every(layer => layer.align === 'center');
+  return recorded === MOCKUP_COMPOSITOR || !drawn.some(layer => layer.type === 'text');
 }
 
 // A recipe draws one surface, the one resolvePrintSurface picks for its view, so the layers of the other surfaces
@@ -158,7 +160,7 @@ export function mockupCompositor(product, compositor, view) {
   // A recipe saved before the compositor field carries none, and the layers it drew came from the release before
   // the shared compositor.
   const recorded = compositor || FLAT_COMPOSITOR;
-  if (recorded === FLAT_COMPOSITOR) return drawsTheSameFlatArtwork(scoped, colorId, drawn) ? MOCKUP_COMPOSITOR : FLAT_COMPOSITOR;
+  if (recorded === FLAT_COMPOSITOR) return drawsTheSameFlatArtwork(scoped, surface, colorId, drawn) ? MOCKUP_COMPOSITOR : FLAT_COMPOSITOR;
   if (!drawn.length) return MOCKUP_COMPOSITOR;
   // A recipe holds the pixels it was approved with wherever the recorded version drew every layer of its stack the way
   // this one does, so the version it recorded says nothing about the image and must not retire it.

@@ -1064,10 +1064,10 @@ test('catalog sync keeps a front mockup saved before the compositor field when o
 });
 
 test('catalog sync blocks a layered mockup drawn by a retired compositor', async t => {
-  // layers-v1 painted the glyphs that fell outside the box of a text layer, so a line it drew can differ from the one
-  // the editor stage showed however that line is aligned; layers-v2 anchored a left or right aligned line to the edge
-  // of that box. The recipe keeps the version that drew it and the approval retires with it.
-  for (const [compositor, align] of [['layers-v1', 'center'], ['layers-v2', 'left'], ['layers-v2', 'right']]) {
+  // layers-v4 hands a line to the canvas whole and lets the browser shape it, so every release before it placed the
+  // glyphs of a line elsewhere whatever that line is aligned to. The recipe keeps the version that drew it and the
+  // approval retires with it.
+  for (const [compositor, align] of [['layers-v1', 'center'], ['layers-v2', 'left'], ['layers-v3', 'center']]) {
     const media = await mediaFixture(t);
     const layers = [{id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align, tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0}];
     media['mockups:mockup-red'].templateRecipe.compositor = compositor;
@@ -1089,13 +1089,12 @@ test('catalog sync blocks a layered mockup drawn by a retired compositor', async
   }
 });
 
-test('catalog sync keeps a layers-v2 mockup whose text is centered', async t => {
+test('catalog sync keeps a layers-v2 mockup whose text layer drew nothing', async t => {
   const media = await mediaFixture(t);
-  // layers-v3 draws the block of lines from the center of the box where layers-v2 drew a line from its edge, and a
-  // centered line was already drawn from the middle of its own width: those glyphs land in the same place under both,
-  // so the version the recipe recorded says nothing about its pixels.
+  // Shaping moves the glyphs of a line, and a hidden layer has no line: the compositor leaves the canvas untouched for
+  // it under every release, so the version the recipe recorded says nothing about its pixels.
   media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v2';
-  const layers = [{id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+  const layers = [{id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: false, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0}];
   media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
   const product = withCatalog();
   product.catalog.layouts[0].layers = layers;
@@ -1107,7 +1106,30 @@ test('catalog sync keeps a layers-v2 mockup whose text is centered', async t => 
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
     error => !/older visual layout/.test(error.message)
   );
-  assert.ok(operations.length > 1, 'a centered line passes the visual preflight under the compositor that drew it');
+  assert.ok(operations.length > 1, 'a layer that draws nothing passes the visual preflight under any compositor');
+});
+
+test('catalog sync blocks a mockup the flat renderer left plain on an opposed wrap', async t => {
+  const media = await mediaFixture(t);
+  // The renderer that drew a recipe before the compositor existed reached the second artwork of an opposed wrap only
+  // once the layout resolved a first one, so a layout that names the second alone was approved plain. The renderer
+  // paints that second artwork on its own now, so the approval holds an image it no longer matches.
+  const surfaces = [{id: 'front', name: 'Wrap', kind: 'wrap', widthMm: 200, heightMm: 100, dpi: 300, safeInsetMm: 5, handleGapMm: 0, views: ['front']}];
+  const layout = {artworkUrl: '', mode: 'opposed', secondaryArtworkUrl: '/assets/back', layers: []};
+  delete media['mockups:mockup-red'].templateRecipe.compositor;
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.catalog.typeSnapshot.surfaces = surfaces;
+  approved.catalog.layouts = [{...approved.catalog.layouts[0], ...layout}];
+  const product = withCatalog();
+  product.catalog.typeSnapshot.surfaces = surfaces;
+  product.catalog.layouts = [{...product.catalog.layouts[0], ...layout}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = shopFetch([]);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    /older visual layout/
+  );
 });
 
 test('catalog sync blocks a mockup the flat renderer drew from the artwork of a layout that now carries layers', async t => {

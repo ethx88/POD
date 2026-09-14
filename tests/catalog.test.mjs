@@ -413,6 +413,7 @@ test('the compositor of a recipe is normalized on a surface whose layers draw no
   // text holds the pixels it was approved with and the version it recorded says nothing about them.
   assert.equal(mockupCompositor(withLayers([image(), image({ id: 'image-2' })]), 'layers-v1', 'front'), MOCKUP_COMPOSITOR);
   assert.equal(mockupCompositor(withLayers([image(), text({ visible: false })]), 'layers-v2', 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(withLayers([image()]), 'layers-v3', 'front'), MOCKUP_COMPOSITOR);
   // One drawn text layer did reach a version that draws it differently.
   assert.equal(mockupCompositor(withLayers([image(), text({ align: 'left' })]), 'layers-v2', 'front'), 'layers-v2');
   // flat-v1 names the renderer that drew a recipe before the compositor read a layer at all, so an image it drew is
@@ -447,7 +448,35 @@ test('the compositor of a recipe is normalized on a surface whose layers draw no
   assert.equal(mockupCompositor(withLayers([image(), image({ id: 'image-2' })], { artworkUrl: '/assets/a11', colorArtworks: { red: '' } }), 'layers-v1', 'front'), 'layers-v1');
 });
 
-test('the compositor of a recipe whose text is centered is normalized from layers-v2', () => {
+test('the compositor of a recipe the flat renderer left plain on an opposed wrap keeps flat-v1', () => {
+  const placement = { x: .2, y: .2, width: .6, height: .6, rotation: 0 };
+  const wrap = layout => ({
+    catalog: {
+      selectedColorId: 'red', selectedSizeId: 's',
+      layouts: [{ surfaceId: 'wrap', artworkUrl: '', placement, layers: [], mode: 'opposed', ...layout }],
+      typeSnapshot: {
+        sizes: [{ id: 's', name: 'Small' }],
+        surfaces: [{ id: 'wrap', name: 'Wrap', kind: 'wrap', widthMm: 200, heightMm: 100, dpi: 300, safeInsetMm: 5, handleGapMm: 0, views: ['front'] }],
+      },
+    },
+  });
+
+  // That renderer drew the second artwork of an opposed wrap only once the layout resolved a first one, so a layout
+  // that names the second alone stayed plain under it and carries an image the renderer now paints.
+  assert.equal(mockupCompositor(wrap({ secondaryArtworkUrl: '/assets/back' }), undefined, 'front'), 'flat-v1');
+  assert.equal(mockupCompositor(wrap({ secondaryArtworkUrl: '/assets/back', colorArtworks: { red: '' } }), undefined, 'front'), 'flat-v1');
+  // With a first artwork of its own the layout entered that branch and both drew.
+  assert.equal(mockupCompositor(wrap({ artworkUrl: '/assets/a11', secondaryArtworkUrl: '/assets/back' }), undefined, 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(wrap({ secondaryArtworkUrl: '/assets/back', colorArtworks: { red: '/assets/red' } }), undefined, 'front'), MOCKUP_COMPOSITOR);
+  // A layout that names no second artwork repeats the first one half a turn away under either renderer.
+  assert.equal(mockupCompositor(wrap({}), undefined, 'front'), MOCKUP_COMPOSITOR);
+  // The second artwork of a layout that wraps its design around the whole surface never reached the canvas.
+  assert.equal(mockupCompositor(wrap({ mode: 'wrap', secondaryArtworkUrl: '/assets/back' }), undefined, 'front'), MOCKUP_COMPOSITOR);
+  // A recipe that recorded a compositor was drawn by one that reads the second artwork on its own.
+  assert.equal(mockupCompositor(wrap({ secondaryArtworkUrl: '/assets/back' }), 'layers-v2', 'front'), MOCKUP_COMPOSITOR);
+});
+
+test('the compositor of a recipe that put text on the product is read back from every release before layers-v4', () => {
   const placement = { x: .2, y: .2, width: .6, height: .6, rotation: 0 };
   const text = overrides => ({ id: 'text-1', type: 'text', name: 'Dòng chữ', visible: true, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, ...placement, ...overrides });
   const withLayers = layers => ({
@@ -461,18 +490,18 @@ test('the compositor of a recipe whose text is centered is normalized from layer
     },
   });
 
-  // layers-v3 drew the block of lines from the center of the box where layers-v2 anchored a line to its edge, and a
-  // centered line was already drawn from the middle of its own width: the two releases put those glyphs in the same
-  // place, so a recipe of centered text holds the pixels it was approved with.
-  assert.equal(mockupCompositor(withLayers([text()]), 'layers-v2', 'front'), MOCKUP_COMPOSITOR);
-  assert.equal(mockupCompositor(withLayers([text(), text({ id: 'text-2' })]), 'layers-v2', 'front'), MOCKUP_COMPOSITOR);
-  // A line the layer anchors to an edge is the line that moved.
-  assert.equal(mockupCompositor(withLayers([text({ align: 'left' })]), 'layers-v2', 'front'), 'layers-v2');
-  assert.equal(mockupCompositor(withLayers([text({ align: 'right' })]), 'layers-v2', 'front'), 'layers-v2');
-  assert.equal(mockupCompositor(withLayers([text(), text({ id: 'text-2', align: 'right' })]), 'layers-v2', 'front'), 'layers-v2');
-  // A layer that draws no ink has no line to move.
-  assert.equal(mockupCompositor(withLayers([text(), text({ id: 'text-2', align: 'right', visible: false })]), 'layers-v2', 'front'), MOCKUP_COMPOSITOR);
-  // layers-v1 painted the glyphs that fell outside the box its successor clips, so a centered line it drew can still
-  // differ from the one the renderer draws.
-  assert.equal(mockupCompositor(withLayers([text()]), 'layers-v1', 'front'), 'layers-v1');
+  // layers-v4 hands the line to the canvas whole, so the browser kerns it, joins the pairs the font joins and puts a
+  // mark on its letter. Every release before it drew the code points one at a time and placed those glyphs elsewhere,
+  // whatever the line is aligned to: a recipe that drew text holds an image the compositor no longer draws.
+  for (const compositor of ['layers-v1', 'layers-v2', 'layers-v3']) {
+    assert.equal(mockupCompositor(withLayers([text()]), compositor, 'front'), compositor);
+    assert.equal(mockupCompositor(withLayers([text({ align: 'left' })]), compositor, 'front'), compositor);
+    assert.equal(mockupCompositor(withLayers([text({ align: 'right' })]), compositor, 'front'), compositor);
+    assert.equal(mockupCompositor(withLayers([text(), text({ id: 'text-2' })]), compositor, 'front'), compositor);
+  }
+  // A layer that draws no ink has no line the shaping could move.
+  assert.equal(mockupCompositor(withLayers([text({ visible: false })]), 'layers-v2', 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(withLayers([text({ text: '' })]), 'layers-v3', 'front'), MOCKUP_COMPOSITOR);
+  // The recipe that recorded this release drew the line the way the compositor draws it.
+  assert.equal(mockupCompositor(withLayers([text()]), MOCKUP_COMPOSITOR, 'front'), MOCKUP_COMPOSITOR);
 });
