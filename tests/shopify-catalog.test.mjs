@@ -968,3 +968,48 @@ test('catalog sync removes an already-absent stale variant mapping and retries w
   assert.equal(mutations.some(item => item.query.includes('VariantDelete')), false);
   assert.equal(mutations.some(item => JSON.stringify(item.variables).includes('gid://shopify/ProductVariant/manual')), false);
 });
+
+test('catalog sync keeps an approved mockup after a nonvisual size selection', async t => {
+  const media = await mediaFixture(t);
+  const sizes = [{id: 's', name: 'Small', cost: 8, price: 20}, {id: 'm', name: 'Medium', cost: 8, price: 22}];
+  const variants = colorHex => [
+    {id: 'variant-red-s', colorId: 'red', sizeId: 's', colorName: 'Red', colorHex, sizeName: 'Small', sku: 'RED-S', enabled: true, cost: 8, price: 20},
+    {id: 'variant-red-m', colorId: 'red', sizeId: 'm', colorName: 'Red', colorHex, sizeName: 'Medium', sku: 'RED-M', enabled: true, cost: 8, price: 22}
+  ];
+  const combinations = [{colorId: 'red', sizeId: 's', enabled: true}, {colorId: 'red', sizeId: 'm', enabled: true}];
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.catalog.typeSnapshot.sizes = sizes;
+  approved.catalog.typeSnapshot.combinations = combinations;
+  approved.catalog.variants = variants('#ff0000');
+  const product = withCatalog({catalog: {selectedSizeId: 'm', variants: variants('#ff0000'), typeSnapshot: {sizes, combinations}}});
+  // Neither size overrides the print zone of the front surface and both paint the same color, so the renderer
+  // draws the same pixels and Shopify hands the one color mockup to every enabled size.
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a size that repaints nothing leaves the fingerprint');
+});
+
+test('catalog sync blocks an approved mockup once the selected size resizes the print zone', async t => {
+  const media = await mediaFixture(t);
+  const sizes = [
+    {id: 's', name: 'Small', cost: 8, price: 20},
+    {id: 'm', name: 'Medium', cost: 8, price: 22, surfaceOverrides: {front: {widthMm: 360, heightMm: 460}}}
+  ];
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.catalog.typeSnapshot.sizes = sizes;
+  // The medium size does widen the printable surface, so its mockup carries a different print zone.
+  const product = withCatalog({catalog: {selectedSizeId: 'm', typeSnapshot: {sizes}}});
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = shopFetch([]);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    /older visual layout/
+  );
+});

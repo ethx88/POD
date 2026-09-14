@@ -730,6 +730,9 @@ function catalogVisualState(product, recipeRevision, view, compositor) {
   if (!catalog) return null;
   const snapshot = catalog.typeSnapshot || {};
   const color = (snapshot.colors || []).find(item => item.id === catalog.selectedColorId);
+  // The renderer reads the size only through the print zone the surface resolves below, and Shopify assigns the
+  // mockup of a color to every enabled size. Two sizes that resolve to the same surface therefore render the same
+  // pixels, so the fingerprint carries what the variant paints and never the identity of the size.
   const variant = (catalog.variants || []).find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId);
   // A recipe renders one surface, the one resolvePrintSurface picks for its view, with the print zone the
   // selected size overrides. The layouts of the other surfaces reach their own mockups, never this image.
@@ -760,9 +763,8 @@ function catalogVisualState(product, recipeRevision, view, compositor) {
     kind: snapshot.templateKind || product.kind,
     templateRevision: snapshot.templateRevision,
     selectedColorId: catalog.selectedColorId,
-    selectedSizeId: catalog.selectedSizeId,
     color: color && {id: color.id, hex: color.hex},
-    variant: variant && {colorId: variant.colorId, sizeId: variant.sizeId, colorHex: variant.colorHex},
+    variant: variant && {colorId: variant.colorId, colorHex: variant.colorHex},
     surface,
     layouts,
     mockupBackgroundColor: product.mockupBackgroundColor ?? snapshot.defaultBackground,
