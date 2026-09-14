@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import sharp from 'sharp';
 import {escapeToHtml, sanitizeRichHtml} from '../shared/html.mjs';
+import {MOCKUP_COMPOSITOR, mockupCompositor} from '../shared/catalog.mjs';
 
 const API_VERSION = '2026-07';
 const MEDIA_NORMALIZATION_VERSION = 'webp-v1';
@@ -723,7 +724,7 @@ function stableVisualValue(value) {
   return Object.fromEntries(Object.keys(value).filter(key => !ignored.has(key)).sort().map(key => [key, stableVisualValue(value[key])]));
 }
 
-function catalogVisualState(product, recipeRevision, view) {
+function catalogVisualState(product, recipeRevision, view, compositor) {
   const catalog = product.catalog;
   if (!catalog) return null;
   const snapshot = catalog.typeSnapshot || {};
@@ -736,10 +737,12 @@ function catalogVisualState(product, recipeRevision, view) {
     placement: layout.placement,
     mode: layout.mode,
     secondaryArtworkUrl: layout.secondaryArtworkUrl,
-    secondaryPlacement: layout.secondaryPlacement
+    secondaryPlacement: layout.secondaryPlacement,
+    layers: layout.layers || []
   }));
   return stableVisualValue({
     recipeRevision,
+    compositor,
     view,
     kind: snapshot.templateKind || product.kind,
     templateRevision: snapshot.templateRevision,
@@ -777,8 +780,8 @@ function catalogMockupColorId(mockup, product) {
   const renderedProduct = recipe?.product;
   if (!recipe || !renderedProduct) throw preflightError(`Mockup ${mockup.id} is missing its visual snapshot.`);
   if (renderedProduct.catalog) {
-    const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view);
-    const current = catalogVisualState(product, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view);
+    const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupCompositor(renderedProduct, recipe.compositor));
+    const current = catalogVisualState(product, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view, MOCKUP_COMPOSITOR);
     if (JSON.stringify(rendered) !== JSON.stringify(current)) {
       throw preflightError(`Mockup ${mockup.id} was approved for an older visual layout. Render and approve a current mockup before Shopify sync.`);
     }

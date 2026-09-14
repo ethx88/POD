@@ -8,6 +8,7 @@ import {ProductPreview} from '../editor/ProductPreview';
 import {drawFlatArtwork} from '../editor/geometry.mjs';
 import {renderProductMockup} from '../lib/product-mockup';
 import {canvasToBlob, getMaskCompatibility, isRecipeOutdated, isSafeImageSource, loadMockupImage, normalizeQuad, renderMockup, validateQuad, type Quad} from '../lib/mockup-renderer';
+import {MOCKUP_COMPOSITOR, mockupCompositor} from '../../shared/catalog.mjs';
 import {byNewest, matches, useStudio} from '../studio';
 import './mockups.css';
 
@@ -202,7 +203,7 @@ export function MockupsPage() {
         const asset = await api<{url: string}>('/api/assets', {name: file.name, dataUrl: await fileDataUrl(file)});
         const id = templateEditingId || newId();
         const productSnapshot = structuredClone(templateProduct);
-        await saveRecord('mockups', {id, title, productId: templateProduct.id, imageUrl: asset.url, createdAt: stored?.createdAt ?? new Date().toISOString(), source: 'product-template', status: 'draft', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', view: templateView, product: productSnapshot}});
+        await saveRecord('mockups', {id, title, productId: templateProduct.id, imageUrl: asset.url, createdAt: stored?.createdAt ?? new Date().toISOString(), source: 'product-template', status: 'draft', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, view: templateView, product: productSnapshot}});
         setTemplateEditingId(id);
         setTemplateSnapshot(productSnapshot);
         setTemplateWarning('');
@@ -251,7 +252,8 @@ export function MockupsPage() {
     if (mockup.templateRecipe) {
       const recipe = mockup.templateRecipe;
       if (recipe.version !== 1 && recipe.version !== 2) { studio.notify('Mẫu sản phẩm này chưa được hỗ trợ.', {error: true}); return; }
-      const currentRevision = recipe.version === 2 && recipe.templateRevision === 'native-alpha-v4';
+      const currentRevision = recipe.version === 2 && recipe.templateRevision === 'native-alpha-v4'
+        && mockupCompositor(recipe.product, recipe.compositor) === MOCKUP_COMPOSITOR;
       setProductId(products.some((item) => item.id === recipe.product.id) ? recipe.product.id : products[0]?.id ?? '');
       setTemplateView(recipe.view);
       setTemplateSnapshot(structuredClone(recipe.product));

@@ -93,6 +93,16 @@ function defaultSurfaces(kind, dimensions) {
   }));
 }
 
+// Layer compositing changed what a stored layout renders, so a mockup recipe carries the compositor that drew it.
+export const MOCKUP_COMPOSITOR = 'layers-v1';
+
+// A recipe saved before the compositor field still matches today when none of its layouts carry layers.
+export function mockupCompositor(product, compositor) {
+  if (compositor) return compositor;
+  const layered = (product?.catalog?.layouts || []).some(layout => layout.layers?.length);
+  return layered ? 'flat-v1' : MOCKUP_COMPOSITOR;
+}
+
 export function createProductType(kind, id, title) {
   if (!PRODUCT_KINDS.has(kind)) fail('Invalid product kind');
   const defaults = TYPE_DEFAULTS[kind];

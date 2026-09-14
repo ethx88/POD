@@ -570,6 +570,48 @@ test('catalog sync detaches only its prior variant media association before a co
   });
 });
 
+test('catalog sync blocks an approved mockup that was composited before the layer revision', async t => {
+  const media = await mediaFixture(t);
+  const layers = [{id: 'layer-1', kind: 'text', text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
+  const product = withCatalog();
+  product.catalog.layouts[0].layers = layers;
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => error.status === 400 && /older visual layout/.test(error.message)
+  );
+});
+
+test('catalog sync accepts a layered mockup once its recipe records the current compositor', async t => {
+  const media = await mediaFixture(t);
+  const layers = [{id: 'layer-1', kind: 'text', text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
+  const product = withCatalog();
+  product.catalog.layouts[0].layers = layers;
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a matching compositor lets the sync move past the visual preflight');
+});
+
 test('legacy catalog migration can reuse a visually identical approved legacy snapshot with one color', async t => {
   const media = await mediaFixture(t);
   delete media['mockups:mockup-red'].templateRecipe.product.catalog;
