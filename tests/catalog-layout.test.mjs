@@ -75,3 +75,29 @@ test('a locked corner drag on a rotated layer grows instead of shrinking',()=>{
  assert.ok(grown.width>base.width&&grown.height>base.height,'an outward drag grows the rotated box');
  assert.ok(Math.abs(grown.width/grown.height-base.width/base.height)<1e-6,'the ratio survives the drag');
 });
+
+// The box is normalized against the print zone but rotates in zone pixels, so a non square zone has to scale
+// the pointer delta and the box around every rotation.
+test('a drag on a rotated layer accounts for the aspect of the print zone',()=>{
+ const aspect=2;
+ const base={x:.3,y:.3,width:.2,height:.2,rotation:90};
+ const grown=resizeLayer(base,'se',-.05,.1,false,aspect);
+ assert.ok(Math.abs(grown.width-.25)<1e-6&&Math.abs(grown.height-.3)<1e-6,'each axis grows by the rotated pixel delta');
+ // The anchored corner is the north west one of the unrotated box, measured in zone pixels.
+ const corner=(layer)=>{
+  const rad=layer.rotation*Math.PI/180,cos=Math.cos(rad),sin=Math.sin(rad);
+  const cx=(layer.x+layer.width/2)*aspect,cy=layer.y+layer.height/2;
+  const hx=layer.width*aspect/2,hy=layer.height/2;
+  return [cx-hx*cos+hy*sin,cy-hx*sin-hy*cos];
+ };
+ const [ax,ay]=corner(base),[bx,by]=corner(grown);
+ assert.ok(Math.abs(ax-bx)<1e-6&&Math.abs(ay-by)<1e-6,'the opposite corner stays put on the stage');
+});
+
+test('a locked corner drag keeps the visible ratio on a wide print zone',()=>{
+ const aspect=220/95;
+ const base={x:.2,y:.2,width:.3,height:.6,rotation:45};
+ const grown=resizeLayer(base,'se',.04,.04,true,aspect);
+ assert.ok(grown.width>base.width&&grown.height>base.height,'an outward drag grows the rotated box');
+ assert.ok(Math.abs(grown.width/grown.height-base.width/base.height)<1e-9,'a uniform scale keeps both ratios');
+});

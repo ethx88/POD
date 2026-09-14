@@ -317,7 +317,7 @@ export function ProductEditor(props: ProductEditorProps) {
       const step = free ? 0 : display.rotateSnap;
       drag.next = fitLayer({...drag.base, rotation: step > 0 ? Math.round(angle / step) * step : Math.round(angle)}, printAspect);
     } else {
-      const moved = resizeLayer(drag.base, drag.mode, x - drag.originX, y - drag.originY, event.shiftKey);
+      const moved = resizeLayer(drag.base, drag.mode, x - drag.originX, y - drag.originY, event.shiftKey, printAspect);
       const snapped = free ? moved : snapLayer(moved, drag, display.snapPx);
       drag.next = fitLayer(snapped, printAspect);
     }
