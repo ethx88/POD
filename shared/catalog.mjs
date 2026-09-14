@@ -122,6 +122,10 @@ const FLAT_COMPOSITOR = 'flat-v1';
 // cannot move renders the same under both.
 const PRE_SHAPING_COMPOSITOR = 'layers-v3';
 
+// The release before that anchored a left or right aligned line to the edge of its box instead of centering the block
+// of lines. A centered line it put at the same offset, -lineWidth / 2, which is where textLineOffset still puts one.
+const PRE_BLOCK_COMPOSITOR = 'layers-v2';
+
 // The release that shaped a line whole but handed it to the canvas with the tracking cleared, so the glyphs of a
 // tracked line landed tight inside the width measured with that tracking. An untracked line reached the canvas the
 // way it does now.
@@ -157,7 +161,9 @@ function drawsTheSameText(recorded, drawn) {
   const text = drawn.filter(layer => layer.type === 'text');
   if (!text.length) return true;
   if (recorded === PRE_TRACKING_COMPOSITOR) return text.every(layer => !layer.tracking);
-  return recorded === PRE_SHAPING_COMPOSITOR && text.every(shapesTheSameLine);
+  if (recorded === PRE_SHAPING_COMPOSITOR) return text.every(shapesTheSameLine);
+  // layers-v2 moved only the lines it did not center, so a centered line the shaping cannot move it drew here too.
+  return recorded === PRE_BLOCK_COMPOSITOR && text.every(layer => layer.align === 'center' && shapesTheSameLine(layer));
 }
 
 // Tracking reaches the canvas here and lands after the last glyph too, the way the stage spaces it, so a tracked line

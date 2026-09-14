@@ -516,8 +516,14 @@ test('the compositor of a recipe that put text on the product is read back from 
   assert.equal(mockupCompositor(withLayers([text({ text: 'M' }), text({ id: 'text-2', text: 'KK' })]), 'layers-v3', 'front'), 'layers-v3');
   // Tracking now lands after the last glyph too, the way the stage spaces it, so even one glyph is measured wider.
   assert.equal(mockupCompositor(withLayers([text({ text: 'M', tracking: 8 })]), 'layers-v3', 'front'), 'layers-v3');
-  // Every earlier release moved the block of lines as well, which shifts a line of any length.
-  assert.equal(mockupCompositor(withLayers([text({ text: 'M' })]), 'layers-v2', 'front'), 'layers-v2');
+  // layers-v2 anchored a left or right aligned line to the edge of its box, which moves a line of any length, but it
+  // put a centered line at the same offset this release puts one.
+  assert.equal(mockupCompositor(withLayers([text({ text: 'M' })]), 'layers-v2', 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(withLayers([text({ text: 'M', align: 'left' })]), 'layers-v2', 'front'), 'layers-v2');
+  assert.equal(mockupCompositor(withLayers([text({ text: 'M', align: 'right' })]), 'layers-v2', 'front'), 'layers-v2');
+  assert.equal(mockupCompositor(withLayers([text({ text: 'MK' })]), 'layers-v2', 'front'), 'layers-v2');
+  assert.equal(mockupCompositor(withLayers([text({ text: 'M', tracking: 8 })]), 'layers-v2', 'front'), 'layers-v2');
+  // layers-v1 painted the glyphs that fell outside the box, which no later release draws.
   assert.equal(mockupCompositor(withLayers([text({ text: 'M' })]), 'layers-v1', 'front'), 'layers-v1');
 
   // layers-v4 shaped the line whole but cleared the tracking on the way to the canvas, so it drew a tracked line tight
