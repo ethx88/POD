@@ -54,6 +54,11 @@ jobs:
 
       - name: Package macOS app with ad hoc signature
         if: runner.os == 'macOS'
+        # electron-builder skips signing on pull request builds, which leaves the app with the
+        # stale Electron signature and fails verification. The mac identity is "-" (ad hoc) and
+        # this workflow exposes no signing secrets, so forcing it here stays safe on forks.
+        env:
+          CSC_FOR_PULL_REQUEST: "true"
         run: npx electron-builder --mac dir
       - name: Verify macOS package signature
         if: runner.os == 'macOS'
