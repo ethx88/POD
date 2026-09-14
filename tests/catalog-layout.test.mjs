@@ -112,7 +112,7 @@ test('a locked corner drag past the print zone keeps the ratio and the corner th
  for(const aspect of [1,220/95]) {
   const base={x:.3,y:.3,width:.3,height:.2,rotation:45};
   const anchor=resizeCorner(base,-1,-1,aspect);
-  const fitted=fitResizedLayer(resizeLayer(base,'se',.3,.3,true,aspect),base,'se',aspect);
+  const fitted=fitResizedLayer(resizeLayer(base,'se',.3,.3,true,aspect),base,'se',aspect,true);
   const moved=resizeCorner(fitted,-1,-1,aspect);
   assert.ok(Math.abs(moved.x-anchor.x)<1e-3&&Math.abs(moved.y-anchor.y)<1e-3,'the corner opposite the handle stays under the pointer it started at');
   assert.ok(Math.abs(fitted.width/fitted.height-base.width/base.height)<1e-6,'the locked ratio survives the boundary');
@@ -126,15 +126,42 @@ test('a locked corner drag past the print zone keeps the ratio and the corner th
 test('a resize that stays inside the print zone is left exactly where it was dragged',()=>{
  const base={x:.3,y:.3,width:.2,height:.2,rotation:30};
  const grown=resizeLayer(base,'se',.05,.05,true,1);
- assert.deepEqual(fitResizedLayer(grown,base,'se',1),fitLayer(grown,1),'a resize with room to spare goes through the plain clamp');
+ assert.deepEqual(fitResizedLayer(grown,base,'se',1,true),fitLayer(grown,1),'a resize with room to spare goes through the plain clamp');
  const dragged={...base,x:.9,y:.9};
  assert.deepEqual(fitResizedLayer(dragged,base,'move',1).width,base.width,'a move keeps its size and slides back in');
+});
+
+test('an unlocked resize past the print zone caps the axis the pointer holds and leaves the other one',()=>{
+ const base={x:.2,y:.2,width:.6,height:.6,rotation:0};
+ for(const [mode,dx,dy,width,height] of [['e',.5,0,.8,.6],['w',-.5,0,.8,.6],['s',0,.5,.6,.8],['n',0,-.5,.6,.8],['se',.5,.02,.8,.62],['se',.02,.5,.62,.8]]) {
+  const fitted=fitResizedLayer(resizeLayer(base,mode,dx,dy,false,1),base,mode,1,false);
+  assert.equal(fitted.width,width,`dragging ${mode} caps the width at the zone`);
+  assert.equal(fitted.height,height,`dragging ${mode} leaves the height the pointer did not stretch`);
+ }
+});
+
+test('an unlocked resize of a rotated layer keeps the axis the handle does not hold',()=>{
+ for(const aspect of [1,220/95])for(const rotation of [0,17,45,89.9,255]) {
+  const base={x:.25,y:.3,width:.3,height:.2,rotation};
+  for(const point of placementCorners(base,aspect))assert.ok(point.x>=0&&point.x<=1&&point.y>=0&&point.y<=1,'the layer the drag starts from is one the stage can hold');
+  for(const mode of ['n','s','e','w','ne','nw','se','sw'])for(const delta of [-.4,.4]) {
+   const raw=resizeLayer(base,mode,delta,delta,false,aspect);
+   const fitted=fitResizedLayer(raw,base,mode,aspect,false);
+   const holdsWidth=mode.includes('w')||mode.includes('e'),holdsHeight=mode.includes('n')||mode.includes('s');
+   if(!holdsWidth)assert.ok(fitted.width>=raw.width-2e-3,`dragging ${mode} at ${rotation} degrees keeps the width`);
+   if(!holdsHeight)assert.ok(fitted.height>=raw.height-2e-3,`dragging ${mode} at ${rotation} degrees keeps the height`);
+   for(const point of placementCorners(fitted,aspect)) {
+    assert.ok(point.x>=-2e-3&&point.x<=1+2e-3,`a corner stays inside the zone across its width at ${rotation} degrees`);
+    assert.ok(point.y>=-2e-3&&point.y<=1+2e-3,`a corner stays inside the zone across its height at ${rotation} degrees`);
+   }
+  }
+ }
 });
 
 test('a locked resize of a thin layer keeps its ratio when the fit reaches the minimum size',()=>{
  for(const [aspect,mode,rotation] of [[1,'ne',5],[1,'se',89.9],[220/95,'nw',70]]) {
   const base={x:.02,y:.4,width:.96,height:.02,rotation};
-  const fitted=fitResizedLayer(resizeLayer(base,mode,.3,.3,true,aspect),base,mode,aspect);
+  const fitted=fitResizedLayer(resizeLayer(base,mode,.3,.3,true,aspect),base,mode,aspect,true);
   const ratio=fitted.width/fitted.height;
   assert.ok(Math.abs(ratio/(base.width/base.height)-1)<.01,`a thin box keeps its ratio at ${rotation} degrees, got ${ratio}`);
  }

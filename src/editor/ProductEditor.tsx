@@ -331,7 +331,7 @@ export function ProductEditor(props: ProductEditorProps) {
     } else {
       const moved = resizeLayer(drag.base, drag.mode, x - drag.originX, y - drag.originY, event.shiftKey, printAspect);
       const snapped = free ? moved : snapLayer(moved, drag, display.snapPx);
-      drag.next = fitResizedLayer(snapped, drag.base, drag.mode, printAspect);
+      drag.next = fitResizedLayer(snapped, drag.base, drag.mode, printAspect, event.shiftKey);
     }
     if (!rafRef.current) rafRef.current = requestAnimationFrame(paint);
   }, [snapEnabled, display.rotateSnap, display.snapPx, printAspect, paint]);

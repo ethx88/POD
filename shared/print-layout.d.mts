@@ -12,7 +12,7 @@ export function zoneToQuad(zone:PrintZone):{x:number;y:number}[];
 export function zoneAspect(zone:PrintZone,imageWidth:number,imageHeight:number):number;
 export function fitLayer<T extends {x:number;y:number;width:number;height:number;rotation:number}>(layer:T,aspect:number):T;
 export function resizeLayer<T extends {x:number;y:number;width:number;height:number;rotation:number}>(base:T,mode:string,dx:number,dy:number,lockAspect?:boolean,aspect?:number):T;
-export function fitResizedLayer<T extends {x:number;y:number;width:number;height:number;rotation:number}>(layer:T,base:{x:number;y:number;width:number;height:number;rotation:number},mode:string,aspect:number):T;
+export function fitResizedLayer<T extends {x:number;y:number;width:number;height:number;rotation:number}>(layer:T,base:{x:number;y:number;width:number;height:number;rotation:number},mode:string,aspect:number,lockAspect?:boolean):T;
 export function layersForColor(layout:SurfaceLayout|undefined,colorId:string):Layer[];
 export function layerDrawsInk(layer:Layer|undefined):boolean;
 export function layoutDrawsInk(layout:SurfaceLayout|undefined,surface:PrintSurface|undefined,colorId:string):boolean;

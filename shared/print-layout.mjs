@@ -85,13 +85,69 @@ function resizeAnchor(base,mode,aspect) {
  return {x:base.x+base.width/2+(ax*cos-ay*sin)/aspect,y:base.y+base.height/2+ax*sin+ay*cos};
 }
 
+// Half the width and half the height a rotated box reaches along each axis of the print zone. A box that turns spends
+// both of its dimensions on both axes, so every fit below has to read the pair together.
+function layerExtents(width,height,rotation,aspect) {
+ const rad=((((Number.isFinite(rotation)?rotation:0)%360)+360)%360)*Math.PI/180;
+ const c=Math.abs(Math.cos(rad)),sn=Math.abs(Math.sin(rad));
+ return {ex:(width*c+height*sn/aspect)/2,ey:(width*sn*aspect+height*c)/2};
+}
+
+// Whether a box sits inside the print zone across those extents.
+function insideZone(box,aspect) {
+ const {ex,ey}=layerExtents(box.width,box.height,box.rotation,aspect);
+ const centerX=box.x+box.width/2,centerY=box.y+box.height/2;
+ return centerX-ex>=-1e-9&&centerX+ex<=1+1e-9&&centerY-ey>=-1e-9&&centerY+ey<=1+1e-9;
+}
+
+// The box a resize leaves when each axis is scaled on its own around the anchor. resizeLayer holds the edge opposite
+// the handle still, so an axis that shrinks pulls only its own side back towards that edge.
+function scaledFromAnchor(layer,anchor,mode,aspect,widthScale,heightScale) {
+ const rad=((((Number.isFinite(layer.rotation)?layer.rotation:0)%360)+360)%360)*Math.PI/180;
+ const cos=Math.cos(rad),sin=Math.sin(rad);
+ const width=layer.width*widthScale,height=layer.height*heightScale;
+ const ax=(mode.includes('w')?1:mode.includes('e')?-1:0)*width*aspect/2;
+ const ay=(mode.includes('n')?1:mode.includes('s')?-1:0)*height/2;
+ const centerX=anchor.x-(ax*cos-ay*sin)/aspect,centerY=anchor.y-(ax*sin+ay*cos);
+ return {...layer,x:centerX-width/2,y:centerY-height/2,width,height};
+}
+
+// The largest factor one axis may keep and still land the box inside the zone, with the other axis held where the
+// caller left it. Lowering the factor pulls the box towards the anchor and shrinks both extents, so the test is
+// monotone and a bisection reads it exactly: thirty rounds land far below the 1e-4 fitLayer rounds to. An axis that
+// still misses the zone at the minimum size is not the one hanging out of it, so it keeps its length and the pass
+// over the other axis carries the box in.
+function axisFit(layer,anchor,mode,aspect,scales,axis) {
+ const at=value=>{const pair=[...scales];pair[axis]=value;return scaledFromAnchor(layer,anchor,mode,aspect,pair[0],pair[1]);};
+ if(insideZone(at(1),aspect))return 1;
+ const floor=Math.min(1,MIN_LAYER_SIZE/Math.max(1e-9,axis===0?layer.width:layer.height));
+ if(!insideZone(at(floor),aspect))return 1;
+ let low=floor,high=1;
+ for(let step=0;step<30;step+=1){const mid=(low+high)/2;if(insideZone(at(mid),aspect))low=mid;else high=mid;}
+ return low;
+}
+
+// A drag without Shift stretches only the axes the handle holds, so the single scale a locked drag needs also shrinks
+// a dimension the pointer never touched: dragging the east edge past the right border came back shorter as well as
+// narrower. Each held axis takes its own factor instead. A rotated box spends both dimensions on both extents, so the
+// first pass reads an axis against a partner that has not moved yet and a second one settles the pair. A box that
+// cannot reach the zone this way, because the anchor itself sits outside it, falls back to the locked fit.
+function unlockedFit(layer,anchor,mode,aspect) {
+ const wide=mode.includes('w')||mode.includes('e'),tall=mode.includes('n')||mode.includes('s');
+ const scales=[1,1];
+ for(let pass=0;pass<2;pass+=1) {
+  if(wide)scales[0]=axisFit(layer,anchor,mode,aspect,scales,0);
+  if(tall)scales[1]=axisFit(layer,anchor,mode,aspect,scales,1);
+ }
+ const box=scaledFromAnchor(layer,anchor,mode,aspect,scales[0],scales[1]);
+ return insideZone(box,aspect)&&Math.min(box.width,box.height)>=MIN_LAYER_SIZE?box:null;
+}
+
 // How far a box may grow from an anchor before a rotated corner leaves the zone. Scaling the box and its offset from
 // the anchor by one factor keeps the ratio Shift locks and leaves the anchor exactly where the pointer found it,
 // which clamping the unrotated x and y on their own does not.
 function anchorFit(layer,anchor,aspect) {
- const rotation=((layer.rotation%360)+360)%360,rad=rotation*Math.PI/180;
- const c=Math.abs(Math.cos(rad)),sn=Math.abs(Math.sin(rad));
- const ex=(layer.width*c+layer.height*sn/aspect)/2,ey=(layer.width*sn*aspect+layer.height*c)/2;
+ const {ex,ey}=layerExtents(layer.width,layer.height,layer.rotation,aspect);
  const centerX=layer.x+layer.width/2,centerY=layer.y+layer.height/2;
  const limit=(anchorValue,center,extent)=>{
   const reach=center-anchorValue;
@@ -105,7 +161,7 @@ function anchorFit(layer,anchor,aspect) {
 
 // Fits a resized layer back inside the print zone around the handle the pointer is not holding. A move or a rotation
 // has no such handle and falls back to the clamp that slides the box in.
-export function fitResizedLayer(layer,base,mode,aspect) {
+export function fitResizedLayer(layer,base,mode,aspect,lockAspect=false) {
  const ratio=Number.isFinite(aspect)&&aspect>0?aspect:1;
  if(mode==='move'||mode==='rotate')return fitLayer(layer,ratio);
  const anchor=resizeAnchor(base,mode,ratio);
@@ -115,6 +171,10 @@ export function fitResizedLayer(layer,base,mode,aspect) {
  const floor=Math.min(1,MIN_LAYER_SIZE/Math.max(1e-9,Math.min(layer.width,layer.height)));
  const scale=Math.max(anchorFit(layer,anchor,ratio),floor);
  if(scale>=1)return fitLayer(layer,ratio);
+ if(!lockAspect) {
+  const eased=unlockedFit(layer,anchor,mode,ratio);
+  if(eased)return fitLayer(eased,ratio);
+ }
  const width=layer.width*scale,height=layer.height*scale;
  const centerX=anchor.x+(layer.x+layer.width/2-anchor.x)*scale;
  const centerY=anchor.y+(layer.y+layer.height/2-anchor.y)*scale;
