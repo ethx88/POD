@@ -107,15 +107,19 @@ async function renderCatalogArtwork(image:HTMLImageElement|undefined,layout:Surf
  const width=Math.max(1,Math.round(surface.widthMm*surface.dpi/25.4*scale));
  const height=Math.max(1,Math.round(surface.heightMm*surface.dpi/25.4*scale));
  const canvas=createCanvas(width,height); const context=getContext(canvas);
- if(layout.layers?.length) {
-  context.drawImage(await composeSurfaceLayers(layout.layers,surface),0,0);
-  return context.getImageData(0,0,width,height);
- }
- if(image)drawFlatArtwork(context,image,constrainSurfacePlacement(layout.placement,surface),width,height);
+ const composited=layout.layers?.length?await composeSurfaceLayers(layout.layers,surface):undefined;
+ if(composited)context.drawImage(composited,0,0);
+ else if(image)drawFlatArtwork(context,image,constrainSurfacePlacement(layout.placement,surface),width,height);
  if(surface.kind==='wrap'&&layout.mode==='opposed') {
-  const secondary=layout.secondaryArtworkUrl?await loadImage(layout.secondaryArtworkUrl):image;
+  const secondary=layout.secondaryArtworkUrl?await loadImage(layout.secondaryArtworkUrl):composited?undefined:image;
   const placement=layout.secondaryPlacement??{...layout.placement,x:layout.placement.x+.5};
   if(secondary)drawFlatArtwork(context,secondary,constrainSurfacePlacement(placement,surface),width,height);
+  // Without a second artwork the composited layers repeat half a turn away, drawn twice so the copy wraps across the seam.
+  else if(composited) {
+   const shift=Math.round(width/2);
+   context.drawImage(composited,shift,0);
+   context.drawImage(composited,shift-width,0);
+  }
  }
  return context.getImageData(0,0,width,height);
 }
