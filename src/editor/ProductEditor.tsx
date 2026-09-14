@@ -370,8 +370,9 @@ export function ProductEditor(props: ProductEditorProps) {
     setBusy(true);
     setMessage('Đang tạo PNG…');
     try {
-      await ensureFontsReady(layers);
-      const blob = await composeBlob(layers, {width: exportSize.width, height: exportSize.height, zoneHeightMm, strict: true});
+      // The PNG carries the print of the color on screen, so it composes the same resolved stack as the preview.
+      await ensureFontsReady(shownLayers);
+      const blob = await composeBlob(shownLayers, {width: exportSize.width, height: exportSize.height, zoneHeightMm, strict: true});
       await onExport(blob, `${safeFileName(draft.title)}-${surface?.id ?? currentSide}.png`);
       setMessage(`Đã xuất PNG ${exportSize.width} × ${exportSize.height}px.`);
     } catch (error) {
