@@ -767,6 +767,7 @@ test('catalog sync keeps an approved layered mockup after the hidden base image 
 });
 
 const BACK_SURFACE = {id: 'back', name: 'Back', kind: 'flat', widthMm: 300, heightMm: 400, dpi: 300, safeInsetMm: 5, handleGapMm: 0, views: ['back']};
+const WRAP_SURFACE = {id: 'front', name: 'Wrap', kind: 'wrap', widthMm: 220, heightMm: 95, dpi: 300, safeInsetMm: 5, handleGapMm: 20, views: ['front']};
 
 function shopFetch(operations) {
   return async (_url, options) => {
@@ -800,6 +801,51 @@ test('catalog sync keeps an approved front mockup after a back layout changes', 
     error => !/older visual layout/.test(error.message)
   );
   assert.ok(operations.length > 1, 'each saved image tracks the surface it rendered');
+});
+
+test('catalog sync keeps an approved wrap mockup after a dormant secondary placement changes', async t => {
+  const media = await mediaFixture(t);
+  const layer = {id: 'layer-1', type: 'image', name: 'Ảnh nền', visible: true, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
+  const wrapLayout = secondaryPlacement => ({surfaceId: 'front', artworkUrl: '/assets/a11', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, mode: 'opposed', secondaryPlacement, layers: [layer]});
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  approved.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
+  approved.catalog.layouts = [wrapLayout({x: .7, y: .2, width: .3, height: .3, rotation: 0})];
+  const product = withCatalog();
+  // Without a second artwork the opposed wrap repeats the composited layers half a turn away and never reads a
+  // secondary placement, so the stored one is dormant and changing it draws exactly the same pixels.
+  product.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
+  product.catalog.layouts = [wrapLayout({x: .1, y: .8, width: .2, height: .2, rotation: 45})];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a placement the renderer never reads leaves the fingerprint');
+});
+
+test('catalog sync blocks an approved wrap mockup once a drawn secondary placement moves', async t => {
+  const media = await mediaFixture(t);
+  const layer = {id: 'layer-1', type: 'image', name: 'Ảnh nền', visible: true, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
+  const wrapLayout = secondaryPlacement => ({surfaceId: 'front', artworkUrl: '/assets/a11', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, mode: 'opposed', secondaryArtworkUrl: '/assets/a22', secondaryPlacement, layers: [layer]});
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  approved.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
+  approved.catalog.layouts = [wrapLayout({x: .7, y: .2, width: .3, height: .3, rotation: 0})];
+  const product = withCatalog();
+  // The second artwork of the wrap does read its placement, so moving that one repaints the back of the mug.
+  product.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
+  product.catalog.layouts = [wrapLayout({x: .1, y: .8, width: .2, height: .2, rotation: 45})];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = shopFetch([]);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    /older visual layout/
+  );
 });
 
 test('catalog sync blocks an approved layered mockup once a hidden layer becomes visible', async t => {

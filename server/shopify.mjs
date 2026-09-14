@@ -736,18 +736,20 @@ function catalogVisualState(product, recipeRevision, view, compositor) {
   const surface = resolvePrintSurface(catalog, view);
   const layouts = (catalog.layouts || []).filter(layout => layout.surfaceId === surface?.id).map(layout => {
     // Once a layout carries layers the compositor draws those and never reads the artwork URL of the layout,
-    // which layoutWithLayers keeps in sync with the first image layer even when that layer draws nothing. The
-    // placement of such a layout survives only as the fallback offset of an opposed wrap whose second artwork
-    // carries no placement of its own, so both fields leave the fingerprint everywhere else.
+    // which layoutWithLayers keeps in sync with the first image layer even when that layer draws nothing.
     const layered = !!layout.layers?.length;
-    const opposedFallback = layout.mode === 'opposed' && !!layout.secondaryArtworkUrl && !layout.secondaryPlacement;
+    // An opposed wrap repeats the composited layers half a turn away unless it carries a second artwork of its
+    // own. Only that second artwork reads a placement, and only when it has none does it fall back to the
+    // placement of the layout, so a dormant one leaves the fingerprint.
+    const opposed = surface?.kind === 'wrap' && layout.mode === 'opposed';
+    const drawsSecondary = opposed && (!!layout.secondaryArtworkUrl || !layered);
     return {
       surfaceId: layout.surfaceId,
       artworkUrl: layered ? '' : (layout.colorArtworks?.[catalog.selectedColorId] ?? layout.artworkUrl ?? ''),
-      placement: layered && !opposedFallback ? null : layout.placement,
-      mode: layout.mode,
-      secondaryArtworkUrl: layout.secondaryArtworkUrl,
-      secondaryPlacement: layout.secondaryPlacement,
+      placement: !layered || (drawsSecondary && !layout.secondaryPlacement) ? layout.placement : null,
+      mode: opposed ? layout.mode : null,
+      secondaryArtworkUrl: opposed ? layout.secondaryArtworkUrl ?? '' : '',
+      secondaryPlacement: drawsSecondary ? layout.secondaryPlacement ?? null : null,
       layers: visualLayers(layersForColor(layout, catalog.selectedColorId))
     };
   });
