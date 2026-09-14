@@ -13,7 +13,7 @@ import {Segmented} from '../components/ui';
 import {ColorField, NumberField, RangeField} from '../components/fields';
 import {useDisplaySettings} from '../lib/display-settings';
 import {usePollPause} from '../lib/poll-pause';
-import {composeBlob, composeObjectUrl, ensureFontsReady, layersFingerprint, textPixelSize} from './layer-composite';
+import {composeBlob, composeObjectUrl, ensureFontsReady, layersFingerprint, textBlockEmWidth, textPixelSize} from './layer-composite';
 import {constrainPlacement} from './geometry.mjs';
 import {escapeToHtml, htmlToPlainText} from '../../shared/html.mjs';
 import {CatalogVariants} from './CatalogVariants';
@@ -134,8 +134,17 @@ export function ProductEditor(props: ProductEditorProps) {
   const zoneHeightMm = surface?.heightMm ?? Math.round(exportSize.height / 300 * 25.4);
   const printAspect = zoneWidthMm / Math.max(1, zoneHeightMm);
   const zone = useMemo(() => resolveSurfaceZone(surface, draft.kind, currentSide), [surface, draft.kind, currentSide]);
+  // Measuring a glyph before its font arrives reports the fallback face, so the stage re-reads its text layers once
+  // the fonts they name are ready and lays them out on the widths the compositor will measure.
+  const [fontsTick, setFontsTick] = useState(0);
   const selectedColor = catalog?.typeSnapshot.colors.find((color) => color.id === catalog.selectedColorId);
   const selectedSize = catalog?.typeSnapshot.sizes.find((size) => size.id === catalog.selectedSizeId);
+
+  useEffect(() => {
+    let live = true;
+    void ensureFontsReady(shownLayers).then(() => { if (live) setFontsTick((tick) => tick + 1); });
+    return () => { live = false; };
+  }, [shownLayers]);
 
   useEffect(() => {
     if (saveState === 'saving' || saveState === 'error') return;
@@ -458,7 +467,7 @@ export function ProductEditor(props: ProductEditorProps) {
                 onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}
                 onPointerDown={(event) => { if (event.target === event.currentTarget) setSelectedId(''); }}>
                 <div className="pod-zone-label">Vùng in {zoneWidthMm} × {zoneHeightMm} mm</div>
-                {shownLayers.map((layer, index) => layer.visible === false ? null : <LayerBox key={layer.id} layer={layer} index={index} selected={layer.id === selectedId} zoneHeightMm={zoneHeightMm}
+                {shownLayers.map((layer, index) => layer.visible === false ? null : <LayerBox key={layer.id} layer={layer} index={index} selected={layer.id === selectedId} zoneHeightMm={zoneHeightMm} fontsTick={fontsTick}
                   register={(node) => { if (node) nodeRefs.current.set(layer.id, node); else nodeRefs.current.delete(layer.id); }}
                   onSelect={() => setSelectedId(layer.id)} onBegin={beginDrag} />)}
                 <div ref={guideXRef} className="pod-stage-guide vertical" />
@@ -531,8 +540,9 @@ const LayerRow = memo(function LayerRow({layer, selected, zoneHeightMm, onSelect
   </div>;
 });
 
+// fontsTick carries no value of its own: it changes when a font finishes loading so the box measures its text again.
 const LayerBox = memo(function LayerBox({layer, index, selected, zoneHeightMm, register, onSelect, onBegin}: {
-  layer: Layer; index: number; selected: boolean; zoneHeightMm: number;
+  layer: Layer; index: number; selected: boolean; zoneHeightMm: number; fontsTick: number;
   register: (node: HTMLDivElement | null) => void; onSelect: () => void; onBegin: (event: React.PointerEvent, layer: Layer, mode: DragMode) => void;
 }) {
   return <div ref={register} className={`pod-layer-box ${selected ? 'is-selected' : ''} ${layer.locked ? 'is-locked' : ''}`}
@@ -695,11 +705,13 @@ function snapLayer(layer: Layer, drag: Drag, snapPx: number): Layer {
 
 function textStyle(layer: TextLayer, zoneHeightMm: number): React.CSSProperties {
   const boxMm = Math.max(.01, layer.height * zoneHeightMm);
-  const longest = Math.max(1, ...layer.text.split('\n').map((line) => [...line].length));
+  // The compositor fits the block across the box on the glyphs it measures, so the stage reads the same measurement
+  // rather than an estimate per character: a wide glyph shrank in the exported image while the stage kept it clipped.
+  const emWidth = textBlockEmWidth(layer);
   return {
     fontFamily: fontStack(normalizeFont(layer.font)), fontWeight: normalizeWeight(layer.font, layer.weight), color: layer.color, textAlign: layer.align,
     letterSpacing: `${layer.tracking / 100}em`,
-    fontSize: `min(${round1(layer.sizePt * PT_TO_MM / boxMm * 100)}cqh, ${round1(100 / (longest * (.58 + layer.tracking / 100)))}cqw)`,
+    fontSize: `min(${round1(layer.sizePt * PT_TO_MM / boxMm * 100)}cqh, ${round1(100 / emWidth)}cqw)`,
   };
 }
 

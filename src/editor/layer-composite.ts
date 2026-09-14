@@ -11,7 +11,13 @@ export interface CompositeOptions {width:number; height:number; zoneHeightMm:num
 type Surface = OffscreenCanvas | HTMLCanvasElement;
 
 const PT_TO_MM = 25.4 / 72;
+// The stage asks for line widths as a multiple of the font size, so it measures at a size big enough that rounding
+// inside measureText stays far below a pixel of the rendered layer.
+const MEASURE_SIZE = 100;
+// Width of one character of the fallback estimate, used where no canvas can measure the glyphs.
+const ESTIMATED_EM = .58;
 const sources = new Map<string, Promise<CanvasImageSource>>();
+let measureContext: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null | undefined;
 
 export function layersFingerprint(layers: Layer[]) {
   return layers.map((layer) => layer.visible === false ? '' : layer.type === 'image'
@@ -101,15 +107,13 @@ export async function ensureFontsReady(layers: Layer[]) {
 }
 
 function drawTextLayer(context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, layer: TextLayer, boxWidth: number, boxHeight: number, size: number) {
-  const family = normalizeFont(layer.font);
   const lines = (layer.text || '').split('\n');
-  context.font = `${normalizeWeight(family, layer.weight)} ${size}px ${fontStack(family)}`;
   context.fillStyle = layer.color;
   context.textAlign = 'left';
   context.textBaseline = 'middle';
   const spacing = size * (layer.tracking || 0) / 100;
-  const widths = lines.map((line) => measureTracked(context, line, spacing));
-  const scale = Math.min(1, boxWidth / Math.max(1, Math.max(...widths, 1)));
+  const widths = textLineWidths(layer, size, context);
+  const scale = textFitScale(widths, boxWidth);
   const lineHeight = size * 1.18 * scale;
   const top = -(lines.length - 1) * lineHeight / 2;
   // The stage centers the block of lines in the box and aligns each line inside that block, so the box edge
@@ -128,6 +132,38 @@ function drawTextLayer(context: OffscreenCanvasRenderingContext2D | CanvasRender
       cursor += (context.measureText(character).width + spacing) * scale;
     }
   }
+}
+
+// Widths of every line of a text layer at a font size, measured with the glyphs the browser will draw. Passing the
+// drawing context measures on it, so the compositor reads the same widths it is about to paint.
+export function textLineWidths(layer: TextLayer, size: number, context = measuringContext()) {
+  const lines = (layer.text || '').split('\n');
+  const family = normalizeFont(layer.font);
+  const spacing = size * (layer.tracking || 0) / 100;
+  // Without a canvas nothing can measure a glyph, so the lines fall back to the estimate the stage used before.
+  if (!context) return lines.map((line) => [...line].length * (ESTIMATED_EM * size + spacing) - spacing);
+  context.font = `${normalizeWeight(family, layer.weight)} ${size}px ${fontStack(family)}`;
+  return lines.map((line) => measureTracked(context, line, spacing));
+}
+
+// How much a block of text must shrink to fit across its box. The stage and the compositor both fit a text layer this
+// way, so a line the user sized on the stage keeps that size in the exported image.
+export function textFitScale(lineWidths: number[], boxWidth: number) {
+  return Math.min(1, boxWidth / Math.max(1, Math.max(...lineWidths, 1)));
+}
+
+// Width of the widest line of a text layer as a multiple of its own font size, for a stage that sizes its text in
+// container units and so never knows the pixel width of the box.
+export function textBlockEmWidth(layer: TextLayer) {
+  return Math.max(.01, Math.max(...textLineWidths(layer, MEASURE_SIZE), 0) / MEASURE_SIZE);
+}
+
+function measuringContext() {
+  if (measureContext !== undefined) return measureContext;
+  measureContext = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(1, 1).getContext('2d')
+    : typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d')
+    : null;
+  return measureContext;
 }
 
 function measureTracked(context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, line: string, spacing: number) {
