@@ -198,7 +198,7 @@ export function MockupsPage() {
     if (!templateProduct) return;
     setBusy(true);
     try {
-      const output = await renderProductMockup(templateProduct, {view: templateView, maxDimension: 2048});
+      const output = await renderProductMockup(templateProduct, {view: templateView, maxDimension: 2048, strict: true});
       const blob = await canvasToBlob(output, 'image/webp', .92);
       const stored = state.mockups.find((mockup) => mockup.id === templateEditingId);
       const side = templateView === 'front' ? 'mặt trước' : 'mặt sau';

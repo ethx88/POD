@@ -368,7 +368,7 @@ export function ProductEditor(props: ProductEditorProps) {
     setMessage('Đang tạo PNG…');
     try {
       await ensureFontsReady(layers);
-      const blob = await composeBlob(layers, {width: exportSize.width, height: exportSize.height, zoneHeightMm});
+      const blob = await composeBlob(layers, {width: exportSize.width, height: exportSize.height, zoneHeightMm, strict: true});
       await onExport(blob, `${safeFileName(draft.title)}-${surface?.id ?? currentSide}.png`);
       setMessage(`Đã xuất PNG ${exportSize.width} × ${exportSize.height}px.`);
     } catch (error) {

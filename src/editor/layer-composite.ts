@@ -4,7 +4,9 @@
 import type {Layer, TextLayer} from '../../shared/types';
 import {fontStack, normalizeFont, normalizeWeight} from '../../shared/fonts.mjs';
 
-export interface CompositeOptions {width:number; height:number; zoneHeightMm:number}
+// strict turns a source that will not decode into a rejection instead of a missing layer. An export sets it
+// so the saved file never claims success while a layer is absent; a preview leaves it off to stay usable.
+export interface CompositeOptions {width:number; height:number; zoneHeightMm:number; strict?:boolean}
 type Surface = OffscreenCanvas | HTMLCanvasElement;
 
 const PT_TO_MM = 25.4 / 72;
@@ -54,7 +56,11 @@ export async function composeLayers(layers: Layer[], options: CompositeOptions):
     context.rotate(layer.rotation * Math.PI / 180);
     if (layer.type === 'image') {
       if (layer.src) {
-        try { context.drawImage(await loadSource(layer.src), -boxWidth / 2, -boxHeight / 2, boxWidth, boxHeight); } catch { /* a broken source keeps the other layers visible */ }
+        try { context.drawImage(await loadSource(layer.src), -boxWidth / 2, -boxHeight / 2, boxWidth, boxHeight); }
+        catch (cause) {
+          // Outside strict mode a broken source keeps the other layers visible.
+          if (options.strict) throw cause instanceof Error ? cause : new Error(`Không đọc được ảnh của lớp “${layer.name}”.`);
+        }
       }
     } else {
       drawTextLayer(context, layer, boxWidth, boxHeight, textPixelSize(layer, height, options.zoneHeightMm));

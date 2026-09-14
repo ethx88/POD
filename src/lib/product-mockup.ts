@@ -17,6 +17,8 @@ export type ProductMockupOptions = {
   zone?: PrintZone;
   // The caller already flattened every layer into product.artworkUrl, so the stored layout artwork must not win.
   compositedArtwork?: boolean;
+  // An export fails loudly when a layer source will not decode, so a saved file never quietly misses content.
+  strict?: boolean;
 };
 
 const IMAGE_CACHE_LIMIT = 24;
@@ -39,7 +41,7 @@ export async function renderProductMockup(product: Product, options: ProductMock
   const maxDimension = clamp(Math.round(options.maxDimension ?? 1400), 320, 2400);
   // A layout with layers carries text as well as images, so the shared compositor draws it instead of the flat placement.
   const layerArtwork = layout?.layers?.length && printSurface && !options.compositedArtwork ? layersForColor(layout, catalog!.selectedColorId) : undefined;
-  if (product.kind === 'poster') return renderPoster(product, view, maxDimension, layerArtwork ? await composeSurfaceLayers(layerArtwork, printSurface!) : undefined);
+  if (product.kind === 'poster') return renderPoster(product, view, maxDimension, layerArtwork ? await composeSurfaceLayers(layerArtwork, printSurface!, options.strict) : undefined);
 
   const baseSurface = getSurfaceConfig(product.kind, view);
   const overrideQuad = options.zone ? zoneToQuad(normalizeZone(options.zone, product.kind, view))
@@ -84,7 +86,7 @@ export async function renderProductMockup(product: Product, options: ProductMock
   if (hasInk) {
     const placement = view === 'front' ? product.placement : (product.backPlacement ?? product.placement);
     const artwork = artworkUrl ? await loadImage(artworkUrl) : undefined;
-    const flat = layout && printSurface && !options.compositedArtwork ? await renderCatalogArtwork(artwork,layout,printSurface,catalog!.selectedColorId)
+    const flat = layout && printSurface && !options.compositedArtwork ? await renderCatalogArtwork(artwork,layout,printSurface,catalog!.selectedColorId,options.strict)
       : renderFlatArtwork(artwork!, placement, product.exportWidth ?? 1800, product.exportHeight ?? 2400);
     compositeWarpedArtwork(productContext, originalPixels, flat, surface, printSurface?.kind==='wrap' ? (view==='front'?[0,.5]:[.5,1]) : undefined);
   }
@@ -113,12 +115,12 @@ function layersForColor(layout: SurfaceLayout, colorId: string): Layer[] {
   return layers.map((layer, index) => index === base ? {...layer, src: override} : layer);
 }
 
-async function renderCatalogArtwork(image:HTMLImageElement|undefined,layout:SurfaceLayout,surface:PrintSurface,colorId:string) {
+async function renderCatalogArtwork(image:HTMLImageElement|undefined,layout:SurfaceLayout,surface:PrintSurface,colorId:string,strict?:boolean) {
  const scale=Math.min(1,1200/Math.max(surface.widthMm*surface.dpi/25.4,surface.heightMm*surface.dpi/25.4));
  const width=Math.max(1,Math.round(surface.widthMm*surface.dpi/25.4*scale));
  const height=Math.max(1,Math.round(surface.heightMm*surface.dpi/25.4*scale));
  const canvas=createCanvas(width,height); const context=getContext(canvas);
- const composited=layout.layers?.length?await composeSurfaceLayers(layersForColor(layout,colorId),surface):undefined;
+ const composited=layout.layers?.length?await composeSurfaceLayers(layersForColor(layout,colorId),surface,strict):undefined;
  if(composited)context.drawImage(composited,0,0);
  else if(image)drawFlatArtwork(context,image,constrainSurfacePlacement(layout.placement,surface),width,height);
  if(surface.kind==='wrap'&&layout.mode==='opposed') {
@@ -241,12 +243,12 @@ function renderPoster(product: Product, view: 'front' | 'back', maxDimension: nu
 }
 
 // Flattens the layers of a surface into a canvas at the print resolution of that surface.
-async function composeSurfaceLayers(layers: Layer[], surface: PrintSurface) {
+async function composeSurfaceLayers(layers: Layer[], surface: PrintSurface, strict?: boolean) {
   const scale = Math.min(1, 1200 / Math.max(surface.widthMm * surface.dpi / 25.4, surface.heightMm * surface.dpi / 25.4));
   const width = Math.max(1, Math.round(surface.widthMm * surface.dpi / 25.4 * scale));
   const height = Math.max(1, Math.round(surface.heightMm * surface.dpi / 25.4 * scale));
   await ensureFontsReady(layers);
-  return await composeLayers(layers, {width, height, zoneHeightMm: surface.heightMm}) as CanvasImageSource;
+  return await composeLayers(layers, {width, height, zoneHeightMm: surface.heightMm, strict}) as CanvasImageSource;
 }
 
 function cropLayer(
