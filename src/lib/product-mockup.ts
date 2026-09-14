@@ -1,4 +1,4 @@
-import {constrainSurfacePlacement, layerDrawsInk, layersForColor, normalizeZone, resolveLayoutArtwork, resolvePrintSurface, zoneToQuad} from '../../shared/print-layout.mjs';
+import {constrainSurfacePlacement, layersForColor, layoutDrawsInk, normalizeZone, resolveLayoutArtwork, resolvePrintSurface, zoneToQuad} from '../../shared/print-layout.mjs';
 import type { Layer, Placement, PrintZone, Product, PrintSurface, SurfaceLayout } from '../../shared/types';
 import { constrainPlacement, drawFlatArtwork } from '../editor/geometry.mjs';
 import { composeLayers, ensureFontsReady } from '../editor/layer-composite';
@@ -82,9 +82,10 @@ export async function renderProductMockup(product: Product, options: ProductMock
   const artworkUrl = view === 'front' ? product.artworkUrl : (product.backArtworkUrl ?? '');
   // A text only layout has no artwork URL, yet its layers still have to reach the surface. Only a layer the
   // compositor actually draws counts as ink: a blank text and an image without a source leave the product plain.
-  const fromLayers = !!layout && !!printSurface && !options.compositedArtwork
-    && layersForColor(layout, catalog!.selectedColorId).some(layerDrawsInk);
-  const hasInk = !!artworkUrl || fromLayers;
+  // The second artwork of an opposed wrap draws on its own, so it counts even when no layer does.
+  const fromLayout = !!layout && !!printSurface && !options.compositedArtwork
+    && layoutDrawsInk(layout, printSurface, catalog!.selectedColorId);
+  const hasInk = !!artworkUrl || fromLayout;
   if (hasInk) {
     const placement = view === 'front' ? product.placement : (product.backPlacement ?? product.placement);
     // The layered path composes the sources of its own layers, so the artwork URL the layout still carries never

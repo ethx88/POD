@@ -9,7 +9,7 @@ import {drawFlatArtwork} from '../editor/geometry.mjs';
 import {renderProductMockup} from '../lib/product-mockup';
 import {canvasToBlob, getMaskCompatibility, isRecipeOutdated, isSafeImageSource, loadMockupImage, normalizeQuad, renderMockup, validateQuad, type Quad} from '../lib/mockup-renderer';
 import {MOCKUP_COMPOSITOR, mockupCompositor} from '../../shared/catalog.mjs';
-import {layerDrawsInk, layersForColor, resolveLayoutArtwork, resolvePrintSurface} from '../../shared/print-layout.mjs';
+import {layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface} from '../../shared/print-layout.mjs';
 import {byNewest, matches, useStudio} from '../studio';
 import './mockups.css';
 
@@ -71,12 +71,12 @@ export function MockupsPage() {
   // A layered layout renders through the compositor, which skips the layers that draw nothing, and the stored
   // artwork URL never reaches it. Both readings follow the selected color, the one the export renders, so an
   // artwork the color overrides with a blank counts as blank here too.
-  const templateSurfaceId = resolvePrintSurface(templateProduct?.catalog, templateView)?.id;
-  const templateLayout = templateProduct?.catalog?.layouts.find((layout) => layout.surfaceId === templateSurfaceId);
+  const templateSurface = resolvePrintSurface(templateProduct?.catalog, templateView);
+  const templateLayout = templateProduct?.catalog?.layouts.find((layout) => layout.surfaceId === templateSurface?.id);
   const templateColorId = templateProduct?.catalog?.selectedColorId ?? '';
   const templateLayers = templateLayout?.layers;
-  const templateHasInk = templateLayers?.length
-    ? layersForColor(templateLayout, templateColorId).some(layerDrawsInk)
+  const templateHasInk = templateLayers?.length || templateLayout?.secondaryArtworkUrl
+    ? layoutDrawsInk(templateLayout, templateSurface, templateColorId)
     : templateLayout ? !!resolveLayoutArtwork(templateLayout, templateColorId) : !!templateArtworkUrl;
 
   const allMockups = byNewest(state.mockups);

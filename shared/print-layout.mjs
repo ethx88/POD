@@ -154,6 +154,14 @@ export function layerDrawsInk(layer) {
  return layer.type==='text'?!!(layer.text||'').trim():!!layer.src;
 }
 
+// An opposed wrap draws its second artwork on its own, half a turn away from the layers, so that artwork puts ink
+// on the product even when every layer of the stack draws nothing. Anything that reads the ink of a surface has to
+// count it, or a layout whose only content is that second artwork renders as a plain product.
+export function layoutDrawsInk(layout,surface,colorId) {
+ if(surface?.kind==='wrap'&&layout?.mode==='opposed'&&layout?.secondaryArtworkUrl)return true;
+ return layersForColor(layout,colorId).some(layerDrawsInk);
+}
+
 // A layer that draws nothing leaves no trace in the pixels: dropping it here keeps the fingerprint stable when a
 // hidden layer, a blank text or an image without a source moves or changes place in the list. The layered flag
 // stays because an empty layer list falls back to the flat artwork, which a list of blank layers does not.

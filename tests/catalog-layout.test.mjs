@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {constrainSurfacePlacement,getPrintableRect,layerDrawsInk,layersForColor,resizeLayer,resolveLayoutArtwork,resolvePrintSurface,visualLayers} from '../shared/print-layout.mjs';
+import {constrainSurfacePlacement,getPrintableRect,layerDrawsInk,layersForColor,layoutDrawsInk,resizeLayer,resolveLayoutArtwork,resolvePrintSurface,visualLayers} from '../shared/print-layout.mjs';
 import {placementCorners} from '../src/editor/geometry.mjs';
 
 test('rotated artwork remains inside safe margins and mug handle gap',()=>{
@@ -131,6 +131,17 @@ test('only a layer the compositor draws counts as ink',()=>{
  assert.equal(layerDrawsInk({type:'text',text:'Slow morning'}),true);
  assert.equal(layerDrawsInk({type:'text',text:'   \n  '}),false,'a text layer of whitespace draws nothing');
  assert.equal(layerDrawsInk(undefined),false);
+});
+
+test('the second artwork of an opposed wrap puts ink on a layout whose layers draw nothing',()=>{
+ const wrap={id:'front',name:'Wrap',kind:'wrap',widthMm:220,heightMm:95,dpi:300,safeInsetMm:5,handleGapMm:20,views:['front']};
+ const flat={id:'front',name:'Front',kind:'flat',widthMm:300,heightMm:400,dpi:300,safeInsetMm:5,handleGapMm:0,views:['front']};
+ const blank={surfaceId:'front',mode:'opposed',secondaryArtworkUrl:'/assets/a22',layers:[{id:'image-1',type:'image',visible:false,src:'/assets/a11'}]};
+ assert.equal(layoutDrawsInk(blank,wrap,'red'),true,'the wrap draws the second artwork on its own');
+ assert.equal(layoutDrawsInk(blank,flat,'red'),false,'only a wrap reads the second artwork');
+ assert.equal(layoutDrawsInk({...blank,mode:'single'},wrap,'red'),false,'only an opposed wrap draws it');
+ assert.equal(layoutDrawsInk({...blank,secondaryArtworkUrl:''},wrap,'red'),false);
+ assert.equal(layoutDrawsInk({...blank,layers:[{id:'text-1',type:'text',visible:true,text:'Slow morning'}]},flat,'red'),true);
 });
 
 test('a hidden layer leaves the visual shape of a layout untouched',()=>{
