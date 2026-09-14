@@ -100,16 +100,20 @@ function defaultSurfaces(kind, dimensions) {
 // editor showed.
 export const MOCKUP_COMPOSITOR = 'layers-v3';
 
-// A recipe saved before the compositor field still matches today when the layout it renders carries no layers.
 // A recipe draws one surface, the one resolvePrintSurface picks for its view, so the layers of the other surfaces
 // reach their own mockups and never this image: reading them would retire a recipe whose pixels never changed.
 export function mockupCompositor(product, compositor, view) {
-  if (compositor) return compositor;
   const layouts = product?.catalog?.layouts || [];
   const surface = resolvePrintSurface(product?.catalog, view);
   // Without a surface the view names nothing the recipe could have rendered, so every layout stays in scope.
   const scoped = surface ? layouts.filter(layout => layout.surfaceId === surface.id) : layouts;
-  return scoped.some(layout => layout.layers?.length) ? 'flat-v1' : MOCKUP_COMPOSITOR;
+  // The compositor only draws layers. A recipe whose surface carries none was drawn from the flat artwork of the
+  // layout, so it renders the same pixels under every compositor and the version it recorded says nothing: reading
+  // it would retire an approved mockup that no release has changed.
+  if (!scoped.some(layout => layout.layers?.length)) return MOCKUP_COMPOSITOR;
+  // A recipe saved before the compositor field carries none, and the layers it drew came from the release before
+  // the shared compositor.
+  return compositor || 'flat-v1';
 }
 
 export function createProductType(kind, id, title) {

@@ -366,7 +366,11 @@ test('the compositor of a recipe without one is read from the surface that recip
   };
   assert.equal(mockupCompositor(product, undefined, 'front'), MOCKUP_COMPOSITOR);
   assert.equal(mockupCompositor(product, undefined, 'back'), 'flat-v1');
-  assert.equal(mockupCompositor(product, 'flat-v1', 'front'), 'flat-v1');
+  assert.equal(mockupCompositor(product, 'layers-v1', 'back'), 'layers-v1', 'the compositor a layered recipe recorded is the one that drew it');
+  // The compositor never ran on a surface without layers, so the version a recipe recorded there says nothing about
+  // its pixels and normalizing it keeps the approved mockup out of the stale bucket.
+  assert.equal(mockupCompositor(product, 'layers-v1', 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(product, 'flat-v1', 'front'), MOCKUP_COMPOSITOR);
   // A view that resolves no surface names nothing the recipe could have drawn, so every layout stays in scope.
   assert.equal(mockupCompositor(product, undefined, 'side'), 'flat-v1');
   assert.equal(mockupCompositor(undefined, undefined, 'front'), MOCKUP_COMPOSITOR);

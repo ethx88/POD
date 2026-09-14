@@ -1088,3 +1088,20 @@ test('catalog sync blocks a layered mockup drawn by a retired compositor', async
     );
   }
 });
+
+test('catalog sync keeps a layerless mockup saved by an earlier compositor', async t => {
+  const media = await mediaFixture(t);
+  // Only layers reach the compositor, so a recipe whose surface carries none renders the same pixels under every
+  // version of it and the version it recorded must not retire the approval.
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v2';
+  const product = withCatalog();
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a layerless recipe passes the visual preflight whatever compositor it names');
+});
