@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import sharp from 'sharp';
+import {MOCKUP_COMPOSITOR} from '../shared/catalog.mjs';
 import {layoutWithLayers} from '../shared/print-layout.mjs';
 import {syncShopifyProduct} from '../server/shopify.mjs';
 
@@ -593,7 +594,7 @@ test('catalog sync blocks an approved mockup that was composited before the laye
 test('catalog sync accepts a layered mockup once its recipe records the current compositor', async t => {
   const media = await mediaFixture(t);
   const layers = [{id: 'layer-1', type: 'text', text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
-  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
   media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
   const product = withCatalog();
   product.catalog.layouts[0].layers = layers;
@@ -616,7 +617,7 @@ test('catalog sync accepts a layered mockup once its recipe records the current 
 test('catalog sync keeps an approved layered mockup after a nonvisual layer edit', async t => {
   const media = await mediaFixture(t);
   const layer = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
-  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
   media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = [layer];
   const product = withCatalog();
   // Renaming, locking and re-keying a layer changes nothing composeLayers draws.
@@ -640,7 +641,7 @@ test('catalog sync keeps an approved layered mockup after a nonvisual layer edit
 test('catalog sync blocks an approved layered mockup once the text color changes', async t => {
   const media = await mediaFixture(t);
   const layer = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
-  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
   media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = [layer];
   const product = withCatalog();
   product.catalog.layouts[0].layers = [{...layer, color: '#ff0000'}];
@@ -661,7 +662,7 @@ test('catalog sync keeps an approved layered mockup when only an unselected colo
   const media = await mediaFixture(t);
   const layer = {id: 'layer-1', type: 'image', name: 'Thiết kế', visible: true, locked: false, src: '/assets/a11', x: .2, y: .2, width: .6, height: .6, rotation: 0};
   const approved = media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0];
-  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
   approved.colorArtworks = {red: '/assets/red'};
   approved.layers = [layer];
   const product = withCatalog();
@@ -689,7 +690,7 @@ test('catalog sync keeps an approved layered mockup after a blank text layer mov
   const media = await mediaFixture(t);
   const drawn = {id: 'layer-1', type: 'image', name: 'Ảnh nền', visible: true, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
   const blank = {id: 'layer-2', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: '   ', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
-  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
   media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = [drawn, blank];
   const product = withCatalog();
   // composeLayers draws nothing for a text of whitespace, so moving and restyling it leaves the pixels alone.
@@ -714,7 +715,7 @@ test('catalog sync keeps an approved layered mockup after a hidden layer moves i
   const media = await mediaFixture(t);
   const drawn = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
   const hidden = {id: 'layer-2', type: 'image', name: 'Ảnh nền', visible: false, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
-  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
   media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = [drawn, hidden];
   const product = withCatalog();
   // composeLayers skips a hidden layer, so reordering and moving one draws exactly the same pixels.
@@ -740,7 +741,7 @@ test('catalog sync keeps an approved layered mockup after the hidden base image 
   const drawn = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
   const hidden = {id: 'layer-2', type: 'image', name: 'Ảnh nền', visible: false, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
   const approved = media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0];
-  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
   media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0] = layoutWithLayers(approved, [drawn, hidden]);
   const product = withCatalog();
   // The editor keeps the legacy artwork URL and placement of a layout in sync with its first image layer, even
@@ -784,7 +785,7 @@ test('catalog sync keeps an approved front mockup after a back layout changes', 
   const back = {...front, id: 'layer-2', text: 'Mặt sau'};
   const backLayout = layers => ({surfaceId: 'back', artworkUrl: '', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, layers});
   const approved = media['mockups:mockup-red'].templateRecipe.product;
-  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
   approved.catalog.typeSnapshot.surfaces = [...approved.catalog.typeSnapshot.surfaces, BACK_SURFACE];
   approved.catalog.layouts = [{...approved.catalog.layouts[0], layers: [front]}, backLayout([back])];
   const product = withCatalog();
@@ -808,7 +809,7 @@ test('catalog sync keeps an approved wrap mockup after a dormant secondary place
   const layer = {id: 'layer-1', type: 'image', name: 'Ảnh nền', visible: true, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
   const wrapLayout = secondaryPlacement => ({surfaceId: 'front', artworkUrl: '/assets/a11', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, mode: 'opposed', secondaryPlacement, layers: [layer]});
   const approved = media['mockups:mockup-red'].templateRecipe.product;
-  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
   approved.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
   approved.catalog.layouts = [wrapLayout({x: .7, y: .2, width: .3, height: .3, rotation: 0})];
   const product = withCatalog();
@@ -832,7 +833,7 @@ test('catalog sync blocks an approved wrap mockup once a drawn secondary placeme
   const layer = {id: 'layer-1', type: 'image', name: 'Ảnh nền', visible: true, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
   const wrapLayout = secondaryPlacement => ({surfaceId: 'front', artworkUrl: '/assets/a11', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, mode: 'opposed', secondaryArtworkUrl: '/assets/a22', secondaryPlacement, layers: [layer]});
   const approved = media['mockups:mockup-red'].templateRecipe.product;
-  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
   approved.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
   approved.catalog.layouts = [wrapLayout({x: .7, y: .2, width: .3, height: .3, rotation: 0})];
   const product = withCatalog();
@@ -852,7 +853,7 @@ test('catalog sync blocks an approved layered mockup once a hidden layer becomes
   const media = await mediaFixture(t);
   const drawn = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
   const hidden = {id: 'layer-2', type: 'image', name: 'Ảnh nền', visible: false, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
-  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
   media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = [drawn, hidden];
   const product = withCatalog();
   product.catalog.layouts[0].layers = [drawn, {...hidden, visible: true}];
@@ -1019,7 +1020,7 @@ test('catalog sync keeps an approved wrap mockup after the mode of a blank layou
   const layer = {id: 'layer-1', type: 'image', name: 'Ảnh nền', visible: false, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
   const wrapLayout = mode => ({surfaceId: 'front', artworkUrl: '/assets/a11', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, mode, layers: [layer]});
   const approved = media['mockups:mockup-red'].templateRecipe.product;
-  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
   approved.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
   approved.catalog.layouts = [wrapLayout('single')];
   const product = withCatalog();
@@ -1062,3 +1063,24 @@ test('catalog sync keeps a front mockup saved before the compositor field when o
   assert.ok(operations.length > 1, 'layers the recipe never rendered leave its compositor alone');
 });
 
+test('catalog sync blocks a layered mockup drawn before text was clipped to its box', async t => {
+  const media = await mediaFixture(t);
+  const layers = [{id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+  // layers-v1 painted the glyphs that fell outside the box of a text layer, so its image can differ from the one
+  // the editor stage showed. The recipe keeps the version that drew it and the approval retires with it.
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
+  const product = withCatalog();
+  product.catalog.layouts[0].layers = layers;
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => error.status === 400 && /older visual layout/.test(error.message)
+  );
+});

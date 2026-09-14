@@ -63,6 +63,12 @@ export async function composeLayers(layers: Layer[], options: CompositeOptions):
         }
       }
     } else {
+      // The editor stage clips a text layer to its own box through overflow:hidden on .pod-layer-text, and
+      // drawTextLayer only fits the lines across the box, never down it. Clipping here keeps a stack of lines
+      // taller than the box, or a point size taller than one line of it, inside the frame the user approved.
+      context.beginPath();
+      context.rect(-boxWidth / 2, -boxHeight / 2, boxWidth, boxHeight);
+      context.clip();
       drawTextLayer(context, layer, boxWidth, boxHeight, textPixelSize(layer, height, options.zoneHeightMm));
     }
     context.restore();

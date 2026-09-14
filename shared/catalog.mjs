@@ -94,7 +94,9 @@ function defaultSurfaces(kind, dimensions) {
 }
 
 // Layer compositing changed what a stored layout renders, so a mockup recipe carries the compositor that drew it.
-export const MOCKUP_COMPOSITOR = 'layers-v1';
+// layers-v2 clips a text layer to its box the way the editor stage does; layers-v1 painted the glyphs that fell
+// outside it, so an image drawn by that compositor can differ from the one the editor showed.
+export const MOCKUP_COMPOSITOR = 'layers-v2';
 
 // A recipe saved before the compositor field still matches today when the layout it renders carries no layers.
 // A recipe draws one surface, the one resolvePrintSurface picks for its view, so the layers of the other surfaces
