@@ -96,7 +96,7 @@ function defaultSurfaces(kind, dimensions) {
 // Layer compositing changed what a stored layout renders, so a mockup recipe carries the compositor that drew it.
 // layers-v4 hands a whole line to the canvas and lets it space the glyphs, so the browser shapes the line the way the
 // stage does and kerning, ligatures and joined scripts reach the print; every release before it drew the code points
-// one at a time, which placed the glyphs of any line differently.
+// one at a time, which placed the glyphs of a line differently wherever the line holds more than one.
 export const MOCKUP_COMPOSITOR = 'layers-v4';
 
 // Every release of the layer compositor changed only how it draws text: layers-v2 clipped the glyphs that layers-v1
@@ -116,6 +116,10 @@ const PRE_OVERRIDE_COMPOSITOR = 'layers-v1';
 // a layout carries layers the compositor draws those and never that artwork, so a stack that puts no ink on the
 // product now leaves it plain where flat-v1 painted the artwork the layout still holds.
 const FLAT_COMPOSITOR = 'flat-v1';
+
+// The release before whole-line shaping. It drew the block of lines where this one draws it, so a line the shaping
+// cannot move renders the same under both.
+const PRE_SHAPING_COMPOSITOR = 'layers-v3';
 
 // That renderer reached the second artwork of an opposed wrap inside the branch it entered only for a resolved
 // artwork, so a layout that names one without the other stayed plain under it. The renderer enters that branch for
@@ -137,11 +141,22 @@ function drawsTheSameImage(recorded, layouts, colorId) {
   return recorded === PRE_OVERRIDE_COMPOSITOR && !layouts.some(layout => colorChangesInk(layout, colorId));
 }
 
-// Shaping a line whole moves the glyphs of every line: a pair the font kerns closes up, a pair it joins becomes one
-// glyph and a mark lands on its letter. No release before layers-v4 drew any of that, so a recipe that put text on the
-// product holds an image the compositor no longer draws unless it recorded this release.
+// Shaping a line whole moves the glyphs of a line that has more than one of them: a pair the font kerns closes up, a
+// pair it joins becomes one glyph and a mark lands on its letter. A line of a single code point has no such pair, and
+// without tracking the canvas spaces nothing after it, so layers-v3 drew that line exactly where this release draws
+// it. Every release before layers-v3 also moved the block of lines itself, which shifts a line of any length, so only
+// layers-v3 keeps a recipe whose text this change cannot reach.
 function drawsTheSameText(recorded, drawn) {
-  return recorded === MOCKUP_COMPOSITOR || !drawn.some(layer => layer.type === 'text');
+  if (recorded === MOCKUP_COMPOSITOR) return true;
+  const text = drawn.filter(layer => layer.type === 'text');
+  return !text.length || (recorded === PRE_SHAPING_COMPOSITOR && text.every(shapesTheSameLine));
+}
+
+// Tracking lands after the last glyph of a line too, the way the stage spaces it, so a tracked line is wider here than
+// layers-v3 measured it however few glyphs it holds.
+function shapesTheSameLine(layer) {
+  if (layer.tracking) return false;
+  return String(layer.text ?? '').split('\n').every(line => [...line].length <= 1);
 }
 
 // A recipe draws one surface, the one resolvePrintSurface picks for its view, so the layers of the other surfaces

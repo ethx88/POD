@@ -107,7 +107,7 @@ export async function ensureFontsReady(layers: Layer[]) {
   }));
 }
 
-function drawTextLayer(context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, layer: TextLayer, boxWidth: number, boxHeight: number, size: number) {
+export function drawTextLayer(context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, layer: TextLayer, boxWidth: number, boxHeight: number, size: number) {
   const lines = (layer.text || '').split('\n');
   context.fillStyle = layer.color;
   context.textAlign = 'left';
@@ -120,6 +120,10 @@ function drawTextLayer(context: OffscreenCanvasRenderingContext2D | CanvasRender
   // The stage centers the block of lines in the box and aligns each line inside that block, so the box edge
   // anchors nothing and a single line lands in the middle whatever its alignment.
   const blockWidth = Math.max(...widths, 0) * scale;
+  // Drawn with the tracking it was measured with: textLineWidths leaves the context it measured on clean, so the
+  // spacing has to reach the context again before the first line or the glyphs would land inside a width they never
+  // filled.
+  applyTracking(context, spacing);
   for (const [index, line] of lines.entries()) {
     const lineWidth = widths[index] * scale;
     const y = top + index * lineHeight;

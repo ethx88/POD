@@ -504,4 +504,19 @@ test('the compositor of a recipe that put text on the product is read back from 
   assert.equal(mockupCompositor(withLayers([text({ text: '' })]), 'layers-v3', 'front'), MOCKUP_COMPOSITOR);
   // The recipe that recorded this release drew the line the way the compositor draws it.
   assert.equal(mockupCompositor(withLayers([text()]), MOCKUP_COMPOSITOR, 'front'), MOCKUP_COMPOSITOR);
+
+  // A line of one code point has no pair to kern, join or ligate and no glyph to carry a mark, so layers-v3 put it
+  // where this release puts it: a monogram keeps the mockup it was approved with.
+  assert.equal(mockupCompositor(withLayers([text({ text: 'M' })]), 'layers-v3', 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(withLayers([text({ text: 'M\nK' })]), 'layers-v3', 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(withLayers([text({ text: 'M' }), text({ id: 'text-2', text: 'K' })]), 'layers-v3', 'front'), MOCKUP_COMPOSITOR);
+  // A second code point on any line of the layer brings back a pair the shaping moves.
+  assert.equal(mockupCompositor(withLayers([text({ text: 'MK' })]), 'layers-v3', 'front'), 'layers-v3');
+  assert.equal(mockupCompositor(withLayers([text({ text: 'M\nKK' })]), 'layers-v3', 'front'), 'layers-v3');
+  assert.equal(mockupCompositor(withLayers([text({ text: 'M' }), text({ id: 'text-2', text: 'KK' })]), 'layers-v3', 'front'), 'layers-v3');
+  // Tracking now lands after the last glyph too, the way the stage spaces it, so even one glyph is measured wider.
+  assert.equal(mockupCompositor(withLayers([text({ text: 'M', tracking: 8 })]), 'layers-v3', 'front'), 'layers-v3');
+  // Every earlier release moved the block of lines as well, which shifts a line of any length.
+  assert.equal(mockupCompositor(withLayers([text({ text: 'M' })]), 'layers-v2', 'front'), 'layers-v2');
+  assert.equal(mockupCompositor(withLayers([text({ text: 'M' })]), 'layers-v1', 'front'), 'layers-v1');
 });
