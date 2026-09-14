@@ -1,0 +1,671 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import sharp from 'sharp';
+import {syncShopifyProduct} from '../server/shopify.mjs';
+
+const nativeFetch = globalThis.fetch;
+
+function fakeStorage(records = {}) {
+  const values = new Map(Object.entries(records));
+  return {
+    async get(collection, id) { return values.get(`${collection}:${id}`) || null; },
+    async list(collection) { return [...values.entries()].filter(([key]) => key.startsWith(`${collection}:`)).map(([, value]) => value); },
+    async upsert(collection, value) { values.set(`${collection}:${value.id}`, value); return value; },
+    async getSecret(kind, id) { return values.get(`secret:${kind}:${id}`) || null; },
+    async assetById(id) { return values.get(`asset:${id}`) || null; }
+  };
+}
+
+function catalogProduct(overrides = {}) {
+  const variants = overrides.variants || [
+    {id: 'variant-red-s', colorId: 'red', sizeId: 's', colorName: 'Red', colorHex: '#ff0000', sizeName: 'Small', sku: 'RED-S', enabled: true, cost: 8, price: 20},
+    {id: 'variant-blue-s', colorId: 'blue', sizeId: 's', colorName: 'Blue', colorHex: '#0000ff', sizeName: 'Small', sku: 'BLUE-S', enabled: false, cost: 9, price: 21}
+  ];
+  return {
+    id: 'catalog-product', title: 'Catalog shirt', description: '', tags: [], price: 20,
+    kind: 'tshirt', color: '#ff0000', artworkUrl: '/assets/a11',
+    placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0},
+    createdAt: '2026-09-13T00:00:00Z', sizes: ['legacy-size'], status: 'ready', mockupIds: ['mockup-red'],
+    catalog: {
+      version: 1, typeId: 'type-1', typeRevision: 1, designVersion: 1,
+      selectedColorId: 'red', selectedSizeId: 's', layouts: [{surfaceId: 'front', artworkUrl: '/assets/a11', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}}], variants,
+      typeSnapshot: {
+        id: 'type-1', title: 'Shirt', kind: 'tshirt', description: '', material: 'Cotton',
+        status: 'ready', revision: 1, createdAt: '2026-09-13T00:00:00Z', updatedAt: '2026-09-13T00:00:00Z',
+        currency: overrides.currency || 'USD', sizeLabel: overrides.sizeLabel || 'Size',
+        colors: [{id: 'red', name: 'Red', hex: '#ff0000', code: 'RED'}, {id: 'blue', name: 'Blue', hex: '#0000ff', code: 'BLUE'}],
+        sizes: [{id: 's', name: 'Small', cost: 8, price: 20}],
+        combinations: [
+          {colorId: 'red', sizeId: 's', enabled: true},
+          {colorId: 'blue', sizeId: 's', enabled: false}
+        ],
+        surfaces: [{id: 'front', name: 'Front', kind: 'flat', widthMm: 300, heightMm: 400, dpi: 300, safeInsetMm: 5, handleGapMm: 0, views: ['front']}],
+        templateKind: 'tshirt', templateRevision: 'native-alpha-v4', defaultBackground: '#ffffff'
+      }
+    },
+    ...overrides
+  };
+}
+
+function withCatalog(overrides = {}) {
+  const base = catalogProduct();
+  return {
+    ...base,
+    ...overrides,
+    catalog: {
+      ...base.catalog,
+      ...(overrides.catalog || {}),
+      typeSnapshot: {
+        ...base.catalog.typeSnapshot,
+        ...(overrides.catalog?.typeSnapshot || {})
+      },
+      variants: overrides.catalog?.variants || base.catalog.variants
+    }
+  };
+}
+
+async function mediaFixture(t, {colorId = 'red'} = {}) {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-shopify-catalog-'));
+  const assetPath = path.join(directory, 'approved.webp');
+  await sharp({create: {width: 2, height: 2, channels: 4, background: '#cc2233'}}).webp().toFile(assetPath);
+  t.after(async () => { globalThis.fetch = nativeFetch; await fs.rm(directory, {recursive: true, force: true}); });
+  const snapshot = withCatalog();
+  snapshot.catalog.selectedColorId = colorId;
+  return {
+    'mockups:mockup-red': {
+      id: 'mockup-red', productId: 'catalog-product', imageUrl: '/assets/a55', status: 'approved',
+      templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', view: 'front', product: snapshot}
+    },
+    'asset:a55': {id: 'a55', name: 'approved.webp', mimeType: 'image/webp', path: assetPath}
+  };
+}
+
+test('catalog sync rejects a store currency mismatch before any Shopify mutation', async t => {
+  const media = await mediaFixture(t);
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) {
+      return Response.json({data: {shop: {currencyCode: 'CAD'}}});
+    }
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage),
+    error => error.status === 400 && /USD/.test(error.message) && /CAD/.test(error.message)
+  );
+  assert.equal(operations.some(query => /^\s*mutation\b/.test(query)), false);
+  assert.equal(await storage.get('remoteMaps', 'store-1:catalog-product'), null);
+});
+
+test('catalog sync blocks an unsafe legacy remote option migration without recreating variants', async t => {
+  const media = await mediaFixture(t);
+  const mapId = 'store-1:catalog-product';
+  const storage = fakeStorage({
+    'secret:store:store-1': 'token', ...media,
+    [`remoteMaps:${mapId}`]: {
+      id: mapId, storeId: 'store-1', productId: 'catalog-product', remoteId: 'gid://shopify/Product/1',
+      remoteUpdatedAt: '2026-09-13T00:00:00Z'
+    }
+  });
+  const waits = [];
+  storage.shopifyRequestWait = async milliseconds => { waits.push(milliseconds); };
+  let currencyReads = 0;
+  const mutations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (/^\s*mutation\b/.test(body.query)) mutations.push(body);
+    if (body.query.includes('PodStudioShopCurrency')) {
+      currencyReads += 1;
+      if (currencyReads === 1) return Response.json({errors: 'temporary'}, {status: 503});
+      return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    }
+    if (body.query.includes('PodStudioRemoteProduct')) {
+      return Response.json({data: {product: {
+        id: 'gid://shopify/Product/1', title: 'Catalog shirt', descriptionHtml: '', tags: [], status: 'DRAFT',
+        handle: 'pod-studio-catalog-product', updatedAt: '2026-09-13T00:00:00Z',
+        options: [{id: 'gid://shopify/ProductOption/size', name: 'Size', optionValues: [{id: 'gid://shopify/ProductOptionValue/s', name: 'Small'}]}],
+        variants: {nodes: [{id: 'gid://shopify/ProductVariant/1', price: '20.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Size', value: 'Small'}]}], pageInfo: {hasNextPage: false}}
+      }}});
+    }
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage),
+    error => error.status === 409 && /Color/.test(error.message) && /option/i.test(error.message)
+  );
+  assert.deepEqual(mutations, []);
+  assert.deepEqual(waits, [250]);
+  assert.equal((await storage.get('remoteMaps', mapId)).remoteId, 'gid://shopify/Product/1');
+});
+
+test('catalog sync keeps local variant IDs across renames and updates only enabled variants with SKU and cost', async t => {
+  const media = await mediaFixture(t);
+  const mapId = 'store-1:catalog-product';
+  const storage = fakeStorage({
+    'secret:store:store-1': 'token', ...media,
+    [`remoteMaps:${mapId}`]: {
+      id: mapId, storeId: 'store-1', productId: 'catalog-product', remoteId: 'gid://shopify/Product/1',
+      remoteUpdatedAt: '2026-09-13T00:00:00Z', mediaAssetIds: ['webp-v1:a55'],
+      mediaIdsByAsset: {'webp-v1:a55': 'gid://shopify/MediaImage/red'},
+      catalogMediaAssignments: {'webp-v1:a55': {mediaId: 'gid://shopify/MediaImage/red', colorId: 'red', variantIds: ['gid://shopify/ProductVariant/red-s']}},
+      catalogVariantIds: {
+        'variant-red-s': 'gid://shopify/ProductVariant/red-s'
+      }
+    }
+  });
+  let redName = 'Crimson';
+  let redPrice = '19.00';
+  let redSku = 'OLD-RED';
+  let redCost = '7.00';
+  let remoteUpdatedAt = '2026-09-13T00:00:00Z';
+  const mutations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    if (body.query.includes('PodStudioRemoteProduct')) {
+      return Response.json({data: {product: {
+        id: 'gid://shopify/Product/1', title: 'Catalog shirt', descriptionHtml: '', tags: [], status: 'DRAFT',
+        handle: 'pod-studio-catalog-product', updatedAt: remoteUpdatedAt,
+        options: [
+          {id: 'gid://shopify/ProductOption/color', name: 'Color', optionValues: [
+            {id: 'gid://shopify/ProductOptionValue/red', name: redName},
+            {id: 'gid://shopify/ProductOptionValue/blue', name: 'Blue'}
+          ]},
+          {id: 'gid://shopify/ProductOption/size', name: 'Size', optionValues: [{id: 'gid://shopify/ProductOptionValue/s', name: 'Small'}]}
+        ],
+        variants: {nodes: [
+          {id: 'gid://shopify/ProductVariant/red-s', price: redPrice, inventoryPolicy: 'CONTINUE', selectedOptions: [{name: 'Color', value: redName}, {name: 'Size', value: 'Small'}], inventoryItem: {sku: redSku, unitCost: {amount: redCost, currencyCode: 'USD'}}},
+          {id: 'gid://shopify/ProductVariant/blue-s', price: '21.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Blue'}, {name: 'Size', value: 'Small'}], inventoryItem: {sku: 'BLUE-S', unitCost: {amount: '9.00', currencyCode: 'USD'}}}
+        ], pageInfo: {hasNextPage: false, endCursor: 'end'}}
+      }}});
+    }
+    if (/^\s*mutation\b/.test(body.query)) mutations.push(body);
+    if (body.query.includes('PodStudioProductUpdate')) return Response.json({data: {productUpdate: {product: {id: 'gid://shopify/Product/1', title: 'Catalog shirt', status: 'DRAFT'}, userErrors: []}}});
+    if (body.query.includes('PodStudioCatalogOptionValues')) return Response.json({data: {productOptionUpdate: {userErrors: []}}});
+    if (body.query.includes('PodStudioCatalogVariantUpdate')) {
+      assert.deepEqual(body.variables.variants, [{
+        id: 'gid://shopify/ProductVariant/red-s', price: '20.00', inventoryPolicy: 'CONTINUE',
+        optionValues: [{optionName: 'Color', name: 'Red'}, {optionName: 'Size', name: 'Small'}],
+        inventoryItem: {sku: 'RED-S', cost: '8.00'}
+      }]);
+      redName = 'Red';
+      redPrice = '20.00';
+      redSku = 'RED-S';
+      redCost = '8.00';
+      return Response.json({data: {productVariantsBulkUpdate: {productVariants: [{id: 'gid://shopify/ProductVariant/red-s'}], userErrors: []}}});
+    }
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage);
+  assert.equal(mutations.some(item => item.query.includes('PodStudioVariantDelete')), false);
+  assert.equal(mutations.some(item => item.query.includes('PodStudioCatalogVariantCreate')), false);
+  const mapping = await storage.get('remoteMaps', mapId);
+  assert.deepEqual(mapping.catalogVariantIds, {
+    'variant-red-s': 'gid://shopify/ProductVariant/red-s'
+  });
+  assert.match(mapping.remoteFingerprint, /^owned-v2:[0-9a-f]{64}$/);
+  assert.equal(mapping.syncInProgress, false);
+
+  remoteUpdatedAt = '2026-09-13T00:00:01Z';
+  redCost = '9.00';
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage),
+    error => error.status === 409 && /changed remotely/.test(error.message)
+  );
+});
+
+test('catalog sync follows remote variant pagination before resolving a local variant mapping', async t => {
+  const media = await mediaFixture(t);
+  const mapId = 'store-1:catalog-product';
+  const storage = fakeStorage({
+    'secret:store:store-1': 'token', ...media,
+    [`remoteMaps:${mapId}`]: {
+      id: mapId, storeId: 'store-1', productId: 'catalog-product', remoteId: 'gid://shopify/Product/1',
+      remoteUpdatedAt: '2026-09-13T00:00:00Z', mediaAssetIds: ['webp-v1:a55'],
+      mediaIdsByAsset: {'webp-v1:a55': 'gid://shopify/MediaImage/red'},
+      catalogMediaAssignments: {'webp-v1:a55': {mediaId: 'gid://shopify/MediaImage/red', colorId: 'red', variantIds: ['gid://shopify/ProductVariant/red-s']}},
+      catalogVariantIds: {'variant-red-s': 'gid://shopify/ProductVariant/red-s'}
+    }
+  });
+  let secondPageReads = 0;
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    if (body.query.includes('PodStudioRemoteProduct')) {
+      const secondPage = body.variables.variantsAfter === 'variant-cursor-1';
+      if (secondPage) secondPageReads += 1;
+      return Response.json({data: {product: {
+        id: 'gid://shopify/Product/1', title: 'Catalog shirt', descriptionHtml: '', tags: [], status: 'DRAFT',
+        handle: 'pod-studio-catalog-product', updatedAt: '2026-09-13T00:00:00Z',
+        options: [
+          {id: 'gid://shopify/ProductOption/color', name: 'Color', optionValues: [{id: 'color-red', name: 'Red'}, {id: 'color-blue', name: 'Blue'}]},
+          {id: 'gid://shopify/ProductOption/size', name: 'Size', optionValues: [{id: 'size-s', name: 'Small'}]}
+        ],
+        variants: secondPage ? {
+          nodes: [{id: 'gid://shopify/ProductVariant/red-s', price: '20.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Red'}, {name: 'Size', value: 'Small'}]}],
+          pageInfo: {hasNextPage: false, endCursor: 'variant-cursor-2'}
+        } : {
+          nodes: [{id: 'gid://shopify/ProductVariant/blue-s', price: '21.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Blue'}, {name: 'Size', value: 'Small'}]}],
+          pageInfo: {hasNextPage: true, endCursor: 'variant-cursor-1'}
+        }
+      }}});
+    }
+    if (body.query.includes('PodStudioProductUpdate')) return Response.json({data: {productUpdate: {product: {id: 'gid://shopify/Product/1', title: 'Catalog shirt', status: 'DRAFT'}, userErrors: []}}});
+    if (body.query.includes('PodStudioCatalogVariantUpdate')) return Response.json({data: {productVariantsBulkUpdate: {productVariants: [{id: 'gid://shopify/ProductVariant/red-s'}], userErrors: []}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage);
+  assert.equal(secondPageReads, 3, 'conflict check, variant sync and final fingerprint each read all pages');
+});
+
+test('catalog sync associates an approved mockup with every enabled variant of its snapshot color', async t => {
+  const media = await mediaFixture(t);
+  const mapId = 'store-1:catalog-product';
+  const storage = fakeStorage({
+    'secret:store:store-1': 'token', ...media,
+    [`remoteMaps:${mapId}`]: {
+      id: mapId, storeId: 'store-1', productId: 'catalog-product', remoteId: 'gid://shopify/Product/1',
+      remoteUpdatedAt: '2026-09-13T00:00:00Z', mediaAssetIds: ['webp-v1:a55'],
+      mediaIdsByAsset: {'webp-v1:a55': 'gid://shopify/MediaImage/red'},
+      catalogVariantIds: {'variant-red-s': 'gid://shopify/ProductVariant/red-s'}
+    }
+  });
+  const mediaMutations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    if (body.query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {
+      id: 'gid://shopify/Product/1', title: 'Catalog shirt', descriptionHtml: '', tags: [], status: 'DRAFT',
+      handle: 'pod-studio-catalog-product', updatedAt: '2026-09-13T00:00:00Z',
+      options: [
+        {id: 'color', name: 'Color', optionValues: [{id: 'red', name: 'Red'}]},
+        {id: 'size', name: 'Size', optionValues: [{id: 'small', name: 'Small'}]}
+      ],
+      variants: {nodes: [{id: 'gid://shopify/ProductVariant/red-s', price: '20.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Red'}, {name: 'Size', value: 'Small'}]}], pageInfo: {hasNextPage: false, endCursor: 'end'}}
+    }}});
+    if (body.query.includes('PodStudioProductUpdate')) return Response.json({data: {productUpdate: {product: {id: 'gid://shopify/Product/1', title: 'Catalog shirt', status: 'DRAFT'}, userErrors: []}}});
+    if (body.query.includes('PodStudioCatalogVariantUpdate')) return Response.json({data: {productVariantsBulkUpdate: {productVariants: [{id: 'gid://shopify/ProductVariant/red-s'}], userErrors: []}}});
+    if (body.query.includes('PodStudioCatalogAppendMedia')) {
+      mediaMutations.push(body);
+      return Response.json({data: {productVariantAppendMedia: {userErrors: []}}});
+    }
+    if (body.query.includes('PodStudioCatalogFeaturedMedia')) {
+      mediaMutations.push(body);
+      return Response.json({data: {productVariantsBulkUpdate: {userErrors: []}}});
+    }
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage);
+  assert.deepEqual(mediaMutations.map(item => item.variables), [
+    {productId: 'gid://shopify/Product/1', variantMedia: [{variantId: 'gid://shopify/ProductVariant/red-s', mediaIds: ['gid://shopify/MediaImage/red']}]},
+    {productId: 'gid://shopify/Product/1', variants: [{id: 'gid://shopify/ProductVariant/red-s', mediaId: 'gid://shopify/MediaImage/red'}]}
+  ]);
+  assert.deepEqual((await storage.get('remoteMaps', mapId)).catalogMediaAssignments, {
+    'webp-v1:a55': {mediaId: 'gid://shopify/MediaImage/red', colorId: 'red', variantIds: ['gid://shopify/ProductVariant/red-s']}
+  });
+});
+
+test('catalog sync maps created variants by returned option values and omits unknown cost', async t => {
+  const media = await mediaFixture(t);
+  const mapId = 'store-1:catalog-product';
+  const product = withCatalog({catalog: {
+    variants: [
+      {id: 'variant-red-s', colorId: 'red', sizeId: 's', colorName: 'Red', colorHex: '#ff0000', sizeName: 'Small', sku: 'RED-S', enabled: true, cost: 8, price: 20},
+      {id: 'variant-blue-s', colorId: 'blue', sizeId: 's', colorName: 'Blue', colorHex: '#0000ff', sizeName: 'Small', sku: 'BLUE-S', enabled: true, cost: null, price: 21}
+    ],
+    typeSnapshot: {combinations: [
+      {colorId: 'red', sizeId: 's', enabled: true},
+      {colorId: 'blue', sizeId: 's', enabled: true}
+    ]}
+  }});
+  const storage = fakeStorage({
+    'secret:store:store-1': 'token', ...media,
+    [`remoteMaps:${mapId}`]: {
+      id: mapId, storeId: 'store-1', productId: 'catalog-product', remoteId: 'gid://shopify/Product/1',
+      remoteUpdatedAt: '2026-09-13T00:00:00Z', mediaAssetIds: ['webp-v1:a55'],
+      mediaIdsByAsset: {'webp-v1:a55': 'gid://shopify/MediaImage/red'},
+      catalogMediaAssignments: {'webp-v1:a55': {mediaId: 'gid://shopify/MediaImage/red', colorId: 'red', variantIds: ['gid://shopify/ProductVariant/red-s']}}
+    }
+  });
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    if (body.query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {
+      id: 'gid://shopify/Product/1', title: 'Catalog shirt', descriptionHtml: '', tags: [], status: 'DRAFT',
+      handle: 'pod-studio-catalog-product', updatedAt: '2026-09-13T00:00:00Z',
+      options: [
+        {id: 'color', name: 'Color', optionValues: [{id: 'red', name: 'Red'}, {id: 'blue', name: 'Blue'}]},
+        {id: 'size', name: 'Size', optionValues: [{id: 'small', name: 'Small'}]}
+      ],
+      variants: {nodes: [{id: 'gid://shopify/ProductVariant/orphan', price: '10.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Green'}, {name: 'Size', value: 'Small'}]}], pageInfo: {hasNextPage: false, endCursor: 'end'}}
+    }}});
+    if (body.query.includes('PodStudioProductUpdate')) return Response.json({data: {productUpdate: {product: {id: 'gid://shopify/Product/1', title: 'Catalog shirt', status: 'DRAFT'}, userErrors: []}}});
+    if (body.query.includes('PodStudioCatalogVariantCreate')) {
+      assert.deepEqual(body.variables.variants, [
+        {price: '20.00', optionValues: [{optionName: 'Color', name: 'Red'}, {optionName: 'Size', name: 'Small'}], inventoryItem: {sku: 'RED-S', cost: '8.00'}},
+        {price: '21.00', optionValues: [{optionName: 'Color', name: 'Blue'}, {optionName: 'Size', name: 'Small'}], inventoryItem: {sku: 'BLUE-S'}}
+      ]);
+      return Response.json({data: {productVariantsBulkCreate: {productVariants: [
+        {id: 'gid://shopify/ProductVariant/blue-s', selectedOptions: [{name: 'Color', value: 'Blue'}, {name: 'Size', value: 'Small'}]},
+        {id: 'gid://shopify/ProductVariant/red-s', selectedOptions: [{name: 'Color', value: 'Red'}, {name: 'Size', value: 'Small'}]}
+      ], userErrors: []}}});
+    }
+    if (body.query.includes('PodStudioCatalogAppendMedia')) return Response.json({data: {productVariantAppendMedia: {userErrors: []}}});
+    if (body.query.includes('PodStudioCatalogFeaturedMedia')) return Response.json({data: {productVariantsBulkUpdate: {userErrors: []}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage);
+  assert.deepEqual((await storage.get('remoteMaps', mapId)).catalogVariantIds, {
+    'variant-red-s': 'gid://shopify/ProductVariant/red-s',
+    'variant-blue-s': 'gid://shopify/ProductVariant/blue-s'
+  });
+});
+
+test('catalog sync enforces the Shopify color by size variant limit before transport', async t => {
+  t.after(() => { globalThis.fetch = nativeFetch; });
+  const colors = Array.from({length: 2049}, (_, index) => ({id: `color-${index}`, name: `Color ${index}`, hex: '#000000', code: `C${index}`}));
+  const variants = colors.map((color, index) => ({
+    id: `variant-${index}`, colorId: color.id, sizeId: 's', colorName: color.name, colorHex: color.hex,
+    sizeName: 'Small', sku: `SKU-${index}`, enabled: true, cost: null, price: 20
+  }));
+  const product = withCatalog({catalog: {
+    variants,
+    typeSnapshot: {
+      colors,
+      combinations: colors.map(color => ({colorId: color.id, sizeId: 's', enabled: true}))
+    }
+  }});
+  const storage = fakeStorage({'secret:store:store-1': 'token'});
+  globalThis.fetch = async () => { throw new Error('transport must not run'); };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => error.status === 400 && /2048/.test(error.message)
+  );
+});
+
+test('catalog sync accepts only explicitly approved mockups, never ready as a substitute', async t => {
+  const media = await mediaFixture(t);
+  media['mockups:mockup-red'].status = 'ready';
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = async () => { throw new Error('transport must not run'); };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage),
+    error => error.status === 400 && /approved/i.test(error.message)
+  );
+});
+
+test('catalog sync applies independent store title, description, currency and variant prices without mutating the product', async t => {
+  const media = await mediaFixture(t);
+  const product = withCatalog({storeOverrides: {
+    'store-us': {title: 'US Catalog shirt', description: '<p>US listing</p>', currency: 'USD', prices: {'variant-red-s': 22}},
+    'store-ca': {title: 'CA Catalog shirt', description: '<p>CA listing</p>', currency: 'CAD', prices: {'variant-red-s': 30}}
+  }});
+  const original = structuredClone(product);
+  const mapping = storeId => ({
+    id: `${storeId}:catalog-product`, storeId, productId: 'catalog-product', remoteId: `gid://shopify/Product/${storeId}`,
+    remoteUpdatedAt: '2026-09-13T00:00:00Z', mediaAssetIds: ['webp-v1:a55'],
+    mediaIdsByAsset: {'webp-v1:a55': `gid://shopify/MediaImage/${storeId}`},
+    catalogVariantIds: {'variant-red-s': `gid://shopify/ProductVariant/${storeId}-red-s`},
+    catalogMediaAssignments: {'webp-v1:a55': {mediaId: `gid://shopify/MediaImage/${storeId}`, colorId: 'red', variantIds: [`gid://shopify/ProductVariant/${storeId}-red-s`]}}
+  });
+  const storage = fakeStorage({
+    'secret:store:store-us': 'token-us', 'secret:store:store-ca': 'token-ca', ...media,
+    'remoteMaps:store-us:catalog-product': mapping('store-us'),
+    'remoteMaps:store-ca:catalog-product': mapping('store-ca')
+  });
+  const observed = new Map();
+  globalThis.fetch = async (url, options) => {
+    const body = JSON.parse(options.body);
+    const storeId = String(url).includes('us.myshopify.com') ? 'store-us' : 'store-ca';
+    if (body.query.includes('PodStudioShopCurrency')) {
+      return Response.json({data: {shop: {currencyCode: storeId === 'store-us' ? 'USD' : 'CAD'}}});
+    }
+    if (body.query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {
+      id: `gid://shopify/Product/${storeId}`, title: observed.get(storeId)?.title || product.title,
+      descriptionHtml: observed.get(storeId)?.description || product.description || '', tags: [], status: 'DRAFT',
+      handle: 'pod-studio-catalog-product', updatedAt: '2026-09-13T00:00:00Z',
+      options: [{id: 'color', name: 'Color', optionValues: [{id: 'red', name: 'Red'}]}, {id: 'size', name: 'Size', optionValues: [{id: 'small', name: 'Small'}]}],
+      variants: {nodes: [{
+        id: `gid://shopify/ProductVariant/${storeId}-red-s`, price: String(observed.get(storeId)?.price || 20), inventoryPolicy: 'DENY',
+        selectedOptions: [{name: 'Color', value: 'Red'}, {name: 'Size', value: 'Small'}],
+        inventoryItem: {sku: 'RED-S', unitCost: {amount: '8.00', currencyCode: storeId === 'store-us' ? 'USD' : 'CAD'}}
+      }], pageInfo: {hasNextPage: false, endCursor: 'end'}}
+    }}});
+    if (body.query.includes('PodStudioProductUpdate')) {
+      observed.set(storeId, {...observed.get(storeId), title: body.variables.product.title, description: body.variables.product.descriptionHtml});
+      return Response.json({data: {productUpdate: {product: {id: `gid://shopify/Product/${storeId}`, title: body.variables.product.title, status: 'DRAFT'}, userErrors: []}}});
+    }
+    if (body.query.includes('PodStudioCatalogVariantUpdate')) {
+      observed.set(storeId, {...observed.get(storeId), price: body.variables.variants[0].price});
+      return Response.json({data: {productVariantsBulkUpdate: {productVariants: [{id: `gid://shopify/ProductVariant/${storeId}-red-s`}], userErrors: []}}});
+    }
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await syncShopifyProduct({id: 'store-us', domain: 'us.myshopify.com'}, product, storage);
+  await syncShopifyProduct({id: 'store-ca', domain: 'ca.myshopify.com'}, product, storage);
+  assert.deepEqual(observed, new Map([
+    ['store-us', {title: 'US Catalog shirt', description: '<p>US listing</p>', price: '22.00'}],
+    ['store-ca', {title: 'CA Catalog shirt', description: '<p>CA listing</p>', price: '30.00'}]
+  ]));
+  assert.deepEqual(product, original);
+});
+
+test('foreign-currency store override requires an explicit price for every enabled variant before transport', async t => {
+  t.after(() => { globalThis.fetch = nativeFetch; });
+  const product = withCatalog({
+    storeOverrides: {'store-ca': {currency: 'CAD', prices: {'variant-red-s': 30}}},
+    catalog: {
+      variants: [
+        {id: 'variant-red-s', colorId: 'red', sizeId: 's', colorName: 'Red', colorHex: '#ff0000', sizeName: 'Small', sku: 'RED-S', enabled: true, cost: 8, price: 20},
+        {id: 'variant-blue-s', colorId: 'blue', sizeId: 's', colorName: 'Blue', colorHex: '#0000ff', sizeName: 'Small', sku: 'BLUE-S', enabled: true, cost: 9, price: 21}
+      ],
+      typeSnapshot: {combinations: [
+        {colorId: 'red', sizeId: 's', enabled: true},
+        {colorId: 'blue', sizeId: 's', enabled: true}
+      ]}
+    }
+  });
+  const storage = fakeStorage({'secret:store:store-ca': 'token'});
+  globalThis.fetch = async () => { throw new Error('transport must not run'); };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-ca', domain: 'ca.myshopify.com'}, product, storage),
+    error => error.status === 400 && /variant-blue-s/.test(error.message) && /CAD/.test(error.message)
+  );
+});
+
+test('catalog sync rejects an approved mockup after its visual layout changes before transport', async t => {
+  const media = await mediaFixture(t);
+  const product = withCatalog();
+  product.catalog.layouts[0].placement = {x: .1, y: .2, width: .6, height: .6, rotation: 0};
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = async () => { throw new Error('transport must not run'); };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => error.status === 400 && /visual/i.test(error.message) && /mockup-red/.test(error.message)
+  );
+});
+
+test('catalog sync detaches only its prior variant media association before a color reassignment', async t => {
+  const media = await mediaFixture(t);
+  const product = withCatalog({catalog: {
+    variants: [
+      {id: 'variant-red-s', colorId: 'red', sizeId: 's', colorName: 'Red', colorHex: '#ff0000', sizeName: 'Small', sku: 'RED-S', enabled: true, cost: 8, price: 20},
+      {id: 'variant-blue-s', colorId: 'blue', sizeId: 's', colorName: 'Blue', colorHex: '#0000ff', sizeName: 'Small', sku: 'BLUE-S', enabled: true, cost: 9, price: 21}
+    ],
+    typeSnapshot: {combinations: [
+      {colorId: 'red', sizeId: 's', enabled: true},
+      {colorId: 'blue', sizeId: 's', enabled: true}
+    ]}
+  }});
+  const mapId = 'store-1:catalog-product';
+  const storage = fakeStorage({
+    'secret:store:store-1': 'token', ...media,
+    [`remoteMaps:${mapId}`]: {
+      id: mapId, storeId: 'store-1', productId: 'catalog-product', remoteId: 'gid://shopify/Product/1',
+      remoteUpdatedAt: '2026-09-13T00:00:00Z', mediaAssetIds: ['webp-v1:a55'],
+      mediaIdsByAsset: {'webp-v1:a55': 'gid://shopify/MediaImage/shared'},
+      catalogVariantIds: {
+        'variant-red-s': 'gid://shopify/ProductVariant/red-s',
+        'variant-blue-s': 'gid://shopify/ProductVariant/blue-s'
+      },
+      catalogMediaAssignments: {'webp-v1:a55': {
+        mediaId: 'gid://shopify/MediaImage/shared', colorId: 'blue', variantIds: ['gid://shopify/ProductVariant/blue-s']
+      }}
+    }
+  });
+  const associationMutations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    if (body.query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {
+      id: 'gid://shopify/Product/1', title: 'Catalog shirt', descriptionHtml: '', tags: [], status: 'DRAFT', handle: 'pod-studio-catalog-product', updatedAt: '2026-09-13T00:00:00Z',
+      options: [{id: 'color', name: 'Color', optionValues: [{id: 'red', name: 'Red'}, {id: 'blue', name: 'Blue'}]}, {id: 'size', name: 'Size', optionValues: [{id: 'small', name: 'Small'}]}],
+      variants: {nodes: [
+        {id: 'gid://shopify/ProductVariant/red-s', price: '20.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Red'}, {name: 'Size', value: 'Small'}]},
+        {id: 'gid://shopify/ProductVariant/blue-s', price: '21.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Blue'}, {name: 'Size', value: 'Small'}]}
+      ], pageInfo: {hasNextPage: false, endCursor: 'end'}}
+    }}});
+    if (body.query.includes('PodStudioProductUpdate')) return Response.json({data: {productUpdate: {product: {id: 'gid://shopify/Product/1', title: 'Catalog shirt', status: 'DRAFT'}, userErrors: []}}});
+    if (body.query.includes('PodStudioCatalogVariantUpdate')) return Response.json({data: {productVariantsBulkUpdate: {productVariants: [], userErrors: []}}});
+    if (body.query.includes('PodStudioCatalogDetachMedia')) {
+      associationMutations.push(body);
+      return Response.json({data: {productVariantDetachMedia: {userErrors: []}}});
+    }
+    if (body.query.includes('PodStudioCatalogAppendMedia')) {
+      associationMutations.push(body);
+      return Response.json({data: {productVariantAppendMedia: {userErrors: []}}});
+    }
+    if (body.query.includes('PodStudioCatalogFeaturedMedia')) {
+      associationMutations.push(body);
+      return Response.json({data: {productVariantsBulkUpdate: {userErrors: []}}});
+    }
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage);
+  assert.deepEqual(associationMutations.map(item => item.variables), [
+    {productId: 'gid://shopify/Product/1', variantMedia: [{variantId: 'gid://shopify/ProductVariant/blue-s', mediaIds: ['gid://shopify/MediaImage/shared']}]},
+    {productId: 'gid://shopify/Product/1', variantMedia: [{variantId: 'gid://shopify/ProductVariant/red-s', mediaIds: ['gid://shopify/MediaImage/shared']}]},
+    {productId: 'gid://shopify/Product/1', variants: [{id: 'gid://shopify/ProductVariant/red-s', mediaId: 'gid://shopify/MediaImage/shared'}]}
+  ]);
+  assert.deepEqual((await storage.get('remoteMaps', mapId)).catalogMediaAssignments, {
+    'webp-v1:a55': {mediaId: 'gid://shopify/MediaImage/shared', colorId: 'red', variantIds: ['gid://shopify/ProductVariant/red-s']}
+  });
+});
+
+test('legacy catalog migration can reuse a visually identical approved legacy snapshot with one color', async t => {
+  const media = await mediaFixture(t);
+  delete media['mockups:mockup-red'].templateRecipe.product.catalog;
+  const product = withCatalog();
+  product.catalog.typeSnapshot.legacyProductId = product.id;
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'CAD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => error.status === 400 && /USD/.test(error.message) && /CAD/.test(error.message)
+  );
+  assert.equal(operations.length, 1, 'legacy visual preflight reaches the currency check without a Shopify mutation');
+});
+
+test('catalog sync blocks before remote writes when a mapped remote variant is now disabled locally', async t => {
+  const media = await mediaFixture(t);
+  const mapId = 'store-1:catalog-product';
+  const storage = fakeStorage({
+    'secret:store:store-1': 'token', ...media,
+    [`remoteMaps:${mapId}`]: {
+      id: mapId, storeId: 'store-1', productId: 'catalog-product', remoteId: 'gid://shopify/Product/1',
+      remoteUpdatedAt: '2026-09-13T00:00:00Z', mediaAssetIds: ['webp-v1:a55'],
+      mediaIdsByAsset: {'webp-v1:a55': 'gid://shopify/MediaImage/red'},
+      catalogVariantIds: {
+        'variant-red-s': 'gid://shopify/ProductVariant/red-s',
+        'variant-blue-s': 'gid://shopify/ProductVariant/blue-s'
+      }
+    }
+  });
+  const mutations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (/^\s*mutation\b/.test(body.query)) mutations.push(body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    if (body.query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {
+      id: 'gid://shopify/Product/1', title: 'Catalog shirt', descriptionHtml: '', tags: [], status: 'DRAFT', handle: 'pod-studio-catalog-product', updatedAt: '2026-09-13T00:00:00Z',
+      options: [{id: 'color', name: 'Color', optionValues: [{id: 'red', name: 'Red'}, {id: 'blue', name: 'Blue'}]}, {id: 'size', name: 'Size', optionValues: [{id: 'small', name: 'Small'}]}],
+      variants: {nodes: [
+        {id: 'gid://shopify/ProductVariant/red-s', price: '20.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Red'}, {name: 'Size', value: 'Small'}]},
+        {id: 'gid://shopify/ProductVariant/blue-s', price: '21.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Blue'}, {name: 'Size', value: 'Small'}]}
+      ], pageInfo: {hasNextPage: false, endCursor: 'end'}}
+    }}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage),
+    error => error.status === 409 && /variant-blue-s/.test(error.message) && /tắt|không còn/.test(error.message)
+  );
+  assert.deepEqual(mutations, []);
+  assert.equal((await storage.get('remoteMaps', mapId)).catalogVariantIds['variant-blue-s'], 'gid://shopify/ProductVariant/blue-s');
+});
+
+test('catalog sync removes an already-absent stale variant mapping and retries without deleting remote variants', async t => {
+  const media = await mediaFixture(t);
+  const mapId = 'store-1:catalog-product';
+  const storage = fakeStorage({
+    'secret:store:store-1': 'token', ...media,
+    [`remoteMaps:${mapId}`]: {
+      id: mapId, storeId: 'store-1', productId: 'catalog-product', remoteId: 'gid://shopify/Product/1',
+      remoteUpdatedAt: '2026-09-13T00:00:00Z', mediaAssetIds: ['webp-v1:a55'],
+      mediaIdsByAsset: {'webp-v1:a55': 'gid://shopify/MediaImage/red'},
+      catalogMediaAssignments: {'webp-v1:a55': {mediaId: 'gid://shopify/MediaImage/red', colorId: 'red', variantIds: ['gid://shopify/ProductVariant/red-s']}},
+      catalogVariantIds: {
+        'variant-red-s': 'gid://shopify/ProductVariant/red-s',
+        'variant-blue-s': 'gid://shopify/ProductVariant/already-removed'
+      }
+    }
+  });
+  const mutations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    if (body.query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {
+      id: 'gid://shopify/Product/1', title: 'Catalog shirt', descriptionHtml: '', tags: [], status: 'DRAFT', handle: 'pod-studio-catalog-product', updatedAt: '2026-09-13T00:00:00Z',
+      options: [{id: 'color', name: 'Color', optionValues: [{id: 'red', name: 'Red'}, {id: 'manual', name: 'Merchant Gold'}]}, {id: 'size', name: 'Size', optionValues: [{id: 'small', name: 'Small'}]}],
+      variants: {nodes: [
+        {id: 'gid://shopify/ProductVariant/red-s', price: '20.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Red'}, {name: 'Size', value: 'Small'}]},
+        {id: 'gid://shopify/ProductVariant/manual', price: '99.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Merchant Gold'}, {name: 'Size', value: 'Small'}]}
+      ], pageInfo: {hasNextPage: false, endCursor: 'end'}}
+    }}});
+    if (/^\s*mutation\b/.test(body.query)) mutations.push(body);
+    if (body.query.includes('PodStudioProductUpdate')) return Response.json({data: {productUpdate: {product: {id: 'gid://shopify/Product/1', title: 'Catalog shirt', status: 'DRAFT'}, userErrors: []}}});
+    if (body.query.includes('PodStudioCatalogVariantUpdate')) return Response.json({data: {productVariantsBulkUpdate: {productVariants: [{id: 'gid://shopify/ProductVariant/red-s'}], userErrors: []}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage);
+  assert.deepEqual((await storage.get('remoteMaps', mapId)).catalogVariantIds, {'variant-red-s': 'gid://shopify/ProductVariant/red-s'});
+  assert.equal(mutations.some(item => item.query.includes('VariantDelete')), false);
+  assert.equal(mutations.some(item => JSON.stringify(item.variables).includes('gid://shopify/ProductVariant/manual')), false);
+});
