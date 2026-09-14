@@ -425,6 +425,14 @@ test('the compositor of a recipe is normalized on a surface whose layers draw no
   assert.equal(mockupCompositor(withLayers([image(), text()], { artworkUrl: '/assets/a11' }), undefined, 'front'), 'flat-v1');
   assert.equal(mockupCompositor(withLayers([image(), image({ id: 'image-2', src: '/assets/badge' })], { artworkUrl: '/assets/a11' }), undefined, 'front'), 'flat-v1');
 
+  // The poster renderer draws the layered stack through a second rasterization the flat path never went through, so
+  // the rectangle matching is not enough there: the recipe holds pixels the current render no longer produces.
+  const asPoster = product => ({ ...product, catalog: { ...product.catalog, typeSnapshot: { ...product.catalog.typeSnapshot, templateKind: 'poster' } } });
+  assert.equal(mockupCompositor(asPoster(withLayers([image()], { artworkUrl: '/assets/a11' })), undefined, 'front'), 'flat-v1');
+  // A poster stack that draws nothing never reached that renderer, so it stays where the plain surfaces stand.
+  assert.equal(mockupCompositor(asPoster(withLayers([image({ visible: false })], { artworkUrl: '' })), undefined, 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(asPoster(withLayers([image({ visible: false })], { artworkUrl: '/assets/a11' })), undefined, 'front'), 'flat-v1');
+
   // Every version of the layer compositor draws an image the same way and differs only over text, so a stack without
   // text holds the pixels it was approved with and the version it recorded says nothing about them.
   assert.equal(mockupCompositor(withLayers([image(), image({ id: 'image-2' })]), 'layers-v1', 'front'), MOCKUP_COMPOSITOR);

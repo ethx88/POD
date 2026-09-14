@@ -144,12 +144,18 @@ function drawsTheSameSecondArtwork(layout, surface, colorId) {
 // share, so a layer thinner than it reached the two renderers as two different rectangles.
 const FLAT_PLACEMENT_FLOOR = .02;
 
-function drawsTheSameFlatArtwork(layouts, surface, colorId) {
-  return layouts.every(layout => drawsTheSameStack(layout, surface, colorId)
+// Every other product draws both paths into the one canvas renderCatalogArtwork sizes, so the layered stack lands on
+// it pixel for pixel. A poster has no such canvas: flat-v1 drew the source straight onto the paper, where the layered
+// path rasterizes the zone at a 1200px edge first and enlarges that canvas onto the same paper. The detail that
+// second resampling pass costs is in the approved WebP, so a poster recipe is not the same image under both.
+const RESAMPLED_KINDS = new Set(['poster']);
+
+function drawsTheSameFlatArtwork(layouts, surface, colorId, kind) {
+  return layouts.every(layout => drawsTheSameStack(layout, surface, colorId, kind)
     && drawsTheSameSecondArtwork(layout, surface, colorId));
 }
 
-function drawsTheSameStack(layout, surface, colorId) {
+function drawsTheSameStack(layout, surface, colorId, kind) {
   if (!layout.layers?.length) return true;
   const ink = layersForColor(layout, colorId).filter(layerDrawsInk);
   // A stack that puts no ink on the product leaves the surface plain where flat-v1 painted the artwork the layout
@@ -159,6 +165,9 @@ function drawsTheSameStack(layout, surface, colorId) {
   // is that layer handed the flat renderer the image and the rectangle the compositor draws now. The flat renderer
   // bounded that rectangle on the way to the canvas and the compositor does not, so it drew the same pixels only
   // where those bounds left the rectangle alone.
+  // A stack that draws leaves the flat path behind, so a renderer that resamples the drawing twice no longer holds
+  // the pixels the recipe was approved with however well the rectangle matches.
+  if (RESAMPLED_KINDS.has(kind)) return false;
   const [layer] = ink;
   return ink.length === 1 && layer.type === 'image' && layer.src === resolveLayoutArtwork(layout, colorId)
     && !repeatsTheArtwork(layout, surface) && drawsTheSameRectangle(layer, layout.placement, surface);
@@ -227,7 +236,9 @@ export function mockupCompositor(product, compositor, view) {
   // A recipe saved before the compositor field carries none, and the layers it drew came from the release before
   // the shared compositor.
   const recorded = compositor || FLAT_COMPOSITOR;
-  if (recorded === FLAT_COMPOSITOR) return drawsTheSameFlatArtwork(scoped, surface, colorId) ? MOCKUP_COMPOSITOR : FLAT_COMPOSITOR;
+  // renderProductMockup draws a catalog product as its template kind, so that is the renderer the recipe went through.
+  const kind = product?.catalog?.typeSnapshot?.templateKind || product?.kind;
+  if (recorded === FLAT_COMPOSITOR) return drawsTheSameFlatArtwork(scoped, surface, colorId, kind) ? MOCKUP_COMPOSITOR : FLAT_COMPOSITOR;
   if (!drawn.length) return MOCKUP_COMPOSITOR;
   // A recipe holds the pixels it was approved with wherever the recorded version drew every layer of its stack the way
   // this one does, so the version it recorded says nothing about the image and must not retire it.
