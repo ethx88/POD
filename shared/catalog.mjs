@@ -1,0 +1,517 @@
+import { getPrintableRect } from './print-layout.mjs';
+
+const PRODUCT_KINDS = new Set(['tshirt', 'sweatshirt', 'hoodie', 'mug', 'tote', 'poster']);
+const STATUS_VALUES = new Set(['draft', 'ready', 'archived']);
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+const DEFAULT_PLACEMENT = Object.freeze({ x: .2, y: .2, width: .6, height: .6, rotation: 0 });
+const MUG_PLACEMENT = Object.freeze({ x: .1, y: .2, width: .3, height: .6, rotation: 0 });
+
+const TYPE_DEFAULTS = Object.freeze({
+  tshirt: { title: 'Áo thun cơ bản', material: 'Vải dệt kim', price: 29, sizes: ['S', 'M', 'L', 'XL'], surface: [300, 400] },
+  sweatshirt: { title: 'Sweatshirt cơ bản', material: 'Vải nỉ', price: 39, sizes: ['S', 'M', 'L', 'XL'], surface: [300, 350] },
+  hoodie: { title: 'Hoodie cơ bản', material: 'Vải nỉ', price: 49, sizes: ['S', 'M', 'L', 'XL'], surface: [300, 300] },
+  mug: { title: 'Cốc cơ bản', material: 'Gốm', price: 19, sizes: ['11 oz'], surface: [220, 95] },
+  tote: { title: 'Tote cơ bản', material: 'Vải canvas', price: 24, sizes: ['One size'], surface: [300, 320] },
+  poster: { title: 'Poster cơ bản', material: 'Giấy', price: 19, sizes: ['A3'], surface: [297, 420] },
+});
+
+const DEFAULT_COLORS = Object.freeze([
+  { id: 'white', name: 'Trắng', hex: '#ffffff', code: 'WH' },
+  { id: 'black', name: 'Đen', hex: '#1d1d1f', code: 'BK' },
+  { id: 'navy', name: 'Xanh navy', hex: '#24314b', code: 'NV' },
+]);
+
+function clone(value) {
+  return structuredClone(value);
+}
+
+function fail(message) {
+  throw new Error(message);
+}
+
+function assertId(value, field) {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value)) fail(`Invalid ${field}`);
+}
+
+function assertText(value, field) {
+  if (typeof value !== 'string' || !value.trim()) fail(`Invalid ${field}`);
+}
+
+function assertMoney(value, field, { nullable = false } = {}) {
+  if (nullable && value === null) return;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) fail(`Invalid ${field}`);
+}
+
+function variantId(productId, colorId, sizeId) {
+  const candidate = `${productId}:${colorId}:${sizeId}`;
+  return candidate.length <= 128
+    ? candidate
+    : `${productId.slice(0, 64)}:${stableSuffix(productId)}:${stableSuffix(colorId)}:${stableSuffix(sizeId)}`;
+}
+
+function variantSku(productId, typeId, colorCode, sizeId) {
+  return `${productId}-${typeId}-${colorCode}-${sizeId}`.replace(/[^A-Za-z0-9._:-]+/g, '-').toUpperCase();
+}
+
+function assertPlacement(value, field) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) fail(`Invalid ${field}`);
+  for (const key of ['x', 'y', 'width', 'height', 'rotation']) {
+    if (typeof value[key] !== 'number' || !Number.isFinite(value[key])) fail(`Invalid ${field}.${key}`);
+  }
+  if (value.width <= 0 || value.height <= 0 || value.width > 1 || value.height > 1) fail(`Invalid ${field} size`);
+  if (Math.abs(value.rotation) > 3600) fail(`Invalid ${field}.rotation`);
+}
+
+function assertPlacementOnSurface(placement, surface, field) {
+  assertPlacement(placement, field);
+  const rect = getPrintableRect(surface);
+  if (rect.width <= 0 || rect.height <= 0) fail(`Invalid ${field} printable area`);
+  const radians = placement.rotation * Math.PI / 180;
+  const aspect = surface.widthMm / surface.heightMm;
+  const boundWidth = Math.abs(placement.width * Math.cos(radians)) + Math.abs(placement.height * Math.sin(radians)) / aspect;
+  const boundHeight = Math.abs(placement.width * Math.sin(radians)) * aspect + Math.abs(placement.height * Math.cos(radians));
+  const centerX = placement.x + placement.width / 2;
+  const centerY = placement.y + placement.height / 2;
+  if (centerX - boundWidth / 2 < rect.x - 2e-6 || centerY - boundHeight / 2 < rect.y - 2e-6 ||
+      centerX + boundWidth / 2 > rect.x + rect.width + 2e-6 || centerY + boundHeight / 2 > rect.y + rect.height + 2e-6) {
+    fail(`${field} must stay inside the printable area`);
+  }
+}
+
+function defaultSurfaces(kind, dimensions) {
+  if (kind === 'mug') {
+    return [{
+      id: 'wrap', name: 'Quanh thân', kind: 'wrap', widthMm: dimensions[0], heightMm: dimensions[1],
+      dpi: 300, safeInsetMm: 5, handleGapMm: 20, views: ['front', 'back'],
+    }];
+  }
+  const views = kind === 'poster' ? ['front'] : ['front', 'back'];
+  return views.map(view => ({
+    id: view, name: view === 'front' ? 'Mặt trước' : 'Mặt sau', kind: 'flat',
+    widthMm: dimensions[0], heightMm: dimensions[1], dpi: 300, safeInsetMm: 5,
+    handleGapMm: 0, views: [view],
+  }));
+}
+
+export function createProductType(kind, id, title) {
+  if (!PRODUCT_KINDS.has(kind)) fail('Invalid product kind');
+  const defaults = TYPE_DEFAULTS[kind];
+  const now = new Date().toISOString();
+  const typeId = id || `${kind}-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`}`;
+  const colors = clone(DEFAULT_COLORS);
+  const sizes = defaults.sizes.map((name, index) => ({
+    id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `option-${index + 1}`,
+    name, cost: null, price: defaults.price,
+  }));
+  return {
+    id: typeId, title: title || defaults.title, kind, description: '', material: defaults.material,
+    status: 'ready', revision: 1, createdAt: now, updatedAt: now, currency: 'USD',
+    sizeLabel: kind === 'mug' ? 'Dung tích' : kind === 'poster' ? 'Kích thước' : kind === 'tote' ? 'Tùy chọn' : 'Size',
+    colors, sizes,
+    combinations: colors.flatMap(color => sizes.map(size => ({ colorId: color.id, sizeId: size.id, enabled: true }))),
+    surfaces: defaultSurfaces(kind, defaults.surface), templateKind: kind,
+    templateRevision: 'native-alpha-v4', defaultBackground: '#e8e6e2',
+  };
+}
+
+export function validateProductType(type) {
+  if (!type || typeof type !== 'object' || Array.isArray(type)) fail('Product type is required');
+  assertId(type.id, 'type id');
+  assertText(type.title, 'type title');
+  if (!PRODUCT_KINDS.has(type.kind) || !PRODUCT_KINDS.has(type.templateKind)) fail('Invalid product kind');
+  if (type.templateRevision !== 'native-alpha-v4' && !(type.kind === 'poster' && type.templateRevision === 'canvas-v1')) fail('Unsupported template revision');
+  if (!STATUS_VALUES.has(type.status)) fail('Invalid type status');
+  if (!Number.isInteger(type.revision) || type.revision < 1) fail('Invalid type revision');
+  assertText(type.createdAt, 'createdAt');
+  assertText(type.updatedAt, 'updatedAt');
+  assertText(type.currency, 'currency');
+  assertText(type.sizeLabel, 'sizeLabel');
+  if (!Array.isArray(type.colors) || !Array.isArray(type.sizes) || !Array.isArray(type.combinations) || !Array.isArray(type.surfaces)) fail('Invalid type catalog arrays');
+  const colorIds = new Set();
+  for (const color of type.colors) {
+    assertId(color?.id, 'color id');
+    if (colorIds.has(color.id)) fail('Color ids must be unique');
+    colorIds.add(color.id);
+    assertText(color.name, 'color name');
+    assertText(color.code, 'color code');
+    if (!HEX_COLOR.test(color.hex)) fail('Invalid color hex');
+  }
+  const sizeIds = new Set();
+  for (const size of type.sizes) {
+    assertId(size?.id, 'size id');
+    if (sizeIds.has(size.id)) fail('Size ids must be unique');
+    sizeIds.add(size.id);
+    assertText(size.name, 'size name');
+    assertMoney(size.cost, 'size cost', { nullable: true });
+    assertMoney(size.price, 'size price');
+  }
+  const combinationIds = new Set();
+  for (const combination of type.combinations) {
+    if (!colorIds.has(combination?.colorId) || !sizeIds.has(combination?.sizeId)) fail('Combination references an unknown color or size');
+    const key = `${combination.colorId}:${combination.sizeId}`;
+    if (combinationIds.has(key)) fail('Combinations must be unique');
+    combinationIds.add(key);
+    if (typeof combination.enabled !== 'boolean') fail('Invalid combination enabled value');
+    if (Object.hasOwn(combination, 'cost')) assertMoney(combination.cost, 'combination cost', { nullable: true });
+    if (Object.hasOwn(combination, 'price')) assertMoney(combination.price, 'combination price');
+  }
+  const surfaceIds = new Set();
+  const surfaceById = new Map();
+  for (const surface of type.surfaces) {
+    assertId(surface?.id, 'surface id');
+    if (surfaceIds.has(surface.id)) fail('Surface ids must be unique');
+    surfaceIds.add(surface.id);
+    surfaceById.set(surface.id, surface);
+    assertText(surface.name, 'surface name');
+    if (!['flat', 'wrap'].includes(surface.kind)) fail('Invalid surface kind');
+    for (const field of ['widthMm', 'heightMm', 'dpi']) {
+      if (typeof surface[field] !== 'number' || !Number.isFinite(surface[field]) || surface[field] <= 0) fail(`Invalid surface ${field}`);
+    }
+    for (const field of ['safeInsetMm', 'handleGapMm']) {
+      if (typeof surface[field] !== 'number' || !Number.isFinite(surface[field]) || surface[field] < 0) fail(`Invalid surface ${field}`);
+    }
+    if (!Array.isArray(surface.views) || !surface.views.length || surface.views.some(view => !['front', 'back'].includes(view))) fail('Invalid surface views');
+    const horizontalInset = surface.safeInsetMm + (surface.kind === 'wrap' ? surface.handleGapMm / 2 : 0);
+    if (horizontalInset * 2 >= surface.widthMm || surface.safeInsetMm * 2 >= surface.heightMm) fail('Surface safe area must have positive dimensions');
+    if (surface.quad != null && (!Array.isArray(surface.quad) || surface.quad.length !== 4 || surface.quad.some(point =>
+      !point || typeof point.x !== 'number' || !Number.isFinite(point.x) || typeof point.y !== 'number' || !Number.isFinite(point.y)))) fail('Invalid surface quad');
+  }
+  for (const size of type.sizes) {
+    if (size.surfaceOverrides == null) continue;
+    if (!size.surfaceOverrides || typeof size.surfaceOverrides !== 'object' || Array.isArray(size.surfaceOverrides)) fail('Invalid size surface overrides');
+    for (const [surfaceId, override] of Object.entries(size.surfaceOverrides)) {
+      const surface = surfaceById.get(surfaceId);
+      if (!surface || !override || typeof override !== 'object') fail('Size override references an unknown surface');
+      for (const field of ['widthMm', 'heightMm']) {
+        if (typeof override[field] !== 'number' || !Number.isFinite(override[field]) || override[field] <= 0) fail(`Invalid size surface override ${field}`);
+      }
+      const horizontalInset = surface.safeInsetMm + (surface.kind === 'wrap' ? surface.handleGapMm / 2 : 0);
+      if (horizontalInset * 2 >= override.widthMm || surface.safeInsetMm * 2 >= override.heightMm) fail('Size surface override has no printable area');
+    }
+  }
+  if (type.status === 'ready') {
+    if (!colorIds.size || !sizeIds.size || !surfaceIds.size) fail('Ready type requires colors, sizes, and surfaces');
+    if (!type.combinations.some(combination => combination.enabled)) fail('Ready type requires an enabled combination');
+  }
+  return type;
+}
+
+export function createCatalogProduct(type, design, options) {
+  validateProductType(type);
+  if (type.status !== 'ready') fail('Product type must be ready');
+  if (!design || typeof design !== 'object') fail('Design is required');
+  assertId(design.id, 'design id');
+  assertText(design.title, 'design title');
+  if (typeof design.imageUrl !== 'string') fail('Invalid design imageUrl');
+  if (!options || typeof options !== 'object') fail('Product options are required');
+  assertId(options.id, 'product id');
+  if (options.batchId != null) assertId(options.batchId, 'batch id');
+  const requestedColors = options.colorIds == null ? type.colors.map(color => color.id) : options.colorIds;
+  const requestedSizes = options.sizeIds == null ? type.sizes.map(size => size.id) : options.sizeIds;
+  if (!Array.isArray(requestedColors) || !requestedColors.length || requestedColors.some(id => !type.colors.some(color => color.id === id))) fail('Invalid selected color');
+  if (!Array.isArray(requestedSizes) || !requestedSizes.length || requestedSizes.some(id => !type.sizes.some(size => size.id === id))) fail('Invalid selected size');
+  if (new Set(requestedColors).size !== requestedColors.length || new Set(requestedSizes).size !== requestedSizes.length) fail('Selections must be unique');
+  const selectedColors = new Set(requestedColors);
+  const selectedSizes = new Set(requestedSizes);
+  const variants = [];
+  for (const combination of type.combinations) {
+    if (!combination.enabled || !selectedColors.has(combination.colorId) || !selectedSizes.has(combination.sizeId)) continue;
+    const color = type.colors.find(item => item.id === combination.colorId);
+    const size = type.sizes.find(item => item.id === combination.sizeId);
+    const hasCostOverride = Object.hasOwn(combination, 'cost');
+    const hasPriceOverride = Object.hasOwn(combination, 'price');
+    variants.push({
+      id: variantId(options.id, color.id, size.id),
+      colorId: color.id, sizeId: size.id,
+      colorName: color.name, colorHex: color.hex, sizeName: size.name,
+      sku: variantSku(options.id, type.id, color.code, size.id),
+      enabled: true, cost: hasCostOverride ? combination.cost : size.cost,
+      price: hasPriceOverride ? combination.price : size.price,
+      ...(hasPriceOverride ? { priceOverride: true } : {}),
+    });
+  }
+  if (!variants.length) fail('Selected color and size have no enabled combination');
+  const typeSnapshot = clone(type);
+  const layouts = type.surfaces.map(surface => {
+    const isInitialSurface = surface.kind === 'wrap' || surface.views.includes('front');
+    return {
+      surfaceId: surface.id, artworkUrl: isInitialSurface ? design.imageUrl : '', designId: design.id,
+      placement: clone(surface.kind === 'wrap' ? MUG_PLACEMENT : DEFAULT_PLACEMENT),
+      ...(surface.kind === 'wrap' ? { mode: 'single' } : {}),
+    };
+  });
+  const first = variants[0];
+  const now = new Date().toISOString();
+  const product = {
+    id: options.id, title: `${design.title} - ${type.title}`, kind: type.kind,
+    color: first.colorHex, mockupBackgroundColor: type.defaultBackground, price: first.price,
+    artworkUrl: design.imageUrl, designId: design.id, placement: clone(layouts[0]?.placement || DEFAULT_PLACEMENT),
+    createdAt: now, status: 'draft', sizes: [...new Set(variants.map(variant => variant.sizeName))], revision: 1,
+    catalog: {
+      version: 1, typeId: type.id, typeRevision: type.revision, typeSnapshot,
+      designVersion: Number.isInteger(design.version) && design.version > 0 ? design.version : 1,
+      variants, layouts, selectedColorId: first.colorId, selectedSizeId: first.sizeId,
+      ...(options.batchId ? { batchId: options.batchId } : {}),
+    },
+  };
+  if (type.kind === 'mug') {
+    product.backArtworkUrl = design.imageUrl;
+    product.backPlacement = clone(MUG_PLACEMENT);
+  }
+  return product;
+}
+
+export function validateCatalogProduct(product) {
+  if (!product || typeof product !== 'object' || Array.isArray(product)) fail('Catalog product is required');
+  assertId(product.id, 'product id');
+  if (!Number.isInteger(product.revision) || product.revision < 1) fail('Invalid product revision');
+  const catalog = product.catalog;
+  if (!catalog || catalog.version !== 1) fail('Invalid product catalog');
+  validateProductType(catalog.typeSnapshot);
+  if (catalog.typeId !== catalog.typeSnapshot.id || catalog.typeRevision !== catalog.typeSnapshot.revision) fail('Invalid type snapshot reference');
+  if (!Number.isInteger(catalog.designVersion) || catalog.designVersion < 1) fail('Invalid design version');
+  if (catalog.batchId != null) assertId(catalog.batchId, 'batch id');
+  const colors = new Map(catalog.typeSnapshot.colors.map(color => [color.id, color]));
+  const sizes = new Map(catalog.typeSnapshot.sizes.map(size => [size.id, size]));
+  const enabled = new Set(catalog.typeSnapshot.combinations.filter(item => item.enabled).map(item => `${item.colorId}:${item.sizeId}`));
+  if (!Array.isArray(catalog.variants) || !catalog.variants.length) fail('Catalog product requires variants');
+  const variantIds = new Set();
+  const variantPairs = new Set();
+  let enabledVariantCount = 0;
+  for (const variant of catalog.variants) {
+    assertId(variant?.id, 'variant id');
+    if (variantIds.has(variant.id)) fail('Variant ids must be unique');
+    variantIds.add(variant.id);
+    const pair = `${variant.colorId}:${variant.sizeId}`;
+    if (variantPairs.has(pair)) fail('Variant color and size pairs must be unique');
+    variantPairs.add(pair);
+    if (!colors.has(variant.colorId) || !sizes.has(variant.sizeId) || !enabled.has(`${variant.colorId}:${variant.sizeId}`)) fail('Variant references an invalid combination');
+    if (variant.colorName !== colors.get(variant.colorId).name || variant.colorHex !== colors.get(variant.colorId).hex || variant.sizeName !== sizes.get(variant.sizeId).name) fail('Variant snapshot does not match its type snapshot');
+    assertText(variant.sku, 'variant sku');
+    if (typeof variant.enabled !== 'boolean') fail('Invalid variant enabled value');
+    if (variant.enabled) enabledVariantCount += 1;
+    assertMoney(variant.cost, 'variant cost', { nullable: true });
+    assertMoney(variant.price, 'variant price');
+  }
+  const selectedPair = `${catalog.selectedColorId}:${catalog.selectedSizeId}`;
+  const selectedVariant = catalog.variants.find(variant => `${variant.colorId}:${variant.sizeId}` === selectedPair);
+  if (!colors.has(catalog.selectedColorId) || !sizes.has(catalog.selectedSizeId) || !selectedVariant || (enabledVariantCount && !selectedVariant.enabled)) fail('Invalid selected variant');
+  if (product.status !== 'draft' && enabledVariantCount === 0) fail('Ready catalog product requires an enabled variant');
+  const surfaces = new Map(catalog.typeSnapshot.surfaces.map(surface => [surface.id, surface]));
+  const layoutSurfaces = new Set();
+  if (!Array.isArray(catalog.layouts) || catalog.layouts.some(layout => {
+    const surface = surfaces.get(layout?.surfaceId);
+    if (!surface || layoutSurfaces.has(layout.surfaceId) || typeof layout.artworkUrl !== 'string') return true;
+    layoutSurfaces.add(layout.surfaceId);
+    try {
+      const variantSizes = [...new Set(catalog.variants.map(variant => variant.sizeId))];
+      for (const sizeId of variantSizes) {
+        const override = sizes.get(sizeId)?.surfaceOverrides?.[surface.id];
+        const resolvedSurface = override ? { ...surface, ...override } : surface;
+        assertPlacementOnSurface(layout.placement, resolvedSurface, 'layout placement');
+        if (layout.secondaryPlacement != null) assertPlacementOnSurface(layout.secondaryPlacement, resolvedSurface, 'secondary layout placement');
+      }
+    } catch { return true; }
+    if (layout.secondaryArtworkUrl != null && typeof layout.secondaryArtworkUrl !== 'string') return true;
+    if (layout.colorArtworks != null && (!layout.colorArtworks || typeof layout.colorArtworks !== 'object' || Array.isArray(layout.colorArtworks) ||
+      Object.entries(layout.colorArtworks).some(([colorId, artworkUrl]) => !colors.has(colorId) || typeof artworkUrl !== 'string'))) return true;
+    return layout.mode != null && !['single', 'opposed', 'continuous'].includes(layout.mode);
+  })) fail('Invalid catalog layouts');
+  validateStoreOverrides(product);
+  return product;
+}
+
+export function validateStoreOverrides(product, storeIds) {
+  const overrides = product?.storeOverrides;
+  if (overrides == null) return product;
+  if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) fail('Invalid store overrides');
+  const knownStores = storeIds == null ? null : new Set(storeIds);
+  const variants = new Map((product.catalog?.variants || []).map(variant => [variant.id, variant]));
+  const enabledVariantIds = [...variants.values()].filter(variant => variant.enabled).map(variant => variant.id);
+  const baseCurrency = product.catalog?.typeSnapshot.currency;
+  for (const [storeId, override] of Object.entries(overrides)) {
+    assertId(storeId, 'store override id');
+    if (knownStores && !knownStores.has(storeId)) fail('Store override references an unknown store');
+    if (!override || typeof override !== 'object' || Array.isArray(override)) fail('Invalid store override');
+    if (override.title != null && (typeof override.title !== 'string' || !override.title.trim() || override.title.length > 240)) fail('Invalid store override title');
+    if (override.description != null && (typeof override.description !== 'string' || override.description.length > 50000)) fail('Invalid store override description');
+    if (typeof override.currency !== 'string' || !/^[A-Z]{3}$/.test(override.currency)) fail('Invalid store override currency');
+    if (!override.prices || typeof override.prices !== 'object' || Array.isArray(override.prices)) fail('Invalid store override prices');
+    for (const [variantId, price] of Object.entries(override.prices)) {
+      if (!variants.has(variantId)) fail('Store override price references an unknown variant');
+      assertMoney(price, 'store override price');
+    }
+    if (baseCurrency && override.currency !== baseCurrency) {
+      const missingPrice = enabledVariantIds.find(variantId => !Object.hasOwn(override.prices, variantId));
+      if (missingPrice) fail('Foreign currency override requires a price for every enabled variant');
+    }
+  }
+  return product;
+}
+
+export function duplicateCatalogProduct(product, options = {}) {
+  validateCatalogProduct(product);
+  const id = options.id || `${product.kind}-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`}`;
+  assertId(id, 'product id');
+  const createdAt = options.now || new Date().toISOString();
+  assertText(createdAt, 'createdAt');
+  const cloned = clone(product);
+  const {
+    mockupIds,
+    remoteId,
+    remoteProductId,
+    remoteVariantIds,
+    remoteMaps,
+    lastSync,
+    syncedAt,
+    syncStatus,
+    ...local
+  } = cloned;
+  void mockupIds;
+  void remoteId;
+  void remoteProductId;
+  void remoteVariantIds;
+  void remoteMaps;
+  void lastSync;
+  void syncedAt;
+  void syncStatus;
+  const variantIdMap = new Map();
+  const variants = local.catalog.variants.map(variant => {
+    const nextId = variantId(id, variant.colorId, variant.sizeId);
+    variantIdMap.set(variant.id, nextId);
+    const color = local.catalog.typeSnapshot.colors.find(item => item.id === variant.colorId);
+    return {
+      ...variant,
+      id: nextId,
+      sku: variantSku(id, local.catalog.typeId, color?.code || variant.colorId, variant.sizeId),
+    };
+  });
+  const storeOverrides = local.storeOverrides && Object.fromEntries(Object.entries(local.storeOverrides).map(([storeId, override]) => [
+    storeId,
+    {
+      ...override,
+      prices: Object.fromEntries(Object.entries(override.prices).map(([oldVariantId, price]) => [variantIdMap.get(oldVariantId), price])),
+    },
+  ]));
+  const duplicate = {
+    ...local,
+    id,
+    title: `${local.title} (bản sao)`,
+    revision: 1,
+    status: 'draft',
+    createdAt,
+    slots: local.slots?.map((slot, index) => ({ ...slot, id: variantId(id, 'slot', String(index + 1)) })),
+    ...(storeOverrides ? { storeOverrides } : {}),
+    catalog: {
+      ...local.catalog,
+      variants,
+    },
+  };
+  delete duplicate.catalog.batchId;
+  validateCatalogProduct(duplicate);
+  return duplicate;
+}
+
+export function createSeedProductTypes() {
+  return Object.keys(TYPE_DEFAULTS).map(kind => createProductType(kind, `generic-${kind}`));
+}
+
+function stableSuffix(value) {
+  let hash = 2166136261;
+  for (const character of value) {
+    hash ^= character.codePointAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+function legacyTypeId(productId) {
+  const candidate = `legacy-${productId}`;
+  return candidate.length <= 128 ? candidate : `legacy-${productId.slice(0, 108)}-${stableSuffix(productId)}`;
+}
+
+function createLegacyType(product) {
+  const type = createProductType(product.kind, legacyTypeId(product.id), `${product.title} (legacy)`);
+  const sizeNames = Array.isArray(product.sizes) && product.sizes.length ? product.sizes : ['Default'];
+  const colorHex = typeof product.color === 'string' && HEX_COLOR.test(product.color) ? product.color : '#ffffff';
+  type.legacyProductId = product.id;
+  type.colors = [{ id: 'legacy-color', name: 'Màu đã lưu', hex: colorHex, code: 'LEGACY' }];
+  type.sizes = sizeNames.map((name, index) => ({ id: `legacy-size-${index + 1}`, name, cost: null, price: product.price }));
+  type.combinations = type.sizes.map(size => ({ colorId: 'legacy-color', sizeId: size.id, enabled: true }));
+  const widthMm = (product.exportWidth || 1800) * 25.4 / 300;
+  const heightMm = (product.exportHeight || 2400) * 25.4 / 300;
+  const views = product.kind === 'poster' ? ['front'] : ['front', 'back'];
+  type.surfaces = views.map(view => ({
+    id: view,
+    name: view === 'front' ? 'Mặt trước legacy' : 'Mặt sau legacy',
+    kind: 'flat',
+    widthMm,
+    heightMm,
+    dpi: 300,
+    safeInsetMm: 0,
+    handleGapMm: 0,
+    views: [view],
+  }));
+  type.createdAt = product.createdAt || type.createdAt;
+  type.updatedAt = type.createdAt;
+  return type;
+}
+
+export async function migrateCatalog(store) {
+  const products = await store.list('products');
+  const designs = await store.list('designs');
+  const legacyProducts = products.filter(product => !product.catalog);
+  const existingBackup = await store.get('catalogBackups', 'catalog-v1');
+  if (!existingBackup && legacyProducts.length) {
+    const [productTypes, mockups, remoteMaps, customizations] = await Promise.all([
+      store.list('productTypes'), store.list('mockups'), store.list('remoteMaps'), store.list('customizations'),
+    ]);
+    await store.upsert('catalogBackups', {
+      id: 'catalog-v1', createdAt: new Date().toISOString(), products, productTypes, designs, mockups, remoteMaps, customizations,
+    });
+  }
+  const existingTypes = new Map((await store.list('productTypes')).map(type => [type.id, type]));
+  for (const seed of createSeedProductTypes()) {
+    if (!existingTypes.has(seed.id)) {
+      await store.upsert('productTypes', seed);
+      existingTypes.set(seed.id, seed);
+    }
+  }
+  const existingDesigns = new Map(designs.map(design => [design.id, design]));
+  for (const product of legacyProducts) {
+    const typeId = legacyTypeId(product.id);
+    let type = existingTypes.get(typeId);
+    if (!type) {
+      type = createLegacyType(product);
+      await store.upsert('productTypes', type);
+      existingTypes.set(type.id, type);
+    }
+    const designId = product.designId || `legacy-design-${stableSuffix(product.id)}`;
+    let design = existingDesigns.get(designId);
+    if (!design) {
+      design = {
+        id: designId,
+        title: product.title,
+        imageUrl: product.artworkUrl || '',
+        createdAt: product.createdAt || new Date().toISOString(),
+        tags: [],
+        source: 'catalog-migration',
+        version: 1,
+      };
+      await store.upsert('designs', design);
+      existingDesigns.set(design.id, design);
+    }
+    const migrated = createCatalogProduct(type, design, {
+      id: product.id, colorIds: type.colors.map(color => color.id), sizeIds: type.sizes.map(size => size.id),
+    });
+    migrated.catalog.layouts = migrated.catalog.layouts.map(layout => {
+      const isBack = layout.surfaceId === 'back';
+      return {
+        ...layout,
+        artworkUrl: isBack ? (product.backArtworkUrl || '') : (product.artworkUrl || ''),
+        placement: clone(isBack ? (product.backPlacement || product.placement) : product.placement),
+      };
+    });
+    await store.upsert('products', { ...migrated, ...product, revision: product.revision || 1, catalog: migrated.catalog });
+  }
+}

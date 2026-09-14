@@ -1,0 +1,14 @@
+Executable=/Users/ethan/Applications/POD Studio.app/Contents/MacOS/POD Studio
+Identifier=studio.pod.desktop
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20500 size=446 flags=0x10000(runtime) hashes=3+7 location=embedded
+Signature size=9095
+Authority=Apple Development: ho@thuongtin.com (2G4G975MJZ)
+Authority=Apple Worldwide Developer Relations Certification Authority
+Authority=Apple Root CA
+Timestamp=13 Sep 2026 at 17:29:50
+Info.plist entries=32
+TeamIdentifier=R2SL983X2A
+Runtime Version=26.5.0
+Sealed Resources version=2 rules=13 files=5341
+Internal requirements count=1 size=184

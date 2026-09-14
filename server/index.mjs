@@ -4,11 +4,13 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createAIManager, testAIConnection } from './ai.mjs';
+import { migrateCatalog } from './catalog.mjs';
 import { createStorage } from './storage.mjs';
+import { createCatalogProduct, validateCatalogProduct, validateProductType, validateStoreOverrides } from '../shared/catalog.mjs';
 import { normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore } from './shopify.mjs';
 import { createStorefrontHandler, normalizeRemote, remoteJson, publishRemoteTemplate } from './storefront.mjs';
 
-const PUBLIC_COLLECTIONS = new Set(['designs', 'products', 'templates', 'stores', 'connections', 'orders', 'jobs', 'mockups']);
+const PUBLIC_COLLECTIONS = new Set(['productTypes', 'designs', 'products', 'templates', 'stores', 'connections', 'orders', 'jobs', 'mockups']);
 const STATE_COLLECTIONS = [...PUBLIC_COLLECTIONS];
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -96,6 +98,19 @@ function validateRecord(collection, record) {
     safeAssetUrl(record.artworkUrl, 'artworkUrl');
     safeAssetUrl(record.backArtworkUrl, 'backArtworkUrl');
     if (!['draft', 'ready', 'synced'].includes(record.status)) throw new HttpError(400, 'Invalid product status');
+    if (record.catalog) {
+      try { validateCatalogProduct(record); } catch (error) { throw new HttpError(400, error.message); }
+      for (const layout of record.catalog.layouts) {
+        safeAssetUrl(layout.artworkUrl, 'catalog artworkUrl');
+        safeAssetUrl(layout.secondaryArtworkUrl, 'catalog secondaryArtworkUrl');
+        for (const artworkUrl of Object.values(layout.colorArtworks || {})) safeAssetUrl(artworkUrl, 'catalog color artworkUrl');
+      }
+    }
+    if (!record.catalog) {
+      try { validateStoreOverrides(record); } catch (error) { throw new HttpError(400, error.message); }
+    }
+  } else if (collection === 'productTypes') {
+    try { validateProductType(record); } catch (error) { throw new HttpError(400, error.message); }
   } else if (collection === 'designs') {
     assertString(record.title, 'title', { max: 240 });
     safeAssetUrl(record.imageUrl, 'imageUrl');
@@ -188,6 +203,7 @@ async function serveFile(res, filePath, contentType, origin) {
 export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path.resolve('.pod-studio-data'), staticDir, encrypt, decrypt } = {}) {
   if (!LOOPBACK_HOSTS.has(host)) throw new Error('Admin server must bind to a loopback host');
   const store = await createStorage({ dataDir, encrypt, decrypt });
+  await migrateCatalog(store);
   const ai = createAIManager(store);
   await ai.interruptStale();
   async function storefrontConnection() {
@@ -235,6 +251,27 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
             return record;
           }));
         }
+        const remoteMaps = await store.list('remoteMaps');
+        state.listingSummaries = remoteMaps.flatMap(mapping => {
+          if (typeof mapping.productId !== 'string' || typeof mapping.storeId !== 'string') return [];
+          const hasError = Boolean(mapping.needsReconcile || mapping.lastError);
+          const status = mapping.syncInProgress
+            ? 'syncing'
+            : hasError
+              ? 'error'
+              : typeof mapping.status === 'string' && mapping.status
+                ? mapping.status
+                : mapping.remoteId
+                  ? 'synced'
+                  : 'pending';
+          return [{
+            productId: mapping.productId,
+            storeId: mapping.storeId,
+            ...(typeof mapping.remoteId === 'string' ? { remoteProductId: mapping.remoteId } : {}),
+            status,
+            ...(!mapping.syncInProgress && !hasError && typeof mapping.updatedAt === 'string' ? { syncedAt: mapping.updatedAt } : {}),
+          }];
+        });
         return sendJson(res, 200, state, origin);
       }
 
@@ -274,18 +311,139 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const id = body.id || crypto.randomUUID();
         assertId(id);
         const existing = await store.get(collection, id);
-        const record = { ...existing, ...body, id };
+        let record = { ...existing, ...body, id };
+        if (collection === 'productTypes') {
+          if (existing) {
+            if (!Number.isInteger(body.revision) || body.revision !== existing.revision) throw new HttpError(409, 'Product type revision conflict');
+            record = { ...record, revision: existing.revision + 1, createdAt: existing.createdAt, updatedAt: new Date().toISOString() };
+          } else {
+            const now = new Date().toISOString();
+            record = { ...record, revision: 1, createdAt: record.createdAt || now, updatedAt: now };
+          }
+        }
+        if (collection === 'products' && record.catalog) {
+          if (existing?.catalog) {
+            if (!Number.isInteger(body.revision) || body.revision !== existing.revision) throw new HttpError(409, 'Product revision conflict');
+            record = { ...record, revision: existing.revision + 1, createdAt: existing.createdAt };
+          } else {
+            record = { ...record, revision: Number.isInteger(record.revision) && record.revision >= 1 ? record.revision : 1 };
+          }
+        }
         const secret = record.secret;
         delete record.secret;
         for (const field of ['connected', 'error', 'hasSecret', 'lastSync']) {
           if (Object.hasOwn(body, field)) delete record[field];
         }
         validateRecord(collection, record);
+        if (collection === 'products' && record.storeOverrides) {
+          const storeIds = (await store.list('stores')).map(storeRecord => storeRecord.id);
+          try { validateStoreOverrides(record, storeIds); } catch (error) { throw new HttpError(400, error.message); }
+        }
         if (secret != null && !['stores', 'connections'].includes(collection)) throw new HttpError(400, 'Secrets are not accepted for this collection');
         let secretResult;
         if (secret != null) secretResult = await store.setSecret(collection === 'stores' ? 'store' : 'connection', id, secret);
-        const saved = await store.upsert(collection, record);
+        const isRevisioned = collection === 'productTypes' || (collection === 'products' && record.catalog);
+        const saved = isRevisioned
+          ? await store.upsertRevision(collection, record, existing ? body.revision : null)
+          : await store.upsert(collection, record);
         return sendJson(res, 200, { ...saved, ...(secretResult ? { hasSecret: true, credentialStorage: secretResult } : {}) }, origin);
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/catalog/batch') {
+        const body = await readJson(req);
+        assertObject(body);
+        assertId(body.batchId);
+        assertId(body.designId);
+        if (!Array.isArray(body.items) || !body.items.length || body.items.length > 100) throw new HttpError(400, 'Invalid catalog batch items');
+        const design = await store.get('designs', body.designId);
+        if (!design) throw new HttpError(404, 'Design not found');
+        const products = [];
+        const errors = [];
+        for (const item of body.items) {
+          try {
+            assertObject(item, 'Invalid catalog batch item');
+            assertId(item.typeId);
+            assertId(item.productId);
+            const type = await store.get('productTypes', item.typeId);
+            if (!type) throw new HttpError(404, 'Product type not found');
+            if (type.status !== 'ready') throw new HttpError(409, 'Product type must be ready');
+            const existing = await store.get('products', item.productId);
+            if (existing) {
+              if (!existing.catalog || existing.catalog.batchId !== body.batchId || existing.catalog.typeId !== type.id || existing.designId !== design.id) {
+                throw new HttpError(409, 'Product id is already used by another catalog item');
+              }
+            }
+            let created;
+            try {
+              created = createCatalogProduct(type, design, {
+                id: item.productId, batchId: body.batchId, colorIds: item.colorIds, sizeIds: item.sizeIds,
+              });
+            } catch (error) {
+              if (existing?.catalog && existing.catalog.typeRevision !== type.revision) {
+                throw new HttpError(409, 'Product type revision changed; review this catalog item before updating it');
+              }
+              throw error;
+            }
+            const nextSelection = created.catalog.variants.map(variant => `${variant.colorId}:${variant.sizeId}`).sort();
+            if (existing) {
+              const currentSelection = existing.catalog.variants.map(variant => `${variant.colorId}:${variant.sizeId}`).sort();
+              if (JSON.stringify(currentSelection) === JSON.stringify(nextSelection)) {
+                products.push(existing);
+                continue;
+              }
+              if (existing.catalog.typeRevision !== type.revision) {
+                throw new HttpError(409, 'Product type revision changed; review this catalog item before updating it');
+              }
+              if (existing.status !== 'draft') throw new HttpError(409, 'Only draft products can be updated by a catalog batch');
+              const currentVariants = new Map(existing.catalog.variants.map(variant => [variant.id, variant]));
+              const variants = created.catalog.variants.map(variant => currentVariants.get(variant.id) || variant);
+              const enabledVariants = variants.filter(variant => variant.enabled);
+              const currentSelected = variants.find(variant =>
+                variant.colorId === existing.catalog.selectedColorId && variant.sizeId === existing.catalog.selectedSizeId);
+              const selected = currentSelected && (currentSelected.enabled || !enabledVariants.length)
+                ? currentSelected
+                : enabledVariants[0] || variants[0];
+              const updated = {
+                ...existing,
+                color: selected.colorHex,
+                price: selected.price,
+                sizes: [...new Set(enabledVariants.map(variant => variant.sizeName))],
+                revision: existing.revision + 1,
+                catalog: {
+                  ...existing.catalog,
+                  variants,
+                  selectedColorId: selected.colorId,
+                  selectedSizeId: selected.sizeId,
+                },
+              };
+              validateRecord('products', updated);
+              products.push(await store.upsertRevision('products', updated, existing.revision));
+              continue;
+            }
+            validateRecord('products', created);
+            try {
+              products.push(await store.upsertRevision('products', created, null));
+            } catch (error) {
+              if (error.code !== 'REVISION_CONFLICT') throw error;
+              const winner = await store.get('products', item.productId);
+              const winnerSelection = winner?.catalog?.variants.map(variant => `${variant.colorId}:${variant.sizeId}`).sort();
+              if (winner?.catalog?.batchId === body.batchId && winner.catalog.typeId === type.id && winner.designId === design.id &&
+                  JSON.stringify(winnerSelection) === JSON.stringify(nextSelection)) {
+                products.push(winner);
+                continue;
+              }
+              throw error;
+            }
+          } catch (error) {
+            errors.push({
+              productId: item?.productId,
+              typeId: item?.typeId,
+              status: error.status || (error.code === 'REVISION_CONFLICT' ? 409 : 400),
+              error: error.message,
+            });
+          }
+        }
+        return sendJson(res, 200, { products, errors }, origin);
       }
 
       match = /^\/api\/records\/([^/]+)\/([^/]+)$/.exec(url.pathname);
@@ -294,6 +452,14 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const id = decodeURIComponent(match[2]);
         if (!PUBLIC_COLLECTIONS.has(collection)) throw new HttpError(404, 'Unknown collection');
         assertId(id);
+        if (collection === 'productTypes') {
+          const used = (await store.list('products')).some(product => product.catalog?.typeId === id);
+          if (used) throw new HttpError(409, 'Product type is in use and must be archived instead');
+        }
+        if (collection === 'stores') {
+          const used = (await store.list('products')).some(product => Object.hasOwn(product.storeOverrides || {}, id));
+          if (used) throw new HttpError(409, 'Hãy tắt cấu hình riêng của cửa hàng trên các sản phẩm trước khi xóa cửa hàng.');
+        }
         await store.delete(collection, id);
         return sendJson(res, 200, { ok: true }, origin);
       }
@@ -434,7 +600,8 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
       }
       throw new HttpError(404, 'Not found');
     } catch (error) {
-      if (!res.headersSent) sendJson(res, error.status || 500, { error: error.status ? error.message : 'Internal server error' }, origin);
+      const status = error.status || (error.code === 'REVISION_CONFLICT' ? 409 : 500);
+      if (!res.headersSent) sendJson(res, status, { error: error.status || error.code === 'REVISION_CONFLICT' ? error.message : 'Internal server error' }, origin);
       else res.destroy();
     }
   });

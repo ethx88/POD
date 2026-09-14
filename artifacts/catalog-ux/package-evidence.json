@@ -1,0 +1,18 @@
+{
+  "date": "2026-09-13T10:32:03.995Z",
+  "macRuntime": "passed",
+  "macSignature": "deep strict verified, local Apple Development",
+  "windowsRuntime": "not tested",
+  "artifacts": [
+    {
+      "file": "release/POD Studio-0.1.0-win.zip",
+      "bytes": 444702360,
+      "sha256": "7ee7a14cbfb4fc2e1cf3becc9dd9aed45384107f10263c4de7131bad3b1bab8c"
+    },
+    {
+      "file": "/Users/ethan/Applications/POD Studio.app/Contents/Resources/app.asar",
+      "bytes": 37606901,
+      "sha256": "50f6314497ae93963e7b8f68205a70f116803f9fc9582daa625fd3ed36f1a9c3"
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "result": {
+    "products": 6,
+    "results": [
+      {
+        "changed": 0,
+        "kind": "tshirt",
+        "max": 0,
+        "view": "front"
+      },
+      {
+        "changed": 0,
+        "kind": "tshirt",
+        "max": 0,
+        "view": "back"
+      },
+      {
+        "changed": 0,
+        "kind": "sweatshirt",
+        "max": 0,
+        "view": "front"
+      },
+      {
+        "changed": 0,
+        "kind": "sweatshirt",
+        "max": 0,
+        "view": "back"
+      },
+      {
+        "changed": 0,
+        "kind": "hoodie",
+        "max": 0,
+        "view": "front"
+      },
+      {
+        "changed": 0,
+        "kind": "hoodie",
+        "max": 0,
+        "view": "back"
+      },
+      {
+        "changed": 0,
+        "kind": "mug",
+        "max": 0,
+        "view": "front"
+      },
+      {
+        "changed": 0,
+        "kind": "mug",
+        "max": 0,
+        "view": "back"
+      },
+      {
+        "changed": 0,
+        "kind": "tote",
+        "max": 0,
+        "view": "front"
+      },
+      {
+        "changed": 0,
+        "kind": "tote",
+        "max": 0,
+        "view": "back"
+      },
+      {
+        "changed": 0,
+        "kind": "poster",
+        "max": 0,
+        "view": "front"
+      }
+    ]
+  },
+  "status": "done"
+}

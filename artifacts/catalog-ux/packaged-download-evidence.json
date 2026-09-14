@@ -1,0 +1,14 @@
+{
+  "app": "/Users/ethan/Applications/POD Studio.app",
+  "data": "isolated packaged-data",
+  "files": [
+    {
+      "file": "Slow Morning Club - Cốc cơ bản · San hô QA · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 26976,
+      "sha256": "b45ebe5dfd39295e000dd954501c44612973094c432287f2bcdce6ff5d18513f"
+    }
+  ]
+}

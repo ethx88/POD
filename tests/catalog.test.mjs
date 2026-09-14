@@ -1,0 +1,337 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import {
+  createCatalogProduct,
+  createProductType,
+  duplicateCatalogProduct,
+  migrateCatalog,
+  validateCatalogProduct,
+  validateProductType,
+  validateStoreOverrides,
+} from '../shared/catalog.mjs';
+import { startServer } from '../server/index.mjs';
+import { createStorage } from '../server/storage.mjs';
+
+async function tempDir() {
+  return await fs.mkdtemp(path.join(os.tmpdir(), 'pod-studio-catalog-test-'));
+}
+
+async function api(app, pathname, options = {}) {
+  return await fetch(`http://127.0.0.1:${app.port}${pathname}`, {
+    ...options,
+    headers: { 'content-type': 'application/json', ...(options.headers || {}) },
+  });
+}
+
+function design(overrides = {}) {
+  return {
+    id: 'design-1', title: 'Sunrise', imageUrl: '/samples/sunrise.png',
+    createdAt: '2026-09-13T00:00:00.000Z', tags: [], version: 3, ...overrides,
+  };
+}
+
+test('catalog helpers validate matrix selections and keep type snapshots independent', () => {
+  const type = createProductType('tshirt', 'regular-tee', 'Regular tee');
+  assert.equal(validateProductType(type), type);
+  assert.equal(type.sizes.every(size => size.cost === null && size.price > 0), true);
+  const invalidPrice = structuredClone(type);
+  invalidPrice.sizes[0].price = -1;
+  assert.throws(() => validateProductType(invalidPrice), /price/i);
+  const invalidOverride = structuredClone(type);
+  invalidOverride.sizes[0].surfaceOverrides = { front: { widthMm: 1, heightMm: 1 } };
+  assert.throws(() => validateProductType(invalidOverride), /printable area/i);
+  const unsupportedRevision = structuredClone(type);
+  unsupportedRevision.templateRevision = 'native-alpha-v5';
+  assert.throws(() => validateProductType(unsupportedRevision), /template revision/i);
+  const disabled = type.combinations[0];
+  disabled.enabled = false;
+
+  assert.throws(() => createCatalogProduct(type, design(), {
+    id: 'invalid-color', colorIds: ['missing'], sizeIds: [type.sizes[0].id],
+  }), /color/i);
+  assert.throws(() => createCatalogProduct(type, design(), {
+    id: 'disabled-combination', colorIds: [disabled.colorId], sizeIds: [disabled.sizeId],
+  }), /combination/i);
+
+  const product = createCatalogProduct(type, design(), {
+    id: 'catalog-product', batchId: 'batch-1',
+    colorIds: [type.colors[1].id], sizeIds: type.sizes.slice(0, 2).map(size => size.id),
+  });
+  assert.equal(validateCatalogProduct(product), product);
+  assert.equal(product.catalog.variants.length, 2);
+  assert.equal(product.catalog.variants.every(variant => variant.cost === null), true);
+  assert.equal(product.backArtworkUrl, undefined);
+  const disabledProduct = structuredClone(product);
+  disabledProduct.catalog.variants[0].enabled = false;
+  disabledProduct.catalog.selectedColorId = disabledProduct.catalog.variants[1].colorId;
+  disabledProduct.catalog.selectedSizeId = disabledProduct.catalog.variants[1].sizeId;
+  assert.equal(validateCatalogProduct(disabledProduct), disabledProduct);
+  disabledProduct.status = 'ready';
+  disabledProduct.catalog.variants[1].enabled = false;
+  assert.throws(() => validateCatalogProduct(disabledProduct), /enabled variant/i);
+  const invalidArtwork = structuredClone(product);
+  invalidArtwork.catalog.layouts[0].colorArtworks = { missing: '/samples/other.png' };
+  assert.throws(() => validateCatalogProduct(invalidArtwork), /layouts/i);
+  const mug = createCatalogProduct(createProductType('mug', 'mug-type'), design(), { id: 'mug-product' });
+  assert.deepEqual(mug.catalog.layouts[0].placement, { x: .1, y: .2, width: .3, height: .6, rotation: 0 });
+  assert.equal(mug.backArtworkUrl, design().imageUrl);
+  const snapshotTitle = product.catalog.typeSnapshot.title;
+  type.title = 'Changed later';
+  type.colors[1].name = 'Renamed later';
+  assert.equal(product.catalog.typeSnapshot.title, snapshotTitle);
+  assert.notEqual(product.catalog.typeSnapshot.colors[1].name, type.colors[1].name);
+
+  const sibling = createCatalogProduct(product.catalog.typeSnapshot, design(), {
+    id: 'catalog-product-sibling', colorIds: [product.catalog.variants[0].colorId],
+    sizeIds: product.catalog.variants.map(variant => variant.sizeId),
+  });
+  assert.equal(product.catalog.variants.some(variant => sibling.catalog.variants.some(other => other.sku === variant.sku)), false);
+
+  product.slots = [{ id: 'slot-original', label: 'Name', type: 'text', required: false, x: .1, y: .1, width: .2, height: .1 }];
+  product.mockupIds = ['approved-original'];
+  product.remoteId = 'gid://shopify/Product/1';
+  product.storeOverrides = {
+    'store-1': {
+      currency: 'EUR',
+      prices: Object.fromEntries(product.catalog.variants.map((variant, index) => [variant.id, 40 + index])),
+    },
+  };
+  const originalBeforeDuplicate = structuredClone(product);
+  const duplicate = duplicateCatalogProduct(product, { id: 'catalog-product-copy', now: '2026-09-13T04:00:00.000Z' });
+  assert.equal(duplicate.id, 'catalog-product-copy');
+  assert.equal(duplicate.title, `${product.title} (bản sao)`);
+  assert.equal(duplicate.revision, 1);
+  assert.equal(duplicate.status, 'draft');
+  assert.equal(duplicate.createdAt, '2026-09-13T04:00:00.000Z');
+  assert.equal(duplicate.catalog.batchId, undefined);
+  assert.equal(duplicate.mockupIds, undefined);
+  assert.equal(duplicate.remoteId, undefined);
+  assert.notEqual(duplicate.slots[0].id, product.slots[0].id);
+  assert.deepEqual(duplicate.catalog.layouts, product.catalog.layouts);
+  assert.notEqual(duplicate.catalog.layouts, product.catalog.layouts);
+  assert.deepEqual(Object.values(duplicate.storeOverrides['store-1'].prices), [40, 41]);
+  assert.deepEqual(Object.keys(duplicate.storeOverrides['store-1'].prices), duplicate.catalog.variants.map(variant => variant.id));
+  assert.equal(validateCatalogProduct(duplicate), duplicate);
+  assert.deepEqual(product, originalBeforeDuplicate);
+
+  const [firstVariant, secondVariant] = product.catalog.variants;
+  const invalidAmount = structuredClone(product);
+  invalidAmount.storeOverrides = { 'store-1': { currency: 'USD', prices: { [firstVariant.id]: -1 } } };
+  assert.throws(() => validateStoreOverrides(invalidAmount), /price/i);
+  const unknownVariant = structuredClone(product);
+  unknownVariant.storeOverrides = { 'store-1': { currency: 'USD', prices: { missing: 20 } } };
+  assert.throws(() => validateStoreOverrides(unknownVariant), /unknown variant/i);
+  const partialForeign = structuredClone(product);
+  partialForeign.storeOverrides = { 'store-1': { currency: 'EUR', prices: { [firstVariant.id]: 20 } } };
+  assert.throws(() => validateStoreOverrides(partialForeign), /every enabled variant/i);
+  const inheritedBase = structuredClone(product);
+  inheritedBase.storeOverrides = { 'store-1': { currency: 'USD', prices: { [secondVariant.id]: 31 } } };
+  assert.equal(validateStoreOverrides(inheritedBase, ['store-1']), inheritedBase);
+  assert.throws(() => validateStoreOverrides(inheritedBase, ['another-store']), /unknown store/i);
+});
+
+test('migration backs up once, repeats safely, and preserves legacy product data', async t => {
+  const dataDir = await tempDir();
+  const store = await createStorage({ dataDir });
+  t.after(async () => { await store.close(); await fs.rm(dataDir, { recursive: true, force: true }); });
+  const legacy = {
+    id: 'legacy-1', title: 'Legacy mug', kind: 'mug', color: '#123456', price: 17,
+    artworkUrl: '/samples/legacy.png', backArtworkUrl: '/samples/legacy-back.png',
+    placement: { x: .1, y: .2, width: .5, height: .4, rotation: 0 },
+    backPlacement: { x: .2, y: .1, width: .4, height: .5, rotation: 0 }, sizes: ['S', 'M'],
+    slots: [{ id: 'name', label: 'Name', type: 'text', required: true, x: .1, y: .1, width: .2, height: .1 }],
+    exportWidth: 2400, exportHeight: 1800, mockupIds: ['approved-mockup'],
+    createdAt: '2026-09-12T00:00:00.000Z', status: 'ready',
+  };
+  await store.upsert('products', legacy);
+  await store.upsert('mockups', { id: 'approved-mockup', productId: legacy.id, status: 'approved', imageUrl: '/assets/old' });
+  await store.upsert('remoteMaps', { id: 'store-1:legacy-1', remoteId: 'gid://shopify/Product/1' });
+
+  await migrateCatalog(store);
+  const once = await store.get('products', legacy.id);
+  const typeCount = (await store.list('productTypes')).length;
+  const backup = await store.get('catalogBackups', 'catalog-v1');
+  assert.equal(backup.products[0].catalog, undefined);
+  assert.deepEqual(once.slots, legacy.slots);
+  assert.deepEqual(once.mockupIds, legacy.mockupIds);
+  assert.equal(once.artworkUrl, legacy.artworkUrl);
+  assert.equal(once.catalog.typeSnapshot.legacyProductId, legacy.id);
+  const migratedDesign = await store.get('designs', once.designId);
+  assert.equal(migratedDesign.imageUrl, legacy.artworkUrl);
+  assert.equal(migratedDesign.version, 1);
+  assert.equal(migratedDesign.source, 'catalog-migration');
+  assert.equal(once.catalog.typeSnapshot.surfaces[0].kind, 'flat');
+  assert.equal(once.catalog.typeSnapshot.surfaces[0].widthMm / once.catalog.typeSnapshot.surfaces[0].heightMm, 4 / 3);
+  assert.equal(once.catalog.layouts.find(layout => layout.surfaceId === 'back').artworkUrl, legacy.backArtworkUrl);
+  assert.deepEqual(once.catalog.layouts.find(layout => layout.surfaceId === 'back').placement, legacy.backPlacement);
+  assert.equal(once.catalog.variants.every(variant => variant.cost === null), true);
+  assert.equal((await store.get('mockups', 'approved-mockup')).status, 'approved');
+  assert.equal((await store.get('remoteMaps', 'store-1:legacy-1')).remoteId, 'gid://shopify/Product/1');
+
+  await store.upsert('designs', { ...migratedDesign, title: 'Edited lineage title', version: 2 });
+  await migrateCatalog(store);
+  assert.deepEqual(await store.get('products', legacy.id), once);
+  assert.equal((await store.get('designs', once.designId)).title, 'Edited lineage title');
+  assert.equal((await store.get('designs', once.designId)).version, 2);
+  assert.equal((await store.list('productTypes')).length, typeCount);
+  assert.equal((await store.list('catalogBackups')).length, 1);
+});
+
+test('catalog API persists seeded types, enforces revisions, and retries batches without duplicates', async t => {
+  const dataDir = await tempDir();
+  let app = await startServer({ dataDir });
+  t.after(async () => { await app.close().catch(() => {}); await fs.rm(dataDir, { recursive: true, force: true }); });
+
+  let state = await (await api(app, '/api/state')).json();
+  assert.equal(state.productTypes.length, 6);
+  const seed = state.productTypes.find(type => type.kind === 'tshirt');
+  assert.equal(seed.status, 'ready');
+
+  const custom = createProductType('tshirt', 'custom-tee', 'Custom tee');
+  let response = await api(app, '/api/records/productTypes', { method: 'POST', body: JSON.stringify({ ...custom, revision: 99 }) });
+  assert.equal(response.status, 200);
+  let savedType = await response.json();
+  assert.equal(savedType.revision, 1);
+  response = await api(app, '/api/records/productTypes', {
+    method: 'POST', body: JSON.stringify({ ...savedType, title: 'Custom tee v2', revision: savedType.revision }),
+  });
+  savedType = await response.json();
+  assert.equal(savedType.revision, 2);
+  response = await api(app, '/api/records/productTypes', {
+    method: 'POST', body: JSON.stringify({ ...savedType, title: 'Stale', revision: 1 }),
+  });
+  assert.equal(response.status, 409);
+  const [raceA, raceB] = await Promise.all([
+    api(app, '/api/records/productTypes', { method: 'POST', body: JSON.stringify({ ...savedType, title: 'Race A' }) }),
+    api(app, '/api/records/productTypes', { method: 'POST', body: JSON.stringify({ ...savedType, title: 'Race B' }) }),
+  ]);
+  assert.deepEqual([raceA.status, raceB.status].sort(), [200, 409]);
+  savedType = await (raceA.status === 200 ? raceA : raceB).json();
+  assert.equal(savedType.revision, 3);
+
+  response = await api(app, '/api/records/designs', { method: 'POST', body: JSON.stringify(design()) });
+  assert.equal(response.status, 200);
+  response = await api(app, '/api/records/stores', {
+    method: 'POST', body: JSON.stringify({ id: 'store-1', name: 'Store fixture', domain: 'fixture.myshopify.com' }),
+  });
+  assert.equal(response.status, 200);
+  const item = {
+    typeId: savedType.id, productId: 'batch-product',
+    colorIds: [savedType.colors[0].id], sizeIds: [savedType.sizes[0].id],
+  };
+  const batchBody = { batchId: 'batch-fixed', designId: 'design-1', items: [item] };
+  response = await api(app, '/api/catalog/batch', { method: 'POST', body: JSON.stringify(batchBody) });
+  assert.equal(response.status, 200);
+  const firstBatch = await response.json();
+  assert.equal(firstBatch.products.length, 1);
+  assert.deepEqual(firstBatch.errors, []);
+  assert.equal(firstBatch.products[0].revision, 1);
+  response = await api(app, '/api/catalog/batch', {
+    method: 'POST',
+    body: JSON.stringify({ ...batchBody, items: [item, { ...item, typeId: 'missing-type', productId: 'missing-product' }] }),
+  });
+  const partial = await response.json();
+  assert.equal(partial.products.length, 1);
+  assert.deepEqual(partial.errors.map(error => [error.typeId, error.productId]), [['missing-type', 'missing-product']]);
+  response = await api(app, '/api/catalog/batch', { method: 'POST', body: JSON.stringify(batchBody) });
+  const retry = await response.json();
+  assert.equal(retry.products[0].revision, 1);
+  assert.equal((await app.store.list('products')).filter(product => product.id === item.productId).length, 1);
+
+  const expandedBatchBody = {
+    ...batchBody,
+    items: [{ ...item, sizeIds: savedType.sizes.slice(0, 2).map(size => size.id) }],
+  };
+  const editorDraft = structuredClone(retry.products[0]);
+  editorDraft.catalog.variants[0].sku = 'CUSTOM-SKU';
+  editorDraft.catalog.variants[0].price = 77;
+  editorDraft.catalog.variants[0].priceOverride = true;
+  const [editorResponse, batchResponse] = await Promise.all([
+    api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(editorDraft) }),
+    api(app, '/api/catalog/batch', { method: 'POST', body: JSON.stringify(expandedBatchBody) }),
+  ]);
+  const batchRace = await batchResponse.json();
+  assert.equal(batchResponse.status, 200);
+  assert.equal(batchRace.products.length + batchRace.errors.length, 1);
+  const afterRace = await app.store.get('products', item.productId);
+  if (editorResponse.status === 200) {
+    assert.equal(afterRace.catalog.variants.find(variant => variant.id === editorDraft.catalog.variants[0].id).sku, 'CUSTOM-SKU');
+    assert.equal(afterRace.catalog.variants.find(variant => variant.id === editorDraft.catalog.variants[0].id).price, 77);
+  } else {
+    assert.equal(editorResponse.status, 409);
+  }
+
+  response = await api(app, '/api/catalog/batch', { method: 'POST', body: JSON.stringify(expandedBatchBody) });
+  const expanded = await response.json();
+  const expandedProduct = expanded.products[0] || await app.store.get('products', item.productId);
+  assert.equal(expandedProduct.catalog.variants.length, 2);
+  const retryRevision = expandedProduct.revision;
+  response = await api(app, '/api/catalog/batch', { method: 'POST', body: JSON.stringify(expandedBatchBody) });
+  assert.equal((await response.json()).products[0].revision, retryRevision);
+
+  response = await api(app, '/api/records/productTypes', {
+    method: 'POST', body: JSON.stringify({ ...savedType, description: 'Type changed after product snapshot' }),
+  });
+  savedType = await response.json();
+  assert.equal(savedType.revision, 4);
+  response = await api(app, '/api/catalog/batch', { method: 'POST', body: JSON.stringify(expandedBatchBody) });
+  assert.equal((await response.json()).products[0].revision, retryRevision, 'same-selection retry does not apply a newer type revision');
+  response = await api(app, '/api/catalog/batch', { method: 'POST', body: JSON.stringify(batchBody) });
+  const changedAfterTypeUpdate = await response.json();
+  assert.equal(changedAfterTypeUpdate.errors[0].status, 409);
+
+  response = await api(app, `/api/records/productTypes/${savedType.id}`, { method: 'DELETE', body: '{}' });
+  assert.equal(response.status, 409);
+
+  const currentProduct = await app.store.get('products', item.productId);
+  response = await api(app, '/api/records/products', {
+    method: 'POST', body: JSON.stringify({ ...currentProduct, title: 'Updated draft' }),
+  });
+  const updated = await response.json();
+  assert.equal(updated.revision, currentProduct.revision + 1);
+  response = await api(app, '/api/records/products', {
+    method: 'POST', body: JSON.stringify({ ...updated, title: 'Stale draft', revision: currentProduct.revision }),
+  });
+  assert.equal(response.status, 409);
+  response = await api(app, '/api/records/products', {
+    method: 'POST',
+    body: JSON.stringify({ ...updated, storeOverrides: { missing: { currency: 'USD', prices: {} } } }),
+  });
+  assert.equal(response.status, 400);
+  response = await api(app, '/api/records/products', {
+    method: 'POST',
+    body: JSON.stringify({ ...updated, storeOverrides: { 'store-1': { currency: 'USD', prices: {} } } }),
+  });
+  const productWithOverride = await response.json();
+  assert.equal(response.status, 200);
+  response = await api(app, '/api/records/stores/store-1', { method: 'DELETE', body: '{}' });
+  assert.equal(response.status, 409);
+  assert.match((await response.json()).error, /tắt cấu hình riêng/i);
+  assert.notEqual(await app.store.get('stores', 'store-1'), null);
+  response = await api(app, '/api/records/products', {
+    method: 'POST', body: JSON.stringify({ ...productWithOverride, storeOverrides: {} }),
+  });
+  assert.equal(response.status, 200);
+  response = await api(app, '/api/records/stores/store-1', { method: 'DELETE', body: '{}' });
+  assert.equal(response.status, 200);
+  assert.equal(await app.store.get('stores', 'store-1'), null);
+
+  await app.close();
+  app = await startServer({ dataDir });
+  await app.store.upsert('remoteMaps', {
+    id: 'store-1:batch-product', storeId: 'store-1', productId: 'batch-product',
+    remoteId: 'gid://shopify/Product/9', updatedAt: '2026-09-13T03:00:00.000Z',
+    remoteFingerprint: 'private-fingerprint',
+  });
+  state = await (await api(app, '/api/state')).json();
+  assert.equal(state.productTypes.find(type => type.id === custom.id).revision, 4);
+  assert.equal(state.products.find(product => product.id === item.productId).title, 'Updated draft');
+  assert.deepEqual(state.listingSummaries, [{
+    productId: 'batch-product', storeId: 'store-1', remoteProductId: 'gid://shopify/Product/9',
+    status: 'synced', syncedAt: '2026-09-13T03:00:00.000Z',
+  }]);
+  assert.equal(JSON.stringify(state.listingSummaries).includes('private-fingerprint'), false);
+});

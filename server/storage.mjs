@@ -8,8 +8,8 @@ import sharp from 'sharp';
 const require = createRequire(import.meta.url);
 
 const INTERNAL_COLLECTIONS = new Set([
-  'designs', 'products', 'templates', 'stores', 'connections', 'orders',
-  'jobs', 'mockups', 'remoteMaps', 'customizations', 'webhookEvents'
+  'productTypes', 'designs', 'products', 'templates', 'stores', 'connections', 'orders',
+  'jobs', 'mockups', 'remoteMaps', 'customizations', 'webhookEvents', 'catalogBackups'
 ]);
 
 function assertCollection(collection) {
@@ -120,6 +120,30 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     return clone(saved);
   }
 
+  async function upsertRevision(collection, record, expectedRevision) {
+    assertCollection(collection);
+    if (!record || typeof record !== 'object' || Array.isArray(record) || !record.id) throw new Error('Record id is required');
+    const statement = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?');
+    statement.bind([collection, record.id]);
+    const current = statement.step() ? JSON.parse(statement.getAsObject().data) : null;
+    statement.free();
+    const matches = expectedRevision == null ? current === null : current?.revision === expectedRevision;
+    if (!matches) {
+      const error = new Error('Revision conflict');
+      error.code = 'REVISION_CONFLICT';
+      throw error;
+    }
+    const saved = clone(record);
+    const now = new Date().toISOString();
+    db.run(
+      `INSERT INTO records(collection,id,data,updated_at) VALUES(?,?,?,?)
+       ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`,
+      [collection, saved.id, JSON.stringify(saved), now]
+    );
+    await enqueuePersist();
+    return clone(saved);
+  }
+
   async function remove(collection, id) {
     assertCollection(collection);
     db.run('DELETE FROM records WHERE collection = ? AND id = ?', [collection, id]);
@@ -210,5 +234,5 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     }
   }
 
-  return { list, get, upsert, delete: remove, assetById, saveAsset, setSecret, getSecret, hasSecret, close, dataDir: root };
+  return { list, get, upsert, upsertRevision, delete: remove, assetById, saveAsset, setSecret, getSecret, hasSecret, close, dataDir: root };
 }

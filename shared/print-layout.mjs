@@ -1,0 +1,86 @@
+// Shared physical bounds used by the editor and packaged backend.
+function constrainPlacement(input,aspect) {
+ const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+ let width=clamp(input.width,.0001,1),height=clamp(input.height,.0001,1);
+ const rotation=((input.rotation%360)+360)%360;
+ const rad=rotation*Math.PI/180,c=Math.abs(Math.cos(rad)),s=Math.abs(Math.sin(rad));
+ let ex=(width*c+height*s/aspect)/2,ey=(width*s*aspect+height*c)/2;
+ const fit=Math.min(1,.5/Math.max(ex,1e-9),.5/Math.max(ey,1e-9));
+ width*=fit;height*=fit;ex*=fit;ey*=fit;
+ return {x:clamp(input.x+width/2,ex,1-ex)-width/2,y:clamp(input.y+height/2,ey,1-ey)-height/2,width,height,rotation};
+}
+
+export function getPrintableRect(surface) {
+ const inset=surface.safeInsetMm||0;
+ const gap=surface.kind==='wrap'?(surface.handleGapMm||0)/2:0;
+ const x=(inset+gap)/surface.widthMm;
+ const y=inset/surface.heightMm;
+ return {x,y,width:Math.max(.001,1-2*x),height:Math.max(.001,1-2*y)};
+}
+export function constrainSurfacePlacement(placement,surface) {
+ const rect=getPrintableRect(surface);
+ const inner={...placement,x:(placement.x-rect.x)/rect.width,y:(placement.y-rect.y)/rect.height,width:placement.width/rect.width,height:placement.height/rect.height};
+ const bounded=constrainPlacement(inner,(surface.widthMm*rect.width)/(surface.heightMm*rect.height));
+ return {...bounded,x:rect.x+bounded.x*rect.width,y:rect.y+bounded.y*rect.height,width:bounded.width*rect.width,height:bounded.height*rect.height};
+}
+export function resolveLayoutArtwork(layout,colorId) {return layout?.colorArtworks?.[colorId]??layout?.artworkUrl??'';}
+
+export function resolvePrintSurface(catalog,view) {
+ const surface=catalog?.typeSnapshot.surfaces.find(s=>s.views.includes(view));
+ if(!surface)return undefined;
+ const override=catalog.typeSnapshot.sizes.find(s=>s.id===catalog.selectedSizeId)?.surfaceOverrides?.[surface.id];
+ return override?{...surface,...override}:surface;
+}
+
+// Default print zones (x0,y0,x1,y1 normalized on the template photo).
+// Values mirror the bounding box of PRODUCT_SURFACES[kind][view].quad so legacy data renders unchanged.
+export const DEFAULT_PRINT_ZONES=Object.freeze({
+ tshirt:{front:[.32,.29,.68,.72],back:[.32,.27,.68,.72]},
+ sweatshirt:{front:[.32,.26,.68,.72],back:[.32,.24,.68,.72]},
+ hoodie:{front:[.31,.365,.69,.6],back:[.31,.4,.69,.78]},
+ mug:{front:[.18,.28,.58,.73],back:[.43,.28,.83,.73]},
+ tote:{front:[.3,.48,.7,.79],back:[.3,.48,.7,.79]},
+ poster:{front:[0,0,1,1],back:[0,0,1,1]},
+});
+const clamp01=v=>Math.min(1,Math.max(0,Number.isFinite(v)?v:0));
+export function defaultPrintZone(kind,view) {return (DEFAULT_PRINT_ZONES[kind]||DEFAULT_PRINT_ZONES.tshirt)[view==='back'?'back':'front'];}
+export function normalizeZone(zone,kind,view) {
+ if(!Array.isArray(zone)||zone.length!==4||zone.some(v=>!Number.isFinite(v)))return [...defaultPrintZone(kind,view)];
+ const x0=clamp01(Math.min(zone[0],zone[2])),y0=clamp01(Math.min(zone[1],zone[3]));
+ return [x0,y0,Math.max(x0+.02,clamp01(Math.max(zone[0],zone[2]))),Math.max(y0+.02,clamp01(Math.max(zone[1],zone[3])))];
+}
+export function resolveSurfaceZone(surface,kind,view) {return normalizeZone(surface?.zone,kind,view);}
+export function zoneToQuad(zone) {const [x0,y0,x1,y1]=zone;return [{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}];}
+export function zoneAspect(zone,imageWidth,imageHeight) {
+ const w=(zone[2]-zone[0])*(imageWidth||1),h=(zone[3]-zone[1])*(imageHeight||1);
+ return h>0?w/h:1;
+}
+
+// Clamp a layer inside the print zone using its rotated extents; shrinks the layer when it cannot fit.
+export function fitLayer(layer,aspect) {
+ const safeAspect=Number.isFinite(aspect)&&aspect>0?aspect:1;
+ const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+ const finite=(v,fallback)=>Number.isFinite(v)?v:fallback;
+ let width=clamp(finite(layer.width,.6),.02,1),height=clamp(finite(layer.height,.6),.02,1);
+ const rotation=((finite(layer.rotation,0)%360)+360)%360;
+ const rad=rotation*Math.PI/180,c=Math.abs(Math.cos(rad)),s=Math.abs(Math.sin(rad));
+ let ex=(width*c+height*s/safeAspect)/2,ey=(width*s*safeAspect+height*c)/2;
+ const fit=Math.min(1,.5/Math.max(ex,1e-9),.5/Math.max(ey,1e-9));
+ width*=fit;height*=fit;ex*=fit;ey*=fit;
+ const x=clamp(finite(layer.x,0)+width/2,ex,1-ex)-width/2;
+ const y=clamp(finite(layer.y,0)+height/2,ey,1-ey)-height/2;
+ return {...layer,x:round(x),y:round(y),width:round(width),height:round(height),rotation:round(rotation)};
+}
+function round(value) {return Math.round(value*1e4)/1e4;}
+
+// Two-way migration between the legacy artworkUrl/placement pair and the layer list.
+export function layersFromLayout(layout) {
+ if(Array.isArray(layout?.layers)&&layout.layers.length)return layout.layers;
+ if(!layout?.artworkUrl)return [];
+ return [{id:`${layout.surfaceId||'surface'}-base`,type:'image',name:'Thiết kế',visible:true,locked:false,src:layout.artworkUrl,designId:layout.designId,...layout.placement}];
+}
+export function layoutWithLayers(layout,layers) {
+ const base=layers.find(layer=>layer.type==='image');
+ const placement=base?{x:base.x,y:base.y,width:base.width,height:base.height,rotation:base.rotation}:layout.placement;
+ return {...layout,layers,artworkUrl:base?base.src:'',designId:base?.designId,placement};
+}
