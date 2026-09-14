@@ -68,9 +68,10 @@ export function MockupsPage() {
   const templateArtworkUrl = templateView === 'back' ? templateProduct?.backArtworkUrl ?? '' : templateProduct?.artworkUrl ?? '';
   const templatePlacement = templateView === 'back' ? templateProduct?.backPlacement ?? templateProduct?.placement : templateProduct?.placement;
   // A text only layout has no artwork URL, so the layers of the printed surface decide whether the export carries ink.
+  // A layered layout renders through the compositor, which skips hidden layers, and the stored artwork URL never reaches it.
   const templateSurfaceId = resolvePrintSurface(templateProduct?.catalog, templateView)?.id;
-  const templateHasInk = !!templateArtworkUrl
-    || !!templateProduct?.catalog?.layouts.find((layout) => layout.surfaceId === templateSurfaceId)?.layers?.length;
+  const templateLayers = templateProduct?.catalog?.layouts.find((layout) => layout.surfaceId === templateSurfaceId)?.layers;
+  const templateHasInk = templateLayers?.length ? templateLayers.some((layer) => layer.visible !== false) : !!templateArtworkUrl;
 
   const allMockups = byNewest(state.mockups);
   const pendingCount = allMockups.filter((mockup) => !isApproved(mockup)).length;
