@@ -26,4 +26,6 @@ import '@fontsource/dancing-script/600.css';
 import '@fontsource/dancing-script/700.css';
 import './styles.css';
 import App from './App';
+// macOS hides the Electron title bar, so the shell must reserve room for the traffic lights and offer a drag strip.
+if (/Electron/.test(navigator.userAgent) && /Mac OS X/.test(navigator.userAgent)) document.documentElement.classList.add('is-mac-frameless');
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);

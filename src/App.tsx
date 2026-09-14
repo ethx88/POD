@@ -246,6 +246,7 @@ export default function App() {
   return (
     <StudioContext.Provider value={studio}>
       <div className={`app-shell ${focusActive ? 'focus' : ''}`} ref={rootRef}>
+        <span className="window-drag" aria-hidden="true" />
         {!focusActive && (
           <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
             <a className="brand" href="#" onClick={(event) => { event.preventDefault(); goto('home'); }}>
