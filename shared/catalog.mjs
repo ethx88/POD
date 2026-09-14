@@ -1,4 +1,4 @@
-import { getPrintableRect, resolvePrintSurface } from './print-layout.mjs';
+import { getPrintableRect, layerDrawsInk, layersForColor, resolvePrintSurface } from './print-layout.mjs';
 
 const PRODUCT_KINDS = new Set(['tshirt', 'sweatshirt', 'hoodie', 'mug', 'tote', 'poster']);
 const STATUS_VALUES = new Set(['draft', 'ready', 'archived']);
@@ -107,13 +107,21 @@ export function mockupCompositor(product, compositor, view) {
   const surface = resolvePrintSurface(product?.catalog, view);
   // Without a surface the view names nothing the recipe could have rendered, so every layout stays in scope.
   const scoped = surface ? layouts.filter(layout => layout.surfaceId === surface.id) : layouts;
-  // The compositor only draws layers. A recipe whose surface carries none was drawn from the flat artwork of the
-  // layout, so it renders the same pixels under every compositor and the version it recorded says nothing: reading
-  // it would retire an approved mockup that no release has changed.
-  if (!scoped.some(layout => layout.layers?.length)) return MOCKUP_COMPOSITOR;
+  // The compositor only draws layers, and only the ones that put ink on the product: it leaves the canvas untouched
+  // for a hidden layer, for a blank text and for an image without a source. A recipe whose surface carries no drawing
+  // layer was rendered from the flat artwork of the layout, so it holds the same pixels under every compositor and the
+  // version it recorded says nothing: reading it would retire an approved mockup that no release has changed.
+  if (!scoped.some(layoutDrawsLayerInk)) return MOCKUP_COMPOSITOR;
   // A recipe saved before the compositor field carries none, and the layers it drew came from the release before
   // the shared compositor.
   return compositor || 'flat-v1';
+}
+
+// A layout carries one artwork per product color and that override replaces the source of its base image layer, so a
+// stack whose own layers draw nothing still reaches the compositor for a color that names an artwork.
+function layoutDrawsLayerInk(layout) {
+  const colors = [undefined, ...Object.keys(layout?.colorArtworks || {})];
+  return colors.some(colorId => layersForColor(layout, colorId).some(layerDrawsInk));
 }
 
 export function createProductType(kind, id, title) {

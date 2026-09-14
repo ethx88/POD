@@ -375,3 +375,31 @@ test('the compositor of a recipe without one is read from the surface that recip
   assert.equal(mockupCompositor(product, undefined, 'side'), 'flat-v1');
   assert.equal(mockupCompositor(undefined, undefined, 'front'), MOCKUP_COMPOSITOR);
 });
+
+test('the compositor of a recipe is normalized on a surface whose layers draw nothing', () => {
+  const placement = { x: .2, y: .2, width: .6, height: .6, rotation: 0 };
+  const text = overrides => ({ id: 'text-1', type: 'text', name: 'Dòng chữ', visible: true, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, ...placement, ...overrides });
+  const image = overrides => ({ id: 'image-1', type: 'image', name: 'Thiết kế', visible: true, src: '/assets/a11', ...placement, ...overrides });
+  const withLayers = (layers, layout) => ({
+    catalog: {
+      selectedColorId: 'red', selectedSizeId: 's',
+      layouts: [{ surfaceId: 'front', artworkUrl: '', placement, layers, ...layout }],
+      typeSnapshot: {
+        sizes: [{ id: 's', name: 'Small' }],
+        surfaces: [{ id: 'front', name: 'Front', kind: 'flat', widthMm: 300, heightMm: 400, dpi: 300, safeInsetMm: 5, handleGapMm: 0, views: ['front'] }],
+      },
+    },
+  });
+
+  // composeLayers leaves the canvas untouched for each of these, so the stack renders the same pixels whatever
+  // compositor ran and the version the recipe recorded must not retire the approval.
+  assert.equal(mockupCompositor(withLayers([text({ visible: false }), image({ visible: false })]), 'layers-v1', 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(withLayers([text({ text: '  \n ' })]), 'layers-v2', 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(withLayers([image({ src: '' })]), 'layers-v1', 'front'), MOCKUP_COMPOSITOR);
+
+  // One drawing layer is enough for the compositor to have painted the image, so the version that drew it is read back.
+  assert.equal(mockupCompositor(withLayers([text({ visible: false }), image()]), 'layers-v1', 'front'), 'layers-v1');
+  // A color artwork replaces the source of the base image layer, so a stack that draws nothing on its own still
+  // reaches the compositor for the color that names one.
+  assert.equal(mockupCompositor(withLayers([image({ src: '' })], { colorArtworks: { red: '/assets/red' } }), 'layers-v1', 'front'), 'layers-v1');
+});

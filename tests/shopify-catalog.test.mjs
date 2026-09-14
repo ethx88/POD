@@ -1105,3 +1105,29 @@ test('catalog sync keeps a layerless mockup saved by an earlier compositor', asy
   );
   assert.ok(operations.length > 1, 'a layerless recipe passes the visual preflight whatever compositor it names');
 });
+
+test('catalog sync keeps a mockup whose layers draw nothing out of the compositor bump', async t => {
+  const media = await mediaFixture(t);
+  // The compositor leaves the canvas untouched for a hidden layer and for an image without a source, so a stack made
+  // only of those renders the flat artwork under every version of it and must not retire the approval either.
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v2';
+  const placement = {x: .2, y: .2, width: .6, height: .6, rotation: 0};
+  const product = withCatalog({catalog: {layouts: [{
+    surfaceId: 'front', artworkUrl: '/assets/a11', placement,
+    layers: [
+      {id: 'image-1', type: 'image', name: 'Thiết kế', visible: false, src: '/assets/a11', ...placement},
+      {id: 'text-1', type: 'text', name: 'Dòng chữ', visible: true, text: '   ', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, ...placement}
+    ]
+  }]}});
+  // The recipe rendered the very stack the product carries now, so only the compositor it named can retire it.
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts = product.catalog.layouts;
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a stack that draws no ink passes the visual preflight whatever compositor it names');
+});
