@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import type {Design, ImageLayer, Layer, Placement, PrintSurface, Product, ProductCatalog, ProductKind, SurfaceLayout, TextLayer} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
-import {fitLayer, layersForColor, layersFromLayout, layoutWithLayers, resizeLayer, resolvePrintSurface, resolveSurfaceZone} from '../../shared/print-layout.mjs';
+import {fitLayer, fitResizedLayer, layersForColor, layersFromLayout, layoutWithLayers, resizeLayer, resolvePrintSurface, resolveSurfaceZone} from '../../shared/print-layout.mjs';
 import {DEFAULT_TEXT_FONT, TEXT_FONTS, fontStack, normalizeFont, normalizeWeight} from '../../shared/fonts.mjs';
 import {Segmented} from '../components/ui';
 import {ColorField, NumberField, RangeField} from '../components/fields';
@@ -331,7 +331,7 @@ export function ProductEditor(props: ProductEditorProps) {
     } else {
       const moved = resizeLayer(drag.base, drag.mode, x - drag.originX, y - drag.originY, event.shiftKey, printAspect);
       const snapped = free ? moved : snapLayer(moved, drag, display.snapPx);
-      drag.next = fitLayer(snapped, printAspect);
+      drag.next = fitResizedLayer(snapped, drag.base, drag.mode, printAspect);
     }
     if (!rafRef.current) rafRef.current = requestAnimationFrame(paint);
   }, [snapEnabled, display.rotateSnap, display.snapPx, printAspect, paint]);

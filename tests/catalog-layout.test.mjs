@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {constrainSurfacePlacement,getPrintableRect,layerDrawsInk,layersForColor,layoutDrawsInk,resizeLayer,resolveLayoutArtwork,resolvePrintSurface,visualLayers} from '../shared/print-layout.mjs';
+import {constrainSurfacePlacement,fitLayer,fitResizedLayer,getPrintableRect,layerDrawsInk,layersForColor,layoutDrawsInk,resizeLayer,resolveLayoutArtwork,resolvePrintSurface,visualLayers} from '../shared/print-layout.mjs';
 import {placementCorners} from '../src/editor/geometry.mjs';
 
 test('rotated artwork remains inside safe margins and mug handle gap',()=>{
@@ -100,6 +100,35 @@ test('a locked corner drag keeps the visible ratio on a wide print zone',()=>{
  const grown=resizeLayer(base,'se',.04,.04,true,aspect);
  assert.ok(grown.width>base.width&&grown.height>base.height,'an outward drag grows the rotated box');
  assert.ok(Math.abs(grown.width/grown.height-base.width/base.height)<1e-9,'a uniform scale keeps both ratios');
+});
+
+const resizeCorner=(layer,sx,sy,aspect)=>{
+ const rad=layer.rotation*Math.PI/180,cos=Math.cos(rad),sin=Math.sin(rad);
+ const px=sx*layer.width*aspect/2,py=sy*layer.height/2;
+ return {x:layer.x+layer.width/2+(px*cos-py*sin)/aspect,y:layer.y+layer.height/2+px*sin+py*cos};
+};
+
+test('a locked corner drag past the print zone keeps the ratio and the corner the pointer is not holding',()=>{
+ for(const aspect of [1,220/95]) {
+  const base={x:.3,y:.3,width:.3,height:.2,rotation:45};
+  const anchor=resizeCorner(base,-1,-1,aspect);
+  const fitted=fitResizedLayer(resizeLayer(base,'se',.3,.3,true,aspect),base,'se',aspect);
+  const moved=resizeCorner(fitted,-1,-1,aspect);
+  assert.ok(Math.abs(moved.x-anchor.x)<1e-3&&Math.abs(moved.y-anchor.y)<1e-3,'the corner opposite the handle stays under the pointer it started at');
+  assert.ok(Math.abs(fitted.width/fitted.height-base.width/base.height)<1e-6,'the locked ratio survives the boundary');
+  for(const point of placementCorners(fitted,aspect)) {
+   assert.ok(point.x>=-1e-3&&point.x<=1+1e-3,'a corner stays inside the zone across its width');
+   assert.ok(point.y>=-1e-3&&point.y<=1+1e-3,'a corner stays inside the zone across its height');
+  }
+ }
+});
+
+test('a resize that stays inside the print zone is left exactly where it was dragged',()=>{
+ const base={x:.3,y:.3,width:.2,height:.2,rotation:30};
+ const grown=resizeLayer(base,'se',.05,.05,true,1);
+ assert.deepEqual(fitResizedLayer(grown,base,'se',1),fitLayer(grown,1),'a resize with room to spare goes through the plain clamp');
+ const dragged={...base,x:.9,y:.9};
+ assert.deepEqual(fitResizedLayer(dragged,base,'move',1).width,base.width,'a move keeps its size and slides back in');
 });
 
 test('a color artwork override replaces the source of the base image layer only',()=>{

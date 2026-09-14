@@ -74,6 +74,48 @@ export function fitLayer(layer,aspect) {
 function round(value) {return Math.round(value*1e4)/1e4;}
 
 const MIN_LAYER_SIZE=.02;
+
+// The corner or edge opposite the handle, in stage coordinates. resizeLayer leaves it where it was, so a resize that
+// runs past the print zone has to shrink the box towards it instead of sliding the box off it.
+function resizeAnchor(base,mode,aspect) {
+ const rad=(Number.isFinite(base.rotation)?base.rotation:0)*Math.PI/180,cos=Math.cos(rad),sin=Math.sin(rad);
+ const pixelWidth=base.width*aspect;
+ const ax=mode.includes('w')?pixelWidth/2:mode.includes('e')?-pixelWidth/2:0;
+ const ay=mode.includes('n')?base.height/2:mode.includes('s')?-base.height/2:0;
+ return {x:base.x+base.width/2+(ax*cos-ay*sin)/aspect,y:base.y+base.height/2+ax*sin+ay*cos};
+}
+
+// How far a box may grow from an anchor before a rotated corner leaves the zone. Scaling the box and its offset from
+// the anchor by one factor keeps the ratio Shift locks and leaves the anchor exactly where the pointer found it,
+// which clamping the unrotated x and y on their own does not.
+function anchorFit(layer,anchor,aspect) {
+ const rotation=((layer.rotation%360)+360)%360,rad=rotation*Math.PI/180;
+ const c=Math.abs(Math.cos(rad)),sn=Math.abs(Math.sin(rad));
+ const ex=(layer.width*c+layer.height*sn/aspect)/2,ey=(layer.width*sn*aspect+layer.height*c)/2;
+ const centerX=layer.x+layer.width/2,centerY=layer.y+layer.height/2;
+ const limit=(anchorValue,center,extent)=>{
+  const reach=center-anchorValue;
+  return Math.min(
+   reach+extent>1e-9?(1-anchorValue)/(reach+extent):1,
+   extent-reach>1e-9?anchorValue/(extent-reach):1,
+  );
+ };
+ return Math.max(0,Math.min(1,limit(anchor.x,centerX,ex),limit(anchor.y,centerY,ey)));
+}
+
+// Fits a resized layer back inside the print zone around the handle the pointer is not holding. A move or a rotation
+// has no such handle and falls back to the clamp that slides the box in.
+export function fitResizedLayer(layer,base,mode,aspect) {
+ const ratio=Number.isFinite(aspect)&&aspect>0?aspect:1;
+ if(mode==='move'||mode==='rotate')return fitLayer(layer,ratio);
+ const anchor=resizeAnchor(base,mode,ratio);
+ const scale=anchorFit(layer,anchor,ratio);
+ if(scale>=1)return fitLayer(layer,ratio);
+ const width=Math.max(MIN_LAYER_SIZE,layer.width*scale),height=Math.max(MIN_LAYER_SIZE,layer.height*scale);
+ const centerX=anchor.x+(layer.x+layer.width/2-anchor.x)*scale;
+ const centerY=anchor.y+(layer.y+layer.height/2-anchor.y)*scale;
+ return fitLayer({...layer,x:centerX-width/2,y:centerY-height/2,width,height},ratio);
+}
 // Resizes a layer from one of its handles. The box is normalized against the print zone while it rotates in
 // zone pixels, so the pointer delta and the box travel through the pixel frame of the zone: aspect is the
 // zone width over its height. lockAspect is the Shift modifier, keeping the original ratio so the pointer
