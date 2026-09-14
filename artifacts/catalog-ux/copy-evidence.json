@@ -1,0 +1,13 @@
+{
+  "sourceId": "647d09ec-9184-4242-a46d-5a36f6e684e5",
+  "copyId": "mug-a96d818c-0ef4-49bd-ba65-d22dbf9ddcf4",
+  "foreignCurrency": "EUR",
+  "prices": [
+    27,
+    28,
+    29
+  ],
+  "distinctIdsAndSkus": true,
+  "sourceRevision": 5,
+  "copyRevision": 1
+}

@@ -1,0 +1,20 @@
+import type { Design, Product, ProductKind } from './types';
+import type { ProductType } from './catalog-types';
+
+export function createProductType(kind: ProductKind, id?: string, title?: string): ProductType;
+export function validateProductType(type: ProductType): ProductType;
+export function createCatalogProduct(type: ProductType, design: Design, options: {
+  id: string;
+  batchId?: string;
+  colorIds?: string[];
+  sizeIds?: string[];
+}): Product;
+export function validateCatalogProduct(product: Product): Product;
+export function validateStoreOverrides(product: Product, storeIds?: Iterable<string>): Product;
+export function duplicateCatalogProduct(product: Product, options?: { id?: string; now?: string }): Product;
+export function createSeedProductTypes(): ProductType[];
+export function migrateCatalog(store: {
+  list(collection: string): Promise<any[]>;
+  get(collection: string, id: string): Promise<any>;
+  upsert(collection: string, record: any): Promise<any>;
+}): Promise<void>;

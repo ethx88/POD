@@ -1,0 +1,72 @@
+[
+  {
+    "id": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3",
+    "title": "Slow Morning Club - Hoodie cơ bản",
+    "prices": [
+      51,
+      51,
+      51,
+      51,
+      51,
+      51,
+      51,
+      51,
+      51,
+      51,
+      51,
+      51
+    ]
+  },
+  {
+    "id": "mug-a96d818c-0ef4-49bd-ba65-d22dbf9ddcf4",
+    "title": "Slow Morning Club - Cốc cơ bản",
+    "prices": [
+      21,
+      21,
+      21
+    ],
+    "overrides": {
+      "qa-eu": {
+        "currency": "EUR",
+        "prices": {
+          "mug-a96d818c-0ef4-49bd-ba65-d22dbf9ddcf4:white:11-oz": 27,
+          "mug-a96d818c-0ef4-49bd-ba65-d22dbf9ddcf4:black:11-oz": 28,
+          "mug-a96d818c-0ef4-49bd-ba65-d22dbf9ddcf4:navy:11-oz": 29
+        },
+        "title": "Coffee Club EU"
+      }
+    }
+  },
+  {
+    "id": "647d09ec-9184-4242-a46d-5a36f6e684e5",
+    "title": "Slow Morning Club - Cốc cơ bản",
+    "prices": [
+      19,
+      19,
+      19
+    ],
+    "overrides": {
+      "qa-eu": {
+        "currency": "EUR",
+        "prices": {
+          "647d09ec-9184-4242-a46d-5a36f6e684e5:white:11-oz": 27,
+          "647d09ec-9184-4242-a46d-5a36f6e684e5:black:11-oz": 28,
+          "647d09ec-9184-4242-a46d-5a36f6e684e5:navy:11-oz": 29
+        },
+        "title": "Coffee Club EU"
+      }
+    }
+  },
+  {
+    "id": "53cf8a15-5eae-498c-b79a-9a021794a721",
+    "title": "Slow Morning Club - Áo regular 180gsm QA",
+    "prices": [
+      29,
+      29,
+      35,
+      29,
+      29,
+      35
+    ]
+  }
+]

@@ -2,6 +2,8 @@
 
 Cập nhật: 2026-09-13. User đã yêu cầu triển khai; quyết định mới nhất là preview và mockup 2D cho toàn bộ catalog, xuất WebP cho Shopify. Quyết định này thay thế hướng 3D ngày 12/09.
 
+Cập nhật catalog ngày 13/09: user xác nhận Product Type là mẫu cụ thể trong một nhóm sản phẩm; yêu cầu bộ màu, cost và giá mặc định theo size, nhiều sản phẩm dùng cùng design và vùng in phù hợp từng mẫu. Xem [đặc tả UX catalog](plans/2026-09-13-product-catalog-ux-design.md). Phần cost nhập tay để quản lý giá thuộc phạm vi mới; sản xuất/fulfillment vẫn nằm ngoài phạm vi. Đặc tả phân biệt quyết định đã xác nhận với đề xuất UX, chưa phải evidence implementation.
+
 ## 1. Định hướng sản phẩm
 
 Desktop app cho macOS và Windows giúp seller biến ý tưởng thành design POD, bố trí trên sản phẩm, tạo mockup, đăng lên nhiều store Shopify và xử lý đơn hàng, bao gồm đơn cá nhân hóa.

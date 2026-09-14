@@ -1,0 +1,794 @@
+{
+  "products": [
+    {
+      "id": "647d09ec-9184-4242-a46d-5a36f6e684e5",
+      "title": "Slow Morning Club - Cốc cơ bản",
+      "revision": 4,
+      "placement": {
+        "x": 0.1,
+        "y": 0.2,
+        "width": 0.3,
+        "height": 0.6,
+        "rotation": 0
+      },
+      "catalog": {
+        "version": 1,
+        "typeId": "generic-mug",
+        "typeRevision": 1,
+        "typeSnapshot": {
+          "id": "generic-mug",
+          "title": "Cốc cơ bản",
+          "kind": "mug",
+          "description": "",
+          "material": "Gốm",
+          "status": "ready",
+          "revision": 1,
+          "createdAt": "2026-09-13T09:55:34.444Z",
+          "updatedAt": "2026-09-13T09:55:34.444Z",
+          "currency": "USD",
+          "sizeLabel": "Dung tích",
+          "colors": [
+            {
+              "id": "white",
+              "name": "Trắng",
+              "hex": "#ffffff",
+              "code": "WH"
+            },
+            {
+              "id": "black",
+              "name": "Đen",
+              "hex": "#1d1d1f",
+              "code": "BK"
+            },
+            {
+              "id": "navy",
+              "name": "Xanh navy",
+              "hex": "#24314b",
+              "code": "NV"
+            }
+          ],
+          "sizes": [
+            {
+              "id": "11-oz",
+              "name": "11 oz",
+              "cost": null,
+              "price": 19
+            }
+          ],
+          "combinations": [
+            {
+              "colorId": "white",
+              "sizeId": "11-oz",
+              "enabled": true
+            },
+            {
+              "colorId": "black",
+              "sizeId": "11-oz",
+              "enabled": true
+            },
+            {
+              "colorId": "navy",
+              "sizeId": "11-oz",
+              "enabled": true
+            }
+          ],
+          "surfaces": [
+            {
+              "id": "wrap",
+              "name": "Quanh thân",
+              "kind": "wrap",
+              "widthMm": 220,
+              "heightMm": 95,
+              "dpi": 300,
+              "safeInsetMm": 5,
+              "handleGapMm": 20,
+              "views": [
+                "front",
+                "back"
+              ]
+            }
+          ],
+          "templateKind": "mug",
+          "templateRevision": "native-alpha-v4",
+          "defaultBackground": "#e8e6e2"
+        },
+        "designVersion": 1,
+        "variants": [
+          {
+            "id": "647d09ec-9184-4242-a46d-5a36f6e684e5:white:11-oz",
+            "colorId": "white",
+            "sizeId": "11-oz",
+            "colorName": "Trắng",
+            "colorHex": "#ffffff",
+            "sizeName": "11 oz",
+            "sku": "GENERIC-MUG-WH-11-OZ",
+            "enabled": true,
+            "cost": null,
+            "price": 19
+          },
+          {
+            "id": "647d09ec-9184-4242-a46d-5a36f6e684e5:black:11-oz",
+            "colorId": "black",
+            "sizeId": "11-oz",
+            "colorName": "Đen",
+            "colorHex": "#1d1d1f",
+            "sizeName": "11 oz",
+            "sku": "GENERIC-MUG-BK-11-OZ",
+            "enabled": true,
+            "cost": null,
+            "price": 19
+          },
+          {
+            "id": "647d09ec-9184-4242-a46d-5a36f6e684e5:navy:11-oz",
+            "colorId": "navy",
+            "sizeId": "11-oz",
+            "colorName": "Xanh navy",
+            "colorHex": "#24314b",
+            "sizeName": "11 oz",
+            "sku": "GENERIC-MUG-NV-11-OZ",
+            "enabled": true,
+            "cost": null,
+            "price": 19
+          }
+        ],
+        "layouts": [
+          {
+            "surfaceId": "wrap",
+            "artworkUrl": "/assets/0fbdc5c3-abbb-4c75-a240-7671678bf986",
+            "designId": "03f195e4-08e5-4d40-acf8-59b9d05122ba",
+            "placement": {
+              "x": 0.1,
+              "y": 0.2,
+              "width": 0.3,
+              "height": 0.6,
+              "rotation": 0
+            },
+            "mode": "opposed",
+            "secondaryArtworkUrl": "/assets/0fbdc5c3-abbb-4c75-a240-7671678bf986",
+            "secondaryPlacement": {
+              "x": 0.5318181818181819,
+              "y": 0.2,
+              "width": 0.3,
+              "height": 0.6,
+              "rotation": 0
+            }
+          }
+        ],
+        "selectedColorId": "white",
+        "selectedSizeId": "11-oz",
+        "batchId": "7f457b8c-01dd-417c-9402-4d02b81dfae7"
+      }
+    },
+    {
+      "id": "53cf8a15-5eae-498c-b79a-9a021794a721",
+      "title": "Slow Morning Club - Áo regular 180gsm QA",
+      "revision": 7,
+      "placement": {
+        "x": 0.3,
+        "y": 0.2,
+        "width": 0.6,
+        "height": 0.6,
+        "rotation": 0
+      },
+      "catalog": {
+        "version": 1,
+        "typeId": "ea6af723-77e5-404b-94ef-878dae3d277f",
+        "typeRevision": 2,
+        "typeSnapshot": {
+          "id": "ea6af723-77e5-404b-94ef-878dae3d277f",
+          "title": "Áo regular 180gsm QA",
+          "kind": "tshirt",
+          "description": "",
+          "material": "Vải dệt kim",
+          "status": "ready",
+          "revision": 2,
+          "createdAt": "2026-09-13T09:56:50.419Z",
+          "updatedAt": "2026-09-13T09:57:14.106Z",
+          "currency": "USD",
+          "sizeLabel": "Size",
+          "colors": [
+            {
+              "id": "a755beb3-d77e-4ce2-b389-37be839bccd5",
+              "name": "Trắng",
+              "hex": "#ffffff",
+              "code": "WH"
+            },
+            {
+              "id": "8a538d3d-1545-48fd-9045-47b01d30c2af",
+              "name": "Đen",
+              "hex": "#1d1d1f",
+              "code": "BK"
+            },
+            {
+              "id": "1743ffc8-7ae2-46a2-bf3a-db659d260aac",
+              "name": "Xanh navy",
+              "hex": "#24314b",
+              "code": "NV"
+            }
+          ],
+          "sizes": [
+            {
+              "id": "e8a6b74a-ee9e-4708-b11e-89c9c8abc181",
+              "name": "S",
+              "cost": 10,
+              "price": 29
+            },
+            {
+              "id": "f084b0bb-7f58-4346-a3c5-281c2f9c7132",
+              "name": "M",
+              "cost": 11,
+              "price": 29
+            },
+            {
+              "id": "7793d8e0-aebd-4f38-a20c-4b86b396b955",
+              "name": "L",
+              "cost": 12,
+              "price": 29
+            },
+            {
+              "id": "bb8e9b65-68cc-4064-8e72-6a875e2f65b4",
+              "name": "XL",
+              "cost": 13,
+              "price": 35
+            }
+          ],
+          "combinations": [
+            {
+              "colorId": "a755beb3-d77e-4ce2-b389-37be839bccd5",
+              "sizeId": "e8a6b74a-ee9e-4708-b11e-89c9c8abc181",
+              "enabled": true
+            },
+            {
+              "colorId": "a755beb3-d77e-4ce2-b389-37be839bccd5",
+              "sizeId": "f084b0bb-7f58-4346-a3c5-281c2f9c7132",
+              "enabled": true
+            },
+            {
+              "colorId": "a755beb3-d77e-4ce2-b389-37be839bccd5",
+              "sizeId": "7793d8e0-aebd-4f38-a20c-4b86b396b955",
+              "enabled": true
+            },
+            {
+              "colorId": "a755beb3-d77e-4ce2-b389-37be839bccd5",
+              "sizeId": "bb8e9b65-68cc-4064-8e72-6a875e2f65b4",
+              "enabled": true
+            },
+            {
+              "colorId": "8a538d3d-1545-48fd-9045-47b01d30c2af",
+              "sizeId": "e8a6b74a-ee9e-4708-b11e-89c9c8abc181",
+              "enabled": true
+            },
+            {
+              "colorId": "8a538d3d-1545-48fd-9045-47b01d30c2af",
+              "sizeId": "f084b0bb-7f58-4346-a3c5-281c2f9c7132",
+              "enabled": true
+            },
+            {
+              "colorId": "8a538d3d-1545-48fd-9045-47b01d30c2af",
+              "sizeId": "7793d8e0-aebd-4f38-a20c-4b86b396b955",
+              "enabled": true
+            },
+            {
+              "colorId": "8a538d3d-1545-48fd-9045-47b01d30c2af",
+              "sizeId": "bb8e9b65-68cc-4064-8e72-6a875e2f65b4",
+              "enabled": true
+            },
+            {
+              "colorId": "1743ffc8-7ae2-46a2-bf3a-db659d260aac",
+              "sizeId": "e8a6b74a-ee9e-4708-b11e-89c9c8abc181",
+              "enabled": true
+            },
+            {
+              "colorId": "1743ffc8-7ae2-46a2-bf3a-db659d260aac",
+              "sizeId": "f084b0bb-7f58-4346-a3c5-281c2f9c7132",
+              "enabled": true
+            },
+            {
+              "colorId": "1743ffc8-7ae2-46a2-bf3a-db659d260aac",
+              "sizeId": "7793d8e0-aebd-4f38-a20c-4b86b396b955",
+              "enabled": true
+            },
+            {
+              "colorId": "1743ffc8-7ae2-46a2-bf3a-db659d260aac",
+              "sizeId": "bb8e9b65-68cc-4064-8e72-6a875e2f65b4",
+              "enabled": true
+            }
+          ],
+          "surfaces": [
+            {
+              "id": "a8875b41-c9ee-43bc-9e7a-095d25855072",
+              "name": "Mặt trước",
+              "kind": "flat",
+              "widthMm": 300,
+              "heightMm": 400,
+              "dpi": 300,
+              "safeInsetMm": 5,
+              "handleGapMm": 0,
+              "views": [
+                "front"
+              ]
+            },
+            {
+              "id": "6f6263f0-d7dd-4537-9e2a-9f5b83ef7b56",
+              "name": "Mặt sau",
+              "kind": "flat",
+              "widthMm": 300,
+              "heightMm": 400,
+              "dpi": 300,
+              "safeInsetMm": 5,
+              "handleGapMm": 0,
+              "views": [
+                "back"
+              ]
+            }
+          ],
+          "templateKind": "tshirt",
+          "templateRevision": "native-alpha-v4",
+          "defaultBackground": "#e8e6e2"
+        },
+        "designVersion": 1,
+        "variants": [
+          {
+            "id": "53cf8a15-5eae-498c-b79a-9a021794a721:a755beb3-d77e-4ce2-b389-37be839bccd5:e8a6b74a-ee9e-4708-b11e-89c9c8abc181",
+            "colorId": "a755beb3-d77e-4ce2-b389-37be839bccd5",
+            "sizeId": "e8a6b74a-ee9e-4708-b11e-89c9c8abc181",
+            "colorName": "Trắng",
+            "colorHex": "#ffffff",
+            "sizeName": "S",
+            "sku": "EA6AF723-77E5-404B-94EF-878DAE3D277F-WH-E8A6B74A-EE9E-4708-B11E-89C9C8ABC181",
+            "enabled": true,
+            "cost": 10,
+            "price": 29
+          },
+          {
+            "id": "53cf8a15-5eae-498c-b79a-9a021794a721:a755beb3-d77e-4ce2-b389-37be839bccd5:f084b0bb-7f58-4346-a3c5-281c2f9c7132",
+            "colorId": "a755beb3-d77e-4ce2-b389-37be839bccd5",
+            "sizeId": "f084b0bb-7f58-4346-a3c5-281c2f9c7132",
+            "colorName": "Trắng",
+            "colorHex": "#ffffff",
+            "sizeName": "M",
+            "sku": "EA6AF723-77E5-404B-94EF-878DAE3D277F-WH-F084B0BB-7F58-4346-A3C5-281C2F9C7132",
+            "enabled": true,
+            "cost": 11,
+            "price": 29
+          },
+          {
+            "id": "53cf8a15-5eae-498c-b79a-9a021794a721:a755beb3-d77e-4ce2-b389-37be839bccd5:bb8e9b65-68cc-4064-8e72-6a875e2f65b4",
+            "colorId": "a755beb3-d77e-4ce2-b389-37be839bccd5",
+            "sizeId": "bb8e9b65-68cc-4064-8e72-6a875e2f65b4",
+            "colorName": "Trắng",
+            "colorHex": "#ffffff",
+            "sizeName": "XL",
+            "sku": "EA6AF723-77E5-404B-94EF-878DAE3D277F-WH-BB8E9B65-68CC-4064-8E72-6A875E2F65B4",
+            "enabled": true,
+            "cost": 13,
+            "price": 35
+          },
+          {
+            "id": "53cf8a15-5eae-498c-b79a-9a021794a721:8a538d3d-1545-48fd-9045-47b01d30c2af:e8a6b74a-ee9e-4708-b11e-89c9c8abc181",
+            "colorId": "8a538d3d-1545-48fd-9045-47b01d30c2af",
+            "sizeId": "e8a6b74a-ee9e-4708-b11e-89c9c8abc181",
+            "colorName": "Đen",
+            "colorHex": "#1d1d1f",
+            "sizeName": "S",
+            "sku": "EA6AF723-77E5-404B-94EF-878DAE3D277F-BK-E8A6B74A-EE9E-4708-B11E-89C9C8ABC181",
+            "enabled": true,
+            "cost": 10,
+            "price": 29
+          },
+          {
+            "id": "53cf8a15-5eae-498c-b79a-9a021794a721:8a538d3d-1545-48fd-9045-47b01d30c2af:f084b0bb-7f58-4346-a3c5-281c2f9c7132",
+            "colorId": "8a538d3d-1545-48fd-9045-47b01d30c2af",
+            "sizeId": "f084b0bb-7f58-4346-a3c5-281c2f9c7132",
+            "colorName": "Đen",
+            "colorHex": "#1d1d1f",
+            "sizeName": "M",
+            "sku": "EA6AF723-77E5-404B-94EF-878DAE3D277F-BK-F084B0BB-7F58-4346-A3C5-281C2F9C7132",
+            "enabled": true,
+            "cost": 11,
+            "price": 29
+          },
+          {
+            "id": "53cf8a15-5eae-498c-b79a-9a021794a721:8a538d3d-1545-48fd-9045-47b01d30c2af:bb8e9b65-68cc-4064-8e72-6a875e2f65b4",
+            "colorId": "8a538d3d-1545-48fd-9045-47b01d30c2af",
+            "sizeId": "bb8e9b65-68cc-4064-8e72-6a875e2f65b4",
+            "colorName": "Đen",
+            "colorHex": "#1d1d1f",
+            "sizeName": "XL",
+            "sku": "EA6AF723-77E5-404B-94EF-878DAE3D277F-BK-BB8E9B65-68CC-4064-8E72-6A875E2F65B4",
+            "enabled": true,
+            "cost": 13,
+            "price": 35
+          }
+        ],
+        "layouts": [
+          {
+            "surfaceId": "6f6263f0-d7dd-4537-9e2a-9f5b83ef7b56",
+            "artworkUrl": "",
+            "designId": "03f195e4-08e5-4d40-acf8-59b9d05122ba",
+            "placement": {
+              "x": 0.2,
+              "y": 0.2,
+              "width": 0.6,
+              "height": 0.6,
+              "rotation": 0
+            }
+          },
+          {
+            "surfaceId": "a8875b41-c9ee-43bc-9e7a-095d25855072",
+            "artworkUrl": "/assets/0fbdc5c3-abbb-4c75-a240-7671678bf986",
+            "designId": "03f195e4-08e5-4d40-acf8-59b9d05122ba",
+            "placement": {
+              "x": 0.3,
+              "y": 0.19999999999999998,
+              "width": 0.6,
+              "height": 0.6,
+              "rotation": 0
+            }
+          }
+        ],
+        "selectedColorId": "8a538d3d-1545-48fd-9045-47b01d30c2af",
+        "selectedSizeId": "e8a6b74a-ee9e-4708-b11e-89c9c8abc181",
+        "batchId": "7f457b8c-01dd-417c-9402-4d02b81dfae7"
+      }
+    },
+    {
+      "id": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3",
+      "title": "Slow Morning Club - Hoodie cơ bản",
+      "revision": 3,
+      "placement": {
+        "x": 0.2,
+        "y": 0.2,
+        "width": 0.6,
+        "height": 0.6,
+        "rotation": 0
+      },
+      "catalog": {
+        "version": 1,
+        "typeId": "generic-hoodie",
+        "typeRevision": 1,
+        "typeSnapshot": {
+          "id": "generic-hoodie",
+          "title": "Hoodie cơ bản",
+          "kind": "hoodie",
+          "description": "",
+          "material": "Vải nỉ",
+          "status": "ready",
+          "revision": 1,
+          "createdAt": "2026-09-13T09:55:34.444Z",
+          "updatedAt": "2026-09-13T09:55:34.444Z",
+          "currency": "USD",
+          "sizeLabel": "Size",
+          "colors": [
+            {
+              "id": "white",
+              "name": "Trắng",
+              "hex": "#ffffff",
+              "code": "WH"
+            },
+            {
+              "id": "black",
+              "name": "Đen",
+              "hex": "#1d1d1f",
+              "code": "BK"
+            },
+            {
+              "id": "navy",
+              "name": "Xanh navy",
+              "hex": "#24314b",
+              "code": "NV"
+            }
+          ],
+          "sizes": [
+            {
+              "id": "s",
+              "name": "S",
+              "cost": null,
+              "price": 49
+            },
+            {
+              "id": "m",
+              "name": "M",
+              "cost": null,
+              "price": 49
+            },
+            {
+              "id": "l",
+              "name": "L",
+              "cost": null,
+              "price": 49
+            },
+            {
+              "id": "xl",
+              "name": "XL",
+              "cost": null,
+              "price": 49
+            }
+          ],
+          "combinations": [
+            {
+              "colorId": "white",
+              "sizeId": "s",
+              "enabled": true
+            },
+            {
+              "colorId": "white",
+              "sizeId": "m",
+              "enabled": true
+            },
+            {
+              "colorId": "white",
+              "sizeId": "l",
+              "enabled": true
+            },
+            {
+              "colorId": "white",
+              "sizeId": "xl",
+              "enabled": true
+            },
+            {
+              "colorId": "black",
+              "sizeId": "s",
+              "enabled": true
+            },
+            {
+              "colorId": "black",
+              "sizeId": "m",
+              "enabled": true
+            },
+            {
+              "colorId": "black",
+              "sizeId": "l",
+              "enabled": true
+            },
+            {
+              "colorId": "black",
+              "sizeId": "xl",
+              "enabled": true
+            },
+            {
+              "colorId": "navy",
+              "sizeId": "s",
+              "enabled": true
+            },
+            {
+              "colorId": "navy",
+              "sizeId": "m",
+              "enabled": true
+            },
+            {
+              "colorId": "navy",
+              "sizeId": "l",
+              "enabled": true
+            },
+            {
+              "colorId": "navy",
+              "sizeId": "xl",
+              "enabled": true
+            }
+          ],
+          "surfaces": [
+            {
+              "id": "front",
+              "name": "Mặt trước",
+              "kind": "flat",
+              "widthMm": 300,
+              "heightMm": 300,
+              "dpi": 300,
+              "safeInsetMm": 5,
+              "handleGapMm": 0,
+              "views": [
+                "front"
+              ]
+            },
+            {
+              "id": "back",
+              "name": "Mặt sau",
+              "kind": "flat",
+              "widthMm": 300,
+              "heightMm": 300,
+              "dpi": 300,
+              "safeInsetMm": 5,
+              "handleGapMm": 0,
+              "views": [
+                "back"
+              ]
+            }
+          ],
+          "templateKind": "hoodie",
+          "templateRevision": "native-alpha-v4",
+          "defaultBackground": "#e8e6e2"
+        },
+        "designVersion": 1,
+        "variants": [
+          {
+            "id": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3:white:s",
+            "colorId": "white",
+            "sizeId": "s",
+            "colorName": "Trắng",
+            "colorHex": "#ffffff",
+            "sizeName": "S",
+            "sku": "GENERIC-HOODIE-WH-S",
+            "enabled": true,
+            "cost": null,
+            "price": 49
+          },
+          {
+            "id": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3:white:m",
+            "colorId": "white",
+            "sizeId": "m",
+            "colorName": "Trắng",
+            "colorHex": "#ffffff",
+            "sizeName": "M",
+            "sku": "GENERIC-HOODIE-WH-M",
+            "enabled": true,
+            "cost": null,
+            "price": 49
+          },
+          {
+            "id": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3:white:l",
+            "colorId": "white",
+            "sizeId": "l",
+            "colorName": "Trắng",
+            "colorHex": "#ffffff",
+            "sizeName": "L",
+            "sku": "GENERIC-HOODIE-WH-L",
+            "enabled": true,
+            "cost": null,
+            "price": 49
+          },
+          {
+            "id": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3:white:xl",
+            "colorId": "white",
+            "sizeId": "xl",
+            "colorName": "Trắng",
+            "colorHex": "#ffffff",
+            "sizeName": "XL",
+            "sku": "GENERIC-HOODIE-WH-XL",
+            "enabled": true,
+            "cost": null,
+            "price": 49
+          },
+          {
+            "id": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3:black:s",
+            "colorId": "black",
+            "sizeId": "s",
+            "colorName": "Đen",
+            "colorHex": "#1d1d1f",
+            "sizeName": "S",
+            "sku": "GENERIC-HOODIE-BK-S",
+            "enabled": true,
+            "cost": null,
+            "price": 49
+          },
+          {
+            "id": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3:black:m",
+            "colorId": "black",
+            "sizeId": "m",
+            "colorName": "Đen",
+            "colorHex": "#1d1d1f",
+            "sizeName": "M",
+            "sku": "GENERIC-HOODIE-BK-M",
+            "enabled": true,
+            "cost": null,
+            "price": 49
+          },
+          {
+            "id": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3:black:l",
+            "colorId": "black",
+            "sizeId": "l",
+            "colorName": "Đen",
+            "colorHex": "#1d1d1f",
+            "sizeName": "L",
+            "sku": "GENERIC-HOODIE-BK-L",
+            "enabled": true,
+            "cost": null,
+            "price": 49
+          },
+          {
+            "id": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3:black:xl",
+            "colorId": "black",
+            "sizeId": "xl",
+            "colorName": "Đen",
+            "colorHex": "#1d1d1f",
+            "sizeName": "XL",
+            "sku": "GENERIC-HOODIE-BK-XL",
+            "enabled": true,
+            "cost": null,
+            "price": 49
+          },
+          {
+            "id": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3:navy:s",
+            "colorId": "navy",
+            "sizeId": "s",
+            "colorName": "Xanh navy",
+            "colorHex": "#24314b",
+            "sizeName": "S",
+            "sku": "GENERIC-HOODIE-NV-S",
+            "enabled": true,
+            "cost": null,
+            "price": 49
+          },
+          {
+            "id": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3:navy:m",
+            "colorId": "navy",
+            "sizeId": "m",
+            "colorName": "Xanh navy",
+            "colorHex": "#24314b",
+            "sizeName": "M",
+            "sku": "GENERIC-HOODIE-NV-M",
+            "enabled": true,
+            "cost": null,
+            "price": 49
+          },
+          {
+            "id": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3:navy:l",
+            "colorId": "navy",
+            "sizeId": "l",
+            "colorName": "Xanh navy",
+            "colorHex": "#24314b",
+            "sizeName": "L",
+            "sku": "GENERIC-HOODIE-NV-L",
+            "enabled": true,
+            "cost": null,
+            "price": 49
+          },
+          {
+            "id": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3:navy:xl",
+            "colorId": "navy",
+            "sizeId": "xl",
+            "colorName": "Xanh navy",
+            "colorHex": "#24314b",
+            "sizeName": "XL",
+            "sku": "GENERIC-HOODIE-NV-XL",
+            "enabled": true,
+            "cost": null,
+            "price": 49
+          }
+        ],
+        "layouts": [
+          {
+            "surfaceId": "front",
+            "artworkUrl": "/assets/0fbdc5c3-abbb-4c75-a240-7671678bf986",
+            "designId": "03f195e4-08e5-4d40-acf8-59b9d05122ba",
+            "placement": {
+              "x": 0.2,
+              "y": 0.2,
+              "width": 0.6,
+              "height": 0.6,
+              "rotation": 0
+            }
+          },
+          {
+            "surfaceId": "back",
+            "artworkUrl": "",
+            "designId": "03f195e4-08e5-4d40-acf8-59b9d05122ba",
+            "placement": {
+              "x": 0.2,
+              "y": 0.2,
+              "width": 0.6,
+              "height": 0.6,
+              "rotation": 0
+            }
+          }
+        ],
+        "selectedColorId": "white",
+        "selectedSizeId": "s",
+        "batchId": "7f457b8c-01dd-417c-9402-4d02b81dfae7"
+      }
+    }
+  ],
+  "mockup": {
+    "id": "ed5f41c6-57c9-4442-9b2c-b1ed998f71ef",
+    "productId": "647d09ec-9184-4242-a46d-5a36f6e684e5",
+    "color": "black",
+    "background": "#df4394"
+  },
+  "webp": {
+    "format": "webp",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 19298,
+    "sha256": "3f1951663189ec939ce6ed6c047a74b85a099cbaa6152e5f2575687c00633946"
+  }
+}
