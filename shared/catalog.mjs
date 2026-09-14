@@ -1,4 +1,4 @@
-import { colorOverrideIndex, getPrintableRect, layerDrawsInk, layersForColor, resolvePrintSurface } from './print-layout.mjs';
+import { colorChangesInk, getPrintableRect, layerDrawsInk, layersForColor, resolvePrintSurface } from './print-layout.mjs';
 
 const PRODUCT_KINDS = new Set(['tshirt', 'sweatshirt', 'hoodie', 'mug', 'tote', 'poster']);
 const STATUS_VALUES = new Set(['draft', 'ready', 'archived']);
@@ -108,16 +108,28 @@ const TEXT_ONLY_COMPOSITORS = new Set(['layers-v2', 'layers-v3']);
 
 // layers-v1 draws an image through the same branch, but it spans two changes to the source that branch reads which
 // shipped without a version of their own: f17c1e9 gave the base image layer the artwork of the selected color, and
-// 546cb5a let a blank entry clear it. A recipe recorded under layers-v1 may therefore have drawn the source stored on
-// the layer where the renderer now draws the override, so only a color that resolves to no artwork of its own draws
-// the same image under both.
+// 546cb5a let a blank entry clear it. A recipe recorded under layers-v1 therefore drew whatever the layer held, which
+// is the image the renderer draws today wherever the artwork of the color changes no ink on that layer.
 const PRE_OVERRIDE_COMPOSITOR = 'layers-v1';
+
+// layers-v3 moved a line of text off the edge of its box and into the block of lines the stage centers; a line the
+// layer centers was already drawn from the middle of its own width, so layers-v2 painted it exactly where layers-v3
+// does and only a left or right aligned line moved.
+const CENTERED_TEXT_COMPOSITOR = 'layers-v2';
 
 // flat-v1 is in neither set: it names the renderer that drew a recipe before the compositor existed, which read no
 // layer at all, so an image it drew is not the image the compositor draws.
 function drawsTheSameImage(recorded, layouts, colorId) {
   if (TEXT_ONLY_COMPOSITORS.has(recorded)) return true;
-  return recorded === PRE_OVERRIDE_COMPOSITOR && !layouts.some(layout => colorOverrideIndex(layout, colorId) >= 0);
+  return recorded === PRE_OVERRIDE_COMPOSITOR && !layouts.some(layout => colorChangesInk(layout, colorId));
+}
+
+// layers-v1 painted the glyphs that fell outside the box its successor clips, so a line it drew can differ wherever it
+// is aligned; every later release places a centered line identically.
+function drawsTheSameText(recorded, drawn) {
+  const text = drawn.filter(layer => layer.type === 'text');
+  if (!text.length || recorded === MOCKUP_COMPOSITOR) return true;
+  return recorded === CENTERED_TEXT_COMPOSITOR && text.every(layer => layer.align === 'center');
 }
 
 // A recipe draws one surface, the one resolvePrintSurface picks for its view, so the layers of the other surfaces
@@ -137,9 +149,9 @@ export function mockupCompositor(product, compositor, view) {
   // A recipe saved before the compositor field carries none, and the layers it drew came from the release before
   // the shared compositor.
   const recorded = compositor || 'flat-v1';
-  // A stack of images alone holds the pixels it was approved with wherever the recorded version draws an image the way
+  // A recipe holds the pixels it was approved with wherever the recorded version drew every layer of its stack the way
   // this one does, so the version it recorded says nothing about the image and must not retire it.
-  if (!drawn.some(layer => layer.type === 'text') && drawsTheSameImage(recorded, scoped, colorId)) return MOCKUP_COMPOSITOR;
+  if (drawsTheSameImage(recorded, scoped, colorId) && drawsTheSameText(recorded, drawn)) return MOCKUP_COMPOSITOR;
   return recorded;
 }
 

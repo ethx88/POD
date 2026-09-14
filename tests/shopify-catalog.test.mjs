@@ -1064,12 +1064,12 @@ test('catalog sync keeps a front mockup saved before the compositor field when o
 });
 
 test('catalog sync blocks a layered mockup drawn by a retired compositor', async t => {
-  for (const compositor of ['layers-v1', 'layers-v2']) {
+  // layers-v1 painted the glyphs that fell outside the box of a text layer, so a line it drew can differ from the one
+  // the editor stage showed however that line is aligned; layers-v2 anchored a left or right aligned line to the edge
+  // of that box. The recipe keeps the version that drew it and the approval retires with it.
+  for (const [compositor, align] of [['layers-v1', 'center'], ['layers-v2', 'left'], ['layers-v2', 'right']]) {
     const media = await mediaFixture(t);
-    const layers = [{id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0}];
-    // layers-v1 painted the glyphs that fell outside the box of a text layer and layers-v2 anchored a left or right
-    // aligned line to the edge of that box, so an image either one drew can differ from the one the editor stage
-    // showed. The recipe keeps the version that drew it and the approval retires with it.
+    const layers = [{id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align, tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0}];
     media['mockups:mockup-red'].templateRecipe.compositor = compositor;
     media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
     const product = withCatalog();
@@ -1084,9 +1084,56 @@ test('catalog sync blocks a layered mockup drawn by a retired compositor', async
     await assert.rejects(
       syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
       error => error.status === 400 && /older visual layout/.test(error.message),
-      `${compositor} keeps its approval`
+      `${compositor} keeps its approval on a line aligned ${align}`
     );
   }
+});
+
+test('catalog sync keeps a layers-v2 mockup whose text is centered', async t => {
+  const media = await mediaFixture(t);
+  // layers-v3 draws the block of lines from the center of the box where layers-v2 drew a line from its edge, and a
+  // centered line was already drawn from the middle of its own width: those glyphs land in the same place under both,
+  // so the version the recipe recorded says nothing about its pixels.
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v2';
+  const layers = [{id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
+  const product = withCatalog();
+  product.catalog.layouts[0].layers = layers;
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a centered line passes the visual preflight under the compositor that drew it');
+});
+
+test('catalog sync keeps an image an override leaves on a layer that draws nothing', async t => {
+  const media = await mediaFixture(t);
+  // The artwork of a color replaces the source of the base image layer, the first image of the stack. That layer is
+  // hidden here, so the source it takes is one no renderer ever painted and the pixels of the recipe never moved.
+  const placement = {x: .2, y: .2, width: .6, height: .6, rotation: 0};
+  const layers = [
+    {id: 'image-1', type: 'image', name: 'Thiết kế', visible: false, src: '/assets/a11', ...placement},
+    {id: 'image-2', type: 'image', name: 'Thiết kế phụ', visible: true, src: '/assets/a11', ...placement}
+  ];
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  const layout = {artworkUrl: '', layers, colorArtworks: {red: '/assets/red'}};
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.catalog.layouts = [{...approved.catalog.layouts[0], ...layout}];
+  const product = withCatalog();
+  product.catalog.layouts = [{...product.catalog.layouts[0], ...layout}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'an override on a layer that draws nothing passes the visual preflight');
 });
 
 test('catalog sync keeps a layerless mockup saved by an earlier compositor', async t => {

@@ -124,14 +124,26 @@ export function resizeLayer(base,mode,dx,dy,lockAspect=false,aspect=1) {
 }
 
 // Index of the base image layer the artwork of a color replaces, or -1 where that color draws the stack as it is
-// stored. Anything that needs to know whether a color changes what the layers draw reads this rather than
-// comparing two stacks.
-export function colorOverrideIndex(layout,colorId) {
+// stored.
+function colorOverrideIndex(layout,colorId) {
  const override=layout?.colorArtworks?.[colorId];
  // A blank override is a deliberate one: the color prints without the base image, the same reading
  // resolveLayoutArtwork gives it, so only a missing entry falls back to the artwork of the layout.
  if(override===undefined||override===layout?.artworkUrl)return -1;
  return (layout?.layers??[]).findIndex(layer=>layer.type==='image');
+}
+
+// Whether the artwork of a color changes the ink the stack of a layout draws. An entry exists on plenty of layouts
+// that renders the same pixels as the stored stack: one that lands on a layer the compositor skips anyway, and one
+// that names the source that layer already carries. Anything comparing what two renderers drew reads the ink rather
+// than the presence of an entry, or it retires a mockup over a source no one ever painted.
+export function colorChangesInk(layout,colorId) {
+ const base=colorOverrideIndex(layout,colorId);
+ if(base<0)return false;
+ const stored=(layout?.layers??[])[base];
+ const drawn={...stored,src:layout.colorArtworks[colorId]};
+ if(!layerDrawsInk(stored)&&!layerDrawsInk(drawn))return false;
+ return stored.src!==drawn.src;
 }
 
 // A layout can hold one artwork per product color. That override replaces the source of the base image layer,
