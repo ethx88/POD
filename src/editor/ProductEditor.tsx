@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import type {Design, ImageLayer, Layer, Placement, PrintSurface, Product, ProductCatalog, ProductKind, SurfaceLayout, TextLayer} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
-import {fitLayer, layersFromLayout, layoutWithLayers, resolvePrintSurface, resolveSurfaceZone} from '../../shared/print-layout.mjs';
+import {fitLayer, layersFromLayout, layoutWithLayers, resizeLayer, resolvePrintSurface, resolveSurfaceZone} from '../../shared/print-layout.mjs';
 import {DEFAULT_TEXT_FONT, TEXT_FONTS, fontStack, normalizeFont, normalizeWeight} from '../../shared/fonts.mjs';
 import {Segmented} from '../components/ui';
 import {ColorField, NumberField, RangeField} from '../components/fields';
@@ -52,7 +52,6 @@ const TABS: {id: EditorTab; label: string}[] = [
 ];
 const HANDLES: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 const HANDLE_CURSOR: Record<Handle, string> = {nw: 'nwse-resize', n: 'ns-resize', ne: 'nesw-resize', e: 'ew-resize', se: 'nwse-resize', s: 'ns-resize', sw: 'nesw-resize', w: 'ew-resize'};
-const MIN_SIZE = .02;
 const PT_TO_MM = 25.4 / 72;
 const TEXT_PRESETS: {id: string; label: string; patch: Partial<TextLayer>}[] = [
   {id: 'headline', label: 'Tiêu đề', patch: {font: 'Playfair Display', weight: 700, sizePt: 64, tracking: 0, align: 'center'}},
@@ -318,7 +317,7 @@ export function ProductEditor(props: ProductEditorProps) {
       const step = free ? 0 : display.rotateSnap;
       drag.next = fitLayer({...drag.base, rotation: step > 0 ? Math.round(angle / step) * step : Math.round(angle)}, printAspect);
     } else {
-      const moved = applyHandleDrag(drag.base, drag.mode, x - drag.originX, y - drag.originY, event.shiftKey);
+      const moved = resizeLayer(drag.base, drag.mode, x - drag.originX, y - drag.originY, event.shiftKey);
       const snapped = free ? moved : snapLayer(moved, drag, display.snapPx);
       drag.next = fitLayer(snapped, printAspect);
     }
@@ -682,41 +681,6 @@ function DestinationPanel({icon, title, description, action, onAction, compact}:
 }
 
 function SaveIndicator({state, dirty}: {state: SaveState; dirty: boolean}) { const label = state === 'saving' ? 'Đang lưu…' : state === 'error' ? 'Lưu lỗi' : dirty ? 'Chưa lưu' : state === 'saved' ? 'Đã lưu' : 'Không có thay đổi'; return <span className={`pod-save-indicator is-${state} ${dirty ? 'is-dirty' : ''}`}>{state === 'saving' ? <LoaderCircle size={13} className="spin" /> : <i />}{label}</span>; }
-
-// lockAspect is the Shift modifier: the box keeps its original width to height ratio while the handle drags.
-function applyHandleDrag(base: Layer, mode: DragMode, dx: number, dy: number, lockAspect = false): Layer {
-  if (mode === 'rotate') return base;
-  if (mode === 'move') return {...base, x: base.x + dx, y: base.y + dy};
-  const west = mode.includes('w'), east = mode.includes('e'), north = mode.includes('n'), south = mode.includes('s');
-  let x0 = base.x, y0 = base.y, x1 = base.x + base.width, y1 = base.y + base.height;
-  if (west) x0 = Math.min(x1 - MIN_SIZE, x0 + dx);
-  if (east) x1 = Math.max(x0 + MIN_SIZE, x1 + dx);
-  if (north) y0 = Math.min(y1 - MIN_SIZE, y0 + dy);
-  if (south) y1 = Math.max(y0 + MIN_SIZE, y1 + dy);
-  if (!lockAspect) return {...base, x: x0, y: y0, width: x1 - x0, height: y1 - y0};
-  const ratio = Math.max(base.width, MIN_SIZE) / Math.max(base.height, MIN_SIZE);
-  let width = x1 - x0, height = y1 - y0;
-  if ((west || east) && (north || south)) {
-    // A corner handle follows whichever axis the pointer pushed further.
-    const scale = Math.max(width / base.width, height / base.height, MIN_SIZE / base.width, MIN_SIZE / base.height);
-    width = base.width * scale;
-    height = base.height * scale;
-  } else if (west || east) {
-    height = Math.max(MIN_SIZE, width / ratio);
-    width = height * ratio;
-  } else {
-    width = Math.max(MIN_SIZE, height * ratio);
-    height = width / ratio;
-  }
-  // fitLayer clamps each axis on its own, so shrink both by one factor first to keep the ratio intact.
-  const cap = Math.min(1, 1 / width, 1 / height);
-  width *= cap;
-  height *= cap;
-  // The dragged edge moves, the opposite one stays put; a free axis grows around the original center.
-  const x = west ? x1 - width : east ? x0 : base.x + (base.width - width) / 2;
-  const y = north ? y1 - height : south ? y0 : base.y + (base.height - height) / 2;
-  return {...base, x, y, width, height};
-}
 
 function snapLayer(layer: Layer, drag: Drag, snapPx: number): Layer {
   const centerX = layer.x + layer.width / 2, centerY = layer.y + layer.height / 2;

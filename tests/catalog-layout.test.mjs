@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {constrainSurfacePlacement,getPrintableRect,resolveLayoutArtwork,resolvePrintSurface} from '../shared/print-layout.mjs';
+import {constrainSurfacePlacement,getPrintableRect,resizeLayer,resolveLayoutArtwork,resolvePrintSurface} from '../shared/print-layout.mjs';
 import {placementCorners} from '../src/editor/geometry.mjs';
 
 test('rotated artwork remains inside safe margins and mug handle gap',()=>{
@@ -26,4 +26,30 @@ test('color artwork override is explicit and preserves default',()=>{
  assert.equal(resolveLayoutArtwork(layout,'black'),'white-ink.png');
  assert.equal(resolveLayoutArtwork(layout,'cream'),'dark-ink.png');
  assert.equal(layout.artworkUrl,'dark-ink.png');
+});
+
+test('a locked corner drag shrinks the layer when the pointer moves inward',()=>{
+ const base={x:.2,y:.2,width:.4,height:.2,rotation:0};
+ const shrunk=resizeLayer(base,'se',-.1,-.02,true);
+ assert.ok(shrunk.width<base.width,'width shrinks with an inward corner drag');
+ assert.ok(Math.abs(shrunk.width/shrunk.height-base.width/base.height)<1e-6,'the ratio survives the drag');
+ assert.ok(Math.abs(shrunk.x-base.x)<1e-6&&Math.abs(shrunk.y-base.y)<1e-6,'the opposite corner stays put');
+ const grown=resizeLayer(base,'se',.1,.02,true);
+ assert.ok(grown.width>base.width,'an outward corner drag still grows the layer');
+ assert.ok(Math.abs(grown.width/grown.height-base.width/base.height)<1e-6);
+});
+
+test('a locked corner drag never falls below the minimum layer size',()=>{
+ const base={x:.2,y:.2,width:.4,height:.2,rotation:0};
+ const tiny=resizeLayer(base,'se',-.9,-.9,true);
+ assert.ok(tiny.width>=.02-1e-9&&tiny.height>=.02-1e-9);
+ assert.ok(Math.abs(tiny.width/tiny.height-base.width/base.height)<1e-6);
+});
+
+test('a locked edge drag keeps the ratio and the anchored edge',()=>{
+ const base={x:.2,y:.2,width:.4,height:.2,rotation:0};
+ const wider=resizeLayer(base,'e',.1,0,true);
+ assert.ok(Math.abs(wider.width-.5)<1e-6&&Math.abs(wider.height-.25)<1e-6);
+ assert.ok(Math.abs(wider.x-base.x)<1e-6,'the west edge stays put');
+ assert.ok(Math.abs(wider.y+wider.height/2-(base.y+base.height/2))<1e-6,'the free axis grows around the center');
 });
