@@ -87,7 +87,10 @@ export async function renderProductMockup(product: Product, options: ProductMock
   const hasInk = !!artworkUrl || fromLayers;
   if (hasInk) {
     const placement = view === 'front' ? product.placement : (product.backPlacement ?? product.placement);
-    const artwork = artworkUrl ? await loadImage(artworkUrl) : undefined;
+    // The layered path composes the sources of its own layers, so the artwork URL the layout still carries never
+    // reaches the canvas. Loading it anyway let a stale or broken URL throw and blank the whole preview.
+    const layered = !!layout && !!printSurface && !options.compositedArtwork && !!layout.layers?.length;
+    const artwork = artworkUrl && !layered ? await loadImage(artworkUrl) : undefined;
     // A caller that already flattened the layers still goes through the catalog path, so the wrap of a mug and
     // the opposed side reach the preview exactly as they reach the saved file.
     const flat = layout && printSurface ? await renderCatalogArtwork(artwork,layout,printSurface,catalog!.selectedColorId,options.strict,options.compositedArtwork)
