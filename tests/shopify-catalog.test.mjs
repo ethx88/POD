@@ -684,6 +684,52 @@ test('catalog sync keeps an approved layered mockup when only an unselected colo
   assert.ok(operations.length > 1, 'the fingerprint follows the artwork the selected color renders');
 });
 
+test('catalog sync keeps an approved layered mockup after a hidden layer moves in the list', async t => {
+  const media = await mediaFixture(t);
+  const drawn = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  const hidden = {id: 'layer-2', type: 'image', name: 'Ảnh nền', visible: false, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = [drawn, hidden];
+  const product = withCatalog();
+  // composeLayers skips a hidden layer, so reordering and moving one draws exactly the same pixels.
+  product.catalog.layouts[0].layers = [{...hidden, x: .4, y: .5, rotation: 30}, drawn];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'only the drawn layers reach the fingerprint');
+});
+
+test('catalog sync blocks an approved layered mockup once a hidden layer becomes visible', async t => {
+  const media = await mediaFixture(t);
+  const drawn = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  const hidden = {id: 'layer-2', type: 'image', name: 'Ảnh nền', visible: false, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = [drawn, hidden];
+  const product = withCatalog();
+  product.catalog.layouts[0].layers = [drawn, {...hidden, visible: true}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => error.status === 400 && /older visual layout/.test(error.message)
+  );
+});
+
 test('legacy catalog migration can reuse a visually identical approved legacy snapshot with one color', async t => {
   const media = await mediaFixture(t);
   delete media['mockups:mockup-red'].templateRecipe.product.catalog;

@@ -138,11 +138,18 @@ export function layersForColor(layout,colorId) {
 // reference do not. Fingerprints of a saved mockup compare this shape so a nonvisual edit keeps the approval.
 // The text color lands on a fill key because the visual fingerprint drops every key literally named color.
 export function visualLayer(layer) {
- if(!layer||layer.visible===false)return {visible:false};
- const box={visible:true,type:layer.type,x:layer.x,y:layer.y,width:layer.width,height:layer.height,rotation:layer.rotation};
+ const box={type:layer.type,x:layer.x,y:layer.y,width:layer.width,height:layer.height,rotation:layer.rotation};
  return layer.type==='text'
   ?{...box,text:layer.text,font:layer.font,weight:layer.weight,sizePt:layer.sizePt,fill:layer.color,align:layer.align,tracking:layer.tracking}
   :{...box,src:layer.src};
+}
+
+// composeLayers only draws the visible layers, so a hidden one leaves no trace in the pixels: dropping it here
+// keeps the fingerprint stable when a hidden layer moves or changes place in the list. The layered flag stays
+// because an empty layer list falls back to the flat artwork, which a list of only hidden layers does not.
+export function visualLayers(layers) {
+ const list=Array.isArray(layers)?layers:[];
+ return {layered:list.length>0,drawn:list.filter(layer=>layer&&layer.visible!==false).map(visualLayer)};
 }
 
 // Two-way migration between the legacy artworkUrl/placement pair and the layer list.

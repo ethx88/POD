@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {constrainSurfacePlacement,getPrintableRect,layersForColor,resizeLayer,resolveLayoutArtwork,resolvePrintSurface} from '../shared/print-layout.mjs';
+import {constrainSurfacePlacement,getPrintableRect,layersForColor,resizeLayer,resolveLayoutArtwork,resolvePrintSurface,visualLayers} from '../shared/print-layout.mjs';
 import {placementCorners} from '../src/editor/geometry.mjs';
 
 test('rotated artwork remains inside safe margins and mug handle gap',()=>{
@@ -112,4 +112,13 @@ test('a color artwork override replaces the source of the base image layer only'
  assert.equal(layersForColor(layout,'blue')[1].src,'/assets/base','a color without an override keeps the base source');
  assert.equal(layersForColor({...layout,colorArtworks:{red:'/assets/base'}},'red')[1].src,'/assets/base');
  assert.deepEqual(layersForColor(undefined,'red'),[]);
+});
+
+test('a hidden layer leaves the visual shape of a layout untouched',()=>{
+ const drawn={id:'text-1',type:'text',visible:true,text:'Slow morning',font:'Inter',weight:600,color:'#111111',align:'center',tracking:0,sizePt:24,x:.2,y:.2,width:.6,height:.2,rotation:0};
+ const hidden={id:'image-1',type:'image',visible:false,src:'/assets/a11',x:.1,y:.1,width:.8,height:.8,rotation:0};
+ assert.deepEqual(visualLayers([drawn,hidden]),visualLayers([{...hidden,x:.5,rotation:30},drawn]));
+ assert.equal(visualLayers([]).layered,false,'an empty list falls back to the flat artwork');
+ assert.equal(visualLayers([hidden]).layered,true,'a list of hidden layers still draws nothing over the product');
+ assert.deepEqual(visualLayers([hidden]).drawn,[]);
 });
