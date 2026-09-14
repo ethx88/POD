@@ -741,19 +741,24 @@ function catalogVisualState(product, recipeRevision, view, compositor) {
     // Once a layout carries layers the compositor draws those and never reads the artwork URL of the layout,
     // which layoutWithLayers keeps in sync with the first image layer even when that layer draws nothing.
     const layered = !!layout.layers?.length;
-    // An opposed wrap repeats the composited layers half a turn away unless it carries a second artwork of its
-    // own. Only that second artwork reads a placement, and only when it has none does it fall back to the
-    // placement of the layout, so a dormant one leaves the fingerprint.
-    const opposed = surface?.kind === 'wrap' && layout.mode === 'opposed';
+    const layers = visualLayers(layersForColor(layout, catalog.selectedColorId));
+    const artworkUrl = layered ? '' : (layout.colorArtworks?.[catalog.selectedColorId] ?? layout.artworkUrl ?? '');
+    const drawsPrimary = layered ? layers.drawn.length > 0 : !!artworkUrl;
+    // An opposed wrap repeats what the layout draws half a turn away unless it carries a second artwork of its
+    // own. With nothing drawn there is nothing to repeat, so the mode changes no pixel at all. Only that second
+    // artwork reads a placement, and only when it has none does it fall back to the placement of the layout, so a
+    // dormant one leaves the fingerprint.
+    const opposed = surface?.kind === 'wrap' && layout.mode === 'opposed'
+      && (drawsPrimary || !!layout.secondaryArtworkUrl);
     const drawsSecondary = opposed && (!!layout.secondaryArtworkUrl || !layered);
     return {
       surfaceId: layout.surfaceId,
-      artworkUrl: layered ? '' : (layout.colorArtworks?.[catalog.selectedColorId] ?? layout.artworkUrl ?? ''),
-      placement: !layered || (drawsSecondary && !layout.secondaryPlacement) ? layout.placement : null,
+      artworkUrl,
+      placement: (drawsPrimary && !layered) || (drawsSecondary && !layout.secondaryPlacement) ? layout.placement : null,
       mode: opposed ? layout.mode : null,
       secondaryArtworkUrl: opposed ? layout.secondaryArtworkUrl ?? '' : '',
       secondaryPlacement: drawsSecondary ? layout.secondaryPlacement ?? null : null,
-      layers: visualLayers(layersForColor(layout, catalog.selectedColorId))
+      layers
     };
   });
   return stableVisualValue({

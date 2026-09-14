@@ -1013,3 +1013,27 @@ test('catalog sync blocks an approved mockup once the selected size resizes the 
     /older visual layout/
   );
 });
+
+test('catalog sync keeps an approved wrap mockup after the mode of a blank layout changes', async t => {
+  const media = await mediaFixture(t);
+  const layer = {id: 'layer-1', type: 'image', name: 'Ảnh nền', visible: false, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
+  const wrapLayout = mode => ({surfaceId: 'front', artworkUrl: '/assets/a11', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, mode, layers: [layer]});
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  approved.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
+  approved.catalog.layouts = [wrapLayout('single')];
+  const product = withCatalog();
+  // An opposed wrap repeats what the layers draw, and a hidden layer draws nothing, so there is no second copy
+  // for the mode to place anywhere.
+  product.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
+  product.catalog.layouts = [wrapLayout('opposed')];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a mode with nothing to repeat leaves the fingerprint');
+});
