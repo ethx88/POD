@@ -400,14 +400,30 @@ test('the compositor of a recipe is normalized on a surface whose layers draw no
   // One drawing layer is enough for the compositor to have painted the image, so the version that drew it is read back.
   assert.equal(mockupCompositor(withLayers([image({ visible: false }), text()]), 'layers-v1', 'front'), 'layers-v1');
   // A color artwork replaces the source of the base image layer, so a stack that draws nothing on its own still
-  // reaches the compositor for the color that names one: flat-v1 drew that image through the renderer that came
-  // before the compositor, so the recipe stays with the version it recorded.
-  assert.equal(mockupCompositor(withLayers([image({ src: '' })], { colorArtworks: { red: '/assets/red' } }), undefined, 'front'), 'flat-v1');
+  // reaches the compositor for the color that names one. flat-v1 drew that same image in that same rectangle, so the
+  // recipe holds the pixels it was approved with.
+  assert.equal(mockupCompositor(withLayers([image({ src: '' })], { colorArtworks: { red: '/assets/red' } }), undefined, 'front'), MOCKUP_COMPOSITOR);
   // The recipe rendered the color its snapshot selected and no other, so an artwork another color names never reached
   // this image and must not hold the recipe to the compositor that never drew it.
   assert.equal(mockupCompositor(withLayers([image({ src: '' })], { colorArtworks: { blue: '/assets/blue' } }), undefined, 'front'), MOCKUP_COMPOSITOR);
   // A color that deliberately prints without the base image blanks the source of that layer, whatever the layout holds.
   assert.equal(mockupCompositor(withLayers([image()], { artworkUrl: '/assets/a11', colorArtworks: { red: '' } }), undefined, 'front'), MOCKUP_COMPOSITOR);
+
+  // layoutWithLayers keeps the base image layer and the flat fields in step, so flat-v1 drew that one image in that
+  // one rectangle and the recipe holds the pixels it was approved with.
+  assert.equal(mockupCompositor(withLayers([image()], { artworkUrl: '/assets/a11' }), undefined, 'front'), MOCKUP_COMPOSITOR);
+  // A layer the flat fields no longer match reached the two renderers as two different images or two different
+  // rectangles, so the recipe stays with the renderer that drew it.
+  assert.equal(mockupCompositor(withLayers([image({ src: '/assets/other' })], { artworkUrl: '/assets/a11' }), undefined, 'front'), 'flat-v1');
+  assert.equal(mockupCompositor(withLayers([image({ x: .3 })], { artworkUrl: '/assets/a11' }), undefined, 'front'), 'flat-v1');
+  assert.equal(mockupCompositor(withLayers([image({ rotation: 15 })], { artworkUrl: '/assets/a11' }), undefined, 'front'), 'flat-v1');
+  // The flat renderer bounded the rectangle inside the safe margins and refused to draw one thinner than its floor,
+  // and the compositor does neither, so a placement either bound moves was never drawn alike.
+  assert.equal(mockupCompositor(withLayers([image({ x: .8, width: .6 })], { artworkUrl: '/assets/a11', placement: { x: .8, y: .2, width: .6, height: .6, rotation: 0 } }), undefined, 'front'), 'flat-v1');
+  assert.equal(mockupCompositor(withLayers([image({ width: .01 })], { artworkUrl: '/assets/a11', placement: { x: .2, y: .2, width: .01, height: .6, rotation: 0 } }), undefined, 'front'), 'flat-v1');
+  // A second drawing layer puts ink flat-v1 never painted on the product.
+  assert.equal(mockupCompositor(withLayers([image(), text()], { artworkUrl: '/assets/a11' }), undefined, 'front'), 'flat-v1');
+  assert.equal(mockupCompositor(withLayers([image(), image({ id: 'image-2', src: '/assets/badge' })], { artworkUrl: '/assets/a11' }), undefined, 'front'), 'flat-v1');
 
   // Every version of the layer compositor draws an image the same way and differs only over text, so a stack without
   // text holds the pixels it was approved with and the version it recorded says nothing about them.
@@ -474,6 +490,13 @@ test('the compositor of a recipe the flat renderer left plain on an opposed wrap
   assert.equal(mockupCompositor(wrap({ mode: 'wrap', secondaryArtworkUrl: '/assets/back' }), undefined, 'front'), MOCKUP_COMPOSITOR);
   // A recipe that recorded a compositor was drawn by one that reads the second artwork on its own.
   assert.equal(mockupCompositor(wrap({ secondaryArtworkUrl: '/assets/back' }), 'layers-v2', 'front'), MOCKUP_COMPOSITOR);
+
+  const base = { id: 'image-1', type: 'image', name: 'Thiết kế', visible: true, src: '/assets/a11', ...placement };
+  // The flat renderer drew the artwork of an opposed wrap a second time half a turn away, where the compositor
+  // repeats the whole zone across the seam, so a stack that matches the flat fields still renders differently.
+  assert.equal(mockupCompositor(wrap({ artworkUrl: '/assets/a11', layers: [base] }), undefined, 'front'), 'flat-v1');
+  // With a second artwork of its own the layout drew that one on the far side under either renderer.
+  assert.equal(mockupCompositor(wrap({ artworkUrl: '/assets/a11', secondaryArtworkUrl: '/assets/back', layers: [base] }), undefined, 'front'), MOCKUP_COMPOSITOR);
 });
 
 test('the compositor of a recipe that put text on the product is read back from every release that drew it elsewhere', () => {

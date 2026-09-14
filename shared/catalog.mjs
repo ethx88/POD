@@ -1,4 +1,4 @@
-import { colorChangesInk, getPrintableRect, layerDrawsInk, layersForColor, resolveLayoutArtwork, resolvePrintSurface } from './print-layout.mjs';
+import { colorChangesInk, constrainSurfacePlacement, getPrintableRect, layerDrawsInk, layersForColor, resolveLayoutArtwork, resolvePrintSurface } from './print-layout.mjs';
 
 const PRODUCT_KINDS = new Set(['tshirt', 'sweatshirt', 'hoodie', 'mug', 'tote', 'poster']);
 const STATUS_VALUES = new Set(['draft', 'ready', 'archived']);
@@ -114,8 +114,9 @@ const PRE_OVERRIDE_COMPOSITOR = 'layers-v1';
 
 // flat-v1 names the renderer that drew a recipe before the compositor existed. It read no layer at all and drew the
 // artwork the layout resolves for the color, which is what the renderer still draws for a layout without layers. Once
-// a layout carries layers the compositor draws those and never that artwork, so a stack that puts no ink on the
-// product now leaves it plain where flat-v1 painted the artwork the layout still holds.
+// a layout carries layers the compositor draws those and never that artwork, so what flat-v1 put on the product
+// survives only where the stack draws that same artwork in that same rectangle, or draws nothing the layout also
+// resolves nothing for.
 const FLAT_COMPOSITOR = 'flat-v1';
 
 // The release before whole-line shaping. It drew the block of lines where this one draws it, so a line the shaping
@@ -139,10 +140,47 @@ function drawsTheSameSecondArtwork(layout, surface, colorId) {
   return !!resolveLayoutArtwork(layout, colorId);
 }
 
-function drawsTheSameFlatArtwork(layouts, surface, colorId, drawn) {
-  if (drawn.length) return false;
-  return layouts.every(layout => !(layout.layers?.length && resolveLayoutArtwork(layout, colorId))
+// The width the flat renderer refuses to draw below. Its placement floor is the only bound the compositor does not
+// share, so a layer thinner than it reached the two renderers as two different rectangles.
+const FLAT_PLACEMENT_FLOOR = .02;
+
+function drawsTheSameFlatArtwork(layouts, surface, colorId) {
+  return layouts.every(layout => drawsTheSameStack(layout, surface, colorId)
     && drawsTheSameSecondArtwork(layout, surface, colorId));
+}
+
+function drawsTheSameStack(layout, surface, colorId) {
+  if (!layout.layers?.length) return true;
+  const ink = layersForColor(layout, colorId).filter(layerDrawsInk);
+  // A stack that puts no ink on the product leaves the surface plain where flat-v1 painted the artwork the layout
+  // still holds, so only a layout that resolves none renders the same under both.
+  if (!ink.length) return !resolveLayoutArtwork(layout, colorId);
+  // layoutWithLayers keeps the base image layer and the flat fields of the layout in step, so a stack whose only ink
+  // is that layer handed the flat renderer the image and the rectangle the compositor draws now. The flat renderer
+  // bounded that rectangle on the way to the canvas and the compositor does not, so it drew the same pixels only
+  // where those bounds left the rectangle alone.
+  const [layer] = ink;
+  return ink.length === 1 && layer.type === 'image' && layer.src === resolveLayoutArtwork(layout, colorId)
+    && !repeatsTheArtwork(layout, surface) && drawsTheSameRectangle(layer, layout.placement, surface);
+}
+
+// An opposed wrap without a second artwork drew the flat image once more half a turn away, where the compositor
+// repeats the whole composited zone across the seam instead.
+function repeatsTheArtwork(layout, surface) {
+  return surface?.kind === 'wrap' && layout.mode === 'opposed' && !layout.secondaryArtworkUrl;
+}
+
+function drawsTheSameRectangle(layer, placement, surface) {
+  if (!placement || !surface) return false;
+  if (placement.width < FLAT_PLACEMENT_FLOOR || placement.height < FLAT_PLACEMENT_FLOOR) return false;
+  return samePlacement(layer, placement) && samePlacement(constrainSurfacePlacement(placement, surface), placement);
+}
+
+// A rotation the renderers normalize differently turns the same rectangle by the same angle, so only the turn counts.
+function samePlacement(a, b) {
+  const turn = value => ((Number(value) || 0) % 360 + 360) % 360;
+  return ['x', 'y', 'width', 'height'].every(key => Math.abs((Number(a[key]) || 0) - (Number(b[key]) || 0)) < 1e-6)
+    && Math.abs(turn(a.rotation) - turn(b.rotation)) < 1e-6;
 }
 
 // flat-v1 reaches neither of these: it is answered on its own above.
@@ -189,7 +227,7 @@ export function mockupCompositor(product, compositor, view) {
   // A recipe saved before the compositor field carries none, and the layers it drew came from the release before
   // the shared compositor.
   const recorded = compositor || FLAT_COMPOSITOR;
-  if (recorded === FLAT_COMPOSITOR) return drawsTheSameFlatArtwork(scoped, surface, colorId, drawn) ? MOCKUP_COMPOSITOR : FLAT_COMPOSITOR;
+  if (recorded === FLAT_COMPOSITOR) return drawsTheSameFlatArtwork(scoped, surface, colorId) ? MOCKUP_COMPOSITOR : FLAT_COMPOSITOR;
   if (!drawn.length) return MOCKUP_COMPOSITOR;
   // A recipe holds the pixels it was approved with wherever the recorded version drew every layer of its stack the way
   // this one does, so the version it recorded says nothing about the image and must not retire it.
