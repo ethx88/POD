@@ -9,7 +9,7 @@ import {drawFlatArtwork} from '../editor/geometry.mjs';
 import {renderProductMockup} from '../lib/product-mockup';
 import {canvasToBlob, getMaskCompatibility, isRecipeOutdated, isSafeImageSource, loadMockupImage, normalizeQuad, renderMockup, validateQuad, type Quad} from '../lib/mockup-renderer';
 import {MOCKUP_COMPOSITOR, mockupCompositor} from '../../shared/catalog.mjs';
-import {layerDrawsInk, resolvePrintSurface} from '../../shared/print-layout.mjs';
+import {layerDrawsInk, layersForColor, resolveLayoutArtwork, resolvePrintSurface} from '../../shared/print-layout.mjs';
 import {byNewest, matches, useStudio} from '../studio';
 import './mockups.css';
 
@@ -69,10 +69,15 @@ export function MockupsPage() {
   const templatePlacement = templateView === 'back' ? templateProduct?.backPlacement ?? templateProduct?.placement : templateProduct?.placement;
   // A text only layout has no artwork URL, so the layers of the printed surface decide whether the export carries ink.
   // A layered layout renders through the compositor, which skips the layers that draw nothing, and the stored
-  // artwork URL never reaches it.
+  // artwork URL never reaches it. Both readings follow the selected color, the one the export renders, so an
+  // artwork the color overrides with a blank counts as blank here too.
   const templateSurfaceId = resolvePrintSurface(templateProduct?.catalog, templateView)?.id;
-  const templateLayers = templateProduct?.catalog?.layouts.find((layout) => layout.surfaceId === templateSurfaceId)?.layers;
-  const templateHasInk = templateLayers?.length ? templateLayers.some(layerDrawsInk) : !!templateArtworkUrl;
+  const templateLayout = templateProduct?.catalog?.layouts.find((layout) => layout.surfaceId === templateSurfaceId);
+  const templateColorId = templateProduct?.catalog?.selectedColorId ?? '';
+  const templateLayers = templateLayout?.layers;
+  const templateHasInk = templateLayers?.length
+    ? layersForColor(templateLayout, templateColorId).some(layerDrawsInk)
+    : templateLayout ? !!resolveLayoutArtwork(templateLayout, templateColorId) : !!templateArtworkUrl;
 
   const allMockups = byNewest(state.mockups);
   const pendingCount = allMockups.filter((mockup) => !isApproved(mockup)).length;
