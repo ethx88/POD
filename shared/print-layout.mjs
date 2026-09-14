@@ -109,9 +109,13 @@ export function fitResizedLayer(layer,base,mode,aspect) {
  const ratio=Number.isFinite(aspect)&&aspect>0?aspect:1;
  if(mode==='move'||mode==='rotate')return fitLayer(layer,ratio);
  const anchor=resizeAnchor(base,mode,ratio);
- const scale=anchorFit(layer,anchor,ratio);
+ // One scale carries both dimensions, so the minimum size has to reach them through that scale too: flooring the
+ // width and the height on their own would let the short side of a thin box stop shrinking while the long side keeps
+ // going, which is the locked ratio Shift promised, gone.
+ const floor=Math.min(1,MIN_LAYER_SIZE/Math.max(1e-9,Math.min(layer.width,layer.height)));
+ const scale=Math.max(anchorFit(layer,anchor,ratio),floor);
  if(scale>=1)return fitLayer(layer,ratio);
- const width=Math.max(MIN_LAYER_SIZE,layer.width*scale),height=Math.max(MIN_LAYER_SIZE,layer.height*scale);
+ const width=layer.width*scale,height=layer.height*scale;
  const centerX=anchor.x+(layer.x+layer.width/2-anchor.x)*scale;
  const centerY=anchor.y+(layer.y+layer.height/2-anchor.y)*scale;
  return fitLayer({...layer,x:centerX-width/2,y:centerY-height/2,width,height},ratio);

@@ -131,6 +131,15 @@ test('a resize that stays inside the print zone is left exactly where it was dra
  assert.deepEqual(fitResizedLayer(dragged,base,'move',1).width,base.width,'a move keeps its size and slides back in');
 });
 
+test('a locked resize of a thin layer keeps its ratio when the fit reaches the minimum size',()=>{
+ for(const [aspect,mode,rotation] of [[1,'ne',5],[1,'se',89.9],[220/95,'nw',70]]) {
+  const base={x:.02,y:.4,width:.96,height:.02,rotation};
+  const fitted=fitResizedLayer(resizeLayer(base,mode,.3,.3,true,aspect),base,mode,aspect);
+  const ratio=fitted.width/fitted.height;
+  assert.ok(Math.abs(ratio/(base.width/base.height)-1)<.01,`a thin box keeps its ratio at ${rotation} degrees, got ${ratio}`);
+ }
+});
+
 test('a color artwork override replaces the source of the base image layer only',()=>{
  const layout={surfaceId:'front',artworkUrl:'/assets/base',colorArtworks:{red:'/assets/red'},layers:[
   {id:'text-1',type:'text',text:'Slow morning'},
