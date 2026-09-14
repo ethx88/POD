@@ -418,6 +418,17 @@ test('the compositor of a recipe is normalized on a surface whose layers draw no
   // flat-v1 names the renderer that drew a recipe before the compositor read a layer at all, so an image it drew is
   // not the image the compositor draws and the recipe stays stale.
   assert.equal(mockupCompositor(withLayers([image()], {}), undefined, 'front'), 'flat-v1');
+  // That renderer drew the artwork the layout resolves however its layers stood, so a stack that draws nothing now
+  // leaves the product plain where flat-v1 painted that artwork: the recipe holds an image the renderer no longer draws.
+  assert.equal(mockupCompositor(withLayers([image({ visible: false })], { artworkUrl: '/assets/a11' }), undefined, 'front'), 'flat-v1');
+  assert.equal(mockupCompositor(withLayers([text({ text: '  ' })], { artworkUrl: '/assets/a11' }), undefined, 'front'), 'flat-v1');
+  // The artwork a color of its own resolves is the one that renderer drew.
+  assert.equal(mockupCompositor(withLayers([image({ visible: false })], { artworkUrl: '', colorArtworks: { red: '/assets/red' } }), undefined, 'front'), 'flat-v1');
+  // With no artwork to draw the older renderer left the product plain too, so the recipe holds the pixels it still has.
+  assert.equal(mockupCompositor(withLayers([image({ visible: false })], { artworkUrl: '' }), undefined, 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(withLayers([image({ visible: false })], { artworkUrl: '/assets/a11', colorArtworks: { red: '' } }), undefined, 'front'), MOCKUP_COMPOSITOR);
+  // A layout without layers reaches the same flat artwork under either renderer, whatever artwork it holds.
+  assert.equal(mockupCompositor(withLayers([], { artworkUrl: '/assets/a11' }), undefined, 'front'), MOCKUP_COMPOSITOR);
 
   // The source the image branch reads did change inside layers-v1: the base image layer took the artwork of the
   // selected color, and a blank entry there began to clear it. A recipe recorded under that version drew whatever the

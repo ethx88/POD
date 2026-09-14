@@ -1110,6 +1110,28 @@ test('catalog sync keeps a layers-v2 mockup whose text is centered', async t => 
   assert.ok(operations.length > 1, 'a centered line passes the visual preflight under the compositor that drew it');
 });
 
+test('catalog sync blocks a mockup the flat renderer drew from the artwork of a layout that now carries layers', async t => {
+  const media = await mediaFixture(t);
+  // The renderer that drew a recipe before the compositor existed read no layer and painted the artwork the layout
+  // resolves. The layers that reached this layout put no ink on the product, so the compositor leaves it plain and the
+  // approved image is an artwork nothing draws any more.
+  const placement = {x: .2, y: .2, width: .6, height: .6, rotation: 0};
+  const layers = [{id: 'image-1', type: 'image', name: 'Thiết kế', visible: false, src: '/assets/a11', ...placement}];
+  delete media['mockups:mockup-red'].templateRecipe.compositor;
+  const layout = {artworkUrl: '/assets/a11', layers};
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.catalog.layouts = [{...approved.catalog.layouts[0], ...layout}];
+  const product = withCatalog();
+  product.catalog.layouts = [{...product.catalog.layouts[0], ...layout}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = shopFetch([]);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    /older visual layout/
+  );
+});
+
 test('catalog sync keeps an image an override leaves on a layer that draws nothing', async t => {
   const media = await mediaFixture(t);
   // The artwork of a color replaces the source of the base image layer, the first image of the stack. That layer is

@@ -1,4 +1,4 @@
-import { colorChangesInk, getPrintableRect, layerDrawsInk, layersForColor, resolvePrintSurface } from './print-layout.mjs';
+import { colorChangesInk, getPrintableRect, layerDrawsInk, layersForColor, resolveLayoutArtwork, resolvePrintSurface } from './print-layout.mjs';
 
 const PRODUCT_KINDS = new Set(['tshirt', 'sweatshirt', 'hoodie', 'mug', 'tote', 'poster']);
 const STATUS_VALUES = new Set(['draft', 'ready', 'archived']);
@@ -117,8 +117,18 @@ const PRE_OVERRIDE_COMPOSITOR = 'layers-v1';
 // does and only a left or right aligned line moved.
 const CENTERED_TEXT_COMPOSITOR = 'layers-v2';
 
-// flat-v1 is in neither set: it names the renderer that drew a recipe before the compositor existed, which read no
-// layer at all, so an image it drew is not the image the compositor draws.
+// flat-v1 names the renderer that drew a recipe before the compositor existed. It read no layer at all and drew the
+// artwork the layout resolves for the color, which is what the renderer still draws for a layout without layers. Once
+// a layout carries layers the compositor draws those and never that artwork, so a stack that puts no ink on the
+// product now leaves it plain where flat-v1 painted the artwork the layout still holds.
+const FLAT_COMPOSITOR = 'flat-v1';
+
+function drawsTheSameFlatArtwork(layouts, colorId, drawn) {
+  if (drawn.length) return false;
+  return !layouts.some(layout => layout.layers?.length && resolveLayoutArtwork(layout, colorId));
+}
+
+// flat-v1 reaches neither of these: it is answered on its own above.
 function drawsTheSameImage(recorded, layouts, colorId) {
   if (TEXT_ONLY_COMPOSITORS.has(recorded)) return true;
   return recorded === PRE_OVERRIDE_COMPOSITOR && !layouts.some(layout => colorChangesInk(layout, colorId));
@@ -145,10 +155,11 @@ export function mockupCompositor(product, compositor, view) {
   // version it recorded says nothing: reading it would retire an approved mockup that no release has changed.
   const colorId = product?.catalog?.selectedColorId;
   const drawn = scoped.flatMap(layout => layersForColor(layout, colorId).filter(layerDrawsInk));
-  if (!drawn.length) return MOCKUP_COMPOSITOR;
   // A recipe saved before the compositor field carries none, and the layers it drew came from the release before
   // the shared compositor.
-  const recorded = compositor || 'flat-v1';
+  const recorded = compositor || FLAT_COMPOSITOR;
+  if (recorded === FLAT_COMPOSITOR) return drawsTheSameFlatArtwork(scoped, colorId, drawn) ? MOCKUP_COMPOSITOR : FLAT_COMPOSITOR;
+  if (!drawn.length) return MOCKUP_COMPOSITOR;
   // A recipe holds the pixels it was approved with wherever the recorded version drew every layer of its stack the way
   // this one does, so the version it recorded says nothing about the image and must not retire it.
   if (drawsTheSameImage(recorded, scoped, colorId) && drawsTheSameText(recorded, drawn)) return MOCKUP_COMPOSITOR;
