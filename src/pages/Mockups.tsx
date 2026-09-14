@@ -43,7 +43,7 @@ export function MockupsPage() {
   const {state, search} = studio;
   const products = useMemo(() => state.products, [state.products]);
   const [tab, setTab] = useState<Tab>('template');
-  const [productId, setProductId] = useState(products[0]?.id ?? '');
+  const [productId, setProductId] = useState(()=>new URLSearchParams(window.location.hash.split('?')[1]).get('product')??products[0]?.id??'');
   const product = products.find((item) => item.id === productId) ?? products[0];
   const [background, setBackground] = useState<Background | null>(null), [baseImage, setBaseImage] = useState<LoadedImage | null>(null);
   const [maskUrl, setMaskUrl] = useState(''), [maskImage, setMaskImage] = useState<LoadedImage | null>(null), [maskNote, setMaskNote] = useState('');
@@ -195,7 +195,8 @@ export function MockupsPage() {
       const blob = await canvasToBlob(output, 'image/webp', .92);
       const stored = state.mockups.find((mockup) => mockup.id === templateEditingId);
       const side = templateView === 'front' ? 'mặt trước' : 'mặt sau';
-      const title = stored?.title ?? `${templateProduct.title} · ${side}`;
+      const colorName=templateProduct.catalog?.typeSnapshot.colors.find(c=>c.id===templateProduct.catalog?.selectedColorId)?.name;
+      const title = stored?.title ?? `${templateProduct.title}${colorName?' · '+colorName:''} · ${side}`;
       if (save) {
         const file = new File([blob], `${title}.webp`, {type: 'image/webp'});
         const asset = await api<{url: string}>('/api/assets', {name: file.name, dataUrl: await fileDataUrl(file)});
@@ -367,6 +368,7 @@ export function MockupsPage() {
                 />
               </div>
             )}
+            {templateProduct?.catalog && <div className="catalog-swatches" aria-label="Màu mockup">{templateProduct.catalog.typeSnapshot.colors.filter(c=>templateProduct.catalog!.variants.some(v=>v.enabled&&v.colorId===c.id)).map(c=><button type="button" key={c.id} className={templateProduct.catalog!.selectedColorId===c.id?'selected':''} onClick={()=>{const next=structuredClone(templateProduct);next.catalog!.selectedColorId=c.id;const variant=next.catalog!.variants.find(v=>v.enabled&&v.colorId===c.id)!;next.catalog!.selectedSizeId=variant.sizeId;next.color=c.hex;setTemplateSnapshot(next);setTemplateEditingId('');setTemplateWarning('');}}><i style={{background:c.hex}}/>{c.name}</button>)}</div>}
             {!templateArtworkUrl && <p className="warn-card">Mặt này chưa có artwork. File xuất sẽ là sản phẩm trơn.</p>}
             {templateSnapshot && (
               <div className="mk-snapshot">
@@ -385,6 +387,7 @@ export function MockupsPage() {
           <div className="mk-template-stage">
             {templateProduct && templatePlacement && (
               <ProductPreview
+                catalog={templateProduct.catalog}
                 kind={templateProduct.kind}
                 color={templateProduct.color}
                 mockupBackgroundColor={templateProduct.mockupBackgroundColor}
@@ -396,7 +399,7 @@ export function MockupsPage() {
                 height={430}
               />
             )}
-            <span className="mk-stage-badge">{templateView === 'front' ? 'MẶT TRƯỚC' : 'MẶT SAU'} · WEBP 2048</span>
+            <span className="mk-stage-badge">{templateView === 'front' ? 'MẶT TRƯỚC' : 'MẶT SAU'} · WEBP</span>
           </div>
         </div>
       )}
@@ -605,7 +608,7 @@ export function MockupsPage() {
                     </button>
                     <div className="item-body">
                       <h3 title={mockup.title}>{mockup.title}</h3>
-                      <p className="meta">{dateLabel(mockup.createdAt)} · WebP 2048</p>
+                      <p className="meta">{dateLabel(mockup.createdAt)} · WebP</p>
                       <StatusPill tone={approved ? 'ready' : 'pending'}>{approved ? 'Đã duyệt' : 'Chờ duyệt'}</StatusPill>
                       <div className="item-actions">
                         <button type="button" className={`button small ${approved ? '' : 'dark'}`} disabled={busy} onClick={() => toggleApproval(mockup)}>

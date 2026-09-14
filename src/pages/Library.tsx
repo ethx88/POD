@@ -102,11 +102,7 @@ export function LibraryPage() {
     }
   }
 
-  const useDesign = (design: Design) => studio.createProduct('tshirt', {
-    title: design.title,
-    artworkUrl: design.imageUrl,
-    designId: design.id,
-  });
+  const useDesign = (design: Design) => studio.applyDesign(design.id);
 
   const remove = (design: Design) => studio.removeWithUndo('designs', design, `Đã xóa “${design.title}”`);
 
@@ -186,7 +182,7 @@ export function LibraryPage() {
                   <div className="tags">{design.tags.map((tag) => <span className="tag-chip" key={tag}>{tag}</span>)}</div>
                 )}
                 <div className="item-actions">
-                  <button type="button" className="text-button" onClick={() => useDesign(design)}>Tạo sản phẩm<ArrowUpRight size={14} /></button>
+                  <button type="button" className="text-button" onClick={() => useDesign(design)}>Áp dụng lên sản phẩm<ArrowUpRight size={14} /></button>
                   <span className="spacer" />
                   <IconButton label="Nhân bản" onClick={() => duplicate(design)}><Copy size={15} /></IconButton>
                   <IconButton label="Xóa" danger onClick={() => remove(design)}><Trash2 size={15} /></IconButton>
@@ -266,7 +262,7 @@ function DesignModal({design, onClose, onUse, onDelete}: {design: Design; onClos
           <p className="subtle">{sourceLabel(design)} · {dateLabel(design.createdAt)} · phiên bản {design.version ?? 1}. Artwork gốc được giữ riêng với mockup.</p>
           <div style={{display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14}}>
             <button className="button primary" type="submit" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu thay đổi'}</button>
-            <button type="button" className="button" onClick={onUse}>Tạo sản phẩm<ArrowUpRight size={15} /></button>
+            <button type="button" className="button" onClick={onUse}>Áp dụng lên sản phẩm<ArrowUpRight size={15} /></button>
             <button type="button" className="button danger-outline" onClick={onDelete}><Trash2 size={15} />Xóa design</button>
           </div>
         </form>

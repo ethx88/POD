@@ -1,232 +1,249 @@
-import {useState} from 'react';
-import {Copy, ExternalLink, Plus, Shirt, Trash2} from 'lucide-react';
+import {useMemo, useState} from 'react';
+import {AlertTriangle, Check, CheckCircle2, Copy, ExternalLink, Layers3, Plus, RefreshCw, Shirt, SlidersHorizontal, Trash2, X} from 'lucide-react';
+import type {CatalogVariant, ProductType} from '../../shared/catalog-types';
 import type {Product} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
+import {duplicateCatalogProduct, validateCatalogProduct, validateStoreOverrides} from '../../shared/catalog.mjs';
+import {constrainSurfacePlacement} from '../../shared/print-layout.mjs';
 import {copyName, dateLabel, deleteRecord, newId, saveRecord} from '../lib/api';
 import {Chips, Empty, IconButton, Modal, PageHeader, StatusPill, TableWrap, ViewToggle} from '../components/ui';
 import type {StatusTone} from '../components/ui';
 import {ProductPreview} from '../editor/ProductPreview';
 import {byNewest, matches, now, useStudio} from '../studio';
+import './products-catalog.css';
 
-const KINDS = Object.keys(PRODUCT_LABELS) as Product['kind'][];
 const STATUS_LABEL: Record<Product['status'], string> = {draft: 'Nháp', ready: 'Sẵn sàng', synced: 'Đã đồng bộ'};
 const STATUS_TONE: Record<Product['status'], StatusTone> = {draft: 'draft', ready: 'ready', synced: 'synced'};
 
 export const blankColor = (kind: Product['kind']) =>
   kind === 'hoodie' ? '#7f8574' : kind === 'tote' ? '#c9b68e' : kind === 'mug' ? '#f7f5ef' : kind === 'poster' ? '#f4efe4' : '#e3ded0';
 
+interface ProductFacts {colors: number; variants: number; minPrice: number; maxPrice: number; currency: string; blockers: string[];}
+
+function productFacts(product: Product, approved: number): ProductFacts {
+  const enabled = product.catalog?.variants.filter((variant) => variant.enabled) ?? [];
+  const prices = enabled.length ? enabled.map((variant) => variant.price) : [product.price];
+  const blockers: string[] = [];
+  if (!product.artworkUrl || (product.catalog && product.catalog.layouts.some((layout) => !layout.artworkUrl))) blockers.push('Thiếu artwork');
+  if (!approved) blockers.push('Chưa có ảnh mockup duyệt');
+  if (!enabled.length && product.catalog) blockers.push('Không có biến thể được bật');
+  if (prices.some((price) => !Number.isFinite(price) || price <= 0)) blockers.push('Giá bán chưa hợp lệ');
+  return {colors: product.catalog ? new Set(enabled.map((variant) => variant.colorId)).size : 1, variants: product.catalog ? enabled.length : (product.sizes?.length ?? 1), minPrice: Math.min(...prices), maxPrice: Math.max(...prices), currency: product.catalog?.typeSnapshot.currency ?? 'USD', blockers};
+}
+
+function priceLabel(facts: ProductFacts) {
+  const format = new Intl.NumberFormat('vi-VN', {style: 'currency', currency: facts.currency, maximumFractionDigits: facts.currency === 'VND' ? 0 : 2});
+  return facts.minPrice === facts.maxPrice ? format.format(facts.minPrice) : `${format.format(facts.minPrice)} - ${format.format(facts.maxPrice)}`;
+}
+
+function stableSuffix(value: string) {
+  let hash = 2166136261;
+  for (const character of value) {hash ^= character.codePointAt(0) ?? 0; hash = Math.imul(hash, 16777619);}
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+function variantsForTypeUpdate(product: Product, target: ProductType) {
+  const existing = new Map((product.catalog?.variants ?? []).map((variant) => [`${variant.colorId}:${variant.sizeId}`, variant]));
+  return target.combinations.filter((combination) => combination.enabled).map((combination) => {
+    const color = target.colors.find((item) => item.id === combination.colorId)!;
+    const size = target.sizes.find((item) => item.id === combination.sizeId)!;
+    const retained = existing.get(`${color.id}:${size.id}`);
+    if (retained) return {...retained, colorName: color.name, colorHex: color.hex, sizeName: size.name};
+    const candidate = `${product.id}:${color.id}:${size.id}`;
+    return {
+      id: candidate.length <= 128 ? candidate : `${product.id.slice(0, 64)}:${stableSuffix(product.id)}:${stableSuffix(color.id)}:${stableSuffix(size.id)}`,
+      colorId: color.id, sizeId: size.id, colorName: color.name, colorHex: color.hex, sizeName: size.name,
+      sku: `${product.id}-${target.id}-${color.code}-${size.id}`.replace(/[^A-Za-z0-9._:-]+/g, '-').toUpperCase(), enabled: true,
+      cost: Object.hasOwn(combination, 'cost') ? combination.cost ?? null : size.cost,
+      price: Object.hasOwn(combination, 'price') ? combination.price! : size.price,
+      ...(Object.hasOwn(combination, 'price') ? {priceOverride: true} : {}),
+    } satisfies CatalogVariant;
+  });
+}
+
 export function ProductsPage() {
   const studio = useStudio();
   const {state, search} = studio;
   const [filter, setFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [designFilter, setDesignFilter] = useState('all');
+  const [storeFilter, setStoreFilter] = useState('all');
   const [creating, setCreating] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [priceEditing, setPriceEditing] = useState(false);
+  const [updating, setUpdating] = useState<Product | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
-  const all = byNewest(state.products);
-  const counts = {
-    all: all.length,
-    draft: all.filter((item) => item.status === 'draft').length,
-    ready: all.filter((item) => item.status === 'ready').length,
-    synced: all.filter((item) => item.status === 'synced').length,
+  const listings = state.listingSummaries ?? [];
+  const approved = (id: string) => {
+    const catalogProduct = state.products.find((product) => product.id === id)?.catalog;
+    return state.mockups.filter((mockup) => mockup.productId === id && (mockup.status === 'approved' || (!catalogProduct && mockup.status === 'ready'))).length;
   };
+  const all = byNewest(state.products);
+  const counts = {all: all.length, draft: all.filter((item) => item.status === 'draft').length, ready: all.filter((item) => item.status === 'ready').length, synced: all.filter((item) => item.status === 'synced').length};
   const products = all
     .filter((product) => filter === 'all' || product.status === filter)
-    .filter((product) => matches(search, product.title, product.tags, PRODUCT_LABELS[product.kind]));
+    .filter((product) => typeFilter === 'all' || product.catalog?.typeId === typeFilter)
+    .filter((product) => designFilter === 'all' || product.designId === designFilter)
+    .filter((product) => storeFilter === 'all' || listings.some((listing) => listing.productId === product.id && listing.storeId === storeFilter))
+    .filter((product) => matches(search, product.title, product.tags, product.catalog?.typeSnapshot.title, PRODUCT_LABELS[product.kind], state.designs.find((design) => design.id === product.designId)?.title));
+  const visibleIds = products.map((product) => product.id);
+  const visibleSelected = visibleIds.filter((id) => selected.has(id));
+  const selectedProducts = all.filter((product) => selected.has(product.id));
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selected.has(id));
 
-  const approved = (id: string) => state.mockups.filter((mockup) => mockup.productId === id && (mockup.status === 'approved' || mockup.status === 'ready')).length;
+  function toggleSelected(id: string) {setSelected((current) => {const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next;});}
+  function toggleVisible() {setSelected((current) => {const next = new Set(current); if (allVisibleSelected) visibleIds.forEach((id) => next.delete(id)); else visibleIds.forEach((id) => next.add(id)); return next;});}
 
   async function changeStatus(product: Product, status: Product['status']) {
-    try {
-      await saveRecord('products', {...product, status});
-      await studio.refresh();
-      studio.notify(`Đã chuyển “${product.title}” sang ${STATUS_LABEL[status]}`);
-    } catch (cause) {
-      studio.notify((cause as Error).message, {error: true});
-    }
+    if (status === 'synced') {studio.notify('Trạng thái đồng bộ được cập nhật từ listing của cửa hàng.', {error: true}); return;}
+    const facts = productFacts(product, approved(product.id));
+    if (status === 'ready' && facts.blockers.length) {studio.notify(`Chưa thể sẵn sàng: ${facts.blockers.join(', ')}.`, {error: true}); return;}
+    try {await saveRecord('products', {...product, status}); await studio.refresh(); studio.notify(`Đã chuyển “${product.title}” sang ${STATUS_LABEL[status]}`);}
+    catch (cause) {studio.notify((cause as Error).message, {error: true});}
   }
 
   async function duplicate(product: Product) {
     try {
-      await saveRecord('products', {
-        ...product,
-        id: newId(),
-        title: copyName(product.title),
-        status: 'draft',
-        createdAt: now(),
-        slots: product.slots?.map((slot) => ({...slot, id: newId()})) ?? [],
-      });
-      await studio.refresh();
-      studio.notify('Đã nhân bản sản phẩm');
-    } catch (cause) {
-      studio.notify((cause as Error).message, {error: true});
-    }
+      const copied = product.catalog
+        ? {...duplicateCatalogProduct(product, {id: newId(), now: now()}), title: copyName(product.title)}
+        : {...structuredClone(product), id: newId(), title: copyName(product.title), revision: undefined, status: 'draft' as const, createdAt: now(), slots: product.slots?.map((slot) => ({...slot, id: newId()})) ?? []};
+      await saveRecord('products', copied); await studio.refresh(); studio.notify('Đã nhân bản sản phẩm');
+    } catch (cause) {studio.notify((cause as Error).message, {error: true});}
   }
 
   function remove(product: Product) {
-    studio.ask({
-      title: 'Xóa sản phẩm?',
-      description: `“${product.title}” và các mockup đã lưu của nó sẽ bị xóa khỏi studio. Sản phẩm đã đồng bộ trên Shopify không bị ảnh hưởng.`,
-      action: 'Xóa sản phẩm',
-      onConfirm: async () => {
-        try {
-          for (const mockup of state.mockups.filter((item) => item.productId === product.id)) {
-            await deleteRecord('mockups', mockup.id);
-          }
-          await deleteRecord('products', product.id);
-          await studio.refresh();
-          studio.notify('Đã xóa sản phẩm');
-        } catch (cause) {
-          studio.notify((cause as Error).message, {error: true});
-        }
-      },
-    });
+    studio.ask({title: 'Xóa sản phẩm?', description: `“${product.title}” và các mockup đã lưu của nó sẽ bị xóa khỏi studio. Sản phẩm đã đồng bộ trên Shopify không bị ảnh hưởng.`, action: 'Xóa sản phẩm', onConfirm: async () => {
+      try {for (const mockup of state.mockups.filter((item) => item.productId === product.id)) await deleteRecord('mockups', mockup.id); await deleteRecord('products', product.id); setSelected((current) => {const next = new Set(current); next.delete(product.id); return next;}); await studio.refresh(); studio.notify('Đã xóa sản phẩm');}
+      catch (cause) {studio.notify((cause as Error).message, {error: true});}
+    }});
   }
 
-  return (
-    <>
-      <PageHeader
-        title="Sản phẩm"
-        description="Đổi trạng thái ngay trên card. Chỉ sản phẩm Sẵn sàng và có mockup đã duyệt mới đồng bộ được."
-        actions={<button type="button" className="button primary" onClick={() => setCreating(true)}><Plus size={16} />Tạo sản phẩm</button>}
-      />
-      <div className="chip-row">
-        <Chips
-          value={filter}
-          onChange={setFilter}
-          options={[
-            {id: 'all', label: 'Tất cả', count: counts.all},
-            {id: 'draft', label: 'Nháp', count: counts.draft},
-            {id: 'ready', label: 'Sẵn sàng', count: counts.ready},
-            {id: 'synced', label: 'Đã đồng bộ', count: counts.synced},
-          ]}
-        />
-        <span className="spacer" />
-        <ViewToggle value={studio.view} onChange={studio.setView} />
-      </div>
+  async function markSelectedReady() {
+    const eligible = selectedProducts.filter((product) => !productFacts(product, approved(product.id)).blockers.length);
+    if (!eligible.length) {studio.notify('Các sản phẩm đã chọn chưa đủ artwork, giá và mockup duyệt.', {error: true}); return;}
+    setBulkBusy(true);
+    const results = await Promise.allSettled(eligible.map((product) => saveRecord('products', {...product, status: 'ready'})));
+    const failures = selectedProducts.filter((product) => !eligible.includes(product)).map((product) => `${product.title}: ${productFacts(product, approved(product.id)).blockers.join(', ')}`);
+    results.forEach((result, index) => {if (result.status === 'rejected') failures.push(`${eligible[index].title}: ${result.reason instanceof Error ? result.reason.message : 'Lưu thất bại'}`);});
+    await studio.refresh(); setBulkBusy(false);
+    studio.notify(failures.length ? `Đã cập nhật ${results.filter((result) => result.status === 'fulfilled').length}/${selectedProducts.length}. Lỗi: ${failures.join('; ')}` : `Đã chuyển ${eligible.length} sản phẩm sang Sẵn sàng.`, failures.length ? {error: true} : undefined);
+  }
 
-      {!products.length ? (
-        <Empty
-          icon={<Shirt size={26} />}
-          title={all.length ? 'Không có sản phẩm phù hợp' : 'Bộ sưu tập bắt đầu từ đây'}
-          description={all.length ? 'Thử bỏ bớt bộ lọc hoặc xóa từ khóa tìm kiếm.' : 'Chọn một loại sản phẩm, thêm design và tạo dấu ấn riêng.'}
-          action="Tạo sản phẩm"
-          onAction={() => setCreating(true)}
-        />
-      ) : studio.view === 'grid' ? (
-        <div className="auto-grid">
-          {products.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              approved={approved(product.id)}
-              onOpen={() => studio.openEditor(product)}
-              onStatus={(status) => changeStatus(product, status)}
-              onDuplicate={() => duplicate(product)}
-              onDelete={() => remove(product)}
-            />
-          ))}
-        </div>
-      ) : (
-        <TableWrap
-          minWidth={760}
-          head={<>
-            <th>Sản phẩm</th><th>Loại</th><th>Giá</th><th>Trạng thái</th><th>Mockup duyệt</th><th>Tạo</th><th className="right">Thao tác</th>
-          </>}
-        >
-          {products.map((product) => (
-            <tr key={product.id}>
-              <td>
-                <button type="button" className="cell-lead" onClick={() => studio.openEditor(product)}>
-                  {product.artworkUrl
-                    ? <img className="cell-thumb" src={product.artworkUrl} alt="" />
-                    : <span className="cell-thumb" />}
-                  <span>{product.title}</span>
-                </button>
-              </td>
-              <td>{PRODUCT_LABELS[product.kind]}</td>
-              <td>${product.price}</td>
-              <td>
-                <select className="table-select" aria-label="Trạng thái" value={product.status} onChange={(event) => changeStatus(product, event.target.value as Product['status'])}>
-                  {Object.entries(STATUS_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
-              </td>
-              <td>{approved(product.id)}</td>
-              <td>{dateLabel(product.createdAt)}</td>
-              <td className="actions-cell">
-                <IconButton label="Mở editor" onClick={() => studio.openEditor(product)}><ExternalLink size={15} /></IconButton>
-                <IconButton label="Nhân bản" onClick={() => duplicate(product)}><Copy size={15} /></IconButton>
-                <IconButton label="Xóa" danger onClick={() => remove(product)}><Trash2 size={15} /></IconButton>
-              </td>
-            </tr>
-          ))}
-        </TableWrap>
-      )}
-
-      {creating && <CreateProductModal onClose={() => setCreating(false)} />}
-    </>
-  );
+  return <>
+    <PageHeader title="Sản phẩm" description="Quản lý từng cấu hình bán theo design và mẫu sản phẩm, với biến thể, giá và mockup độc lập." actions={<button type="button" className="button primary" onClick={() => setCreating(true)}><Plus size={16} />Tạo sản phẩm</button>} />
+    <div className="pc-overview"><div><strong>{all.length}</strong><span>Tổng sản phẩm</span></div><div><strong>{counts.ready}</strong><span>Sẵn sàng</span></div><div><strong>{all.reduce((sum, product) => sum + productFacts(product, approved(product.id)).variants, 0)}</strong><span>Biến thể đang bật</span></div><div><Layers3 size={17} /><span>Giá và bố cục được giữ riêng theo từng Product</span></div></div>
+    <div className="pc-toolbar"><div className="pc-status-tabs"><Chips value={filter} onChange={setFilter} options={[{id: 'all', label: 'Tất cả', count: counts.all}, {id: 'draft', label: 'Nháp', count: counts.draft}, {id: 'ready', label: 'Sẵn sàng', count: counts.ready}, {id: 'synced', label: 'Đã đồng bộ', count: counts.synced}]} /></div><span className="spacer" /><ViewToggle value={studio.view} onChange={studio.setView} /></div>
+    <div className="pc-filters"><SlidersHorizontal size={15} /><label>Mẫu<select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option value="all">Tất cả Product Type</option>{state.productTypes.map((type) => <option key={type.id} value={type.id}>{type.title}</option>)}</select></label><label>Design<select value={designFilter} onChange={(event) => setDesignFilter(event.target.value)}><option value="all">Tất cả design</option>{state.designs.map((design) => <option key={design.id} value={design.id}>{design.title}</option>)}</select></label><label>Cửa hàng<select value={storeFilter} onChange={(event) => setStoreFilter(event.target.value)}><option value="all">Tất cả cửa hàng</option>{state.stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>{(typeFilter !== 'all' || designFilter !== 'all' || storeFilter !== 'all') && <button type="button" className="text-button" onClick={() => {setTypeFilter('all'); setDesignFilter('all'); setStoreFilter('all');}}><X size={13} />Xóa lọc</button>}</div>
+    {selected.size > 0 && <div className="pc-bulkbar"><label><input type="checkbox" checked={allVisibleSelected} onChange={toggleVisible} />{selected.size} sản phẩm đã chọn</label><span>{visibleSelected.length} trong kết quả hiện tại</span><div className="spacer" /><button type="button" className="button small" disabled={bulkBusy} onClick={() => setPriceEditing(true)}>Chỉnh giá</button><button type="button" className="button small primary" disabled={bulkBusy} onClick={() => void markSelectedReady()}><CheckCircle2 size={14} />Đánh dấu sẵn sàng</button><button type="button" className="icon-button" aria-label="Bỏ chọn" onClick={() => setSelected(new Set())}><X size={15} /></button></div>}
+    {!products.length ? <Empty icon={<Shirt size={26} />} title={all.length ? 'Không có sản phẩm phù hợp' : 'Bộ sưu tập bắt đầu từ đây'} description={all.length ? 'Thử bỏ bớt bộ lọc hoặc xóa từ khóa tìm kiếm.' : 'Chọn Product Type, design và tạo bộ biến thể đầu tiên.'} action="Tạo sản phẩm" onAction={() => setCreating(true)} /> : studio.view === 'grid' ?
+      <div className="pc-grid">{products.map((product) => <ProductCard key={product.id} product={product} approved={approved(product.id)} designName={state.designs.find((design) => design.id === product.designId)?.title} listings={listings.filter((listing) => listing.productId === product.id)} selected={selected.has(product.id)} latestType={product.catalog ? state.productTypes.find((type) => type.id === product.catalog?.typeId) : undefined} onSelect={() => toggleSelected(product.id)} onOpen={() => studio.openEditor(product)} onStatus={(status) => void changeStatus(product, status)} onDuplicate={() => void duplicate(product)} onDelete={() => remove(product)} onUpdateType={() => setUpdating(product)} />)}</div> :
+      <TableWrap minWidth={1120} head={<><th className="pc-check"><input type="checkbox" aria-label="Chọn kết quả hiện tại" checked={allVisibleSelected} onChange={toggleVisible} /></th><th>Sản phẩm</th><th>Mẫu / design</th><th>Màu</th><th>Biến thể</th><th>Khoảng giá</th><th>Sẵn sàng</th><th>Cửa hàng</th><th>Trạng thái</th><th className="right">Thao tác</th></>}>
+        {products.map((product) => {const count = approved(product.id); const facts = productFacts(product, count); const latest = product.catalog ? state.productTypes.find((type) => type.id === product.catalog?.typeId) : undefined; const productListings = listings.filter((listing) => listing.productId === product.id); return <tr key={product.id} className={selected.has(product.id) ? 'pc-row-selected' : ''}><td className="pc-check"><input type="checkbox" aria-label={`Chọn ${product.title}`} checked={selected.has(product.id)} onChange={() => toggleSelected(product.id)} /></td><td><button type="button" className="cell-lead" onClick={() => studio.openEditor(product)}>{product.artworkUrl ? <img className="cell-thumb" src={product.artworkUrl} alt="" /> : <span className="cell-thumb" />}<span>{product.title}</span></button></td><td><strong className="pc-table-primary">{product.catalog?.typeSnapshot.title ?? PRODUCT_LABELS[product.kind]}</strong><small className="pc-table-secondary">{state.designs.find((design) => design.id === product.designId)?.title ?? 'Design chưa liên kết'}</small></td><td>{facts.colors}</td><td>{facts.variants}</td><td>{priceLabel(facts)}</td><td><Readiness blockers={facts.blockers} /></td><td><ListingStatus listings={productListings} stores={state.stores} /></td><td><select className="table-select" aria-label="Trạng thái" value={product.status} onChange={(event) => void changeStatus(product, event.target.value as Product['status'])}><option value="draft">Nháp</option><option value="ready" disabled={facts.blockers.length > 0}>Sẵn sàng</option><option value="synced" disabled>Đã đồng bộ</option></select></td><td className="actions-cell">{latest && product.catalog && latest.revision > product.catalog.typeRevision && <IconButton label="Cập nhật từ mẫu" onClick={() => setUpdating(product)}><RefreshCw size={15} /></IconButton>}<IconButton label="Mở editor" onClick={() => studio.openEditor(product)}><ExternalLink size={15} /></IconButton><IconButton label="Nhân bản" onClick={() => void duplicate(product)}><Copy size={15} /></IconButton><IconButton label="Xóa" danger onClick={() => remove(product)}><Trash2 size={15} /></IconButton></td></tr>;})}
+      </TableWrap>}
+    {creating && <CreateProductModal onClose={() => setCreating(false)} />}
+    {priceEditing && <BulkPriceModal products={selectedProducts} onClose={() => setPriceEditing(false)} onSaved={() => {setPriceEditing(false); setSelected(new Set()); void studio.refresh();}} />}
+    {updating?.catalog && <UpdateTypeModal product={updating} latest={state.productTypes.find((type) => type.id === updating.catalog?.typeId)} onClose={() => setUpdating(null)} onSaved={() => {setUpdating(null); void studio.refresh();}} />}
+  </>;
 }
 
 export function CreateProductModal({onClose}: {onClose: () => void}) {
-  const studio = useStudio();
-  return (
-    <Modal title="Bắt đầu với sản phẩm nào?" width={820} onClose={onClose}>
-      <p className="subtle">Chọn loại nền. Màu, vùng in và nội dung đổi được sau trong editor.</p>
-      <div className="auto-grid tight" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))', marginTop: 14}}>
-        {KINDS.map((kind) => (
-          <button
-            type="button"
-            key={kind}
-            className="tile-card"
-            onClick={() => { onClose(); void studio.createProduct(kind); }}
-          >
-            <span className="tile-image">
-              <ProductPreview kind={kind} color={blankColor(kind)} artworkUrl="" placement={{x: .2, y: .2, width: .6, height: .6, rotation: 0}} />
-            </span>
-            <span className="tile-label">{PRODUCT_LABELS[kind]}<Plus size={15} /></span>
-          </button>
-        ))}
-      </div>
-    </Modal>
-  );
+  const studio = useStudio(); const types = studio.state.productTypes.filter((type) => type.status === 'ready');
+  return <Modal title="Chọn mẫu sản phẩm" width={820} onClose={onClose}><p className="subtle">Mỗi mẫu có bảng màu, kích cỡ và vùng in riêng. Chọn design ở bước tiếp theo.</p><div className="pc-create-grid">{types.map((type) => <button type="button" className="pc-create-card" key={type.id} onClick={() => {onClose(); studio.applyDesign(undefined, type.id);}}><span><ProductPreview kind={type.templateKind} color={type.colors[0]?.hex ?? '#ddd'} artworkUrl="" placement={{x: .2, y: .2, width: .6, height: .6, rotation: 0}} /></span><div><small>{PRODUCT_LABELS[type.kind]}</small><strong>{type.title}</strong><p>{type.colors.length} màu · {type.sizes.length} {type.sizeLabel.toLowerCase()}</p></div><Plus size={16} /></button>)}</div>{!types.length && <div className="pc-create-empty"><p>Chưa có Product Type sẵn sàng.</p><button type="button" className="button primary" onClick={() => {onClose(); studio.goto('product-types');}}>Cấu hình mẫu sản phẩm</button></div>}</Modal>;
 }
 
-export function ProductCard({product, approved, onOpen, onStatus, onDuplicate, onDelete}: {
-  product: Product;
-  approved: number;
-  onOpen: () => void;
-  onStatus: (status: Product['status']) => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
-}) {
-  return (
-    <article className="item-card">
-      <button type="button" className="item-image" onClick={onOpen} aria-label={`Mở ${product.title}`}>
-        <span className="corner-badge status">
-          <StatusPill tone={STATUS_TONE[product.status]}>{STATUS_LABEL[product.status]}</StatusPill>
-        </span>
-        <ProductPreview
-          kind={product.kind}
-          color={product.color}
-          mockupBackgroundColor={product.mockupBackgroundColor}
-          artworkUrl={product.artworkUrl}
-          placement={product.placement}
-          exportWidth={product.exportWidth}
-          exportHeight={product.exportHeight}
-        />
-      </button>
-      <div className="item-body">
-        <h3 title={product.title}>{product.title}</h3>
-        <p className="meta">{PRODUCT_LABELS[product.kind]} · ${product.price} · {approved} mockup đã duyệt</p>
-        <div className="item-actions">
-          <select className="table-select" aria-label="Trạng thái" value={product.status} onChange={(event) => onStatus(event.target.value as Product['status'])}>
-            {Object.entries(STATUS_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-          <span className="spacer" />
-          <button type="button" className="text-button" onClick={onOpen}>Mở</button>
-          <IconButton label="Nhân bản" onClick={onDuplicate}><Copy size={15} /></IconButton>
-          <IconButton label="Xóa" danger onClick={onDelete}><Trash2 size={15} /></IconButton>
-        </div>
-      </div>
-    </article>
-  );
+type ListingSummary = NonNullable<ReturnType<typeof useStudio>['state']['listingSummaries']>[number];
+
+export function ProductCard({product, approved, designName, listings = [], selected = false, latestType, onSelect = () => {}, onOpen, onStatus, onDuplicate, onDelete, onUpdateType = () => {}}: {product: Product; approved: number; designName?: string; listings?: ListingSummary[]; selected?: boolean; latestType?: ProductType; onSelect?: () => void; onOpen: () => void; onStatus: (status: Product['status']) => void; onDuplicate: () => void; onDelete: () => void; onUpdateType?: () => void;}) {
+  const studio = useStudio(); const facts = productFacts(product, approved); const outdated = Boolean(latestType && product.catalog && latestType.revision > product.catalog.typeRevision);
+  return <article className={`pc-card ${selected ? 'selected' : ''}`}>
+    <div className="pc-card-image">
+      <button type="button" className="pc-select" aria-label={`Chọn ${product.title}`} aria-pressed={selected} onClick={onSelect}>{selected ? <Check size={14} /> : null}</button>
+      <span className="pc-card-status"><StatusPill tone={STATUS_TONE[product.status]}>{STATUS_LABEL[product.status]}</StatusPill></span>
+      <button type="button" className="pc-preview-button" onClick={onOpen} aria-label={`Mở ${product.title}`}><ProductPreview catalog={product.catalog} kind={product.kind} color={product.color} mockupBackgroundColor={product.mockupBackgroundColor} artworkUrl={product.artworkUrl} placement={product.placement} exportWidth={product.exportWidth} exportHeight={product.exportHeight} /></button>
+      {outdated && <button type="button" className="pc-update-badge" aria-label={`Cập nhật ${product.title} từ Product Type revision mới`} title="Cập nhật từ mẫu" onClick={onUpdateType}><RefreshCw size={12} />Mẫu có revision mới</button>}
+    </div>
+    <div className="pc-card-body"><div className="pc-card-title"><div><small>{product.catalog?.typeSnapshot.title ?? PRODUCT_LABELS[product.kind]}</small><h3 title={product.title}>{product.title}</h3><p>{designName ?? 'Design chưa liên kết'}</p></div><button type="button" className="pc-open" aria-label={`Mở editor ${product.title}`} title="Mở editor" onClick={onOpen}><ExternalLink size={15} /></button></div><div className="pc-facts"><span><b>{facts.colors}</b>Màu</span><span><b>{facts.variants}</b>Biến thể</span><span className="price"><b>{priceLabel(facts)}</b>Giá bán</span></div><Readiness blockers={facts.blockers} /><ListingStatus listings={listings} stores={studio.state.stores} compact /><div className="pc-card-actions"><select className="table-select" aria-label="Trạng thái" value={product.status} onChange={(event) => onStatus(event.target.value as Product['status'])}><option value="draft">Nháp</option><option value="ready" disabled={facts.blockers.length > 0}>Sẵn sàng</option><option value="synced" disabled>Đã đồng bộ</option></select><span className="spacer" /><IconButton label="Nhân bản" onClick={onDuplicate}><Copy size={15} /></IconButton><IconButton label="Xóa" danger onClick={onDelete}><Trash2 size={15} /></IconButton></div></div>
+  </article>;
 }
+
+function Readiness({blockers}: {blockers: string[]}) {return blockers.length ? <div className="pc-readiness warning" title={blockers.join(' · ')}><AlertTriangle size={13} /><span>{blockers[0]}{blockers.length > 1 ? ` +${blockers.length - 1}` : ''}</span></div> : <div className="pc-readiness"><CheckCircle2 size={13} /><span>Đủ dữ liệu để sẵn sàng</span></div>;}
+
+function ListingStatus({listings, stores, compact}: {listings: ListingSummary[]; stores: ReturnType<typeof useStudio>['state']['stores']; compact?: boolean}) {
+  if (!listings.length) return compact ? null : <span className="pc-no-listing">Chưa có listing</span>;
+  return <div className={`pc-listings ${compact ? 'compact' : ''}`}>{listings.slice(0, compact ? 2 : 3).map((listing) => <span key={listing.storeId} className={listing.status === 'error' || listing.status === 'failed' ? 'error' : ''} title={listing.status}><i />{stores.find((store) => store.id === listing.storeId)?.name ?? listing.storeId}</span>)}{listings.length > (compact ? 2 : 3) && <small>+{listings.length - (compact ? 2 : 3)}</small>}</div>;
+}
+
+function BulkPriceModal({products, onClose, onSaved}: {products: Product[]; onClose: () => void; onSaved: () => void}) {
+  const studio = useStudio(); const [mode, setMode] = useState<'fixed' | 'add' | 'percent'>('fixed'); const [value, setValue] = useState(0); const [busy, setBusy] = useState(false);
+  const previews = useMemo(() => products.map((product) => {const variants = product.catalog?.variants.filter((variant) => variant.enabled) ?? []; const oldPrices = variants.length ? variants.map((variant) => variant.price) : [product.price]; const transform = (price: number) => Math.max(0, Math.round((mode === 'fixed' ? value : mode === 'add' ? price + value : price * (1 + value / 100)) * 100) / 100); return {product, before: [Math.min(...oldPrices), Math.max(...oldPrices)] as const, after: [Math.min(...oldPrices.map(transform)), Math.max(...oldPrices.map(transform))] as const, transform};}), [mode, products, value]);
+  async function apply() {setBusy(true); const results = await Promise.allSettled(previews.map(({product, transform}) => {if (!product.catalog) return saveRecord('products', {...product, price: transform(product.price)}); const variants: CatalogVariant[] = product.catalog.variants.map((variant) => variant.enabled ? {...variant, price: transform(variant.price), priceOverride: true} : variant); return saveRecord('products', {...product, price: Math.min(...variants.filter((variant) => variant.enabled).map((variant) => variant.price)), catalog: {...product.catalog, variants}});})); const failures: string[] = []; results.forEach((result, index) => {if (result.status === 'rejected') failures.push(`${previews[index].product.title}: ${result.reason instanceof Error ? result.reason.message : 'Lưu thất bại'}`);}); setBusy(false); studio.notify(failures.length ? `Đã lưu ${results.length - failures.length}/${results.length}. Lỗi: ${failures.join('; ')}` : `Đã cập nhật giá cho ${results.length} sản phẩm.`, failures.length ? {error: true} : undefined); onSaved();}
+  const range = (pair: readonly [number, number], currency: string) => priceLabel({colors: 0, variants: 0, minPrice: pair[0], maxPrice: pair[1], currency, blockers: []});
+  return <Modal title={`Chỉnh giá ${products.length} sản phẩm`} width={680} onClose={onClose}><div className="pc-price-modes">{([['fixed', 'Đặt giá'], ['add', 'Cộng số tiền'], ['percent', 'Tăng phần trăm']] as const).map(([id, label]) => <button type="button" key={id} className={mode === id ? 'active' : ''} onClick={() => setMode(id)}>{label}</button>)}</div><label className="field">{mode === 'fixed' ? 'Giá mới' : mode === 'add' ? 'Số tiền cộng thêm' : 'Phần trăm tăng'}<div className="pc-bulk-value"><input type="number" step="0.01" value={value} onChange={(event) => setValue(Number(event.target.value))} /><span>{mode === 'percent' ? '%' : 'theo tiền tệ từng sản phẩm'}</span></div></label><div className="pc-price-preview"><header><span>Sản phẩm</span><span>Hiện tại</span><span>Sau cập nhật</span></header>{previews.map(({product, before, after}) => <div key={product.id}><strong>{product.title}</strong><span>{range(before, product.catalog?.typeSnapshot.currency ?? 'USD')}</span><b>{range(after, product.catalog?.typeSnapshot.currency ?? 'USD')}</b></div>)}</div><div className="warn-card">Các variant được chỉnh sẽ giữ nguyên ID và được đánh dấu là giá ghi đè. Sản phẩm lỗi không ảnh hưởng các mục còn lại.</div><div className="modal-foot"><button type="button" className="button" disabled={busy} onClick={onClose}>Hủy</button><button type="button" className="button primary" disabled={busy || !Number.isFinite(value)} onClick={() => void apply()}>{busy ? 'Đang lưu...' : 'Xác nhận cập nhật'}</button></div></Modal>;
+}
+
+function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product; latest?: ProductType; onClose: () => void; onSaved: () => void}) {
+  const studio = useStudio(); const current = product.catalog!.typeSnapshot; const [palette, setPalette] = useState(true); const [prices, setPrices] = useState(true); const [surfaces, setSurfaces] = useState(true); const [busy, setBusy] = useState(false); const [storePrices, setStorePrices] = useState<Record<string, string>>({});
+  if (!latest) return <Modal title="Không tìm thấy Product Type" onClose={onClose}><p className="inline-error">Mẫu gốc không còn trong catalog hiện tại.</p></Modal>;
+  const target = latest;
+  const prospectiveVariants = palette ? variantsForTypeUpdate(product, target) : product.catalog!.variants;
+  const prospectiveCurrency = prices ? target.currency : current.currency;
+  const missingForeignPrices = Object.entries(product.storeOverrides ?? {}).flatMap(([storeId, override]) => override.currency === prospectiveCurrency ? [] : prospectiveVariants.filter((variant) => variant.enabled && !Object.hasOwn(override.prices, variant.id)).map((variant) => ({storeId, override, variant, key: `${storeId}|${variant.id}`})));
+  const missingForeignPrice = missingForeignPrices.some((item) => storePrices[item.key] === undefined || storePrices[item.key].trim() === '' || !Number.isFinite(Number(storePrices[item.key])) || Number(storePrices[item.key]) < 0);
+  const changes = [{id: 'palette', label: 'Palette & option', before: `${current.colors.length} màu · ${current.sizes.length} ${current.sizeLabel.toLowerCase()}`, after: `${target.colors.length} màu · ${target.sizes.length} ${target.sizeLabel.toLowerCase()}`, value: palette, set: setPalette}, {id: 'prices', label: 'Giá mặc định', before: priceRangeForType(current), after: priceRangeForType(target), value: prices, set: setPrices}, {id: 'surfaces', label: 'Vùng in', before: surfaceSummary(current), after: surfaceSummary(target), value: surfaces, set: setSurfaces}];
+  async function apply() {
+    setBusy(true);
+    try {
+      let adjustedLayouts = 0;
+      let snapshot = structuredClone(current); let variants = product.catalog!.variants.map((variant) => ({...variant})); let layouts = product.catalog!.layouts.map((layout) => structuredClone(layout));
+      if (palette) {snapshot = {...snapshot, colors: structuredClone(target.colors), sizes: structuredClone(target.sizes), combinations: structuredClone(target.combinations), sizeLabel: target.sizeLabel}; variants = variantsForTypeUpdate(product, target); if (!variants.length) throw new Error('Palette mới không có tổ hợp nào được bật.');}
+      if (prices) {snapshot = {...snapshot, currency: target.currency, sizes: palette ? snapshot.sizes : snapshot.sizes.map((size) => {const source = target.sizes.find((item) => item.id === size.id); return source ? {...size, cost: source.cost, price: source.price} : size;}), combinations: palette ? snapshot.combinations : snapshot.combinations.map((combination) => {const source = target.combinations.find((item) => item.colorId === combination.colorId && item.sizeId === combination.sizeId); if (!source) return combination; const next = {...combination}; if (Object.hasOwn(source, 'cost')) next.cost = source.cost; else delete next.cost; if (Object.hasOwn(source, 'price')) next.price = source.price; else delete next.price; return next;})}; variants = variants.map((variant) => {if (variant.priceOverride) return variant; const size = target.sizes.find((item) => item.id === variant.sizeId); const combination = target.combinations.find((item) => item.colorId === variant.colorId && item.sizeId === variant.sizeId); return size ? {...variant, price: combination?.price ?? size.price} : variant;});}
+      if (surfaces) {snapshot = {...snapshot, surfaces: structuredClone(target.surfaces), sizes: snapshot.sizes.map((size) => ({...size, surfaceOverrides: target.sizes.find((item) => item.id === size.id)?.surfaceOverrides ? structuredClone(target.sizes.find((item) => item.id === size.id)!.surfaceOverrides) : undefined})), templateKind: target.templateKind, templateRevision: target.templateRevision, defaultBackground: target.defaultBackground}; layouts = target.surfaces.map((surface) => layouts.find((layout) => layout.surfaceId === surface.id) ?? {surfaceId: surface.id, artworkUrl: product.artworkUrl, designId: product.designId, placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {})});}
+      if (surfaces) {
+        const sizeIds = [...new Set(variants.filter((variant) => variant.enabled).map((variant) => variant.sizeId))];
+        layouts = layouts.map((layout) => {
+          const surface = snapshot.surfaces.find((item) => item.id === layout.surfaceId);
+          if (!surface) return layout;
+          const before = JSON.stringify({placement: layout.placement, secondaryPlacement: layout.secondaryPlacement});
+          let placement = layout.placement;
+          let secondaryPlacement = layout.secondaryPlacement;
+          for (const sizeId of sizeIds) {
+            const dimensions = snapshot.sizes.find((size) => size.id === sizeId)?.surfaceOverrides?.[surface.id];
+            const resolved = dimensions ? {...surface, ...dimensions} : surface;
+            placement = constrainSurfacePlacement(placement, resolved);
+            if (secondaryPlacement) secondaryPlacement = constrainSurfacePlacement(secondaryPlacement, resolved);
+          }
+          const next = {...layout, placement, ...(secondaryPlacement ? {secondaryPlacement} : {})};
+          if (JSON.stringify({placement: next.placement, secondaryPlacement: next.secondaryPlacement}) !== before) adjustedLayouts += 1;
+          return next;
+        });
+      }
+      snapshot = {...snapshot, revision: target.revision, updatedAt: target.updatedAt}; const selected = variants.find((variant) => variant.colorId === product.catalog!.selectedColorId && variant.sizeId === product.catalog!.selectedSizeId) ?? variants[0]; const enabledPrices = variants.filter((variant) => variant.enabled).map((variant) => variant.price);
+      const retainedVariantIds = new Set(variants.map((variant) => variant.id));
+      const storeOverrides = product.storeOverrides && Object.fromEntries(Object.entries(product.storeOverrides).map(([storeId, override]) => [storeId, {...override, prices: {...Object.fromEntries(Object.entries(override.prices).filter(([variantId]) => retainedVariantIds.has(variantId))), ...Object.fromEntries(missingForeignPrices.filter((item) => item.storeId === storeId).map((item) => [item.variant.id, Number(storePrices[item.key])]))}}]));
+      if (storeOverrides) {
+        const enabledIds = variants.filter((variant) => variant.enabled).map((variant) => variant.id);
+        const missingStore = Object.entries(storeOverrides).find(([, override]) => override.currency !== snapshot.currency && enabledIds.some((variantId) => !Object.hasOwn(override.prices, variantId)));
+        if (missingStore) {
+          const storeName = studio.state.stores.find((store) => store.id === missingStore[0])?.name ?? missingStore[0];
+          throw new Error(`Bổ sung giá ${missingStore[1].currency} cho mọi biến thể của ${storeName} trong Nội dung & cửa hàng trước khi cập nhật mẫu.`);
+        }
+      }
+      const next: Product = {...product, storeOverrides, color: selected.colorHex, price: Math.min(...enabledPrices), sizes: [...new Set(variants.map((variant) => variant.sizeName))], catalog: {...product.catalog!, typeRevision: target.revision, typeSnapshot: snapshot, variants, layouts, selectedColorId: selected.colorId, selectedSizeId: selected.sizeId}};
+      validateCatalogProduct(next);
+      validateStoreOverrides(next, studio.state.stores.map((store) => store.id));
+      await saveRecord('products', next); studio.notify(`Đã cập nhật “${product.title}” lên revision ${target.revision}${adjustedLayouts ? ` và căn lại ${adjustedLayouts} layout theo vùng an toàn` : ''}.`); onSaved();
+    } catch (cause) {studio.notify((cause as Error).message, {error: true});} finally {setBusy(false);}
+  }
+  return <Modal title="Cập nhật từ Product Type" width={760} onClose={onClose}>
+    <div className="pc-revision-head"><div><span>Đang dùng</span><strong>Revision {product.catalog!.typeRevision}</strong></div><RefreshCw size={18} /><div><span>Mới nhất</span><strong>Revision {target.revision}</strong></div></div>
+    <p className="subtle">Chọn nhóm dữ liệu cần áp dụng. Bố cục và giá ghi đè của Product được giữ lại khi ID tương ứng còn tồn tại.</p>
+    <div className="pc-impact"><header><span>Phạm vi</span><span>Hiện tại</span><span>Sau cập nhật</span></header>{changes.map((change) => <label key={change.id}><input type="checkbox" checked={change.value} onChange={(event) => change.set(event.target.checked)} /><strong>{change.label}</strong><span>{change.before}</span><b>{change.after}</b></label>)}</div>
+    {missingForeignPrices.length > 0 && <section className="pc-foreign-prices"><header><div><strong>Giá cho cửa hàng ngoại tệ</strong><p>Nhập giá cho variant mới trước khi áp dụng revision. Giá này được lưu trực tiếp vào override của cửa hàng.</p></div><span>{missingForeignPrices.length} giá còn thiếu</span></header><div>{missingForeignPrices.map((item) => <label key={item.key}><span><b>{studio.state.stores.find((store) => store.id === item.storeId)?.name ?? item.storeId}</b><small>{item.variant.colorName} · {item.variant.sizeName}</small></span><span className="pc-foreign-input"><i>{item.override.currency}</i><input type="number" min="0" step="0.01" aria-label={`Giá ${item.override.currency} cho ${item.variant.colorName} ${item.variant.sizeName}`} value={storePrices[item.key] ?? ''} onChange={(event) => setStorePrices((currentPrices) => ({...currentPrices, [item.key]: event.target.value}))} /></span></label>)}</div></section>}
+    <div className="warn-card">Màu hoặc size đã bị xóa khỏi mẫu mới sẽ loại các variant tương ứng. Variant còn lại giữ nguyên ID; giá ghi đè không bị reset.</div>
+    <div className="modal-foot"><button type="button" className="button" onClick={onClose} disabled={busy}>Hủy</button><button type="button" className="button primary" disabled={busy || missingForeignPrice || !changes.some((change) => change.value)} onClick={() => void apply()}>{busy ? 'Đang cập nhật...' : missingForeignPrice ? 'Nhập đủ giá để tiếp tục' : 'Áp dụng mục đã chọn'}</button></div>
+  </Modal>;
+}
+
+function priceRangeForType(type: ProductType) {const values = type.sizes.map((size) => size.price); return priceLabel({colors: 0, variants: 0, minPrice: Math.min(...values), maxPrice: Math.max(...values), currency: type.currency, blockers: []});}
+function surfaceSummary(type: ProductType) {return type.surfaces.map((surface) => `${surface.name} ${surface.widthMm}×${surface.heightMm} mm`).join(' · ');}

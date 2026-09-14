@@ -1,4 +1,5 @@
-import type { Placement, Product } from '../../shared/types';
+import {constrainSurfacePlacement, normalizeZone, resolveLayoutArtwork, resolvePrintSurface, zoneToQuad} from '../../shared/print-layout.mjs';
+import type { Placement, PrintZone, Product, PrintSurface, SurfaceLayout } from '../../shared/types';
 import { constrainPlacement, drawFlatArtwork } from '../editor/geometry.mjs';
 import {
   edgeOpacity,
@@ -12,6 +13,7 @@ import {
 export type ProductMockupOptions = {
   view?: 'front' | 'back';
   maxDimension?: number;
+  zone?: PrintZone;
 };
 
 const IMAGE_CACHE_LIMIT = 24;
@@ -19,10 +21,26 @@ const imageCache = new Map<string, Promise<HTMLImageElement>>();
 
 export async function renderProductMockup(product: Product, options: ProductMockupOptions = {}): Promise<HTMLCanvasElement> {
   const view = normalizeView(options.view);
+  const catalog = product.catalog;
+  const printSurface = resolvePrintSurface(catalog,view);
+  const layout = catalog?.layouts.find(l=>l.surfaceId===printSurface?.id);
+  if(catalog) {
+    const variant=catalog.variants.find(v=>v.colorId===catalog.selectedColorId&&v.sizeId===catalog.selectedSizeId);
+    product={...product,kind:catalog.typeSnapshot.templateKind,color:variant?.colorHex??product.color};
+    if(layout&&printSurface) {
+      const url=resolveLayoutArtwork(layout,catalog.selectedColorId);
+      product={...product,exportWidth:Math.round(printSurface.widthMm*printSurface.dpi/25.4),exportHeight:Math.round(printSurface.heightMm*printSurface.dpi/25.4),...(view==='front'?{artworkUrl:url,placement:layout.placement}:{backArtworkUrl:url,backPlacement:layout.placement})};
+    }
+  }
   const maxDimension = clamp(Math.round(options.maxDimension ?? 1400), 320, 2400);
   if (product.kind === 'poster') return renderPoster(product, view, maxDimension);
 
-  const surface = getSurfaceConfig(product.kind, view);
+  const baseSurface = getSurfaceConfig(product.kind, view);
+  const overrideQuad = options.zone ? zoneToQuad(normalizeZone(options.zone, product.kind, view))
+    : printSurface?.quad?.length===4 ? printSurface.quad
+    : printSurface?.zone ? zoneToQuad(normalizeZone(printSurface.zone, product.kind, view))
+    : undefined;
+  const surface = overrideQuad ? {...baseSurface,quad:overrideQuad} : baseSurface;
   const [template, materialImage, coverageImage, shadowImage] = await Promise.all([
     loadImage(surface.templateUrl),
     loadImage(surface.materialLayerUrl),
@@ -57,8 +75,8 @@ export async function renderProductMockup(product: Product, options: ProductMock
   if (artworkUrl) {
     const placement = view === 'front' ? product.placement : (product.backPlacement ?? product.placement);
     const artwork = await loadImage(artworkUrl);
-    const flat = renderFlatArtwork(artwork, placement, product.exportWidth ?? 1800, product.exportHeight ?? 2400);
-    compositeWarpedArtwork(productContext, originalPixels, flat, surface);
+    const flat = layout && printSurface ? await renderCatalogArtwork(artwork,layout,printSurface,catalog!.selectedColorId) : renderFlatArtwork(artwork, placement, product.exportWidth ?? 1800, product.exportHeight ?? 2400);
+    compositeWarpedArtwork(productContext, originalPixels, flat, surface, printSurface?.kind==='wrap' ? (view==='front'?[0,.5]:[.5,1]) : undefined);
   }
   productContext.drawImage(materialCanvas, 0, 0);
   if (artworkUrl) restoreOcclusions(productContext, blankProductCanvas, surface.occlusions, width, height);
@@ -72,6 +90,20 @@ export async function renderProductMockup(product: Product, options: ProductMock
   context.drawImage(shadowCanvas, 0, 0);
   context.drawImage(productCanvas, 0, 0);
   return canvas;
+}
+
+async function renderCatalogArtwork(image:HTMLImageElement,layout:SurfaceLayout,surface:PrintSurface,colorId:string) {
+ const scale=Math.min(1,1200/Math.max(surface.widthMm*surface.dpi/25.4,surface.heightMm*surface.dpi/25.4));
+ const width=Math.max(1,Math.round(surface.widthMm*surface.dpi/25.4*scale));
+ const height=Math.max(1,Math.round(surface.heightMm*surface.dpi/25.4*scale));
+ const canvas=createCanvas(width,height); const context=getContext(canvas);
+ drawFlatArtwork(context,image,constrainSurfacePlacement(layout.placement,surface),width,height);
+ if(surface.kind==='wrap'&&layout.mode==='opposed') {
+  const secondary=layout.secondaryArtworkUrl?await loadImage(layout.secondaryArtworkUrl):image;
+  const placement=layout.secondaryPlacement??{...layout.placement,x:layout.placement.x+.5};
+  drawFlatArtwork(context,secondary,constrainSurfacePlacement(placement,surface),width,height);
+ }
+ return context.getImageData(0,0,width,height);
 }
 
 function renderFlatArtwork(image: HTMLImageElement, placement: Placement, outputWidth: number, outputHeight: number) {
@@ -93,6 +125,7 @@ function compositeWarpedArtwork(
   source: ImageData,
   artwork: ImageData,
   surface: ReturnType<typeof getSurfaceConfig>,
+  viewport?:number[],
 ) {
   const width = source.width;
   const height = source.height;
@@ -103,7 +136,7 @@ function compositeWarpedArtwork(
   const maxY = clamp(Math.ceil(Math.max(...quad.map(({ y }: { y: number }) => y)) * height), 0, height - 1);
   const layer = context.createImageData(width, height);
   const radius = Math.max(2, Math.round(Math.min(width, height) * .004));
-  const artworkWindow = fitArtworkWindow(quad, width, height, artwork.width / artwork.height);
+  const artworkWindow = fitArtworkWindow(quad, width, height, artwork.width * (viewport ? viewport[1]-viewport[0] : 1) / artwork.height);
 
   for (let y = minY; y <= maxY; y += 1) {
     for (let x = minX; x <= maxX; x += 1) {
@@ -118,7 +151,7 @@ function compositeWarpedArtwork(
       u -= (gradientX / 255) * .02 * surface.displacement;
       v -= (gradientY / 255) * .014 * surface.displacement;
       if (u < 0 || u > 1 || v < 0 || v > 1) continue;
-      const ink = samplePremultipliedBilinear(artwork, u, v);
+      const ink = samplePremultipliedBilinear(artwork, viewport ? viewport[0]+u*(viewport[1]-viewport[0]) : u, v);
       if (ink.a === 0) continue;
       const offset = (y * width + x) * 4;
       layer.data[offset] = ink.r;
