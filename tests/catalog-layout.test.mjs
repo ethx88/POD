@@ -53,3 +53,25 @@ test('a locked edge drag keeps the ratio and the anchored edge',()=>{
  assert.ok(Math.abs(wider.x-base.x)<1e-6,'the west edge stays put');
  assert.ok(Math.abs(wider.y+wider.height/2-(base.y+base.height/2))<1e-6,'the free axis grows around the center');
 });
+
+// The handles ride the rotated box, so the pointer delta has to be read in the frame of the layer.
+test('a drag on a rotated layer follows the rotated handle instead of the stage axes',()=>{
+ const base={x:.3,y:.3,width:.2,height:.2,rotation:90};
+ // At a quarter turn the visual south east handle sits to the left and below, so pulling outward means dx<0.
+ const grown=resizeLayer(base,'se',-.05,.05,false);
+ assert.ok(Math.abs(grown.width-.25)<1e-6&&Math.abs(grown.height-.25)<1e-6,'the box grows by the rotated delta');
+ const corner=(layer)=>{
+  const rad=layer.rotation*Math.PI/180,cos=Math.cos(rad),sin=Math.sin(rad);
+  const cx=layer.x+layer.width/2,cy=layer.y+layer.height/2;
+  return [cx-layer.width/2*cos+layer.height/2*sin,cy-layer.width/2*sin-layer.height/2*cos];
+ };
+ const [ax,ay]=corner(base),[bx,by]=corner(grown);
+ assert.ok(Math.abs(ax-bx)<1e-6&&Math.abs(ay-by)<1e-6,'the opposite corner stays put on the stage');
+});
+
+test('a locked corner drag on a rotated layer grows instead of shrinking',()=>{
+ const base={x:.3,y:.3,width:.2,height:.2,rotation:90};
+ const grown=resizeLayer(base,'se',-.05,.05,true);
+ assert.ok(grown.width>base.width&&grown.height>base.height,'an outward drag grows the rotated box');
+ assert.ok(Math.abs(grown.width/grown.height-base.width/base.height)<1e-6,'the ratio survives the drag');
+});

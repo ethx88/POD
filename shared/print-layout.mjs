@@ -74,40 +74,49 @@ export function fitLayer(layer,aspect) {
 function round(value) {return Math.round(value*1e4)/1e4;}
 
 const MIN_LAYER_SIZE=.02;
-// Resizes a layer from one of its handles. lockAspect is the Shift modifier: the box keeps its
-// original width to height ratio, so the pointer only decides how much it grows or shrinks.
+// Resizes a layer from one of its handles. The pointer delta arrives in stage coordinates while the handles
+// ride the rotated box, so the delta is turned into the layer frame before it moves an edge and the resulting
+// center shift is turned back. lockAspect is the Shift modifier: the box keeps its original width to height
+// ratio, so the pointer only decides how much it grows or shrinks.
 export function resizeLayer(base,mode,dx,dy,lockAspect=false) {
  if(mode==='rotate')return base;
  if(mode==='move')return {...base,x:base.x+dx,y:base.y+dy};
  const west=mode.includes('w'),east=mode.includes('e'),north=mode.includes('n'),south=mode.includes('s');
- let x0=base.x,y0=base.y,x1=base.x+base.width,y1=base.y+base.height;
- if(west)x0=Math.min(x1-MIN_LAYER_SIZE,x0+dx);
- if(east)x1=Math.max(x0+MIN_LAYER_SIZE,x1+dx);
- if(north)y0=Math.min(y1-MIN_LAYER_SIZE,y0+dy);
- if(south)y1=Math.max(y0+MIN_LAYER_SIZE,y1+dy);
- if(!lockAspect)return {...base,x:x0,y:y0,width:x1-x0,height:y1-y0};
- const ratio=Math.max(base.width,MIN_LAYER_SIZE)/Math.max(base.height,MIN_LAYER_SIZE);
+ const rad=(Number.isFinite(base.rotation)?base.rotation:0)*Math.PI/180,cos=Math.cos(rad),sin=Math.sin(rad);
+ const lx=dx*cos+dy*sin,ly=dy*cos-dx*sin;
+ let x0=-base.width/2,y0=-base.height/2,x1=base.width/2,y1=base.height/2;
+ if(west)x0=Math.min(x1-MIN_LAYER_SIZE,x0+lx);
+ if(east)x1=Math.max(x0+MIN_LAYER_SIZE,x1+lx);
+ if(north)y0=Math.min(y1-MIN_LAYER_SIZE,y0+ly);
+ if(south)y1=Math.max(y0+MIN_LAYER_SIZE,y1+ly);
  let width=x1-x0,height=y1-y0;
- if((west||east)&&(north||south)) {
-  // A corner handle follows whichever axis the pointer pushed further, so an inward drag shrinks the box too.
-  const leading=Math.abs(dx)*base.height>=Math.abs(dy)*base.width?width/base.width:height/base.height;
-  const scale=Math.max(leading,MIN_LAYER_SIZE/base.width,MIN_LAYER_SIZE/base.height);
-  width=base.width*scale;
-  height=base.height*scale;
- } else if(west||east) {
-  height=Math.max(MIN_LAYER_SIZE,width/ratio);
-  width=height*ratio;
- } else {
-  width=Math.max(MIN_LAYER_SIZE,height*ratio);
-  height=width/ratio;
+ if(lockAspect) {
+  const ratio=Math.max(base.width,MIN_LAYER_SIZE)/Math.max(base.height,MIN_LAYER_SIZE);
+  if((west||east)&&(north||south)) {
+   // A corner handle follows whichever axis the pointer pushed further, so an inward drag shrinks the box too.
+   const leading=Math.abs(lx)*base.height>=Math.abs(ly)*base.width?width/base.width:height/base.height;
+   const scale=Math.max(leading,MIN_LAYER_SIZE/base.width,MIN_LAYER_SIZE/base.height);
+   width=base.width*scale;
+   height=base.height*scale;
+  } else if(west||east) {
+   height=Math.max(MIN_LAYER_SIZE,width/ratio);
+   width=height*ratio;
+  } else {
+   width=Math.max(MIN_LAYER_SIZE,height*ratio);
+   height=width/ratio;
+  }
+  // fitLayer clamps each axis on its own, so shrink both by one factor first to keep the ratio intact.
+  const cap=Math.min(1,1/width,1/height);
+  width*=cap;
+  height*=cap;
  }
- // fitLayer clamps each axis on its own, so shrink both by one factor first to keep the ratio intact.
- const cap=Math.min(1,1/width,1/height);
- width*=cap;
- height*=cap;
  // The dragged edge moves, the opposite one stays put; a free axis grows around the original center.
- const x=west?x1-width:east?x0:base.x+(base.width-width)/2;
- const y=north?y1-height:south?y0:base.y+(base.height-height)/2;
+ if(west){x0=x1-width;} else if(east){x1=x0+width;} else {x0=-width/2;x1=width/2;}
+ if(north){y0=y1-height;} else if(south){y1=y0+height;} else {y0=-height/2;y1=height/2;}
+ // The box rotates around its center, so the center moved in the layer frame has to travel back to the stage.
+ const cx=(x0+x1)/2,cy=(y0+y1)/2;
+ const x=base.x+base.width/2+cx*cos-cy*sin-width/2;
+ const y=base.y+base.height/2+cx*sin+cy*cos-height/2;
  return {...base,x,y,width,height};
 }
 
