@@ -581,7 +581,7 @@ function LivePreview({layers, zoneHeightMm, exportSize, fps, kind, zone, catalog
 
   return <div className="pod-preview-scene">
     <div className="pod-scene-label"><span>Preview 2D</span><small>{caption}</small></div>
-    <ProductPreview kind={kind} color={color} mockupBackgroundColor={background} artworkUrl={url} placement={FULL_PLACEMENT} view={view} zone={zone} exportWidth={exportSize.width} exportHeight={exportSize.height} width={430} height={500} catalog={catalog} />
+    <ProductPreview kind={kind} color={color} mockupBackgroundColor={background} artworkUrl={url} placement={FULL_PLACEMENT} view={view} zone={zone} exportWidth={exportSize.width} exportHeight={exportSize.height} width={430} height={500} catalog={catalog} compositedArtwork />
   </div>;
 }
 

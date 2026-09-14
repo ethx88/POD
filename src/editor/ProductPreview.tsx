@@ -16,6 +16,8 @@ export interface ProductPreviewProps {
   exportHeight?: number;
   width?: number;
   height?: number;
+  // True when artworkUrl already holds every composited layer, so the stored layout artwork must be ignored.
+  compositedArtwork?: boolean;
 }
 
 function ProductPreviewImpl({
@@ -31,6 +33,7 @@ function ProductPreviewImpl({
   exportHeight = 2400,
   width,
   height,
+  compositedArtwork = false,
 }: ProductPreviewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderVersion = useRef(0);
@@ -61,7 +64,7 @@ function ProductPreviewImpl({
       };
       const density = Math.min(window.devicePixelRatio || 1, 2);
       const maxDimension = Math.round(Math.max(width ?? 620, height ?? 620) * density);
-      void renderProductMockup(previewProduct, { view, maxDimension, zone }).then((rendered) => {
+      void renderProductMockup(previewProduct, { view, maxDimension, zone, compositedArtwork }).then((rendered) => {
         if (version !== renderVersion.current || !canvasRef.current) return;
         const canvas = canvasRef.current;
         canvas.width = rendered.width;
@@ -82,7 +85,7 @@ function ProductPreviewImpl({
       window.clearTimeout(timer);
       renderVersion.current += 1;
     };
-  }, [catalog, artworkUrl, color, exportHeight, exportWidth, height, kind, mockupBackgroundColor, placement.height, placement.rotation, placement.width, placement.x, placement.y, view, width, zoneKey]);
+  }, [catalog, artworkUrl, color, compositedArtwork, exportHeight, exportWidth, height, kind, mockupBackgroundColor, placement.height, placement.rotation, placement.width, placement.x, placement.y, view, width, zoneKey]);
 
   return (
     <div className="pod-preview-host" style={{ width: width ?? '100%', height: height ?? width ?? '100%' }}>
