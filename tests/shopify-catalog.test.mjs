@@ -767,6 +767,28 @@ test('catalog sync keeps an approved layered mockup after the hidden base image 
   assert.ok(operations.length > 1, 'the layer list is authoritative, so the legacy fields leave the fingerprint');
 });
 
+test('catalog sync keeps an approved mockup after the last layer that draws nothing leaves a blank layout', async t => {
+  const media = await mediaFixture(t);
+  const hidden = {id: 'layer-1', type: 'image', name: 'Ảnh nền', visible: false, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
+  const approved = media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0];
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0] = {...approved, artworkUrl: '', layers: [hidden]};
+  const product = withCatalog();
+  // A stack of one hidden layer draws the plain product, and so does the empty stack the deletion leaves: the
+  // layout resolves no flat artwork for the fallback to draw either. Neither render puts a pixel on the mockup,
+  // so the approval survives the deletion.
+  product.catalog.layouts[0] = {...product.catalog.layouts[0], artworkUrl: '', layers: []};
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'an empty stack with no flat artwork renders what a blank stack renders');
+});
+
 const BACK_SURFACE = {id: 'back', name: 'Back', kind: 'flat', widthMm: 300, heightMm: 400, dpi: 300, safeInsetMm: 5, handleGapMm: 0, views: ['back']};
 const WRAP_SURFACE = {id: 'front', name: 'Wrap', kind: 'wrap', widthMm: 220, heightMm: 95, dpi: 300, safeInsetMm: 5, handleGapMm: 20, views: ['front']};
 

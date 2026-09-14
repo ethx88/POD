@@ -213,16 +213,17 @@ test('a hidden layer leaves the visual shape of a layout untouched',()=>{
  const drawn={id:'text-1',type:'text',visible:true,text:'Slow morning',font:'Inter',weight:600,color:'#111111',align:'center',tracking:0,sizePt:24,x:.2,y:.2,width:.6,height:.2,rotation:0};
  const hidden={id:'image-1',type:'image',visible:false,src:'/assets/a11',x:.1,y:.1,width:.8,height:.8,rotation:0};
  assert.deepEqual(visualLayers([drawn,hidden]),visualLayers([{...hidden,x:.5,rotation:30},drawn]));
- assert.equal(visualLayers([]).layered,false,'an empty list falls back to the flat artwork');
- assert.equal(visualLayers([hidden]).layered,true,'a list of hidden layers still draws nothing over the product');
- assert.deepEqual(visualLayers([hidden]).drawn,[]);
+ assert.deepEqual(visualLayers([hidden]),[],'a list of hidden layers draws nothing over the product');
+ assert.deepEqual(visualLayers([hidden]),visualLayers([]),
+  'dropping the last layer that draws nothing leaves the same plain product');
+ assert.deepEqual(visualLayers(undefined),[],'a layout without a stack reads as one that draws no layer');
 });
 
 test('a layer that draws nothing leaves the visual shape of a layout untouched',()=>{
  const drawn={id:'image-1',type:'image',visible:true,src:'/assets/a11',x:.1,y:.1,width:.8,height:.8,rotation:0};
  const blankText={id:'text-1',type:'text',visible:true,text:'  ',font:'Inter',weight:600,color:'#111111',align:'center',tracking:0,sizePt:24,x:.2,y:.2,width:.6,height:.2,rotation:0};
  const sourceless={id:'image-2',type:'image',visible:true,src:'',x:.3,y:.3,width:.2,height:.2,rotation:0};
- assert.deepEqual(visualLayers([drawn,blankText,sourceless]).drawn,visualLayers([drawn]).drawn,
+ assert.deepEqual(visualLayers([drawn,blankText,sourceless]),visualLayers([drawn]),
   'an empty text and a sourceless image put no pixels on the product');
  assert.deepEqual(visualLayers([drawn,blankText]),visualLayers([{...blankText,font:'Playfair Display',x:.9},drawn]),
   'moving or restyling a layer that draws nothing keeps the approval of the mockup');

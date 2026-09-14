@@ -292,11 +292,11 @@ export function layoutDrawsInk(layout,surface,colorId) {
 }
 
 // A layer that draws nothing leaves no trace in the pixels: dropping it here keeps the fingerprint stable when a
-// hidden layer, a blank text or an image without a source moves or changes place in the list. The layered flag
-// stays because an empty layer list falls back to the flat artwork, which a list of blank layers does not.
+// hidden layer, a blank text or an image without a source moves or changes place in the list. Whether the list held
+// anything at all leaves with them: a stack that draws nothing renders the plain product, the same pixels an empty
+// stack renders once its flat fallback resolves to no artwork, and the caller carries that fallback on its own key.
 export function visualLayers(layers) {
- const list=Array.isArray(layers)?layers:[];
- return {layered:list.length>0,drawn:list.filter(layerDrawsInk).map(visualLayer)};
+ return (Array.isArray(layers)?layers:[]).filter(layerDrawsInk).map(visualLayer);
 }
 
 // Two-way migration between the legacy artworkUrl/placement pair and the layer list.

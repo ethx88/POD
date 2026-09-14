@@ -17,6 +17,6 @@ export function layersForColor(layout:SurfaceLayout|undefined,colorId:string):La
 export function layerDrawsInk(layer:Layer|undefined):boolean;
 export function layoutDrawsInk(layout:SurfaceLayout|undefined,surface:PrintSurface|undefined,colorId:string):boolean;
 export function visualLayer(layer:Layer):Record<string,unknown>;
-export function visualLayers(layers:Layer[]|undefined):{layered:boolean;drawn:Record<string,unknown>[]};
+export function visualLayers(layers:Layer[]|undefined):Record<string,unknown>[];
 export function layersFromLayout(layout:SurfaceLayout|undefined):Layer[];
 export function layoutWithLayers(layout:SurfaceLayout,layers:Layer[]):SurfaceLayout;
