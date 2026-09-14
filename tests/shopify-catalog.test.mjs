@@ -656,6 +656,34 @@ test('catalog sync blocks an approved layered mockup once the text color changes
   );
 });
 
+test('catalog sync keeps an approved layered mockup when only an unselected color artwork changes', async t => {
+  const media = await mediaFixture(t);
+  const layer = {id: 'layer-1', type: 'image', name: 'Thiết kế', visible: true, locked: false, src: '/assets/a11', x: .2, y: .2, width: .6, height: .6, rotation: 0};
+  const approved = media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0];
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  approved.colorArtworks = {red: '/assets/red'};
+  approved.layers = [layer];
+  const product = withCatalog();
+  // The selected color still renders /assets/red, so swapping the default source leaves the printed pixels alone.
+  product.catalog.layouts[0].colorArtworks = {red: '/assets/red'};
+  product.catalog.layouts[0].artworkUrl = '/assets/a77';
+  product.catalog.layouts[0].layers = [{...layer, src: '/assets/a77'}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'the fingerprint follows the artwork the selected color renders');
+});
+
 test('legacy catalog migration can reuse a visually identical approved legacy snapshot with one color', async t => {
   const media = await mediaFixture(t);
   delete media['mockups:mockup-red'].templateRecipe.product.catalog;

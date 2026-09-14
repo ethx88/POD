@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {constrainSurfacePlacement,getPrintableRect,resizeLayer,resolveLayoutArtwork,resolvePrintSurface} from '../shared/print-layout.mjs';
+import {constrainSurfacePlacement,getPrintableRect,layersForColor,resizeLayer,resolveLayoutArtwork,resolvePrintSurface} from '../shared/print-layout.mjs';
 import {placementCorners} from '../src/editor/geometry.mjs';
 
 test('rotated artwork remains inside safe margins and mug handle gap',()=>{
@@ -100,4 +100,16 @@ test('a locked corner drag keeps the visible ratio on a wide print zone',()=>{
  const grown=resizeLayer(base,'se',.04,.04,true,aspect);
  assert.ok(grown.width>base.width&&grown.height>base.height,'an outward drag grows the rotated box');
  assert.ok(Math.abs(grown.width/grown.height-base.width/base.height)<1e-9,'a uniform scale keeps both ratios');
+});
+
+test('a color artwork override replaces the source of the base image layer only',()=>{
+ const layout={surfaceId:'front',artworkUrl:'/assets/base',colorArtworks:{red:'/assets/red'},layers:[
+  {id:'text-1',type:'text',text:'Slow morning'},
+  {id:'image-1',type:'image',src:'/assets/base'},
+  {id:'image-2',type:'image',src:'/assets/badge'}
+ ]};
+ assert.deepEqual(layersForColor(layout,'red').map(layer=>layer.src),[undefined,'/assets/red','/assets/badge']);
+ assert.equal(layersForColor(layout,'blue')[1].src,'/assets/base','a color without an override keeps the base source');
+ assert.equal(layersForColor({...layout,colorArtworks:{red:'/assets/base'}},'red')[1].src,'/assets/base');
+ assert.deepEqual(layersForColor(undefined,'red'),[]);
 });

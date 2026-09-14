@@ -1,4 +1,4 @@
-import {constrainSurfacePlacement, normalizeZone, resolveLayoutArtwork, resolvePrintSurface, zoneToQuad} from '../../shared/print-layout.mjs';
+import {constrainSurfacePlacement, layersForColor, normalizeZone, resolveLayoutArtwork, resolvePrintSurface, zoneToQuad} from '../../shared/print-layout.mjs';
 import type { Layer, Placement, PrintZone, Product, PrintSurface, SurfaceLayout } from '../../shared/types';
 import { constrainPlacement, drawFlatArtwork } from '../editor/geometry.mjs';
 import { composeLayers, ensureFontsReady } from '../editor/layer-composite';
@@ -102,17 +102,6 @@ export async function renderProductMockup(product: Product, options: ProductMock
   context.drawImage(shadowCanvas, 0, 0);
   context.drawImage(productCanvas, 0, 0);
   return canvas;
-}
-
-// A layout can hold one artwork per product color. That override replaces the source of the base image layer,
-// the same layer layoutWithLayers keeps in sync with layout.artworkUrl.
-function layersForColor(layout: SurfaceLayout, colorId: string): Layer[] {
-  const layers = layout.layers ?? [];
-  const override = layout.colorArtworks?.[colorId];
-  if (!override || override === layout.artworkUrl) return layers;
-  const base = layers.findIndex((layer) => layer.type === 'image');
-  if (base < 0) return layers;
-  return layers.map((layer, index) => index === base ? {...layer, src: override} : layer);
 }
 
 async function renderCatalogArtwork(image:HTMLImageElement|undefined,layout:SurfaceLayout,surface:PrintSurface,colorId:string,strict?:boolean) {

@@ -123,6 +123,17 @@ export function resizeLayer(base,mode,dx,dy,lockAspect=false,aspect=1) {
  return {...base,x,y,width:width/ratio,height};
 }
 
+// A layout can hold one artwork per product color. That override replaces the source of the base image layer,
+// the same layer layoutWithLayers keeps in sync with layout.artworkUrl.
+export function layersForColor(layout,colorId) {
+ const layers=layout?.layers??[];
+ const override=layout?.colorArtworks?.[colorId];
+ if(!override||override===layout?.artworkUrl)return layers;
+ const base=layers.findIndex(layer=>layer.type==='image');
+ if(base<0)return layers;
+ return layers.map((layer,index)=>index===base?{...layer,src:override}:layer);
+}
+
 // Only what composeLayers reads changes the pixels a layer draws: ids, names, lock flags and the design
 // reference do not. Fingerprints of a saved mockup compare this shape so a nonvisual edit keeps the approval.
 // The text color lands on a fill key because the visual fingerprint drops every key literally named color.
