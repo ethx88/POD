@@ -38,7 +38,7 @@ export async function renderProductMockup(product: Product, options: ProductMock
   }
   const maxDimension = clamp(Math.round(options.maxDimension ?? 1400), 320, 2400);
   // A layout with layers carries text as well as images, so the shared compositor draws it instead of the flat placement.
-  const layerArtwork = layout?.layers?.length && printSurface && !options.compositedArtwork ? layout.layers : undefined;
+  const layerArtwork = layout?.layers?.length && printSurface && !options.compositedArtwork ? layersForColor(layout, catalog!.selectedColorId) : undefined;
   if (product.kind === 'poster') return renderPoster(product, view, maxDimension, layerArtwork ? await composeSurfaceLayers(layerArtwork, printSurface!) : undefined);
 
   const baseSurface = getSurfaceConfig(product.kind, view);
@@ -102,12 +102,23 @@ export async function renderProductMockup(product: Product, options: ProductMock
   return canvas;
 }
 
+// A layout can hold one artwork per product color. That override replaces the source of the base image layer,
+// the same layer layoutWithLayers keeps in sync with layout.artworkUrl.
+function layersForColor(layout: SurfaceLayout, colorId: string): Layer[] {
+  const layers = layout.layers ?? [];
+  const override = layout.colorArtworks?.[colorId];
+  if (!override || override === layout.artworkUrl) return layers;
+  const base = layers.findIndex((layer) => layer.type === 'image');
+  if (base < 0) return layers;
+  return layers.map((layer, index) => index === base ? {...layer, src: override} : layer);
+}
+
 async function renderCatalogArtwork(image:HTMLImageElement|undefined,layout:SurfaceLayout,surface:PrintSurface,colorId:string) {
  const scale=Math.min(1,1200/Math.max(surface.widthMm*surface.dpi/25.4,surface.heightMm*surface.dpi/25.4));
  const width=Math.max(1,Math.round(surface.widthMm*surface.dpi/25.4*scale));
  const height=Math.max(1,Math.round(surface.heightMm*surface.dpi/25.4*scale));
  const canvas=createCanvas(width,height); const context=getContext(canvas);
- const composited=layout.layers?.length?await composeSurfaceLayers(layout.layers,surface):undefined;
+ const composited=layout.layers?.length?await composeSurfaceLayers(layersForColor(layout,colorId),surface):undefined;
  if(composited)context.drawImage(composited,0,0);
  else if(image)drawFlatArtwork(context,image,constrainSurfacePlacement(layout.placement,surface),width,height);
  if(surface.kind==='wrap'&&layout.mode==='opposed') {
