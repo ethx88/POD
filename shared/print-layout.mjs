@@ -128,7 +128,9 @@ export function resizeLayer(base,mode,dx,dy,lockAspect=false,aspect=1) {
 export function layersForColor(layout,colorId) {
  const layers=layout?.layers??[];
  const override=layout?.colorArtworks?.[colorId];
- if(!override||override===layout?.artworkUrl)return layers;
+ // A blank override is a deliberate one: the color prints without the base image, the same reading
+ // resolveLayoutArtwork gives it, so only a missing entry falls back to the artwork of the layout.
+ if(override===undefined||override===layout?.artworkUrl)return layers;
  const base=layers.findIndex(layer=>layer.type==='image');
  if(base<0)return layers;
  return layers.map((layer,index)=>index===base?{...layer,src:override}:layer);

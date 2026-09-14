@@ -114,6 +114,16 @@ test('a color artwork override replaces the source of the base image layer only'
  assert.deepEqual(layersForColor(undefined,'red'),[]);
 });
 
+test('a blank color artwork override clears the base image layer of that color',()=>{
+ const layout={surfaceId:'front',artworkUrl:'/assets/base',colorArtworks:{red:''},layers:[
+  {id:'image-1',type:'image',src:'/assets/base'},
+  {id:'text-1',type:'text',text:'Slow morning'}
+ ]};
+ assert.equal(layersForColor(layout,'red')[0].src,'','a blank override prints the color without the base image');
+ assert.equal(resolveLayoutArtwork(layout,'red'),'','the layers follow the artwork the layout resolves');
+ assert.equal(layersForColor(layout,'blue')[0].src,'/assets/base','a missing entry keeps the artwork of the layout');
+});
+
 test('a hidden layer leaves the visual shape of a layout untouched',()=>{
  const drawn={id:'text-1',type:'text',visible:true,text:'Slow morning',font:'Inter',weight:600,color:'#111111',align:'center',tracking:0,sizePt:24,x:.2,y:.2,width:.6,height:.2,rotation:0};
  const hidden={id:'image-1',type:'image',visible:false,src:'/assets/a11',x:.1,y:.1,width:.8,height:.8,rotation:0};
