@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import sharp from 'sharp';
 import {escapeToHtml, sanitizeRichHtml} from '../shared/html.mjs';
 import {MOCKUP_COMPOSITOR, mockupCompositor} from '../shared/catalog.mjs';
-import {layersForColor, visualLayers} from '../shared/print-layout.mjs';
+import {layersForColor, resolvePrintSurface, visualLayers} from '../shared/print-layout.mjs';
 
 const API_VERSION = '2026-07';
 const MEDIA_NORMALIZATION_VERSION = 'webp-v1';
@@ -730,9 +730,11 @@ function catalogVisualState(product, recipeRevision, view, compositor) {
   if (!catalog) return null;
   const snapshot = catalog.typeSnapshot || {};
   const color = (snapshot.colors || []).find(item => item.id === catalog.selectedColorId);
-  const size = (snapshot.sizes || []).find(item => item.id === catalog.selectedSizeId);
   const variant = (catalog.variants || []).find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId);
-  const layouts = (catalog.layouts || []).map(layout => {
+  // A recipe renders one surface, the one resolvePrintSurface picks for its view, with the print zone the
+  // selected size overrides. The layouts of the other surfaces reach their own mockups, never this image.
+  const surface = resolvePrintSurface(catalog, view);
+  const layouts = (catalog.layouts || []).filter(layout => layout.surfaceId === surface?.id).map(layout => {
     // Once a layout carries layers the compositor draws those and never reads the artwork URL of the layout,
     // which layoutWithLayers keeps in sync with the first image layer even when that layer draws nothing. The
     // placement of such a layout survives only as the fallback offset of an opposed wrap whose second artwork
@@ -759,8 +761,7 @@ function catalogVisualState(product, recipeRevision, view, compositor) {
     selectedSizeId: catalog.selectedSizeId,
     color: color && {id: color.id, hex: color.hex},
     variant: variant && {colorId: variant.colorId, sizeId: variant.sizeId, colorHex: variant.colorHex},
-    size,
-    surfaces: snapshot.surfaces || [],
+    surface,
     layouts,
     mockupBackgroundColor: product.mockupBackgroundColor ?? snapshot.defaultBackground,
     exportWidth: product.exportWidth,

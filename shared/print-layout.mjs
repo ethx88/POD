@@ -26,9 +26,9 @@ export function constrainSurfacePlacement(placement,surface) {
 export function resolveLayoutArtwork(layout,colorId) {return layout?.colorArtworks?.[colorId]??layout?.artworkUrl??'';}
 
 export function resolvePrintSurface(catalog,view) {
- const surface=catalog?.typeSnapshot.surfaces.find(s=>s.views.includes(view));
+ const surface=catalog?.typeSnapshot?.surfaces?.find(s=>s.views.includes(view));
  if(!surface)return undefined;
- const override=catalog.typeSnapshot.sizes.find(s=>s.id===catalog.selectedSizeId)?.surfaceOverrides?.[surface.id];
+ const override=catalog.typeSnapshot.sizes?.find(s=>s.id===catalog.selectedSizeId)?.surfaceOverrides?.[surface.id];
  return override?{...surface,...override}:surface;
 }
 

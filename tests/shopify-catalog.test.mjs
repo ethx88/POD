@@ -766,6 +766,42 @@ test('catalog sync keeps an approved layered mockup after the hidden base image 
   assert.ok(operations.length > 1, 'the layer list is authoritative, so the legacy fields leave the fingerprint');
 });
 
+const BACK_SURFACE = {id: 'back', name: 'Back', kind: 'flat', widthMm: 300, heightMm: 400, dpi: 300, safeInsetMm: 5, handleGapMm: 0, views: ['back']};
+
+function shopFetch(operations) {
+  return async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+}
+
+test('catalog sync keeps an approved front mockup after a back layout changes', async t => {
+  const media = await mediaFixture(t);
+  const front = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  const back = {...front, id: 'layer-2', text: 'Mặt sau'};
+  const backLayout = layers => ({surfaceId: 'back', artworkUrl: '', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, layers});
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  approved.catalog.typeSnapshot.surfaces = [...approved.catalog.typeSnapshot.surfaces, BACK_SURFACE];
+  approved.catalog.layouts = [{...approved.catalog.layouts[0], layers: [front]}, backLayout([back])];
+  const product = withCatalog();
+  // The front recipe renders the front layout alone, so a design that only exists on the back cannot reach its
+  // pixels and cannot make the approved image stale.
+  product.catalog.typeSnapshot.surfaces = [...product.catalog.typeSnapshot.surfaces, BACK_SURFACE];
+  product.catalog.layouts = [{...product.catalog.layouts[0], layers: [front]}, backLayout([{...back, text: 'Dòng khác', x: .5, sizePt: 40}])];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'each saved image tracks the surface it rendered');
+});
+
 test('catalog sync blocks an approved layered mockup once a hidden layer becomes visible', async t => {
   const media = await mediaFixture(t);
   const drawn = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
