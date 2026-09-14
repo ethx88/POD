@@ -158,6 +158,28 @@ test('an unlocked resize of a rotated layer keeps the axis the handle does not h
  }
 });
 
+test('an unlocked resize of a layer the rounding left a hair outside the zone keeps the free axis',()=>{
+ for(const aspect of [1,220/95])for(const rotation of [10,45,73]) {
+  // fitLayer writes every coordinate on a step of 1e-4, so a layer it pushed against the border of the print zone
+  // comes back reaching a few millionths past it. A drag has to read that leftover as the border, not as a box
+  // hanging out of the zone, or the fit falls back to the one scale and shrinks the axis the pointer never held.
+  const base=fitLayer({x:.0535,y:.0723,width:.893,height:.6945,rotation},aspect);
+  for(const mode of ['n','s','e','w']) {
+   const raw=resizeLayer(base,mode,.5,.5,false,aspect);
+   const fitted=fitResizedLayer(raw,base,mode,aspect,false);
+   const holdsWidth=mode==='e'||mode==='w';
+   // The drag runs past the border, so the axis the handle holds caps at the length the layer already had, and the
+   // other one comes back whole apart from the step fitLayer rounds to.
+   const free=holdsWidth?fitted.height:fitted.width,freeRaw=holdsWidth?raw.height:raw.width;
+   assert.ok(free>=freeRaw-1.5e-4,`dragging ${mode} at ${rotation} degrees leaves the axis it does not hold: ${free} vs ${freeRaw}`);
+   for(const point of placementCorners(fitted,aspect)) {
+    assert.ok(point.x>=-1.5e-4&&point.x<=1+1.5e-4,`a corner stays inside the zone across its width at ${rotation} degrees`);
+    assert.ok(point.y>=-1.5e-4&&point.y<=1+1.5e-4,`a corner stays inside the zone across its height at ${rotation} degrees`);
+   }
+  }
+ }
+});
+
 test('a locked resize of a thin layer keeps its ratio when the fit reaches the minimum size',()=>{
  for(const [aspect,mode,rotation] of [[1,'ne',5],[1,'se',89.9],[220/95,'nw',70]]) {
   const base={x:.02,y:.4,width:.96,height:.02,rotation};

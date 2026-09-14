@@ -71,6 +71,9 @@ export function fitLayer(layer,aspect) {
  const y=clamp(finite(layer.y,0)+height/2,ey,1-ey)-height/2;
  return {...layer,x:round(x),y:round(y),width:round(width),height:round(height),rotation:round(rotation)};
 }
+// The step every stored coordinate lands on.
+const ROUND_STEP=1e-4;
+
 function round(value) {return Math.round(value*1e4)/1e4;}
 
 const MIN_LAYER_SIZE=.02;
@@ -93,11 +96,14 @@ function layerExtents(width,height,rotation,aspect) {
  return {ex:(width*c+height*sn/aspect)/2,ey:(width*sn*aspect+height*c)/2};
 }
 
-// Whether a box sits inside the print zone across those extents.
-function insideZone(box,aspect) {
+// How far past the border of the print zone a box reaches, read on the side that hangs out the furthest. A fit
+// measures how far out a box is rather than only whether it is out: a layer fitLayer already stored can read a
+// few millionths outside the zone, because every coordinate it writes lands on ROUND_STEP, and a fit that treats
+// that leftover as a box hanging out of the zone has nothing left to shrink.
+function zoneOverflow(box,aspect) {
  const {ex,ey}=layerExtents(box.width,box.height,box.rotation,aspect);
  const centerX=box.x+box.width/2,centerY=box.y+box.height/2;
- return centerX-ex>=-1e-9&&centerX+ex<=1+1e-9&&centerY-ey>=-1e-9&&centerY+ey<=1+1e-9;
+ return Math.max(0,ex-centerX,centerX+ex-1,ey-centerY,centerY+ey-1);
 }
 
 // The box a resize leaves when each axis is scaled on its own around the anchor. resizeLayer holds the edge opposite
@@ -112,18 +118,20 @@ function scaledFromAnchor(layer,anchor,mode,aspect,widthScale,heightScale) {
  return {...layer,x:centerX-width/2,y:centerY-height/2,width,height};
 }
 
-// The largest factor one axis may keep and still land the box inside the zone, with the other axis held where the
-// caller left it. Lowering the factor pulls the box towards the anchor and shrinks both extents, so the test is
-// monotone and a bisection reads it exactly: thirty rounds land far below the 1e-4 fitLayer rounds to. An axis that
-// still misses the zone at the minimum size is not the one hanging out of it, so it keeps its length and the pass
-// over the other axis carries the box in.
-function axisFit(layer,anchor,mode,aspect,scales,axis) {
+// The largest factor one axis may keep without reaching further out of the zone than the drag started, with the
+// other axis held where the caller left it. Lowering the factor pulls the box towards the anchor and shrinks both
+// extents, so the overflow falls as the factor falls and a bisection reads the crossing exactly: thirty rounds land
+// far below the step fitLayer rounds to. The allowance is what the box already reached out before the pointer
+// touched it, so a layer stored a few millionths out keeps its length instead of paying for that rounding, and an
+// axis that still reaches further at the minimum size is not the one hanging out: it keeps its length too and the
+// pass over the other axis carries the box in.
+function axisFit(layer,anchor,mode,aspect,scales,axis,allowance) {
  const at=value=>{const pair=[...scales];pair[axis]=value;return scaledFromAnchor(layer,anchor,mode,aspect,pair[0],pair[1]);};
- if(insideZone(at(1),aspect))return 1;
  const floor=Math.min(1,MIN_LAYER_SIZE/Math.max(1e-9,axis===0?layer.width:layer.height));
- if(!insideZone(at(floor),aspect))return 1;
+ const target=Math.max(allowance,zoneOverflow(at(floor),aspect));
+ if(zoneOverflow(at(1),aspect)<=target)return 1;
  let low=floor,high=1;
- for(let step=0;step<30;step+=1){const mid=(low+high)/2;if(insideZone(at(mid),aspect))low=mid;else high=mid;}
+ for(let step=0;step<30;step+=1){const mid=(low+high)/2;if(zoneOverflow(at(mid),aspect)<=target)low=mid;else high=mid;}
  return low;
 }
 
@@ -132,15 +140,16 @@ function axisFit(layer,anchor,mode,aspect,scales,axis) {
 // narrower. Each held axis takes its own factor instead. A rotated box spends both dimensions on both extents, so the
 // first pass reads an axis against a partner that has not moved yet and a second one settles the pair. A box that
 // cannot reach the zone this way, because the anchor itself sits outside it, falls back to the locked fit.
-function unlockedFit(layer,anchor,mode,aspect) {
+function unlockedFit(layer,base,anchor,mode,aspect) {
  const wide=mode.includes('w')||mode.includes('e'),tall=mode.includes('n')||mode.includes('s');
+ const allowance=zoneOverflow(base,aspect);
  const scales=[1,1];
  for(let pass=0;pass<2;pass+=1) {
-  if(wide)scales[0]=axisFit(layer,anchor,mode,aspect,scales,0);
-  if(tall)scales[1]=axisFit(layer,anchor,mode,aspect,scales,1);
+  if(wide)scales[0]=axisFit(layer,anchor,mode,aspect,scales,0,allowance);
+  if(tall)scales[1]=axisFit(layer,anchor,mode,aspect,scales,1,allowance);
  }
  const box=scaledFromAnchor(layer,anchor,mode,aspect,scales[0],scales[1]);
- return insideZone(box,aspect)&&Math.min(box.width,box.height)>=MIN_LAYER_SIZE?box:null;
+ return zoneOverflow(box,aspect)<=allowance+ROUND_STEP&&Math.min(box.width,box.height)>=MIN_LAYER_SIZE?box:null;
 }
 
 // How far a box may grow from an anchor before a rotated corner leaves the zone. Scaling the box and its offset from
@@ -172,7 +181,7 @@ export function fitResizedLayer(layer,base,mode,aspect,lockAspect=false) {
  const scale=Math.max(anchorFit(layer,anchor,ratio),floor);
  if(scale>=1)return fitLayer(layer,ratio);
  if(!lockAspect) {
-  const eased=unlockedFit(layer,anchor,mode,ratio);
+  const eased=unlockedFit(layer,base,anchor,mode,ratio);
   if(eased)return fitLayer(eased,ratio);
  }
  const width=layer.width*scale,height=layer.height*scale;
