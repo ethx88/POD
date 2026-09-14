@@ -610,15 +610,15 @@ export function MockupsPage() {
                       <h3 title={mockup.title}>{mockup.title}</h3>
                       <p className="meta">{dateLabel(mockup.createdAt)} · WebP</p>
                       <StatusPill tone={approved ? 'ready' : 'pending'}>{approved ? 'Đã duyệt' : 'Chờ duyệt'}</StatusPill>
-                      <div className="item-actions">
-                        <button type="button" className={`button small ${approved ? '' : 'dark'}`} disabled={busy} onClick={() => toggleApproval(mockup)}>
-                          {approved ? 'Bỏ duyệt' : <><Check size={14} />Duyệt</>}
-                        </button>
-                        <span className="spacer" />
-                        <IconButton label="Tải WebP" disabled={busy} onClick={() => downloadSavedWebp(mockup)}><Download size={15} /></IconButton>
-                        <IconButton label="Mở lại recipe" onClick={() => openRecipe(mockup)}><Pencil size={15} /></IconButton>
-                        <IconButton label="Xóa" danger onClick={() => removeMockup(mockup)}><Trash2 size={15} /></IconButton>
-                      </div>
+                    </div>
+                    <div className="item-foot">
+                      <button type="button" className={`button small ${approved ? '' : 'dark'}`} disabled={busy} onClick={() => toggleApproval(mockup)}>
+                        {approved ? 'Bỏ duyệt' : <><Check size={14} />Duyệt</>}
+                      </button>
+                      <span className="spacer" />
+                      <IconButton label="Tải WebP" disabled={busy} onClick={() => downloadSavedWebp(mockup)}><Download size={15} /></IconButton>
+                      <IconButton label="Mở lại recipe" onClick={() => openRecipe(mockup)}><Pencil size={15} /></IconButton>
+                      <IconButton label="Xóa" danger onClick={() => removeMockup(mockup)}><Trash2 size={15} /></IconButton>
                     </div>
                   </article>
                 );
