@@ -402,4 +402,9 @@ test('the compositor of a recipe is normalized on a surface whose layers draw no
   // A color artwork replaces the source of the base image layer, so a stack that draws nothing on its own still
   // reaches the compositor for the color that names one.
   assert.equal(mockupCompositor(withLayers([image({ src: '' })], { colorArtworks: { red: '/assets/red' } }), 'layers-v1', 'front'), 'layers-v1');
+  // The recipe rendered the color its snapshot selected and no other, so an artwork another color names never reached
+  // this image and must not hold the recipe to the compositor that never drew it.
+  assert.equal(mockupCompositor(withLayers([image({ src: '' })], { colorArtworks: { blue: '/assets/blue' } }), 'layers-v1', 'front'), MOCKUP_COMPOSITOR);
+  // A color that deliberately prints without the base image blanks the source of that layer, whatever the layout holds.
+  assert.equal(mockupCompositor(withLayers([image()], { artworkUrl: '/assets/a11', colorArtworks: { red: '' } }), 'layers-v1', 'front'), MOCKUP_COMPOSITOR);
 });

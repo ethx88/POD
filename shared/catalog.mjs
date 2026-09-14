@@ -111,17 +111,17 @@ export function mockupCompositor(product, compositor, view) {
   // for a hidden layer, for a blank text and for an image without a source. A recipe whose surface carries no drawing
   // layer was rendered from the flat artwork of the layout, so it holds the same pixels under every compositor and the
   // version it recorded says nothing: reading it would retire an approved mockup that no release has changed.
-  if (!scoped.some(layoutDrawsLayerInk)) return MOCKUP_COMPOSITOR;
+  if (!scoped.some(layout => layoutDrawsLayerInk(layout, product?.catalog?.selectedColorId))) return MOCKUP_COMPOSITOR;
   // A recipe saved before the compositor field carries none, and the layers it drew came from the release before
   // the shared compositor.
   return compositor || 'flat-v1';
 }
 
-// A layout carries one artwork per product color and that override replaces the source of its base image layer, so a
-// stack whose own layers draw nothing still reaches the compositor for a color that names an artwork.
-function layoutDrawsLayerInk(layout) {
-  const colors = [undefined, ...Object.keys(layout?.colorArtworks || {})];
-  return colors.some(colorId => layersForColor(layout, colorId).some(layerDrawsInk));
+// A layout carries one artwork per product color and that override replaces the source of its base image layer. A
+// recipe renders the one color its snapshot selected, so only that color decides whether a layer reached the
+// compositor: an artwork another color names never touched this image.
+function layoutDrawsLayerInk(layout, colorId) {
+  return layersForColor(layout, colorId).some(layerDrawsInk);
 }
 
 export function createProductType(kind, id, title) {
