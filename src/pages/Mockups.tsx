@@ -265,7 +265,7 @@ export function MockupsPage() {
       const recipe = mockup.templateRecipe;
       if (recipe.version !== 1 && recipe.version !== 2) { studio.notify('Mẫu sản phẩm này chưa được hỗ trợ.', {error: true}); return; }
       const currentRevision = recipe.version === 2 && recipe.templateRevision === 'native-alpha-v4'
-        && mockupCompositor(recipe.product, recipe.compositor) === MOCKUP_COMPOSITOR;
+        && mockupCompositor(recipe.product, recipe.compositor, recipe.view) === MOCKUP_COMPOSITOR;
       setProductId(products.some((item) => item.id === recipe.product.id) ? recipe.product.id : products[0]?.id ?? '');
       setTemplateView(recipe.view);
       setTemplateSnapshot(structuredClone(recipe.product));

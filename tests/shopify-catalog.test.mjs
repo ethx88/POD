@@ -1037,3 +1037,28 @@ test('catalog sync keeps an approved wrap mockup after the mode of a blank layou
   );
   assert.ok(operations.length > 1, 'a mode with nothing to repeat leaves the fingerprint');
 });
+
+test('catalog sync keeps a front mockup saved before the compositor field when only the back carries layers', async t => {
+  const media = await mediaFixture(t);
+  const back = {id: 'layer-2', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Mặt sau', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  const backLayout = {surfaceId: 'back', artworkUrl: '', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, layers: [back]};
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  // The recipe predates the compositor field, so its compositor is guessed from the layouts. Only the layout the
+  // front view resolves reached that image, and it carries no layers, so the old and the current renderer draw it
+  // the same way and the approval still holds.
+  approved.catalog.typeSnapshot.surfaces = [...approved.catalog.typeSnapshot.surfaces, BACK_SURFACE];
+  approved.catalog.layouts = [approved.catalog.layouts[0], backLayout];
+  const product = withCatalog();
+  product.catalog.typeSnapshot.surfaces = [...product.catalog.typeSnapshot.surfaces, BACK_SURFACE];
+  product.catalog.layouts = [product.catalog.layouts[0], backLayout];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'layers the recipe never rendered leave its compositor alone');
+});
+

@@ -2,7 +2,7 @@ import type { Design, Product, ProductKind } from './types';
 import type { ProductType } from './catalog-types';
 
 export const MOCKUP_COMPOSITOR: 'layers-v1';
-export function mockupCompositor(product: Product | undefined, compositor?: string): string;
+export function mockupCompositor(product: Product | undefined, compositor?: string, view?: 'front' | 'back'): string;
 
 export function createProductType(kind: ProductKind, id?: string, title?: string): ProductType;
 export function validateProductType(type: ProductType): ProductType;

@@ -799,7 +799,7 @@ function catalogMockupColorId(mockup, product) {
   const renderedProduct = recipe?.product;
   if (!recipe || !renderedProduct) throw preflightError(`Mockup ${mockup.id} is missing its visual snapshot.`);
   if (renderedProduct.catalog) {
-    const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupCompositor(renderedProduct, recipe.compositor));
+    const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupCompositor(renderedProduct, recipe.compositor, recipe.view));
     const current = catalogVisualState(product, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view, MOCKUP_COMPOSITOR);
     if (JSON.stringify(rendered) !== JSON.stringify(current)) {
       throw preflightError(`Mockup ${mockup.id} was approved for an older visual layout. Render and approve a current mockup before Shopify sync.`);

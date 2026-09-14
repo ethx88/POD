@@ -4,10 +4,12 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  MOCKUP_COMPOSITOR,
   createCatalogProduct,
   createProductType,
   duplicateCatalogProduct,
   migrateCatalog,
+  mockupCompositor,
   productsInBatchOf,
   validateCatalogProduct,
   validateProductType,
@@ -344,4 +346,28 @@ test('catalog API persists seeded types, enforces revisions, and retries batches
     status: 'synced', syncedAt: '2026-09-13T03:00:00.000Z',
   }]);
   assert.equal(JSON.stringify(state.listingSummaries).includes('private-fingerprint'), false);
+});
+
+test('the compositor of a recipe without one is read from the surface that recipe rendered', () => {
+  const placement = { x: .2, y: .2, width: .6, height: .6, rotation: 0 };
+  const layers = [{ id: 'text-1', type: 'text', name: 'Dòng chữ', visible: true, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, ...placement }];
+  const product = {
+    catalog: {
+      selectedColorId: 'red', selectedSizeId: 's',
+      layouts: [{ surfaceId: 'front', artworkUrl: '/assets/a11', placement }, { surfaceId: 'back', artworkUrl: '', placement, layers }],
+      typeSnapshot: {
+        sizes: [{ id: 's', name: 'Small' }],
+        surfaces: [
+          { id: 'front', name: 'Front', kind: 'flat', widthMm: 300, heightMm: 400, dpi: 300, safeInsetMm: 5, handleGapMm: 0, views: ['front'] },
+          { id: 'back', name: 'Back', kind: 'flat', widthMm: 300, heightMm: 400, dpi: 300, safeInsetMm: 5, handleGapMm: 0, views: ['back'] },
+        ],
+      },
+    },
+  };
+  assert.equal(mockupCompositor(product, undefined, 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(product, undefined, 'back'), 'flat-v1');
+  assert.equal(mockupCompositor(product, 'flat-v1', 'front'), 'flat-v1');
+  // A view that resolves no surface names nothing the recipe could have drawn, so every layout stays in scope.
+  assert.equal(mockupCompositor(product, undefined, 'side'), 'flat-v1');
+  assert.equal(mockupCompositor(undefined, undefined, 'front'), MOCKUP_COMPOSITOR);
 });

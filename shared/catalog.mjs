@@ -1,4 +1,4 @@
-import { getPrintableRect } from './print-layout.mjs';
+import { getPrintableRect, resolvePrintSurface } from './print-layout.mjs';
 
 const PRODUCT_KINDS = new Set(['tshirt', 'sweatshirt', 'hoodie', 'mug', 'tote', 'poster']);
 const STATUS_VALUES = new Set(['draft', 'ready', 'archived']);
@@ -96,11 +96,16 @@ function defaultSurfaces(kind, dimensions) {
 // Layer compositing changed what a stored layout renders, so a mockup recipe carries the compositor that drew it.
 export const MOCKUP_COMPOSITOR = 'layers-v1';
 
-// A recipe saved before the compositor field still matches today when none of its layouts carry layers.
-export function mockupCompositor(product, compositor) {
+// A recipe saved before the compositor field still matches today when the layout it renders carries no layers.
+// A recipe draws one surface, the one resolvePrintSurface picks for its view, so the layers of the other surfaces
+// reach their own mockups and never this image: reading them would retire a recipe whose pixels never changed.
+export function mockupCompositor(product, compositor, view) {
   if (compositor) return compositor;
-  const layered = (product?.catalog?.layouts || []).some(layout => layout.layers?.length);
-  return layered ? 'flat-v1' : MOCKUP_COMPOSITOR;
+  const layouts = product?.catalog?.layouts || [];
+  const surface = resolvePrintSurface(product?.catalog, view);
+  // Without a surface the view names nothing the recipe could have rendered, so every layout stays in scope.
+  const scoped = surface ? layouts.filter(layout => layout.surfaceId === surface.id) : layouts;
+  return scoped.some(layout => layout.layers?.length) ? 'flat-v1' : MOCKUP_COMPOSITOR;
 }
 
 export function createProductType(kind, id, title) {
