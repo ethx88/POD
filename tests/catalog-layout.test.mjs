@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {constrainSurfacePlacement,getPrintableRect,layersForColor,resizeLayer,resolveLayoutArtwork,resolvePrintSurface,visualLayers} from '../shared/print-layout.mjs';
+import {constrainSurfacePlacement,getPrintableRect,layerDrawsInk,layersForColor,resizeLayer,resolveLayoutArtwork,resolvePrintSurface,visualLayers} from '../shared/print-layout.mjs';
 import {placementCorners} from '../src/editor/geometry.mjs';
 
 test('rotated artwork remains inside safe margins and mug handle gap',()=>{
@@ -122,6 +122,15 @@ test('a blank color artwork override clears the base image layer of that color',
  assert.equal(layersForColor(layout,'red')[0].src,'','a blank override prints the color without the base image');
  assert.equal(resolveLayoutArtwork(layout,'red'),'','the layers follow the artwork the layout resolves');
  assert.equal(layersForColor(layout,'blue')[0].src,'/assets/base','a missing entry keeps the artwork of the layout');
+});
+
+test('only a layer the compositor draws counts as ink',()=>{
+ assert.equal(layerDrawsInk({type:'image',src:'/assets/base'}),true);
+ assert.equal(layerDrawsInk({type:'image',src:''}),false,'an image layer without a source draws nothing');
+ assert.equal(layerDrawsInk({type:'image',src:'/assets/base',visible:false}),false);
+ assert.equal(layerDrawsInk({type:'text',text:'Slow morning'}),true);
+ assert.equal(layerDrawsInk({type:'text',text:'   \n  '}),false,'a text layer of whitespace draws nothing');
+ assert.equal(layerDrawsInk(undefined),false);
 });
 
 test('a hidden layer leaves the visual shape of a layout untouched',()=>{

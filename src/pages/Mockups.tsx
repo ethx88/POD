@@ -9,7 +9,7 @@ import {drawFlatArtwork} from '../editor/geometry.mjs';
 import {renderProductMockup} from '../lib/product-mockup';
 import {canvasToBlob, getMaskCompatibility, isRecipeOutdated, isSafeImageSource, loadMockupImage, normalizeQuad, renderMockup, validateQuad, type Quad} from '../lib/mockup-renderer';
 import {MOCKUP_COMPOSITOR, mockupCompositor} from '../../shared/catalog.mjs';
-import {resolvePrintSurface} from '../../shared/print-layout.mjs';
+import {layerDrawsInk, resolvePrintSurface} from '../../shared/print-layout.mjs';
 import {byNewest, matches, useStudio} from '../studio';
 import './mockups.css';
 
@@ -68,10 +68,11 @@ export function MockupsPage() {
   const templateArtworkUrl = templateView === 'back' ? templateProduct?.backArtworkUrl ?? '' : templateProduct?.artworkUrl ?? '';
   const templatePlacement = templateView === 'back' ? templateProduct?.backPlacement ?? templateProduct?.placement : templateProduct?.placement;
   // A text only layout has no artwork URL, so the layers of the printed surface decide whether the export carries ink.
-  // A layered layout renders through the compositor, which skips hidden layers, and the stored artwork URL never reaches it.
+  // A layered layout renders through the compositor, which skips the layers that draw nothing, and the stored
+  // artwork URL never reaches it.
   const templateSurfaceId = resolvePrintSurface(templateProduct?.catalog, templateView)?.id;
   const templateLayers = templateProduct?.catalog?.layouts.find((layout) => layout.surfaceId === templateSurfaceId)?.layers;
-  const templateHasInk = templateLayers?.length ? templateLayers.some((layer) => layer.visible !== false) : !!templateArtworkUrl;
+  const templateHasInk = templateLayers?.length ? templateLayers.some(layerDrawsInk) : !!templateArtworkUrl;
 
   const allMockups = byNewest(state.mockups);
   const pendingCount = allMockups.filter((mockup) => !isApproved(mockup)).length;

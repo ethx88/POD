@@ -146,6 +146,14 @@ export function visualLayer(layer) {
   :{...box,src:layer.src};
 }
 
+// composeLayers leaves the canvas untouched for a hidden layer, for an image layer without a source and for a
+// text layer whose text is blank. A layer that draws nothing cannot put ink on the product, so a layout made only
+// of such layers exports a plain product.
+export function layerDrawsInk(layer) {
+ if(!layer||layer.visible===false)return false;
+ return layer.type==='text'?!!(layer.text||'').trim():!!layer.src;
+}
+
 // composeLayers only draws the visible layers, so a hidden one leaves no trace in the pixels: dropping it here
 // keeps the fingerprint stable when a hidden layer moves or changes place in the list. The layered flag stays
 // because an empty layer list falls back to the flat artwork, which a list of only hidden layers does not.
