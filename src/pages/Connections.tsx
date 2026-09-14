@@ -7,6 +7,8 @@ import type {Connection, Order, Product, Store} from '../../shared/types';
 import {api, dateLabel, dateTimeLabel, deleteRecord, newId, saveRecord} from '../lib/api';
 import {StorefrontConnection} from '../components/StorefrontConnection';
 import {Chips, Empty, IconButton, Modal, PageHeader, StatusPill, Submit, TableWrap, ViewToggle} from '../components/ui';
+import {NumberField} from '../components/fields';
+import {ROTATE_SNAP_OPTIONS, setDisplaySettings, useDisplaySettings} from '../lib/display-settings';
 import {byNewest, matches, useStudio} from '../studio';
 import type {LayoutMode, SidebarMode} from '../studio';
 
@@ -191,6 +193,7 @@ export function ConnectionsPage() {
 
 function DisplaySettings() {
   const studio = useStudio();
+  const display = useDisplaySettings();
   return (
     <>
       <div className="section-head"><h2>Hiển thị</h2><span className="note">{studio.workspaceWidth}px · thanh bên {studio.sidebar === 'auto' ? 'tự động' : studio.sidebar === 'open' ? 'luôn mở' : 'luôn thu gọn'}</span></div>
@@ -222,6 +225,20 @@ function DisplaySettings() {
             />
           </div>
         </div>
+        <div className="group">
+          <span className="eyebrow">Thao tác trong editor</span>
+          <div className="field-row">
+            <NumberField label="Ngưỡng bám (px)" value={display.snapPx} min={2} max={20} step={1} suffix="px" onChange={(value) => setDisplaySettings({snapPx: Math.round(value)})} />
+            <NumberField label="Nhịp preview (fps)" value={display.previewFps} min={2} max={30} step={1} suffix="fps" onChange={(value) => setDisplaySettings({previewFps: Math.round(value)})} />
+          </div>
+          <div className="chip-row" style={{marginBottom: 0}}>
+            <Chips
+              value={String(display.rotateSnap)}
+              onChange={(id) => setDisplaySettings({rotateSnap: Number(id)})}
+              options={ROTATE_SNAP_OPTIONS.map((step) => ({id: String(step), label: step === 0 ? 'Xoay tự do' : `Bám ${step}°`}))}
+            />
+          </div>
+        </div>
         <p className="subtle">Chế độ Focus ẩn thanh bên và thanh trên cho editor, Mockup studio và Cá nhân hóa. Nhấn Esc để thoát. Cài đặt hiển thị được lưu theo máy.</p>
       </div>
     </>
@@ -230,8 +247,8 @@ function DisplaySettings() {
 
 /* ===================== Cửa hàng ===================== */
 
-const approvedCount = (mockups: {productId: string; status?: string}[], id: string) =>
-  mockups.filter((mockup) => mockup.productId === id && (mockup.status === 'approved' || mockup.status === 'ready')).length;
+const approvedCount = (mockups: {productId: string; status?: string}[], product: Product) =>
+  mockups.filter((mockup) => mockup.productId === product.id && (mockup.status === 'approved' || (!product.catalog && mockup.status === 'ready'))).length;
 const productCanSync = (status: Product['status']) => status === 'ready' || status === 'synced';
 
 export function StoresPage() {
@@ -243,7 +260,7 @@ export function StoresPage() {
   const [syncStore, setSyncStore] = useState<Store | null>(null);
 
   const stores = state.stores.filter((store) => matches(search, store.name, store.domain));
-  const eligible = state.products.filter((product) => productCanSync(product.status) && approvedCount(state.mockups, product.id) > 0);
+  const eligible = state.products.filter((product) => productCanSync(product.status) && approvedCount(state.mockups, product) > 0);
 
   const add = () => { setEdit({id: newId(), name: '', domain: '', authMode: 'token'}); setSecret(''); };
 
@@ -267,10 +284,10 @@ export function StoresPage() {
       action: 'Gỡ cửa hàng',
       onConfirm: async () => {
         try {
+          await deleteRecord('stores', store.id);
           for (const order of state.orders.filter((item) => item.storeId === store.id)) {
             await deleteRecord('orders', order.id);
           }
-          await deleteRecord('stores', store.id);
           await studio.refresh();
           studio.notify('Đã gỡ cửa hàng');
         } catch (cause) {
@@ -407,13 +424,13 @@ export function StoresPage() {
 export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => void}) {
   const studio = useStudio();
   const {state} = studio;
-  const candidates = state.products.filter((product) => productCanSync(product.status) && approvedCount(state.mockups, product.id) > 0);
-  const [productId, setProductId] = useState(candidates[0]?.id ?? '');
+  const candidates = state.products.filter((product) => productCanSync(product.status) && approvedCount(state.mockups, product) > 0);
+  const [productId, setProductId] = useState(()=>new URLSearchParams(window.location.hash.split('?')[1]).get('product')??candidates[0]?.id??'');
   const [reconcile, setReconcile] = useState<{remoteTitle: string; remoteUpdatedAt: string; status: string; localTitle: string} | null>(null);
   const [busy, setBusy] = useState(false);
 
   const product = state.products.find((item) => item.id === productId);
-  const approved = product ? approvedCount(state.mockups, product.id) : 0;
+  const approved = product ? approvedCount(state.mockups, product) : 0;
   const canSync = Boolean(product && productCanSync(product.status) && approved > 0);
 
   return (
@@ -438,7 +455,7 @@ export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => v
             <option value="" disabled>Chọn sản phẩm</option>
             {state.products.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.title} · {productCanSync(item.status) ? (item.status === 'synced' ? 'Đã đồng bộ' : 'Sẵn sàng') : 'Chưa sẵn sàng'} · {approvedCount(state.mockups, item.id)} ảnh duyệt
+                {item.title} · {productCanSync(item.status) ? (item.status === 'synced' ? 'Đã đồng bộ' : 'Sẵn sàng') : 'Chưa sẵn sàng'} · {approvedCount(state.mockups, item)} ảnh duyệt
               </option>
             ))}
           </select>
