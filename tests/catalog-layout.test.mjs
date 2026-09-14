@@ -162,3 +162,17 @@ test('a layer that draws nothing leaves the visual shape of a layout untouched',
  assert.deepEqual(visualLayers([drawn,blankText]),visualLayers([{...blankText,font:'Playfair Display',x:.9},drawn]),
   'moving or restyling a layer that draws nothing keeps the approval of the mockup');
 });
+
+test('a layout without layers draws the artwork it resolves for the color',()=>{
+ const flat={id:'front',name:'Front',kind:'flat',widthMm:300,heightMm:400,dpi:300,safeInsetMm:5,handleGapMm:0,views:['front']};
+ const placement={x:.2,y:.2,width:.6,height:.6,rotation:0};
+ const layout={surfaceId:'front',artworkUrl:'/assets/a11',placement};
+ // The compositor only runs on layers, so a layerless layout reaches the surface through its flat artwork and a
+ // dormant second artwork on a flat surface changes nothing about that reading.
+ assert.equal(layoutDrawsInk(layout,flat,'red'),true);
+ assert.equal(layoutDrawsInk({...layout,secondaryArtworkUrl:'/assets/a22'},flat,'red'),true);
+ assert.equal(layoutDrawsInk({...layout,artworkUrl:''},flat,'red'),false);
+ assert.equal(layoutDrawsInk({...layout,colorArtworks:{red:''}},flat,'red'),false,'a blank override prints the color without the artwork');
+ assert.equal(layoutDrawsInk({...layout,artworkUrl:'',colorArtworks:{red:'/assets/a33'}},flat,'red'),true);
+ assert.equal(layoutDrawsInk(undefined,flat,'red'),false);
+});

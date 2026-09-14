@@ -156,9 +156,12 @@ export function layerDrawsInk(layer) {
 
 // An opposed wrap draws its second artwork on its own, half a turn away from the layers, so that artwork puts ink
 // on the product even when every layer of the stack draws nothing. Anything that reads the ink of a surface has to
-// count it, or a layout whose only content is that second artwork renders as a plain product.
+// count it, or a layout whose only content is that second artwork renders as a plain product. Without layers the
+// compositor never runs and the surface draws the artwork the layout resolves for the color, so that artwork is
+// the whole ink of the layout.
 export function layoutDrawsInk(layout,surface,colorId) {
  if(surface?.kind==='wrap'&&layout?.mode==='opposed'&&layout?.secondaryArtworkUrl)return true;
+ if(!layout?.layers?.length)return !!resolveLayoutArtwork(layout,colorId);
  return layersForColor(layout,colorId).some(layerDrawsInk);
 }
 
