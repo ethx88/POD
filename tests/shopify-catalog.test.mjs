@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import sharp from 'sharp';
+import {layoutWithLayers} from '../shared/print-layout.mjs';
 import {syncShopifyProduct} from '../server/shopify.mjs';
 
 const nativeFetch = globalThis.fetch;
@@ -732,6 +733,37 @@ test('catalog sync keeps an approved layered mockup after a hidden layer moves i
     error => !/older visual layout/.test(error.message)
   );
   assert.ok(operations.length > 1, 'only the drawn layers reach the fingerprint');
+});
+
+test('catalog sync keeps an approved layered mockup after the hidden base image moves', async t => {
+  const media = await mediaFixture(t);
+  const drawn = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  const hidden = {id: 'layer-2', type: 'image', name: 'Ảnh nền', visible: false, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
+  const approved = media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0];
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0] = layoutWithLayers(approved, [drawn, hidden]);
+  const product = withCatalog();
+  // The editor keeps the legacy artwork URL and placement of a layout in sync with its first image layer, even
+  // when that layer is hidden. Moving one therefore rewrites both fields while composeLayers skips the layer and
+  // draws exactly the same pixels, so the approved mockup has to survive the edit.
+  const moved = layoutWithLayers(product.catalog.layouts[0], [drawn, {...hidden, src: '/assets/a22', x: .4, y: .5, rotation: 30}]);
+  product.catalog.layouts[0] = moved;
+  assert.notDeepEqual(moved.placement, media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].placement,
+    'the legacy placement of the layout follows the hidden layer');
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'the layer list is authoritative, so the legacy fields leave the fingerprint');
 });
 
 test('catalog sync blocks an approved layered mockup once a hidden layer becomes visible', async t => {

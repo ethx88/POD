@@ -732,15 +732,23 @@ function catalogVisualState(product, recipeRevision, view, compositor) {
   const color = (snapshot.colors || []).find(item => item.id === catalog.selectedColorId);
   const size = (snapshot.sizes || []).find(item => item.id === catalog.selectedSizeId);
   const variant = (catalog.variants || []).find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId);
-  const layouts = (catalog.layouts || []).map(layout => ({
-    surfaceId: layout.surfaceId,
-    artworkUrl: layout.colorArtworks?.[catalog.selectedColorId] ?? layout.artworkUrl ?? '',
-    placement: layout.placement,
-    mode: layout.mode,
-    secondaryArtworkUrl: layout.secondaryArtworkUrl,
-    secondaryPlacement: layout.secondaryPlacement,
-    layers: visualLayers(layersForColor(layout, catalog.selectedColorId))
-  }));
+  const layouts = (catalog.layouts || []).map(layout => {
+    // Once a layout carries layers the compositor draws those and never reads the artwork URL of the layout,
+    // which layoutWithLayers keeps in sync with the first image layer even when that layer draws nothing. The
+    // placement of such a layout survives only as the fallback offset of an opposed wrap whose second artwork
+    // carries no placement of its own, so both fields leave the fingerprint everywhere else.
+    const layered = !!layout.layers?.length;
+    const opposedFallback = layout.mode === 'opposed' && !!layout.secondaryArtworkUrl && !layout.secondaryPlacement;
+    return {
+      surfaceId: layout.surfaceId,
+      artworkUrl: layered ? '' : (layout.colorArtworks?.[catalog.selectedColorId] ?? layout.artworkUrl ?? ''),
+      placement: layered && !opposedFallback ? null : layout.placement,
+      mode: layout.mode,
+      secondaryArtworkUrl: layout.secondaryArtworkUrl,
+      secondaryPlacement: layout.secondaryPlacement,
+      layers: visualLayers(layersForColor(layout, catalog.selectedColorId))
+    };
+  });
   return stableVisualValue({
     recipeRevision,
     compositor,
