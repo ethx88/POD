@@ -422,6 +422,17 @@ export function duplicateCatalogProduct(product, options = {}) {
   return duplicate;
 }
 
+// The switcher strip of the editor lists the batch the user configured in one pass. A duplicate of a catalog
+// product drops the batch id on purpose, so it stands alone even though it keeps the design of its original.
+// Only a legacy product, one saved before the catalog existed, still groups on the design alone.
+export function productsInBatchOf(products, product) {
+  const list = Array.isArray(products) ? products : [];
+  if (!product) return [];
+  if (product.catalog?.batchId) return list.filter(item => item.catalog?.batchId === product.catalog.batchId);
+  if (product.catalog || !product.designId) return [];
+  return list.filter(item => !item.catalog && item.designId === product.designId);
+}
+
 export function createSeedProductTypes() {
   return Object.keys(TYPE_DEFAULTS).map(kind => createProductType(kind, `generic-${kind}`));
 }

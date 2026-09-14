@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import type {AppState, Product, ProductKind} from '../shared/types';
 import {INITIAL_PLACEMENT, PRODUCT_LABELS} from '../shared/types';
+import {productsInBatchOf} from '../shared/catalog.mjs';
 import {api, deleteRecord, downloadBlob, EMPTY_STATE, newId, saveRecord} from './lib/api';
 import {isPollingPaused} from './lib/poll-pause';
 import {Confirm, Segmented, Toast} from './components/ui';
@@ -123,13 +124,7 @@ export default function App() {
 
   const collapsed = prefs.sidebar === 'closed' || (prefs.sidebar === 'auto' && rootWidth - 240 < 1100);
   // The switcher strip lists the batch the user actually configured, not every product ever made from the design.
-  const relatedProducts = editing
-    ? editing.catalog?.batchId
-      ? state.products.filter((item) => item.catalog?.batchId === editing.catalog?.batchId)
-      : editing.designId
-        ? state.products.filter((item) => item.designId === editing.designId && !item.catalog?.batchId)
-        : []
-    : [];
+  const relatedProducts = productsInBatchOf(state.products, editing);
   const canFocus = editing !== null || FOCUS_PAGES.includes(page);
   const focusActive = focus && canFocus;
 

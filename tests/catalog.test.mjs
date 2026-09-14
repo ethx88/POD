@@ -8,6 +8,7 @@ import {
   createProductType,
   duplicateCatalogProduct,
   migrateCatalog,
+  productsInBatchOf,
   validateCatalogProduct,
   validateProductType,
   validateStoreOverrides,
@@ -116,6 +117,15 @@ test('catalog helpers validate matrix selections and keep type snapshots indepen
   assert.deepEqual(Object.keys(duplicate.storeOverrides['store-1'].prices), duplicate.catalog.variants.map(variant => variant.id));
   assert.equal(validateCatalogProduct(duplicate), duplicate);
   assert.deepEqual(product, originalBeforeDuplicate);
+
+  const batchMate = { ...structuredClone(product), id: 'catalog-product-mate' };
+  const legacy = { id: 'legacy-product', designId: product.designId, title: 'Legacy' };
+  const legacyMate = { id: 'legacy-product-mate', designId: product.designId, title: 'Legacy mate' };
+  const all = [product, batchMate, duplicate, legacy, legacyMate];
+  assert.deepEqual(productsInBatchOf(all, product).map(item => item.id), ['catalog-product', 'catalog-product-mate']);
+  assert.deepEqual(productsInBatchOf(all, duplicate), [], 'a duplicate left its batch, so it stands alone');
+  assert.deepEqual(productsInBatchOf(all, legacy).map(item => item.id), ['legacy-product', 'legacy-product-mate']);
+  assert.deepEqual(productsInBatchOf(all, null), []);
 
   const [firstVariant, secondVariant] = product.catalog.variants;
   const invalidAmount = structuredClone(product);

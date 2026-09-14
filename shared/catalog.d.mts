@@ -15,6 +15,7 @@ export function createCatalogProduct(type: ProductType, design: Design, options:
 export function validateCatalogProduct(product: Product): Product;
 export function validateStoreOverrides(product: Product, storeIds?: Iterable<string>): Product;
 export function duplicateCatalogProduct(product: Product, options?: { id?: string; now?: string }): Product;
+export function productsInBatchOf(products: Product[], product: Product | null | undefined): Product[];
 export function createSeedProductTypes(): ProductType[];
 export function migrateCatalog(store: {
   list(collection: string): Promise<any[]>;
