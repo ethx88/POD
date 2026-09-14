@@ -9,6 +9,7 @@ import {drawFlatArtwork} from '../editor/geometry.mjs';
 import {renderProductMockup} from '../lib/product-mockup';
 import {canvasToBlob, getMaskCompatibility, isRecipeOutdated, isSafeImageSource, loadMockupImage, normalizeQuad, renderMockup, validateQuad, type Quad} from '../lib/mockup-renderer';
 import {MOCKUP_COMPOSITOR, mockupCompositor} from '../../shared/catalog.mjs';
+import {resolvePrintSurface} from '../../shared/print-layout.mjs';
 import {byNewest, matches, useStudio} from '../studio';
 import './mockups.css';
 
@@ -66,6 +67,10 @@ export function MockupsPage() {
   const templateProduct = templateSnapshot ?? product;
   const templateArtworkUrl = templateView === 'back' ? templateProduct?.backArtworkUrl ?? '' : templateProduct?.artworkUrl ?? '';
   const templatePlacement = templateView === 'back' ? templateProduct?.backPlacement ?? templateProduct?.placement : templateProduct?.placement;
+  // A text only layout has no artwork URL, so the layers of the printed surface decide whether the export carries ink.
+  const templateSurfaceId = resolvePrintSurface(templateProduct?.catalog, templateView)?.id;
+  const templateHasInk = !!templateArtworkUrl
+    || !!templateProduct?.catalog?.layouts.find((layout) => layout.surfaceId === templateSurfaceId)?.layers?.length;
 
   const allMockups = byNewest(state.mockups);
   const pendingCount = allMockups.filter((mockup) => !isApproved(mockup)).length;
@@ -371,7 +376,7 @@ export function MockupsPage() {
               </div>
             )}
             {templateProduct?.catalog && <div className="catalog-swatches" aria-label="Màu mockup">{templateProduct.catalog.typeSnapshot.colors.filter(c=>templateProduct.catalog!.variants.some(v=>v.enabled&&v.colorId===c.id)).map(c=><button type="button" key={c.id} className={templateProduct.catalog!.selectedColorId===c.id?'selected':''} onClick={()=>{const next=structuredClone(templateProduct);next.catalog!.selectedColorId=c.id;const variant=next.catalog!.variants.find(v=>v.enabled&&v.colorId===c.id)!;next.catalog!.selectedSizeId=variant.sizeId;next.color=c.hex;setTemplateSnapshot(next);setTemplateEditingId('');setTemplateWarning('');}}><i style={{background:c.hex}}/>{c.name}</button>)}</div>}
-            {!templateArtworkUrl && <p className="warn-card">Mặt này chưa có artwork. File xuất sẽ là sản phẩm trơn.</p>}
+            {!templateHasInk && <p className="warn-card">Mặt này chưa có artwork. File xuất sẽ là sản phẩm trơn.</p>}
             {templateSnapshot && (
               <div className="mk-snapshot">
                 <span>{templateWarning || 'Đang dùng trạng thái sản phẩm đã lưu trên đúng phiên bản ảnh mẫu để tái tạo mockup.'}</span>
