@@ -26,6 +26,7 @@ import '@fontsource/dancing-script/600.css';
 import '@fontsource/dancing-script/700.css';
 import './styles.css';
 import App from './App';
-// macOS hides the Electron title bar, so the shell must reserve room for the traffic lights and offer a drag strip.
-if (/Electron/.test(navigator.userAgent) && /Mac OS X/.test(navigator.userAgent)) document.documentElement.classList.add('is-mac-frameless');
+// The desktop shell hides the title bar of its main window and says so in the URL it loads, so the app reserves
+// room for the traffic lights and offers a drag strip. A window it opens keeps the native frame and no such mark.
+if (new URLSearchParams(window.location.search).get('titlebar') === 'hidden') document.documentElement.classList.add('is-frameless');
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);

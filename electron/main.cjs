@@ -2,6 +2,7 @@ const {app,BrowserWindow,safeStorage,shell,dialog}=require('electron');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {readRouteState,sanitizeRouteHash,writeRouteState}=require('./route-state.cjs');
+const {childWindowUrl,shellWindowUrl}=require('./window-url.cjs');
 let service;
 let closing=false;
 let routeWrite=Promise.resolve();
@@ -31,7 +32,7 @@ app.whenReady().then(async()=>{
     require('node:fs').mkdirSync(directory,{recursive:true});
     win.webContents.session.on('will-download',(_event,item)=>item.setSavePath(path.join(directory,path.basename(item.getFilename()))));
   }
-  win.webContents.setWindowOpenHandler(({url})=>{try { const u=new URL(url); if(u.origin===origin) { const child=new BrowserWindow({width:1100,height:850,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}}); child.loadURL(url); } else if(u.protocol==='https:') shell.openExternal(url); } catch {} return {action:'deny'};});
+  win.webContents.setWindowOpenHandler(({url})=>{try { const u=new URL(url); if(u.origin===origin) { const child=new BrowserWindow({width:1100,height:850,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}}); child.loadURL(childWindowUrl(url)); } else if(u.protocol==='https:') shell.openExternal(url); } catch {} return {action:'deny'};});
   win.webContents.on('will-navigate',(event,url)=>{if(new URL(url).origin!==origin)event.preventDefault();});
   win.webContents.on('did-navigate-in-page',(_event,url,isMainFrame)=>{
     if(!isMainFrame)return;
@@ -41,7 +42,7 @@ app.whenReady().then(async()=>{
     const nextHash=sanitizeRouteHash(parsed.hash);
     routeWrite=routeWrite.then(()=>writeRouteState(routeStatePath,nextHash)).catch(error=>console.error('POD Studio route save failed:',error.message));
   });
-  win.loadURL(`${origin}${routeHash}`);
+  win.loadURL(shellWindowUrl(origin,routeHash,process.platform));
   app.on('second-instance',()=>{if(win.isMinimized())win.restore();win.focus();});
 }).catch(error=>{console.error('POD Studio startup failed:',error.message);dialog.showErrorBox('Không thể mở POD Studio',error.message);app.quit();});
 app.on('window-all-closed',()=>app.quit());
