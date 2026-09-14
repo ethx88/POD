@@ -761,6 +761,13 @@ function catalogVisualState(product, recipeRevision, view, compositor) {
       layers
     };
   });
+  // renderProductMockup takes the export size from the print surface it resolves for the view whenever that surface
+  // carries a layout, and reads the fields of the product only without one. Those fields hold the size of the front
+  // surface, which syncCatalogProduct rewrites whenever a size override moves it, so reading them for a back mockup
+  // retired an approved image whose own surface never moved a pixel.
+  const exportSize = surface && layouts.length
+    ? {exportWidth: Math.max(1, Math.round(surface.widthMm * surface.dpi / 25.4)), exportHeight: Math.max(1, Math.round(surface.heightMm * surface.dpi / 25.4))}
+    : {exportWidth: product.exportWidth, exportHeight: product.exportHeight};
   return stableVisualValue({
     recipeRevision,
     compositor,
@@ -773,8 +780,7 @@ function catalogVisualState(product, recipeRevision, view, compositor) {
     surface,
     layouts,
     mockupBackgroundColor: product.mockupBackgroundColor ?? snapshot.defaultBackground,
-    exportWidth: product.exportWidth,
-    exportHeight: product.exportHeight
+    ...exportSize
   });
 }
 

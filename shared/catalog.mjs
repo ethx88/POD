@@ -100,6 +100,13 @@ function defaultSurfaces(kind, dimensions) {
 // editor showed.
 export const MOCKUP_COMPOSITOR = 'layers-v3';
 
+// Every release of the layer compositor so far changed only how it draws text: layers-v2 clipped the glyphs that
+// layers-v1 painted outside the box, and layers-v3 centers the block of lines the way the stage does. The image branch
+// has drawn the same rectangle throughout, so a stack of images alone renders the same pixels under all of them.
+// flat-v1 stays out of this set: it names the renderer that drew a recipe before the compositor existed, which read no
+// layer at all. A release that changes how an image is drawn drops its predecessors from here.
+const TEXT_ONLY_COMPOSITORS = new Set(['layers-v1', 'layers-v2', 'layers-v3']);
+
 // A recipe draws one surface, the one resolvePrintSurface picks for its view, so the layers of the other surfaces
 // reach their own mockups and never this image: reading them would retire a recipe whose pixels never changed.
 export function mockupCompositor(product, compositor, view) {
@@ -111,17 +118,15 @@ export function mockupCompositor(product, compositor, view) {
   // for a hidden layer, for a blank text and for an image without a source. A recipe whose surface carries no drawing
   // layer was rendered from the flat artwork of the layout, so it holds the same pixels under every compositor and the
   // version it recorded says nothing: reading it would retire an approved mockup that no release has changed.
-  if (!scoped.some(layout => layoutDrawsLayerInk(layout, product?.catalog?.selectedColorId))) return MOCKUP_COMPOSITOR;
+  const drawn = scoped.flatMap(layout => layersForColor(layout, product?.catalog?.selectedColorId).filter(layerDrawsInk));
+  if (!drawn.length) return MOCKUP_COMPOSITOR;
   // A recipe saved before the compositor field carries none, and the layers it drew came from the release before
   // the shared compositor.
-  return compositor || 'flat-v1';
-}
-
-// A layout carries one artwork per product color and that override replaces the source of its base image layer. A
-// recipe renders the one color its snapshot selected, so only that color decides whether a layer reached the
-// compositor: an artwork another color names never touched this image.
-function layoutDrawsLayerInk(layout, colorId) {
-  return layersForColor(layout, colorId).some(layerDrawsInk);
+  const recorded = compositor || 'flat-v1';
+  // Only text reached a version of the compositor that draws it differently, so a stack of images alone holds the same
+  // pixels under every one of them and the version it recorded says nothing about the image that was approved.
+  if (TEXT_ONLY_COMPOSITORS.has(recorded) && !drawn.some(layer => layer.type === 'text')) return MOCKUP_COMPOSITOR;
+  return recorded;
 }
 
 export function createProductType(kind, id, title) {

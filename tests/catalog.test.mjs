@@ -398,13 +398,24 @@ test('the compositor of a recipe is normalized on a surface whose layers draw no
   assert.equal(mockupCompositor(withLayers([image({ src: '' })]), 'layers-v1', 'front'), MOCKUP_COMPOSITOR);
 
   // One drawing layer is enough for the compositor to have painted the image, so the version that drew it is read back.
-  assert.equal(mockupCompositor(withLayers([text({ visible: false }), image()]), 'layers-v1', 'front'), 'layers-v1');
+  assert.equal(mockupCompositor(withLayers([image({ visible: false }), text()]), 'layers-v1', 'front'), 'layers-v1');
   // A color artwork replaces the source of the base image layer, so a stack that draws nothing on its own still
-  // reaches the compositor for the color that names one.
-  assert.equal(mockupCompositor(withLayers([image({ src: '' })], { colorArtworks: { red: '/assets/red' } }), 'layers-v1', 'front'), 'layers-v1');
+  // reaches the compositor for the color that names one: flat-v1 drew that image through the renderer that came
+  // before the compositor, so the recipe stays with the version it recorded.
+  assert.equal(mockupCompositor(withLayers([image({ src: '' })], { colorArtworks: { red: '/assets/red' } }), undefined, 'front'), 'flat-v1');
   // The recipe rendered the color its snapshot selected and no other, so an artwork another color names never reached
   // this image and must not hold the recipe to the compositor that never drew it.
-  assert.equal(mockupCompositor(withLayers([image({ src: '' })], { colorArtworks: { blue: '/assets/blue' } }), 'layers-v1', 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(withLayers([image({ src: '' })], { colorArtworks: { blue: '/assets/blue' } }), undefined, 'front'), MOCKUP_COMPOSITOR);
   // A color that deliberately prints without the base image blanks the source of that layer, whatever the layout holds.
-  assert.equal(mockupCompositor(withLayers([image()], { artworkUrl: '/assets/a11', colorArtworks: { red: '' } }), 'layers-v1', 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(withLayers([image()], { artworkUrl: '/assets/a11', colorArtworks: { red: '' } }), undefined, 'front'), MOCKUP_COMPOSITOR);
+
+  // Every version of the layer compositor draws an image the same way and differs only over text, so a stack without
+  // text holds the pixels it was approved with and the version it recorded says nothing about them.
+  assert.equal(mockupCompositor(withLayers([image(), image({ id: 'image-2' })]), 'layers-v1', 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(withLayers([image(), text({ visible: false })]), 'layers-v2', 'front'), MOCKUP_COMPOSITOR);
+  // One drawn text layer did reach a version that draws it differently.
+  assert.equal(mockupCompositor(withLayers([image(), text()]), 'layers-v2', 'front'), 'layers-v2');
+  // flat-v1 names the renderer that drew a recipe before the compositor read a layer at all, so an image it drew is
+  // not the image the compositor draws and the recipe stays stale.
+  assert.equal(mockupCompositor(withLayers([image()], {}), undefined, 'front'), 'flat-v1');
 });

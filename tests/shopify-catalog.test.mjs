@@ -1131,3 +1131,53 @@ test('catalog sync keeps a mockup whose layers draw nothing out of the composito
   );
   assert.ok(operations.length > 1, 'a stack that draws no ink passes the visual preflight whatever compositor it names');
 });
+
+test('catalog sync keeps an approved back mockup after a size override resizes the front surface', async t => {
+  const media = await mediaFixture(t);
+  const back = {id: 'layer-2', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Mặt sau', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  const backLayout = {surfaceId: 'back', artworkUrl: '', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, layers: [back]};
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  media['mockups:mockup-red'].templateRecipe.view = 'back';
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
+  approved.catalog.typeSnapshot.surfaces = [...approved.catalog.typeSnapshot.surfaces, BACK_SURFACE];
+  approved.catalog.layouts = [approved.catalog.layouts[0], backLayout];
+  const product = withCatalog();
+  product.catalog.typeSnapshot.surfaces = [...product.catalog.typeSnapshot.surfaces, BACK_SURFACE];
+  product.catalog.layouts = [product.catalog.layouts[0], backLayout];
+  // A size override resizes the front surface alone, and syncCatalogProduct copies that surface into the export
+  // fields of the product. The back mockup is rendered from the back surface, which never moved, so those fields
+  // must not reach the fingerprint of a back recipe.
+  product.exportWidth = 4000;
+  product.exportHeight = 5200;
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a back recipe reads the size of the surface it rendered');
+});
+
+test('catalog sync keeps an approved mockup of images saved by an earlier compositor', async t => {
+  const media = await mediaFixture(t);
+  const placement = {x: .2, y: .2, width: .6, height: .6, rotation: 0};
+  const image = {id: 'layer-1', type: 'image', name: 'Thiết kế', visible: true, locked: false, src: '/assets/a11', ...placement};
+  // Every release of the compositor so far changed how it draws text and nothing else, so a stack of images alone
+  // holds the pixels it was approved with whatever version drew it.
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.catalog.layouts = [{...approved.catalog.layouts[0], artworkUrl: '', layers: [image]}];
+  const product = withCatalog();
+  product.catalog.layouts = [{...product.catalog.layouts[0], artworkUrl: '', layers: [image]}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a stack without text passes the visual preflight whatever compositor it names');
+});
