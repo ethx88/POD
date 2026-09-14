@@ -318,7 +318,7 @@ export function ProductEditor(props: ProductEditorProps) {
       const step = free ? 0 : display.rotateSnap;
       drag.next = fitLayer({...drag.base, rotation: step > 0 ? Math.round(angle / step) * step : Math.round(angle)}, printAspect);
     } else {
-      const moved = applyHandleDrag(drag.base, drag.mode, x - drag.originX, y - drag.originY);
+      const moved = applyHandleDrag(drag.base, drag.mode, x - drag.originX, y - drag.originY, event.shiftKey);
       const snapped = free ? moved : snapLayer(moved, drag, display.snapPx);
       drag.next = fitLayer(snapped, printAspect);
     }
@@ -466,7 +466,7 @@ export function ProductEditor(props: ProductEditorProps) {
             {previewOn && <LivePreview layers={layers} zoneHeightMm={zoneHeightMm} exportSize={exportSize} fps={display.previewFps} kind={draft.kind} zone={zone} catalog={catalog}
               color={selectedColor?.hex ?? draft.color} background={draft.mockupBackgroundColor} view={currentSide} caption={`${selectedColor?.name ?? draft.color}${selectedSize ? ` · ${selectedSize.name}` : ''}`} />}
           </div>
-          <div className="pod-canvas-foot"><span>{exportSize.width} × {exportSize.height}px · {surface?.dpi ?? 300} DPI</span><span>{message || (selected ? `${selected.name} · ${Math.round(selected.width * zoneWidthMm)} × ${Math.round(selected.height * zoneHeightMm)} mm` : 'Bấm nền để bỏ chọn lớp.')}</span></div>
+          <div className="pod-canvas-foot"><span>{exportSize.width} × {exportSize.height}px · {surface?.dpi ?? 300} DPI</span><span>{message || (selected ? `${selected.name} · ${Math.round(selected.width * zoneWidthMm)} × ${Math.round(selected.height * zoneHeightMm)} mm` : 'Bấm nền để bỏ chọn lớp.')}</span><span className="pod-canvas-hint">Giữ Shift khi kéo góc để khóa tỉ lệ gốc</span></div>
         </main>
 
         <PropertiesPanel layer={selected} draft={draft} catalog={catalog} surface={surface} zoneWidthMm={zoneWidthMm} zoneHeightMm={zoneHeightMm} printAspect={printAspect} exportSize={exportSize}
@@ -683,15 +683,39 @@ function DestinationPanel({icon, title, description, action, onAction, compact}:
 
 function SaveIndicator({state, dirty}: {state: SaveState; dirty: boolean}) { const label = state === 'saving' ? 'Đang lưu…' : state === 'error' ? 'Lưu lỗi' : dirty ? 'Chưa lưu' : state === 'saved' ? 'Đã lưu' : 'Không có thay đổi'; return <span className={`pod-save-indicator is-${state} ${dirty ? 'is-dirty' : ''}`}>{state === 'saving' ? <LoaderCircle size={13} className="spin" /> : <i />}{label}</span>; }
 
-function applyHandleDrag(base: Layer, mode: DragMode, dx: number, dy: number): Layer {
+// lockAspect is the Shift modifier: the box keeps its original width to height ratio while the handle drags.
+function applyHandleDrag(base: Layer, mode: DragMode, dx: number, dy: number, lockAspect = false): Layer {
   if (mode === 'rotate') return base;
   if (mode === 'move') return {...base, x: base.x + dx, y: base.y + dy};
+  const west = mode.includes('w'), east = mode.includes('e'), north = mode.includes('n'), south = mode.includes('s');
   let x0 = base.x, y0 = base.y, x1 = base.x + base.width, y1 = base.y + base.height;
-  if (mode.includes('w')) x0 = Math.min(x1 - MIN_SIZE, x0 + dx);
-  if (mode.includes('e')) x1 = Math.max(x0 + MIN_SIZE, x1 + dx);
-  if (mode.includes('n')) y0 = Math.min(y1 - MIN_SIZE, y0 + dy);
-  if (mode.includes('s')) y1 = Math.max(y0 + MIN_SIZE, y1 + dy);
-  return {...base, x: x0, y: y0, width: x1 - x0, height: y1 - y0};
+  if (west) x0 = Math.min(x1 - MIN_SIZE, x0 + dx);
+  if (east) x1 = Math.max(x0 + MIN_SIZE, x1 + dx);
+  if (north) y0 = Math.min(y1 - MIN_SIZE, y0 + dy);
+  if (south) y1 = Math.max(y0 + MIN_SIZE, y1 + dy);
+  if (!lockAspect) return {...base, x: x0, y: y0, width: x1 - x0, height: y1 - y0};
+  const ratio = Math.max(base.width, MIN_SIZE) / Math.max(base.height, MIN_SIZE);
+  let width = x1 - x0, height = y1 - y0;
+  if ((west || east) && (north || south)) {
+    // A corner handle follows whichever axis the pointer pushed further.
+    const scale = Math.max(width / base.width, height / base.height, MIN_SIZE / base.width, MIN_SIZE / base.height);
+    width = base.width * scale;
+    height = base.height * scale;
+  } else if (west || east) {
+    height = Math.max(MIN_SIZE, width / ratio);
+    width = height * ratio;
+  } else {
+    width = Math.max(MIN_SIZE, height * ratio);
+    height = width / ratio;
+  }
+  // fitLayer clamps each axis on its own, so shrink both by one factor first to keep the ratio intact.
+  const cap = Math.min(1, 1 / width, 1 / height);
+  width *= cap;
+  height *= cap;
+  // The dragged edge moves, the opposite one stays put; a free axis grows around the original center.
+  const x = west ? x1 - width : east ? x0 : base.x + (base.width - width) / 2;
+  const y = north ? y1 - height : south ? y0 : base.y + (base.height - height) / 2;
+  return {...base, x, y, width, height};
 }
 
 function snapLayer(layer: Layer, drag: Drag, snapPx: number): Layer {
