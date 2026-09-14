@@ -141,3 +141,13 @@ test('a hidden layer leaves the visual shape of a layout untouched',()=>{
  assert.equal(visualLayers([hidden]).layered,true,'a list of hidden layers still draws nothing over the product');
  assert.deepEqual(visualLayers([hidden]).drawn,[]);
 });
+
+test('a layer that draws nothing leaves the visual shape of a layout untouched',()=>{
+ const drawn={id:'image-1',type:'image',visible:true,src:'/assets/a11',x:.1,y:.1,width:.8,height:.8,rotation:0};
+ const blankText={id:'text-1',type:'text',visible:true,text:'  ',font:'Inter',weight:600,color:'#111111',align:'center',tracking:0,sizePt:24,x:.2,y:.2,width:.6,height:.2,rotation:0};
+ const sourceless={id:'image-2',type:'image',visible:true,src:'',x:.3,y:.3,width:.2,height:.2,rotation:0};
+ assert.deepEqual(visualLayers([drawn,blankText,sourceless]).drawn,visualLayers([drawn]).drawn,
+  'an empty text and a sourceless image put no pixels on the product');
+ assert.deepEqual(visualLayers([drawn,blankText]),visualLayers([{...blankText,font:'Playfair Display',x:.9},drawn]),
+  'moving or restyling a layer that draws nothing keeps the approval of the mockup');
+});

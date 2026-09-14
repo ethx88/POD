@@ -154,12 +154,12 @@ export function layerDrawsInk(layer) {
  return layer.type==='text'?!!(layer.text||'').trim():!!layer.src;
 }
 
-// composeLayers only draws the visible layers, so a hidden one leaves no trace in the pixels: dropping it here
-// keeps the fingerprint stable when a hidden layer moves or changes place in the list. The layered flag stays
-// because an empty layer list falls back to the flat artwork, which a list of only hidden layers does not.
+// A layer that draws nothing leaves no trace in the pixels: dropping it here keeps the fingerprint stable when a
+// hidden layer, a blank text or an image without a source moves or changes place in the list. The layered flag
+// stays because an empty layer list falls back to the flat artwork, which a list of blank layers does not.
 export function visualLayers(layers) {
  const list=Array.isArray(layers)?layers:[];
- return {layered:list.length>0,drawn:list.filter(layer=>layer&&layer.visible!==false).map(visualLayer)};
+ return {layered:list.length>0,drawn:list.filter(layerDrawsInk).map(visualLayer)};
 }
 
 // Two-way migration between the legacy artworkUrl/placement pair and the layer list.
