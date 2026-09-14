@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import type {Design, ImageLayer, Layer, Placement, PrintSurface, Product, ProductCatalog, ProductKind, SurfaceLayout, TextLayer} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
-import {fitLayer, layersFromLayout, layoutWithLayers, resizeLayer, resolvePrintSurface, resolveSurfaceZone} from '../../shared/print-layout.mjs';
+import {fitLayer, layersForColor, layersFromLayout, layoutWithLayers, resizeLayer, resolvePrintSurface, resolveSurfaceZone} from '../../shared/print-layout.mjs';
 import {DEFAULT_TEXT_FONT, TEXT_FONTS, fontStack, normalizeFont, normalizeWeight} from '../../shared/fonts.mjs';
 import {Segmented} from '../components/ui';
 import {ColorField, NumberField, RangeField} from '../components/fields';
@@ -125,6 +125,9 @@ export function ProductEditor(props: ProductEditorProps) {
   }, [catalog, currentSide]);
   const layout = useMemo(() => catalog && surface ? getSurfaceLayout(catalog, surface.id, draft) : undefined, [catalog, surface, draft]);
   const layers = useMemo(() => catalog && layout ? layersFromLayout(layout) : legacyLayers(draft, currentSide), [catalog, layout, draft, currentSide]);
+  // The mockup of a color renders the artwork that color overrides, so the stage and the live preview show the same
+  // source. Edits keep running on the stored layers, which leaves the artwork of the other colors untouched.
+  const shownLayers = useMemo(() => catalog && layout ? layersForColor({...layout, layers}, catalog.selectedColorId) : layers, [catalog, layout, layers]);
   const selected = layers.find((layer) => layer.id === selectedId);
   const exportSize = surface ? surfaceExportSize(surface) : {width: draft.exportWidth ?? 1800, height: draft.exportHeight ?? 2400};
   const zoneWidthMm = surface?.widthMm ?? Math.round(exportSize.width / 300 * 25.4);
@@ -454,7 +457,7 @@ export function ProductEditor(props: ProductEditorProps) {
                 onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}
                 onPointerDown={(event) => { if (event.target === event.currentTarget) setSelectedId(''); }}>
                 <div className="pod-zone-label">Vùng in {zoneWidthMm} × {zoneHeightMm} mm</div>
-                {layers.map((layer, index) => layer.visible === false ? null : <LayerBox key={layer.id} layer={layer} index={index} selected={layer.id === selectedId} zoneHeightMm={zoneHeightMm}
+                {shownLayers.map((layer, index) => layer.visible === false ? null : <LayerBox key={layer.id} layer={layer} index={index} selected={layer.id === selectedId} zoneHeightMm={zoneHeightMm}
                   register={(node) => { if (node) nodeRefs.current.set(layer.id, node); else nodeRefs.current.delete(layer.id); }}
                   onSelect={() => setSelectedId(layer.id)} onBegin={beginDrag} />)}
                 <div ref={guideXRef} className="pod-stage-guide vertical" />
@@ -462,7 +465,7 @@ export function ProductEditor(props: ProductEditorProps) {
                 {!layers.length && <div className="pod-stage-empty"><Upload size={24} /><span>Thêm lớp ảnh hoặc lớp chữ để bắt đầu</span></div>}
               </div>
             </div>
-            {previewOn && <LivePreview layers={layers} zoneHeightMm={zoneHeightMm} exportSize={exportSize} fps={display.previewFps} kind={draft.kind} zone={zone} catalog={catalog}
+            {previewOn && <LivePreview layers={shownLayers} zoneHeightMm={zoneHeightMm} exportSize={exportSize} fps={display.previewFps} kind={draft.kind} zone={zone} catalog={catalog}
               color={selectedColor?.hex ?? draft.color} background={draft.mockupBackgroundColor} view={currentSide} caption={`${selectedColor?.name ?? draft.color}${selectedSize ? ` · ${selectedSize.name}` : ''}`} />}
           </div>
           <div className="pod-canvas-foot"><span>{exportSize.width} × {exportSize.height}px · {surface?.dpi ?? 300} DPI</span><span>{message || (selected ? `${selected.name} · ${Math.round(selected.width * zoneWidthMm)} × ${Math.round(selected.height * zoneHeightMm)} mm` : 'Bấm nền để bỏ chọn lớp.')}</span><span className="pod-canvas-hint">Giữ Shift khi kéo góc để khóa tỉ lệ gốc</span></div>

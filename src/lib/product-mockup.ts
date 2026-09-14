@@ -86,7 +86,9 @@ export async function renderProductMockup(product: Product, options: ProductMock
   if (hasInk) {
     const placement = view === 'front' ? product.placement : (product.backPlacement ?? product.placement);
     const artwork = artworkUrl ? await loadImage(artworkUrl) : undefined;
-    const flat = layout && printSurface && !options.compositedArtwork ? await renderCatalogArtwork(artwork,layout,printSurface,catalog!.selectedColorId,options.strict)
+    // A caller that already flattened the layers still goes through the catalog path, so the wrap of a mug and
+    // the opposed side reach the preview exactly as they reach the saved file.
+    const flat = layout && printSurface ? await renderCatalogArtwork(artwork,layout,printSurface,catalog!.selectedColorId,options.strict,options.compositedArtwork)
       : renderFlatArtwork(artwork!, placement, product.exportWidth ?? 1800, product.exportHeight ?? 2400);
     compositeWarpedArtwork(productContext, originalPixels, flat, surface, printSurface?.kind==='wrap' ? (view==='front'?[0,.5]:[.5,1]) : undefined);
   }
@@ -104,13 +106,14 @@ export async function renderProductMockup(product: Product, options: ProductMock
   return canvas;
 }
 
-async function renderCatalogArtwork(image:HTMLImageElement|undefined,layout:SurfaceLayout,surface:PrintSurface,colorId:string,strict?:boolean) {
+async function renderCatalogArtwork(image:HTMLImageElement|undefined,layout:SurfaceLayout,surface:PrintSurface,colorId:string,strict?:boolean,preComposited?:boolean) {
  const scale=Math.min(1,1200/Math.max(surface.widthMm*surface.dpi/25.4,surface.heightMm*surface.dpi/25.4));
  const width=Math.max(1,Math.round(surface.widthMm*surface.dpi/25.4*scale));
  const height=Math.max(1,Math.round(surface.heightMm*surface.dpi/25.4*scale));
  const canvas=createCanvas(width,height); const context=getContext(canvas);
- const composited=layout.layers?.length?await composeSurfaceLayers(layersForColor(layout,colorId),surface,strict):undefined;
- if(composited)context.drawImage(composited,0,0);
+ // A pre composited image already carries every layer of the zone, so it covers the zone whole.
+ const composited=preComposited?image:layout.layers?.length?await composeSurfaceLayers(layersForColor(layout,colorId),surface,strict):undefined;
+ if(composited)context.drawImage(composited,0,0,width,height);
  else if(image)drawFlatArtwork(context,image,constrainSurfacePlacement(layout.placement,surface),width,height);
  if(surface.kind==='wrap'&&layout.mode==='opposed') {
   const secondary=layout.secondaryArtworkUrl?await loadImage(layout.secondaryArtworkUrl):composited?undefined:image;
@@ -119,8 +122,8 @@ async function renderCatalogArtwork(image:HTMLImageElement|undefined,layout:Surf
   // Without a second artwork the composited layers repeat half a turn away, drawn twice so the copy wraps across the seam.
   else if(composited) {
    const shift=Math.round(width/2);
-   context.drawImage(composited,shift,0);
-   context.drawImage(composited,shift-width,0);
+   context.drawImage(composited,shift,0,width,height);
+   context.drawImage(composited,shift-width,0,width,height);
   }
  }
  return context.getImageData(0,0,width,height);
