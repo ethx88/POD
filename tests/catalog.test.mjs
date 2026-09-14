@@ -476,7 +476,7 @@ test('the compositor of a recipe the flat renderer left plain on an opposed wrap
   assert.equal(mockupCompositor(wrap({ secondaryArtworkUrl: '/assets/back' }), 'layers-v2', 'front'), MOCKUP_COMPOSITOR);
 });
 
-test('the compositor of a recipe that put text on the product is read back from every release before layers-v4', () => {
+test('the compositor of a recipe that put text on the product is read back from every release that drew it elsewhere', () => {
   const placement = { x: .2, y: .2, width: .6, height: .6, rotation: 0 };
   const text = overrides => ({ id: 'text-1', type: 'text', name: 'Dòng chữ', visible: true, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, ...placement, ...overrides });
   const withLayers = layers => ({
@@ -519,4 +519,14 @@ test('the compositor of a recipe that put text on the product is read back from 
   // Every earlier release moved the block of lines as well, which shifts a line of any length.
   assert.equal(mockupCompositor(withLayers([text({ text: 'M' })]), 'layers-v2', 'front'), 'layers-v2');
   assert.equal(mockupCompositor(withLayers([text({ text: 'M' })]), 'layers-v1', 'front'), 'layers-v1');
+
+  // layers-v4 shaped the line whole but cleared the tracking on the way to the canvas, so it drew a tracked line tight
+  // inside the width it had measured with that tracking. An untracked line it drew where this release draws it.
+  assert.equal(mockupCompositor(withLayers([text()]), 'layers-v4', 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(withLayers([text({ text: 'M' })]), 'layers-v4', 'front'), MOCKUP_COMPOSITOR);
+  assert.equal(mockupCompositor(withLayers([text({ tracking: 8 })]), 'layers-v4', 'front'), 'layers-v4');
+  assert.equal(mockupCompositor(withLayers([text({ text: 'M', tracking: 8 })]), 'layers-v4', 'front'), 'layers-v4');
+  assert.equal(mockupCompositor(withLayers([text(), text({ id: 'text-2', tracking: 8 })]), 'layers-v4', 'front'), 'layers-v4');
+  // A tracked layer that puts no ink on the product drew nothing the tracking could have moved.
+  assert.equal(mockupCompositor(withLayers([text({ tracking: 8, visible: false })]), 'layers-v4', 'front'), MOCKUP_COMPOSITOR);
 });

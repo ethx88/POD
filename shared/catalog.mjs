@@ -94,16 +94,17 @@ function defaultSurfaces(kind, dimensions) {
 }
 
 // Layer compositing changed what a stored layout renders, so a mockup recipe carries the compositor that drew it.
-// layers-v4 hands a whole line to the canvas and lets it space the glyphs, so the browser shapes the line the way the
-// stage does and kerning, ligatures and joined scripts reach the print; every release before it drew the code points
-// one at a time, which placed the glyphs of a line differently wherever the line holds more than one.
-export const MOCKUP_COMPOSITOR = 'layers-v4';
+// layers-v5 hands a whole line to the canvas with the tracking the stage spaces it by, so the browser shapes the line
+// the way the stage does and kerning, ligatures and joined scripts reach the print. Every release before layers-v4
+// drew the code points one at a time, which placed the glyphs of a line differently wherever the line holds more than
+// one, and layers-v4 itself dropped the tracking on the way to the canvas.
+export const MOCKUP_COMPOSITOR = 'layers-v5';
 
 // Every release of the layer compositor changed only how it draws text: layers-v2 clipped the glyphs that layers-v1
-// painted outside the box, layers-v3 centers the block of lines the way the stage does, and layers-v4 shapes a line
-// whole. The image branch has drawn the same rectangle throughout, so a stack of images alone renders the same pixels
-// under any of them. A release that changes how an image is drawn drops its predecessors from here.
-const TEXT_ONLY_COMPOSITORS = new Set(['layers-v2', 'layers-v3', 'layers-v4']);
+// painted outside the box, layers-v3 centers the block of lines the way the stage does, layers-v4 shapes a line whole
+// and layers-v5 tracks it. The image branch has drawn the same rectangle throughout, so a stack of images alone
+// renders the same pixels under any of them. A release that changes how an image is drawn drops its predecessors.
+const TEXT_ONLY_COMPOSITORS = new Set(['layers-v2', 'layers-v3', 'layers-v4', 'layers-v5']);
 
 // layers-v1 draws an image through the same branch, but it spans two changes to the source that branch reads which
 // shipped without a version of their own: f17c1e9 gave the base image layer the artwork of the selected color, and
@@ -120,6 +121,11 @@ const FLAT_COMPOSITOR = 'flat-v1';
 // The release before whole-line shaping. It drew the block of lines where this one draws it, so a line the shaping
 // cannot move renders the same under both.
 const PRE_SHAPING_COMPOSITOR = 'layers-v3';
+
+// The release that shaped a line whole but handed it to the canvas with the tracking cleared, so the glyphs of a
+// tracked line landed tight inside the width measured with that tracking. An untracked line reached the canvas the
+// way it does now.
+const PRE_TRACKING_COMPOSITOR = 'layers-v4';
 
 // That renderer reached the second artwork of an opposed wrap inside the branch it entered only for a resolved
 // artwork, so a layout that names one without the other stayed plain under it. The renderer enters that branch for
@@ -149,11 +155,13 @@ function drawsTheSameImage(recorded, layouts, colorId) {
 function drawsTheSameText(recorded, drawn) {
   if (recorded === MOCKUP_COMPOSITOR) return true;
   const text = drawn.filter(layer => layer.type === 'text');
-  return !text.length || (recorded === PRE_SHAPING_COMPOSITOR && text.every(shapesTheSameLine));
+  if (!text.length) return true;
+  if (recorded === PRE_TRACKING_COMPOSITOR) return text.every(layer => !layer.tracking);
+  return recorded === PRE_SHAPING_COMPOSITOR && text.every(shapesTheSameLine);
 }
 
-// Tracking lands after the last glyph of a line too, the way the stage spaces it, so a tracked line is wider here than
-// layers-v3 measured it however few glyphs it holds.
+// Tracking reaches the canvas here and lands after the last glyph too, the way the stage spaces it, so a tracked line
+// is drawn and measured differently than layers-v3 did however few glyphs it holds.
 function shapesTheSameLine(layer) {
   if (layer.tracking) return false;
   return String(layer.text ?? '').split('\n').every(line => [...line].length <= 1);

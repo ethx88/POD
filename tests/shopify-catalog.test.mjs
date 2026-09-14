@@ -1064,12 +1064,12 @@ test('catalog sync keeps a front mockup saved before the compositor field when o
 });
 
 test('catalog sync blocks a layered mockup drawn by a retired compositor', async t => {
-  // layers-v4 hands a line to the canvas whole and lets the browser shape it, so every release before it placed the
-  // glyphs of a line elsewhere whatever that line is aligned to. The recipe keeps the version that drew it and the
-  // approval retires with it.
-  for (const [compositor, align] of [['layers-v1', 'center'], ['layers-v2', 'left'], ['layers-v3', 'center']]) {
+  // layers-v5 hands a line to the canvas whole and lets the browser shape it, so every release before layers-v4 placed
+  // the glyphs of a line elsewhere whatever that line is aligned to, and layers-v4 cleared the tracking on the way to
+  // the canvas. The recipe keeps the version that drew it and the approval retires with it.
+  for (const [compositor, align, tracking] of [['layers-v1', 'center', 0], ['layers-v2', 'left', 0], ['layers-v3', 'center', 0], ['layers-v4', 'center', 12]]) {
     const media = await mediaFixture(t);
-    const layers = [{id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align, tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+    const layers = [{id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align, tracking, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0}];
     media['mockups:mockup-red'].templateRecipe.compositor = compositor;
     media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
     const product = withCatalog();
