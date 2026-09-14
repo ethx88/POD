@@ -572,7 +572,7 @@ test('catalog sync detaches only its prior variant media association before a co
 
 test('catalog sync blocks an approved mockup that was composited before the layer revision', async t => {
   const media = await mediaFixture(t);
-  const layers = [{id: 'layer-1', kind: 'text', text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+  const layers = [{id: 'layer-1', type: 'text', text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
   media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
   const product = withCatalog();
   product.catalog.layouts[0].layers = layers;
@@ -591,7 +591,7 @@ test('catalog sync blocks an approved mockup that was composited before the laye
 
 test('catalog sync accepts a layered mockup once its recipe records the current compositor', async t => {
   const media = await mediaFixture(t);
-  const layers = [{id: 'layer-1', kind: 'text', text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+  const layers = [{id: 'layer-1', type: 'text', text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
   media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
   media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
   const product = withCatalog();
@@ -610,6 +610,50 @@ test('catalog sync accepts a layered mockup once its recipe records the current 
     error => !/older visual layout/.test(error.message)
   );
   assert.ok(operations.length > 1, 'a matching compositor lets the sync move past the visual preflight');
+});
+
+test('catalog sync keeps an approved layered mockup after a nonvisual layer edit', async t => {
+  const media = await mediaFixture(t);
+  const layer = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = [layer];
+  const product = withCatalog();
+  // Renaming, locking and re-keying a layer changes nothing composeLayers draws.
+  product.catalog.layouts[0].layers = [{...layer, id: 'layer-renamed', name: 'Tiêu đề', locked: true}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a nonvisual layer edit keeps the approved mockup');
+});
+
+test('catalog sync blocks an approved layered mockup once the text color changes', async t => {
+  const media = await mediaFixture(t);
+  const layer = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = [layer];
+  const product = withCatalog();
+  product.catalog.layouts[0].layers = [{...layer, color: '#ff0000'}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => error.status === 400 && /older visual layout/.test(error.message)
+  );
 });
 
 test('legacy catalog migration can reuse a visually identical approved legacy snapshot with one color', async t => {

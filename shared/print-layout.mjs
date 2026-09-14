@@ -120,6 +120,17 @@ export function resizeLayer(base,mode,dx,dy,lockAspect=false) {
  return {...base,x,y,width,height};
 }
 
+// Only what composeLayers reads changes the pixels a layer draws: ids, names, lock flags and the design
+// reference do not. Fingerprints of a saved mockup compare this shape so a nonvisual edit keeps the approval.
+// The text color lands on a fill key because the visual fingerprint drops every key literally named color.
+export function visualLayer(layer) {
+ if(!layer||layer.visible===false)return {visible:false};
+ const box={visible:true,type:layer.type,x:layer.x,y:layer.y,width:layer.width,height:layer.height,rotation:layer.rotation};
+ return layer.type==='text'
+  ?{...box,text:layer.text,font:layer.font,weight:layer.weight,sizePt:layer.sizePt,fill:layer.color,align:layer.align,tracking:layer.tracking}
+  :{...box,src:layer.src};
+}
+
 // Two-way migration between the legacy artworkUrl/placement pair and the layer list.
 export function layersFromLayout(layout) {
  if(Array.isArray(layout?.layers)&&layout.layers.length)return layout.layers;

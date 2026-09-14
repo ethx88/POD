@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import sharp from 'sharp';
 import {escapeToHtml, sanitizeRichHtml} from '../shared/html.mjs';
 import {MOCKUP_COMPOSITOR, mockupCompositor} from '../shared/catalog.mjs';
+import {visualLayer} from '../shared/print-layout.mjs';
 
 const API_VERSION = '2026-07';
 const MEDIA_NORMALIZATION_VERSION = 'webp-v1';
@@ -738,7 +739,7 @@ function catalogVisualState(product, recipeRevision, view, compositor) {
     mode: layout.mode,
     secondaryArtworkUrl: layout.secondaryArtworkUrl,
     secondaryPlacement: layout.secondaryPlacement,
-    layers: layout.layers || []
+    layers: (layout.layers || []).map(visualLayer)
   }));
   return stableVisualValue({
     recipeRevision,
