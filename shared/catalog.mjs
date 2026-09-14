@@ -94,9 +94,11 @@ function defaultSurfaces(kind, dimensions) {
 }
 
 // Layer compositing changed what a stored layout renders, so a mockup recipe carries the compositor that drew it.
-// layers-v2 clips a text layer to its box the way the editor stage does; layers-v1 painted the glyphs that fell
-// outside it, so an image drawn by that compositor can differ from the one the editor showed.
-export const MOCKUP_COMPOSITOR = 'layers-v2';
+// layers-v3 centers the block of text lines in its box and aligns each line inside that block, the way the flex
+// box of the editor stage does; layers-v2 anchored a left or right aligned line to the edge of the box and
+// layers-v1 also painted the glyphs that fell outside it, so an image either one drew can differ from the one the
+// editor showed.
+export const MOCKUP_COMPOSITOR = 'layers-v3';
 
 // A recipe saved before the compositor field still matches today when the layout it renders carries no layers.
 // A recipe draws one surface, the one resolvePrintSurface picks for its view, so the layers of the other surfaces

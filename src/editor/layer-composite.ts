@@ -3,6 +3,7 @@
 // every job carries a generation number so a stale result never lands on the canvas.
 import type {Layer, TextLayer} from '../../shared/types';
 import {fontStack, normalizeFont, normalizeWeight} from '../../shared/fonts.mjs';
+import {textLineOffset} from './geometry.mjs';
 
 // strict turns a source that will not decode into a rejection instead of a missing layer. An export sets it
 // so the saved file never claims success while a layer is absent; a preview leaves it off to stay usable.
@@ -111,9 +112,12 @@ function drawTextLayer(context: OffscreenCanvasRenderingContext2D | CanvasRender
   const scale = Math.min(1, boxWidth / Math.max(1, Math.max(...widths, 1)));
   const lineHeight = size * 1.18 * scale;
   const top = -(lines.length - 1) * lineHeight / 2;
+  // The stage centers the block of lines in the box and aligns each line inside that block, so the box edge
+  // anchors nothing and a single line lands in the middle whatever its alignment.
+  const blockWidth = Math.max(...widths, 0) * scale;
   for (const [index, line] of lines.entries()) {
     const lineWidth = widths[index] * scale;
-    let cursor = layer.align === 'center' ? -lineWidth / 2 : layer.align === 'right' ? boxWidth / 2 - lineWidth : -boxWidth / 2;
+    let cursor = textLineOffset(lineWidth, blockWidth, layer.align);
     const y = top + index * lineHeight;
     for (const character of [...line]) {
       context.save();

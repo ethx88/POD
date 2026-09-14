@@ -1063,24 +1063,28 @@ test('catalog sync keeps a front mockup saved before the compositor field when o
   assert.ok(operations.length > 1, 'layers the recipe never rendered leave its compositor alone');
 });
 
-test('catalog sync blocks a layered mockup drawn before text was clipped to its box', async t => {
-  const media = await mediaFixture(t);
-  const layers = [{id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0}];
-  // layers-v1 painted the glyphs that fell outside the box of a text layer, so its image can differ from the one
-  // the editor stage showed. The recipe keeps the version that drew it and the approval retires with it.
-  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
-  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
-  const product = withCatalog();
-  product.catalog.layouts[0].layers = layers;
-  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
-  globalThis.fetch = async (_url, options) => {
-    const body = JSON.parse(options.body);
-    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
-    throw new Error(`Unexpected operation: ${body.query}`);
-  };
+test('catalog sync blocks a layered mockup drawn by a retired compositor', async t => {
+  for (const compositor of ['layers-v1', 'layers-v2']) {
+    const media = await mediaFixture(t);
+    const layers = [{id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+    // layers-v1 painted the glyphs that fell outside the box of a text layer and layers-v2 anchored a left or right
+    // aligned line to the edge of that box, so an image either one drew can differ from the one the editor stage
+    // showed. The recipe keeps the version that drew it and the approval retires with it.
+    media['mockups:mockup-red'].templateRecipe.compositor = compositor;
+    media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
+    const product = withCatalog();
+    product.catalog.layouts[0].layers = layers;
+    const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+    globalThis.fetch = async (_url, options) => {
+      const body = JSON.parse(options.body);
+      if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+      throw new Error(`Unexpected operation: ${body.query}`);
+    };
 
-  await assert.rejects(
-    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
-    error => error.status === 400 && /older visual layout/.test(error.message)
-  );
+    await assert.rejects(
+      syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+      error => error.status === 400 && /older visual layout/.test(error.message),
+      `${compositor} keeps its approval`
+    );
+  }
 });

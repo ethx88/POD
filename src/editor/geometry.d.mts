@@ -27,3 +27,4 @@ export function drawFlatArtwork(
   width: number,
   height: number,
 ): ReturnType<typeof getExportPlan>;
+export function textLineOffset(lineWidth: number, blockWidth: number, align: 'left' | 'center' | 'right'): number;
