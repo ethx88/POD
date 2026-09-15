@@ -180,6 +180,46 @@ test('an unlocked resize of a layer the rounding left a hair outside the zone ke
  }
 });
 
+test('an unlocked resize reads the border of an edge the drag never moves at its own last bits',()=>{
+ // The side that decides how far a box hangs out is often the one the dragged axis does not move, and its reach is
+ // rebuilt around a new centre on every round of the bisection, so it wanders by a few machine epsilon. A fit that
+ // compares those two overflows exactly reads the wander as a box growing out of the zone, rejects every candidate
+ // and lands on the minimum: only some pointer deltas hit it, so the layer collapses on one drag and survives the
+ // next.
+ const aspect=220/95;
+ const base=fitLayer({x:.6385,y:.1141,width:.3047,height:.7717,rotation:25.4294},aspect);
+ // Only a scattering of pointer deltas lands on the wander, so the sweep walks the drag in steps of a thousandth.
+ for(let step=1;step<=2000;step+=1) {
+  const delta=step/1000;
+  const raw=resizeLayer(base,'e',delta,0,false,aspect);
+  const fitted=fitResizedLayer(raw,base,'e',aspect,false);
+  assert.ok(fitted.height>=base.height-1.5e-4,
+   `an east drag of ${delta} leaves the height the pointer never held: ${fitted.height} vs ${base.height}`);
+  for(const point of placementCorners(fitted,aspect)) {
+   assert.ok(point.x>=-1.5e-4&&point.x<=1+1.5e-4,`a corner stays inside the zone across its width at ${delta}`);
+   assert.ok(point.y>=-1.5e-4&&point.y<=1+1.5e-4,`a corner stays inside the zone across its height at ${delta}`);
+  }
+ }
+});
+
+test('an unlocked resize of a layer already at the minimum size keeps the axis the pointer never holds',()=>{
+ // The one scale a locked drag fits by carries both dimensions, so it floors at the point where the shorter one
+ // reaches the minimum. A layer whose untouched dimension is already there floors that scale at 1, and a fit that
+ // reads the floor before the per-axis pass hands the box to the clamp instead: it comes back shrunk on both axes
+ // and under the very minimum the floor was there to defend.
+ for(const [aspect,rotation] of [[220/95,80],[1,12],[400/533.328125,214.5]]) {
+  const base={x:.2,y:.3338,width:.3,height:.02,rotation};
+  for(const mode of ['e','w']) {
+   const raw=resizeLayer(base,mode,mode==='e'?.9:-.9,0,false,aspect);
+   const fitted=fitResizedLayer(raw,base,mode,aspect,false);
+   assert.ok(fitted.height>=.02-1e-9,
+    `dragging ${mode} at ${rotation} degrees keeps the minimum height: ${fitted.height}`);
+   assert.ok(fitted.height>=base.height-1.5e-4,
+    `dragging ${mode} at ${rotation} degrees leaves the height alone: ${fitted.height} vs ${base.height}`);
+  }
+ }
+});
+
 test('a locked resize of a thin layer keeps its ratio when the fit reaches the minimum size',()=>{
  for(const [aspect,mode,rotation] of [[1,'ne',5],[1,'se',89.9],[220/95,'nw',70]]) {
   const base={x:.02,y:.4,width:.96,height:.02,rotation};

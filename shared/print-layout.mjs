@@ -74,6 +74,10 @@ export function fitLayer(layer,aspect) {
 // The step every stored coordinate lands on.
 const ROUND_STEP=1e-4;
 
+// The slack a comparison of two overflows carries, so the arithmetic that rebuilds a box around its anchor does not
+// read its own last bits as a box that moved.
+const OVERFLOW_SLACK=1e-12;
+
 function round(value) {return Math.round(value*1e4)/1e4;}
 
 const MIN_LAYER_SIZE=.02;
@@ -124,11 +128,16 @@ function scaledFromAnchor(layer,anchor,mode,aspect,widthScale,heightScale) {
 // far below the step fitLayer rounds to. The allowance is what the box already reached out before the pointer
 // touched it, so a layer stored a few millionths out keeps its length instead of paying for that rounding, and an
 // axis that still reaches further at the minimum size is not the one hanging out: it keeps its length too and the
-// pass over the other axis carries the box in.
+// pass over the other axis carries the box in. The target carries the same step every stored coordinate lands on,
+// because the side that decides the overflow is often the one the factor does not move: its reach is recomputed
+// from a different centre on every round and wanders by a few machine epsilon, and an exact comparison reads that
+// wander as a box growing out of the zone and walks the factor all the way down to the minimum. The slack that
+// absorbs the wander is smaller than the step a coordinate is stored on by eight orders of magnitude, so it buys
+// back the whole length of the axis without letting the box reach a rounding step further out than it started.
 function axisFit(layer,anchor,mode,aspect,scales,axis,allowance) {
  const at=value=>{const pair=[...scales];pair[axis]=value;return scaledFromAnchor(layer,anchor,mode,aspect,pair[0],pair[1]);};
  const floor=Math.min(1,MIN_LAYER_SIZE/Math.max(1e-9,axis===0?layer.width:layer.height));
- const target=Math.max(allowance,zoneOverflow(at(floor),aspect));
+ const target=Math.max(allowance,zoneOverflow(at(floor),aspect))+OVERFLOW_SLACK;
  if(zoneOverflow(at(1),aspect)<=target)return 1;
  let low=floor,high=1;
  for(let step=0;step<30;step+=1){const mid=(low+high)/2;if(zoneOverflow(at(mid),aspect)<=target)low=mid;else high=mid;}
@@ -174,16 +183,22 @@ export function fitResizedLayer(layer,base,mode,aspect,lockAspect=false) {
  const ratio=Number.isFinite(aspect)&&aspect>0?aspect:1;
  if(mode==='move'||mode==='rotate')return fitLayer(layer,ratio);
  const anchor=resizeAnchor(base,mode,ratio);
- // One scale carries both dimensions, so the minimum size has to reach them through that scale too: flooring the
- // width and the height on their own would let the short side of a thin box stop shrinking while the long side keeps
- // going, which is the locked ratio Shift promised, gone.
- const floor=Math.min(1,MIN_LAYER_SIZE/Math.max(1e-9,Math.min(layer.width,layer.height)));
- const scale=Math.max(anchorFit(layer,anchor,ratio),floor);
- if(scale>=1)return fitLayer(layer,ratio);
+ const reach=anchorFit(layer,anchor,ratio);
+ if(reach>=1)return fitLayer(layer,ratio);
+ // The per-axis fit runs before the one scale, and before the minimum size that scale carries. A drag whose
+ // untouched dimension already sits at the minimum floors that one scale at 1, and a fit that reads the floor first
+ // hands the box straight to the clamp: the layer comes back shrunk on both axes and under the minimum it was meant
+ // to defend, though the axis the pointer never held had a length it could have kept.
  if(!lockAspect) {
   const eased=unlockedFit(layer,base,anchor,mode,ratio);
   if(eased)return fitLayer(eased,ratio);
  }
+ // One scale carries both dimensions, so the minimum size has to reach them through that scale too: flooring the
+ // width and the height on their own would let the short side of a thin box stop shrinking while the long side keeps
+ // going, which is the locked ratio Shift promised, gone.
+ const floor=Math.min(1,MIN_LAYER_SIZE/Math.max(1e-9,Math.min(layer.width,layer.height)));
+ const scale=Math.max(reach,floor);
+ if(scale>=1)return fitLayer(layer,ratio);
  const width=layer.width*scale,height=layer.height*scale;
  const centerX=anchor.x+(layer.x+layer.width/2-anchor.x)*scale;
  const centerY=anchor.y+(layer.y+layer.height/2-anchor.y)*scale;
