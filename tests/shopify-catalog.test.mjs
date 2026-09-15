@@ -1273,6 +1273,45 @@ test('catalog sync keeps an approved back mockup after a size override resizes t
   assert.ok(operations.length > 1, 'a back recipe reads the size of the surface it rendered');
 });
 
+test('catalog sync retires an approved mockup once the flat artwork a layoutless surface draws is replaced', async t => {
+  const media = await mediaFixture(t);
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  // Without a layout on the surface it resolves, the renderer draws the flat artwork of the product and its
+  // placement. Those fields then hold every pixel of the mockup, so replacing the artwork after an approval must
+  // retire the image instead of letting the preflight upload the one drawn from the artwork before it.
+  approved.catalog.layouts = [];
+  approved.artworkUrl = '/assets/a11';
+  const product = withCatalog();
+  product.catalog.layouts = [];
+  product.artworkUrl = '/assets/a22';
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = async () => { throw new Error('transport must not run'); };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => error.status === 400 && /visual/i.test(error.message) && /mockup-red/.test(error.message)
+  );
+});
+
+test('catalog sync keeps an approved mockup a layoutless surface drew from an unchanged flat artwork', async t => {
+  const media = await mediaFixture(t);
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.catalog.layouts = [];
+  approved.artworkUrl = '/assets/a11';
+  const product = withCatalog();
+  product.catalog.layouts = [];
+  product.artworkUrl = '/assets/a11';
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a flat artwork that never moved leaves the approval standing');
+});
+
 test('catalog sync keeps an approved mockup of images saved by an earlier compositor', async t => {
   const media = await mediaFixture(t);
   const placement = {x: .2, y: .2, width: .6, height: .6, rotation: 0};
