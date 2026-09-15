@@ -40,7 +40,9 @@ export async function renderProductMockup(product: Product, options: ProductMock
   }
   const maxDimension = clamp(Math.round(options.maxDimension ?? 1400), 320, 2400);
   // A layout with layers carries text as well as images, so the shared compositor draws it instead of the flat placement.
-  const layerArtwork = layout?.layers?.length && printSurface && !options.compositedArtwork ? layersForColor(layout, catalog!.selectedColorId) : undefined;
+  // The stack is read as a list, not as anything carrying a count: a record that reached storage before the validator
+  // read the stack field by field would otherwise throw in the middle of a draw instead of rendering the flat artwork.
+  const layerArtwork = Array.isArray(layout?.layers) && layout.layers.length && printSurface && !options.compositedArtwork ? layersForColor(layout, catalog!.selectedColorId) : undefined;
   if (product.kind === 'poster') return renderPoster(product, view, maxDimension, layerArtwork ? await composeSurfaceLayers(layerArtwork, printSurface!, options.strict) : undefined);
 
   const baseSurface = getSurfaceConfig(product.kind, view);

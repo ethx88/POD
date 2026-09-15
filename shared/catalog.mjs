@@ -78,6 +78,57 @@ function assertPlacementOnSurface(placement, surface, field) {
   }
 }
 
+const LAYER_ALIGNS = new Set(['left', 'center', 'right']);
+const LAYER_WEIGHTS = new Set([400, 600, 700]);
+// A source the compositor may hand to an <img>: one that stays on the origin of the app, or carries its bytes with
+// it. Anything naming a scheme of its own reaches off the machine, and a protocol relative path reaches another
+// host while looking like a path, so both are refused before a saved layout can make the renderer fetch them.
+const LAYER_SOURCE_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+const LAYER_DATA_SOURCE = /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);/i;
+
+function assertLayerSource(value, field) {
+  if (typeof value !== 'string' || value.length > 5e6) fail(`Invalid ${field}`);
+  // An image layer without a source draws nothing, which is how a stack keeps a slot the user has not filled yet.
+  if (!value) return;
+  const source = value.trim();
+  if (LAYER_DATA_SOURCE.test(source) || source.startsWith('blob:')) return;
+  if (source.startsWith('//') || LAYER_SOURCE_SCHEME.test(source)) fail(`${field} must stay on the origin of the app`);
+}
+
+// The stack the compositor draws, checked field by field before it is stored. Every key here decides pixels, so a
+// stack that reaches the renderer malformed either throws in the middle of a draw or silently drops what the user
+// laid out. A count alone is not a stack: the renderer indexes the list and reads the keys of each entry.
+function assertLayers(layers, field) {
+  if (!Array.isArray(layers)) fail(`Invalid ${field}`);
+  if (layers.length > 200) fail(`Too many ${field}`);
+  const ids = new Set();
+  for (const layer of layers) {
+    if (!layer || typeof layer !== 'object' || Array.isArray(layer)) fail(`Invalid ${field} entry`);
+    assertId(layer.id, `${field} id`);
+    if (ids.has(layer.id)) fail(`${field} ids must be unique`);
+    ids.add(layer.id);
+    if (layer.name != null && (typeof layer.name !== 'string' || layer.name.length > 240)) fail(`Invalid ${field} name`);
+    for (const flag of ['visible', 'locked']) {
+      if (layer[flag] != null && typeof layer[flag] !== 'boolean') fail(`Invalid ${field} ${flag} flag`);
+    }
+    assertPlacement(layer, `${field} placement`);
+    if (layer.type === 'image') {
+      assertLayerSource(layer.src, `${field} source`);
+      if (layer.designId != null) assertId(layer.designId, `${field} design id`);
+    } else if (layer.type === 'text') {
+      if (typeof layer.text !== 'string' || layer.text.length > 5000) fail(`Invalid ${field} text`);
+      assertText(layer.font, `${field} font`);
+      if (!LAYER_WEIGHTS.has(layer.weight)) fail(`Invalid ${field} weight`);
+      if (typeof layer.sizePt !== 'number' || !Number.isFinite(layer.sizePt) || layer.sizePt <= 0 || layer.sizePt > 5000) fail(`Invalid ${field} size`);
+      if (typeof layer.color !== 'string' || !HEX_COLOR.test(layer.color)) fail(`Invalid ${field} color`);
+      if (!LAYER_ALIGNS.has(layer.align)) fail(`Invalid ${field} alignment`);
+      if (layer.tracking != null && (typeof layer.tracking !== 'number' || !Number.isFinite(layer.tracking) || Math.abs(layer.tracking) > 1000)) fail(`Invalid ${field} tracking`);
+    } else {
+      fail(`Invalid ${field} type`);
+    }
+  }
+}
+
 function defaultSurfaces(kind, dimensions) {
   if (kind === 'mug') {
     return [{
@@ -456,6 +507,7 @@ export function validateCatalogProduct(product) {
     const surface = surfaces.get(layout?.surfaceId);
     if (!surface || layoutSurfaces.has(layout.surfaceId) || typeof layout.artworkUrl !== 'string') return true;
     layoutSurfaces.add(layout.surfaceId);
+    if (layout.layers != null) assertLayers(layout.layers, 'layout layer');
     try {
       const variantSizes = [...new Set(catalog.variants.map(variant => variant.sizeId))];
       for (const sizeId of variantSizes) {

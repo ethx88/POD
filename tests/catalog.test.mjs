@@ -567,3 +567,72 @@ test('the compositor of a recipe that put text on the product is read back from 
   // A tracked layer that puts no ink on the product drew nothing the tracking could have moved.
   assert.equal(mockupCompositor(withLayers([text({ tracking: 8, visible: false })]), 'layers-v4', 'front'), MOCKUP_COMPOSITOR);
 });
+
+test('catalog validation refuses a layer stack the compositor cannot draw', async () => {
+  const type = createProductType('tshirt', 'layer-tee', 'Layer tee');
+  const product = createCatalogProduct(type, design(), {
+    id: 'layer-product', colorIds: [type.colors[0].id], sizeIds: [type.sizes[0].id],
+  });
+  const placement = { x: .2, y: .2, width: .6, height: .3, rotation: 0 };
+  const image = { id: 'layer-image', type: 'image', name: 'Thiết kế', visible: true, locked: false, src: '/assets/a11', ...placement };
+  const text = {
+    id: 'layer-text', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning',
+    font: 'Inter', weight: 600, sizePt: 24, color: '#111111', align: 'center', tracking: 0, ...placement,
+  };
+  const withLayers = layers => {
+    const next = structuredClone(product);
+    next.catalog.layouts[0].layers = layers;
+    return next;
+  };
+  const stacked = withLayers([image, text]);
+  assert.equal(validateCatalogProduct(stacked), stacked);
+
+  // The renderer indexes the list and reads the keys of each entry, so anything that merely counts like a stack
+  // reaches the compositor and throws in the middle of a draw.
+  assert.throws(() => validateCatalogProduct(withLayers({ length: 1 })), /layer/i);
+  assert.throws(() => validateCatalogProduct(withLayers([null])), /layer/i);
+  assert.throws(() => validateCatalogProduct(withLayers([{ ...image, type: 'shape' }])), /type/i);
+  assert.throws(() => validateCatalogProduct(withLayers([{ ...image, id: '' }])), /id/i);
+  assert.throws(() => validateCatalogProduct(withLayers([image, { ...text, id: image.id }])), /unique/i);
+  for (const key of ['x', 'y', 'width', 'height', 'rotation']) {
+    assert.throws(() => validateCatalogProduct(withLayers([{ ...image, [key]: undefined }])), /placement/i);
+    assert.throws(() => validateCatalogProduct(withLayers([{ ...image, [key]: 'near the top' }])), /placement/i);
+  }
+  assert.throws(() => validateCatalogProduct(withLayers([{ ...image, width: 0 }])), /placement/i);
+
+  // A source of its own scheme, or one that names another host while looking like a path, makes the renderer fetch
+  // off the machine the moment a saved layout is drawn.
+  for (const src of ['https://attacker.example/art.png', 'javascript:alert(1)', '//attacker.example/art.png', ' javascript:alert(1)']) {
+    assert.throws(() => validateCatalogProduct(withLayers([{ ...image, src }])), /origin/i, `a layer source of ${src} is refused`);
+  }
+  assert.throws(() => validateCatalogProduct(withLayers([{ ...image, src: 42 }])), /source/i);
+  // What the studio itself stores keeps working: an uploaded asset, a data URL, a blob and a relative path.
+  for (const src of ['', '/assets/a11', 'dark-ink.png', 'data:image/png;base64,AA==', 'blob:http://localhost/id']) {
+    assert.equal(validateCatalogProduct(withLayers([{ ...image, src }])).catalog.layouts[0].layers[0].src, src);
+  }
+
+  assert.throws(() => validateCatalogProduct(withLayers([{ ...text, text: 42 }])), /text/i);
+  assert.throws(() => validateCatalogProduct(withLayers([{ ...text, font: '' }])), /font/i);
+  assert.throws(() => validateCatalogProduct(withLayers([{ ...text, weight: 500 }])), /weight/i);
+  assert.throws(() => validateCatalogProduct(withLayers([{ ...text, sizePt: 0 }])), /size/i);
+  assert.throws(() => validateCatalogProduct(withLayers([{ ...text, color: 'red' }])), /color/i);
+  assert.throws(() => validateCatalogProduct(withLayers([{ ...text, align: 'justify' }])), /alignment/i);
+  assert.throws(() => validateCatalogProduct(withLayers([{ ...text, tracking: Number.NaN }])), /tracking/i);
+  assert.throws(() => validateCatalogProduct(withLayers([{ ...image, visible: 'yes' }])), /visible/i);
+
+  // The endpoint stores the record, so the stack has to be refused there rather than at the first draw.
+  const dataDir = await tempDir();
+  const app = await startServer({ dataDir });
+  let response = await api(app, '/api/records/products', {
+    method: 'POST', body: JSON.stringify(withLayers([{ ...image, src: 'https://attacker.example/art.png' }])),
+  });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /origin/i);
+  response = await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(withLayers({ length: 1 })) });
+  assert.equal(response.status, 400);
+  assert.equal(await app.store.get('products', product.id), null);
+  response = await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(stacked) });
+  assert.equal(response.status, 200);
+  await app.close();
+  await fs.rm(dataDir, { recursive: true, force: true });
+});
