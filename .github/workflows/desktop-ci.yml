@@ -1,9 +1,8 @@
 name: Desktop CI
 
+# Runs on request only: the macOS and Windows runners of a private repository
+# are billed per minute, so nothing here starts on its own.
 on:
-  pull_request:
-  push:
-    branches: [main, "codex/**"]
   workflow_dispatch:
 
 permissions:

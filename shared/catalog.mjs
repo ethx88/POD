@@ -1,4 +1,4 @@
-import { getPrintableRect } from './print-layout.mjs';
+import { colorChangesInk, constrainSurfacePlacement, getPrintableRect, layerDrawsInk, layersForColor, resolveLayoutArtwork, resolvePrintSurface } from './print-layout.mjs';
 
 const PRODUCT_KINDS = new Set(['tshirt', 'sweatshirt', 'hoodie', 'mug', 'tote', 'poster']);
 const STATUS_VALUES = new Set(['draft', 'ready', 'archived']);
@@ -78,6 +78,57 @@ function assertPlacementOnSurface(placement, surface, field) {
   }
 }
 
+const LAYER_ALIGNS = new Set(['left', 'center', 'right']);
+const LAYER_WEIGHTS = new Set([400, 600, 700]);
+// A source the compositor may hand to an <img>: one that stays on the origin of the app, or carries its bytes with
+// it. Anything naming a scheme of its own reaches off the machine, and a protocol relative path reaches another
+// host while looking like a path, so both are refused before a saved layout can make the renderer fetch them.
+const LAYER_SOURCE_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+const LAYER_DATA_SOURCE = /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);/i;
+
+function assertLayerSource(value, field) {
+  if (typeof value !== 'string' || value.length > 5e6) fail(`Invalid ${field}`);
+  // An image layer without a source draws nothing, which is how a stack keeps a slot the user has not filled yet.
+  if (!value) return;
+  const source = value.trim();
+  if (LAYER_DATA_SOURCE.test(source) || source.startsWith('blob:')) return;
+  if (source.startsWith('//') || LAYER_SOURCE_SCHEME.test(source)) fail(`${field} must stay on the origin of the app`);
+}
+
+// The stack the compositor draws, checked field by field before it is stored. Every key here decides pixels, so a
+// stack that reaches the renderer malformed either throws in the middle of a draw or silently drops what the user
+// laid out. A count alone is not a stack: the renderer indexes the list and reads the keys of each entry.
+function assertLayers(layers, field) {
+  if (!Array.isArray(layers)) fail(`Invalid ${field}`);
+  if (layers.length > 200) fail(`Too many ${field}`);
+  const ids = new Set();
+  for (const layer of layers) {
+    if (!layer || typeof layer !== 'object' || Array.isArray(layer)) fail(`Invalid ${field} entry`);
+    assertId(layer.id, `${field} id`);
+    if (ids.has(layer.id)) fail(`${field} ids must be unique`);
+    ids.add(layer.id);
+    if (layer.name != null && (typeof layer.name !== 'string' || layer.name.length > 240)) fail(`Invalid ${field} name`);
+    for (const flag of ['visible', 'locked']) {
+      if (layer[flag] != null && typeof layer[flag] !== 'boolean') fail(`Invalid ${field} ${flag} flag`);
+    }
+    assertPlacement(layer, `${field} placement`);
+    if (layer.type === 'image') {
+      assertLayerSource(layer.src, `${field} source`);
+      if (layer.designId != null) assertId(layer.designId, `${field} design id`);
+    } else if (layer.type === 'text') {
+      if (typeof layer.text !== 'string' || layer.text.length > 5000) fail(`Invalid ${field} text`);
+      assertText(layer.font, `${field} font`);
+      if (!LAYER_WEIGHTS.has(layer.weight)) fail(`Invalid ${field} weight`);
+      if (typeof layer.sizePt !== 'number' || !Number.isFinite(layer.sizePt) || layer.sizePt <= 0 || layer.sizePt > 5000) fail(`Invalid ${field} size`);
+      if (typeof layer.color !== 'string' || !HEX_COLOR.test(layer.color)) fail(`Invalid ${field} color`);
+      if (!LAYER_ALIGNS.has(layer.align)) fail(`Invalid ${field} alignment`);
+      if (layer.tracking != null && (typeof layer.tracking !== 'number' || !Number.isFinite(layer.tracking) || Math.abs(layer.tracking) > 1000)) fail(`Invalid ${field} tracking`);
+    } else {
+      fail(`Invalid ${field} type`);
+    }
+  }
+}
+
 function defaultSurfaces(kind, dimensions) {
   if (kind === 'mug') {
     return [{
@@ -91,6 +142,159 @@ function defaultSurfaces(kind, dimensions) {
     widthMm: dimensions[0], heightMm: dimensions[1], dpi: 300, safeInsetMm: 5,
     handleGapMm: 0, views: [view],
   }));
+}
+
+// Layer compositing changed what a stored layout renders, so a mockup recipe carries the compositor that drew it.
+// layers-v5 hands a whole line to the canvas with the tracking the stage spaces it by, so the browser shapes the line
+// the way the stage does and kerning, ligatures and joined scripts reach the print. Every release before layers-v4
+// drew the code points one at a time, which placed the glyphs of a line differently wherever the line holds more than
+// one, and layers-v4 itself dropped the tracking on the way to the canvas.
+export const MOCKUP_COMPOSITOR = 'layers-v5';
+
+// Every release of the layer compositor changed only how it draws text: layers-v2 clipped the glyphs that layers-v1
+// painted outside the box, layers-v3 centers the block of lines the way the stage does, layers-v4 shapes a line whole
+// and layers-v5 tracks it. The image branch has drawn the same rectangle throughout, so a stack of images alone
+// renders the same pixels under any of them. A release that changes how an image is drawn drops its predecessors.
+const TEXT_ONLY_COMPOSITORS = new Set(['layers-v2', 'layers-v3', 'layers-v4', 'layers-v5']);
+
+// layers-v1 draws an image through the same branch, but it spans two changes to the source that branch reads which
+// shipped without a version of their own: f17c1e9 gave the base image layer the artwork of the selected color, and
+// 546cb5a let a blank entry clear it. A recipe recorded under layers-v1 therefore drew whatever the layer held, which
+// is the image the renderer draws today wherever the artwork of the color changes no ink on that layer.
+const PRE_OVERRIDE_COMPOSITOR = 'layers-v1';
+
+// flat-v1 names the renderer that drew a recipe before the compositor existed. It read no layer at all and drew the
+// artwork the layout resolves for the color, which is what the renderer still draws for a layout without layers. Once
+// a layout carries layers the compositor draws those and never that artwork, so what flat-v1 put on the product
+// survives only where the stack draws that same artwork in that same rectangle, or draws nothing the layout also
+// resolves nothing for.
+const FLAT_COMPOSITOR = 'flat-v1';
+
+// The release before whole-line shaping. It drew the block of lines where this one draws it, so a line the shaping
+// cannot move renders the same under both.
+const PRE_SHAPING_COMPOSITOR = 'layers-v3';
+
+// The release before that anchored a left or right aligned line to the edge of its box instead of centering the block
+// of lines. A centered line it put at the same offset, -lineWidth / 2, which is where textLineOffset still puts one.
+const PRE_BLOCK_COMPOSITOR = 'layers-v2';
+
+// The release that shaped a line whole but handed it to the canvas with the tracking cleared, so the glyphs of a
+// tracked line landed tight inside the width measured with that tracking. An untracked line reached the canvas the
+// way it does now.
+const PRE_TRACKING_COMPOSITOR = 'layers-v4';
+
+// That renderer reached the second artwork of an opposed wrap inside the branch it entered only for a resolved
+// artwork, so a layout that names one without the other stayed plain under it. The renderer enters that branch for
+// the second artwork on its own now and paints it.
+function drawsTheSameSecondArtwork(layout, surface, colorId) {
+  if (surface?.kind !== 'wrap' || layout.mode !== 'opposed' || !layout.secondaryArtworkUrl) return true;
+  return !!resolveLayoutArtwork(layout, colorId);
+}
+
+// The width the flat renderer refuses to draw below. Its placement floor is the only bound the compositor does not
+// share, so a layer thinner than it reached the two renderers as two different rectangles.
+const FLAT_PLACEMENT_FLOOR = .02;
+
+// Every other product draws both paths into the one canvas renderCatalogArtwork sizes, so the layered stack lands on
+// it pixel for pixel. A poster has no such canvas: flat-v1 drew the source straight onto the paper, where the layered
+// path rasterizes the zone at a 1200px edge first and enlarges that canvas onto the same paper. The detail that
+// second resampling pass costs is in the approved WebP, so a poster recipe is not the same image under both.
+const RESAMPLED_KINDS = new Set(['poster']);
+
+function drawsTheSameFlatArtwork(layouts, surface, colorId, kind) {
+  return layouts.every(layout => drawsTheSameStack(layout, surface, colorId, kind)
+    && drawsTheSameSecondArtwork(layout, surface, colorId));
+}
+
+function drawsTheSameStack(layout, surface, colorId, kind) {
+  if (!layout.layers?.length) return true;
+  const ink = layersForColor(layout, colorId).filter(layerDrawsInk);
+  // A stack that puts no ink on the product leaves the surface plain where flat-v1 painted the artwork the layout
+  // still holds, so only a layout that resolves none renders the same under both.
+  if (!ink.length) return !resolveLayoutArtwork(layout, colorId);
+  // layoutWithLayers keeps the base image layer and the flat fields of the layout in step, so a stack whose only ink
+  // is that layer handed the flat renderer the image and the rectangle the compositor draws now. The flat renderer
+  // bounded that rectangle on the way to the canvas and the compositor does not, so it drew the same pixels only
+  // where those bounds left the rectangle alone.
+  // A stack that draws leaves the flat path behind, so a renderer that resamples the drawing twice no longer holds
+  // the pixels the recipe was approved with however well the rectangle matches.
+  if (RESAMPLED_KINDS.has(kind)) return false;
+  const [layer] = ink;
+  return ink.length === 1 && layer.type === 'image' && layer.src === resolveLayoutArtwork(layout, colorId)
+    && !repeatsTheArtwork(layout, surface) && drawsTheSameRectangle(layer, layout.placement, surface);
+}
+
+// An opposed wrap without a second artwork drew the flat image once more half a turn away, where the compositor
+// repeats the whole composited zone across the seam instead.
+function repeatsTheArtwork(layout, surface) {
+  return surface?.kind === 'wrap' && layout.mode === 'opposed' && !layout.secondaryArtworkUrl;
+}
+
+function drawsTheSameRectangle(layer, placement, surface) {
+  if (!placement || !surface) return false;
+  if (placement.width < FLAT_PLACEMENT_FLOOR || placement.height < FLAT_PLACEMENT_FLOOR) return false;
+  return samePlacement(layer, placement) && samePlacement(constrainSurfacePlacement(placement, surface), placement);
+}
+
+// A rotation the renderers normalize differently turns the same rectangle by the same angle, so only the turn counts.
+function samePlacement(a, b) {
+  const turn = value => ((Number(value) || 0) % 360 + 360) % 360;
+  return ['x', 'y', 'width', 'height'].every(key => Math.abs((Number(a[key]) || 0) - (Number(b[key]) || 0)) < 1e-6)
+    && Math.abs(turn(a.rotation) - turn(b.rotation)) < 1e-6;
+}
+
+// flat-v1 reaches neither of these: it is answered on its own above.
+function drawsTheSameImage(recorded, layouts, colorId) {
+  if (TEXT_ONLY_COMPOSITORS.has(recorded)) return true;
+  return recorded === PRE_OVERRIDE_COMPOSITOR && !layouts.some(layout => colorChangesInk(layout, colorId));
+}
+
+// Shaping a line whole moves the glyphs of a line that has more than one of them: a pair the font kerns closes up, a
+// pair it joins becomes one glyph and a mark lands on its letter. A line of a single code point has no such pair, and
+// without tracking the canvas spaces nothing after it, so layers-v3 drew that line exactly where this release draws
+// it. Every release before layers-v3 also moved the block of lines itself, which shifts a line of any length, so only
+// layers-v3 keeps a recipe whose text this change cannot reach.
+function drawsTheSameText(recorded, drawn) {
+  if (recorded === MOCKUP_COMPOSITOR) return true;
+  const text = drawn.filter(layer => layer.type === 'text');
+  if (!text.length) return true;
+  if (recorded === PRE_TRACKING_COMPOSITOR) return text.every(layer => !layer.tracking);
+  if (recorded === PRE_SHAPING_COMPOSITOR) return text.every(shapesTheSameLine);
+  // layers-v2 moved only the lines it did not center, so a centered line the shaping cannot move it drew here too.
+  return recorded === PRE_BLOCK_COMPOSITOR && text.every(layer => layer.align === 'center' && shapesTheSameLine(layer));
+}
+
+// Tracking reaches the canvas here and lands after the last glyph too, the way the stage spaces it, so a tracked line
+// is drawn and measured differently than layers-v3 did however few glyphs it holds.
+function shapesTheSameLine(layer) {
+  if (layer.tracking) return false;
+  return String(layer.text ?? '').split('\n').every(line => [...line].length <= 1);
+}
+
+// A recipe draws one surface, the one resolvePrintSurface picks for its view, so the layers of the other surfaces
+// reach their own mockups and never this image: reading them would retire a recipe whose pixels never changed.
+export function mockupCompositor(product, compositor, view) {
+  const layouts = product?.catalog?.layouts || [];
+  const surface = resolvePrintSurface(product?.catalog, view);
+  // Without a surface the view names nothing the recipe could have rendered, so every layout stays in scope.
+  const scoped = surface ? layouts.filter(layout => layout.surfaceId === surface.id) : layouts;
+  // The compositor only draws layers, and only the ones that put ink on the product: it leaves the canvas untouched
+  // for a hidden layer, for a blank text and for an image without a source. A recipe whose surface carries no drawing
+  // layer was rendered from the flat artwork of the layout, so it holds the same pixels under every compositor and the
+  // version it recorded says nothing: reading it would retire an approved mockup that no release has changed.
+  const colorId = product?.catalog?.selectedColorId;
+  const drawn = scoped.flatMap(layout => layersForColor(layout, colorId).filter(layerDrawsInk));
+  // A recipe saved before the compositor field carries none, and the layers it drew came from the release before
+  // the shared compositor.
+  const recorded = compositor || FLAT_COMPOSITOR;
+  // renderProductMockup draws a catalog product as its template kind, so that is the renderer the recipe went through.
+  const kind = product?.catalog?.typeSnapshot?.templateKind || product?.kind;
+  if (recorded === FLAT_COMPOSITOR) return drawsTheSameFlatArtwork(scoped, surface, colorId, kind) ? MOCKUP_COMPOSITOR : FLAT_COMPOSITOR;
+  if (!drawn.length) return MOCKUP_COMPOSITOR;
+  // A recipe holds the pixels it was approved with wherever the recorded version drew every layer of its stack the way
+  // this one does, so the version it recorded says nothing about the image and must not retire it.
+  if (drawsTheSameImage(recorded, scoped, colorId) && drawsTheSameText(recorded, drawn)) return MOCKUP_COMPOSITOR;
+  return recorded;
 }
 
 export function createProductType(kind, id, title) {
@@ -303,6 +507,7 @@ export function validateCatalogProduct(product) {
     const surface = surfaces.get(layout?.surfaceId);
     if (!surface || layoutSurfaces.has(layout.surfaceId) || typeof layout.artworkUrl !== 'string') return true;
     layoutSurfaces.add(layout.surfaceId);
+    if (layout.layers != null) assertLayers(layout.layers, 'layout layer');
     try {
       const variantSizes = [...new Set(catalog.variants.map(variant => variant.sizeId))];
       for (const sizeId of variantSizes) {
@@ -410,6 +615,17 @@ export function duplicateCatalogProduct(product, options = {}) {
   delete duplicate.catalog.batchId;
   validateCatalogProduct(duplicate);
   return duplicate;
+}
+
+// The switcher strip of the editor lists the batch the user configured in one pass. A duplicate of a catalog
+// product drops the batch id on purpose, so it stands alone even though it keeps the design of its original.
+// Only a legacy product, one saved before the catalog existed, still groups on the design alone.
+export function productsInBatchOf(products, product) {
+  const list = Array.isArray(products) ? products : [];
+  if (!product) return [];
+  if (product.catalog?.batchId) return list.filter(item => item.catalog?.batchId === product.catalog.batchId);
+  if (product.catalog || !product.designId) return [];
+  return list.filter(item => !item.catalog && item.designId === product.designId);
 }
 
 export function createSeedProductTypes() {

@@ -7,13 +7,13 @@ import {
 } from 'lucide-react';
 import type {Design, ImageLayer, Layer, Placement, PrintSurface, Product, ProductCatalog, ProductKind, SurfaceLayout, TextLayer} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
-import {fitLayer, layersFromLayout, layoutWithLayers, resolvePrintSurface, resolveSurfaceZone} from '../../shared/print-layout.mjs';
+import {fitLayer, fitResizedLayer, layersForColor, layersFromLayout, layoutWithLayers, resizeLayer, resolvePrintSurface, resolveSurfaceZone} from '../../shared/print-layout.mjs';
 import {DEFAULT_TEXT_FONT, TEXT_FONTS, fontStack, normalizeFont, normalizeWeight} from '../../shared/fonts.mjs';
 import {Segmented} from '../components/ui';
 import {ColorField, NumberField, RangeField} from '../components/fields';
 import {useDisplaySettings} from '../lib/display-settings';
 import {usePollPause} from '../lib/poll-pause';
-import {composeBlob, composeObjectUrl, ensureFontsReady, layersFingerprint, textPixelSize} from './layer-composite';
+import {composeBlob, composeObjectUrl, ensureFontsReady, layersFingerprint, textBlockEmWidth, textPixelSize} from './layer-composite';
 import {constrainPlacement} from './geometry.mjs';
 import {escapeToHtml, htmlToPlainText} from '../../shared/html.mjs';
 import {CatalogVariants} from './CatalogVariants';
@@ -52,7 +52,6 @@ const TABS: {id: EditorTab; label: string}[] = [
 ];
 const HANDLES: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 const HANDLE_CURSOR: Record<Handle, string> = {nw: 'nwse-resize', n: 'ns-resize', ne: 'nesw-resize', e: 'ew-resize', se: 'nwse-resize', s: 'ns-resize', sw: 'nesw-resize', w: 'ew-resize'};
-const MIN_SIZE = .02;
 const PT_TO_MM = 25.4 / 72;
 const TEXT_PRESETS: {id: string; label: string; patch: Partial<TextLayer>}[] = [
   {id: 'headline', label: 'Tiêu đề', patch: {font: 'Playfair Display', weight: 700, sizePt: 64, tracking: 0, align: 'center'}},
@@ -126,14 +125,26 @@ export function ProductEditor(props: ProductEditorProps) {
   }, [catalog, currentSide]);
   const layout = useMemo(() => catalog && surface ? getSurfaceLayout(catalog, surface.id, draft) : undefined, [catalog, surface, draft]);
   const layers = useMemo(() => catalog && layout ? layersFromLayout(layout) : legacyLayers(draft, currentSide), [catalog, layout, draft, currentSide]);
+  // The mockup of a color renders the artwork that color overrides, so the stage and the live preview show the same
+  // source. Edits keep running on the stored layers, which leaves the artwork of the other colors untouched.
+  const shownLayers = useMemo(() => catalog && layout ? layersForColor({...layout, layers}, catalog.selectedColorId) : layers, [catalog, layout, layers]);
   const selected = layers.find((layer) => layer.id === selectedId);
   const exportSize = surface ? surfaceExportSize(surface) : {width: draft.exportWidth ?? 1800, height: draft.exportHeight ?? 2400};
   const zoneWidthMm = surface?.widthMm ?? Math.round(exportSize.width / 300 * 25.4);
   const zoneHeightMm = surface?.heightMm ?? Math.round(exportSize.height / 300 * 25.4);
   const printAspect = zoneWidthMm / Math.max(1, zoneHeightMm);
   const zone = useMemo(() => resolveSurfaceZone(surface, draft.kind, currentSide), [surface, draft.kind, currentSide]);
+  // Measuring a glyph before its font arrives reports the fallback face, so the stage re-reads its text layers once
+  // the fonts they name are ready and lays them out on the widths the compositor will measure.
+  const [fontsTick, setFontsTick] = useState(0);
   const selectedColor = catalog?.typeSnapshot.colors.find((color) => color.id === catalog.selectedColorId);
   const selectedSize = catalog?.typeSnapshot.sizes.find((size) => size.id === catalog.selectedSizeId);
+
+  useEffect(() => {
+    let live = true;
+    void ensureFontsReady(shownLayers).then(() => { if (live) setFontsTick((tick) => tick + 1); });
+    return () => { live = false; };
+  }, [shownLayers]);
 
   useEffect(() => {
     if (saveState === 'saving' || saveState === 'error') return;
@@ -318,9 +329,9 @@ export function ProductEditor(props: ProductEditorProps) {
       const step = free ? 0 : display.rotateSnap;
       drag.next = fitLayer({...drag.base, rotation: step > 0 ? Math.round(angle / step) * step : Math.round(angle)}, printAspect);
     } else {
-      const moved = applyHandleDrag(drag.base, drag.mode, x - drag.originX, y - drag.originY);
+      const moved = resizeLayer(drag.base, drag.mode, x - drag.originX, y - drag.originY, event.shiftKey, printAspect);
       const snapped = free ? moved : snapLayer(moved, drag, display.snapPx);
-      drag.next = fitLayer(snapped, printAspect);
+      drag.next = fitResizedLayer(snapped, drag.base, drag.mode, printAspect, event.shiftKey);
     }
     if (!rafRef.current) rafRef.current = requestAnimationFrame(paint);
   }, [snapEnabled, display.rotateSnap, display.snapPx, printAspect, paint]);
@@ -368,8 +379,9 @@ export function ProductEditor(props: ProductEditorProps) {
     setBusy(true);
     setMessage('Đang tạo PNG…');
     try {
-      await ensureFontsReady(layers);
-      const blob = await composeBlob(layers, {width: exportSize.width, height: exportSize.height, zoneHeightMm});
+      // The PNG carries the print of the color on screen, so it composes the same resolved stack as the preview.
+      await ensureFontsReady(shownLayers);
+      const blob = await composeBlob(shownLayers, {width: exportSize.width, height: exportSize.height, zoneHeightMm, strict: true});
       await onExport(blob, `${safeFileName(draft.title)}-${surface?.id ?? currentSide}.png`);
       setMessage(`Đã xuất PNG ${exportSize.width} × ${exportSize.height}px.`);
     } catch (error) {
@@ -435,7 +447,7 @@ export function ProductEditor(props: ProductEditorProps) {
 
       {externalConflict && <div className="pod-conflict-banner" role="alert"><CircleAlert size={18} /><div><strong>Dữ liệu nguồn đã thay đổi</strong><span>Bản nháp của bạn vẫn được giữ. Tải bản mới chỉ khi muốn bỏ các chỉnh sửa hiện tại.</span></div><button type="button" className="button small" onClick={() => { setDraft(sanitizeProduct(product)); sourceRevisionRef.current = product.revision; setDirty(false); setExternalConflict(false); }}>Tải bản mới</button></div>}
 
-      {relatedProducts && relatedProducts.length > 1 && <div className="pod-related-products" aria-label="Các sản phẩm dùng cùng design"><span>Đang cấu hình</span><div>{relatedProducts.map((item) => <button type="button" key={item.id} className={item.id === draft.id ? 'active' : ''} disabled={busy || item.id === draft.id || !onSwitchProduct} onClick={async () => { if (!onSwitchProduct) return; setBusy(true); try { await onSwitchProduct(draft, item); } catch (error) { onNotify(error instanceof Error ? error.message : 'Không thể chuyển sản phẩm.', {error: true}); } finally { setBusy(false); } }}><i style={{background: item.catalog?.typeSnapshot.colors.find((color) => color.id === item.catalog?.selectedColorId)?.hex ?? item.color}} /><span><strong>{item.catalog?.typeSnapshot.title ?? PRODUCT_LABELS[item.kind]}</strong><small>{item.catalog?.variants.filter((variant) => variant.enabled).length ?? item.sizes?.length ?? 0} biến thể</small></span></button>)}</div></div>}
+      {relatedProducts && relatedProducts.length > 1 && <div className="pod-related-products" aria-label="Các sản phẩm trong cùng đợt tạo"><span>Đang cấu hình</span><div>{relatedProducts.map((item) => <button type="button" key={item.id} className={item.id === draft.id ? 'active' : ''} disabled={busy || item.id === draft.id || !onSwitchProduct} onClick={async () => { if (!onSwitchProduct) return; setBusy(true); try { await onSwitchProduct(draft, item); } catch (error) { onNotify(error instanceof Error ? error.message : 'Không thể chuyển sản phẩm.', {error: true}); } finally { setBusy(false); } }}><i style={{background: item.catalog?.typeSnapshot.colors.find((color) => color.id === item.catalog?.selectedColorId)?.hex ?? item.color}} /><span><strong>{item.catalog?.typeSnapshot.title ?? PRODUCT_LABELS[item.kind]}</strong><small>{item.catalog?.variants.filter((variant) => variant.enabled).length ?? item.sizes?.length ?? 0} biến thể</small></span></button>)}</div></div>}
 
       {tab === 'design' && <div className="pod-design-workspace">
         <LayersPanel layers={layers} selectedId={selectedId} zoneHeightMm={zoneHeightMm} designs={designs} canAddText={Boolean(catalog)} undoDelete={undoDelete}
@@ -455,7 +467,7 @@ export function ProductEditor(props: ProductEditorProps) {
                 onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}
                 onPointerDown={(event) => { if (event.target === event.currentTarget) setSelectedId(''); }}>
                 <div className="pod-zone-label">Vùng in {zoneWidthMm} × {zoneHeightMm} mm</div>
-                {layers.map((layer, index) => layer.visible === false ? null : <LayerBox key={layer.id} layer={layer} index={index} selected={layer.id === selectedId} zoneHeightMm={zoneHeightMm}
+                {shownLayers.map((layer, index) => layer.visible === false ? null : <LayerBox key={layer.id} layer={layer} index={index} selected={layer.id === selectedId} zoneHeightMm={zoneHeightMm} fontsTick={fontsTick}
                   register={(node) => { if (node) nodeRefs.current.set(layer.id, node); else nodeRefs.current.delete(layer.id); }}
                   onSelect={() => setSelectedId(layer.id)} onBegin={beginDrag} />)}
                 <div ref={guideXRef} className="pod-stage-guide vertical" />
@@ -463,10 +475,10 @@ export function ProductEditor(props: ProductEditorProps) {
                 {!layers.length && <div className="pod-stage-empty"><Upload size={24} /><span>Thêm lớp ảnh hoặc lớp chữ để bắt đầu</span></div>}
               </div>
             </div>
-            {previewOn && <LivePreview layers={layers} zoneHeightMm={zoneHeightMm} exportSize={exportSize} fps={display.previewFps} kind={draft.kind} zone={zone} catalog={catalog}
+            {previewOn && <LivePreview layers={shownLayers} zoneHeightMm={zoneHeightMm} exportSize={exportSize} fps={display.previewFps} kind={draft.kind} zone={zone} catalog={catalog}
               color={selectedColor?.hex ?? draft.color} background={draft.mockupBackgroundColor} view={currentSide} caption={`${selectedColor?.name ?? draft.color}${selectedSize ? ` · ${selectedSize.name}` : ''}`} />}
           </div>
-          <div className="pod-canvas-foot"><span>{exportSize.width} × {exportSize.height}px · {surface?.dpi ?? 300} DPI</span><span>{message || (selected ? `${selected.name} · ${Math.round(selected.width * zoneWidthMm)} × ${Math.round(selected.height * zoneHeightMm)} mm` : 'Bấm nền để bỏ chọn lớp.')}</span></div>
+          <div className="pod-canvas-foot"><span>{exportSize.width} × {exportSize.height}px · {surface?.dpi ?? 300} DPI</span><span>{message || (selected ? `${selected.name} · ${Math.round(selected.width * zoneWidthMm)} × ${Math.round(selected.height * zoneHeightMm)} mm` : 'Bấm nền để bỏ chọn lớp.')}</span><span className="pod-canvas-hint">Giữ Shift khi kéo góc để khóa tỉ lệ gốc</span></div>
         </main>
 
         <PropertiesPanel layer={selected} draft={draft} catalog={catalog} surface={surface} zoneWidthMm={zoneWidthMm} zoneHeightMm={zoneHeightMm} printAspect={printAspect} exportSize={exportSize}
@@ -528,8 +540,9 @@ const LayerRow = memo(function LayerRow({layer, selected, zoneHeightMm, onSelect
   </div>;
 });
 
+// fontsTick carries no value of its own: it changes when a font finishes loading so the box measures its text again.
 const LayerBox = memo(function LayerBox({layer, index, selected, zoneHeightMm, register, onSelect, onBegin}: {
-  layer: Layer; index: number; selected: boolean; zoneHeightMm: number;
+  layer: Layer; index: number; selected: boolean; zoneHeightMm: number; fontsTick: number;
   register: (node: HTMLDivElement | null) => void; onSelect: () => void; onBegin: (event: React.PointerEvent, layer: Layer, mode: DragMode) => void;
 }) {
   return <div ref={register} className={`pod-layer-box ${selected ? 'is-selected' : ''} ${layer.locked ? 'is-locked' : ''}`}
@@ -581,7 +594,7 @@ function LivePreview({layers, zoneHeightMm, exportSize, fps, kind, zone, catalog
 
   return <div className="pod-preview-scene">
     <div className="pod-scene-label"><span>Preview 2D</span><small>{caption}</small></div>
-    <ProductPreview kind={kind} color={color} mockupBackgroundColor={background} artworkUrl={url} placement={FULL_PLACEMENT} view={view} zone={zone} exportWidth={exportSize.width} exportHeight={exportSize.height} width={430} height={500} catalog={catalog} />
+    <ProductPreview kind={kind} color={color} mockupBackgroundColor={background} artworkUrl={url} placement={FULL_PLACEMENT} view={view} zone={zone} exportWidth={exportSize.width} exportHeight={exportSize.height} width={430} height={500} catalog={catalog} compositedArtwork />
   </div>;
 }
 
@@ -683,17 +696,6 @@ function DestinationPanel({icon, title, description, action, onAction, compact}:
 
 function SaveIndicator({state, dirty}: {state: SaveState; dirty: boolean}) { const label = state === 'saving' ? 'Đang lưu…' : state === 'error' ? 'Lưu lỗi' : dirty ? 'Chưa lưu' : state === 'saved' ? 'Đã lưu' : 'Không có thay đổi'; return <span className={`pod-save-indicator is-${state} ${dirty ? 'is-dirty' : ''}`}>{state === 'saving' ? <LoaderCircle size={13} className="spin" /> : <i />}{label}</span>; }
 
-function applyHandleDrag(base: Layer, mode: DragMode, dx: number, dy: number): Layer {
-  if (mode === 'rotate') return base;
-  if (mode === 'move') return {...base, x: base.x + dx, y: base.y + dy};
-  let x0 = base.x, y0 = base.y, x1 = base.x + base.width, y1 = base.y + base.height;
-  if (mode.includes('w')) x0 = Math.min(x1 - MIN_SIZE, x0 + dx);
-  if (mode.includes('e')) x1 = Math.max(x0 + MIN_SIZE, x1 + dx);
-  if (mode.includes('n')) y0 = Math.min(y1 - MIN_SIZE, y0 + dy);
-  if (mode.includes('s')) y1 = Math.max(y0 + MIN_SIZE, y1 + dy);
-  return {...base, x: x0, y: y0, width: x1 - x0, height: y1 - y0};
-}
-
 function snapLayer(layer: Layer, drag: Drag, snapPx: number): Layer {
   const centerX = layer.x + layer.width / 2, centerY = layer.y + layer.height / 2;
   const targetX = drag.snapX.find((value) => Math.abs(value - centerX) < snapPx / Math.max(1, drag.width));
@@ -703,11 +705,13 @@ function snapLayer(layer: Layer, drag: Drag, snapPx: number): Layer {
 
 function textStyle(layer: TextLayer, zoneHeightMm: number): React.CSSProperties {
   const boxMm = Math.max(.01, layer.height * zoneHeightMm);
-  const longest = Math.max(1, ...layer.text.split('\n').map((line) => [...line].length));
+  // The compositor fits the block across the box on the glyphs it measures, so the stage reads the same measurement
+  // rather than an estimate per character: a wide glyph shrank in the exported image while the stage kept it clipped.
+  const emWidth = textBlockEmWidth(layer);
   return {
     fontFamily: fontStack(normalizeFont(layer.font)), fontWeight: normalizeWeight(layer.font, layer.weight), color: layer.color, textAlign: layer.align,
     letterSpacing: `${layer.tracking / 100}em`,
-    fontSize: `min(${round1(layer.sizePt * PT_TO_MM / boxMm * 100)}cqh, ${round1(100 / (longest * (.58 + layer.tracking / 100)))}cqw)`,
+    fontSize: `min(${round1(layer.sizePt * PT_TO_MM / boxMm * 100)}cqh, ${round1(100 / emWidth)}cqw)`,
   };
 }
 

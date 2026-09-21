@@ -82,6 +82,8 @@
 .pod-layer-box{position:absolute;container-type:size;cursor:move;user-select:none;touch-action:none}
 .pod-layer-box.is-locked{cursor:default}
 .pod-layer-box img{display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
+/* The compositor hands a whole line to the canvas and lets it space the glyphs, which is how the browser lays this
+   element out, so the stage keeps the kerning and the ligatures the print now carries too. */
 .pod-layer-text{display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;line-height:1.18;white-space:pre;pointer-events:none}
 .pod-layer-box.is-selected{outline:1.5px solid var(--accent-hover);outline-offset:0}
 .pod-print-stage.is-dragging .pod-layer-box.is-selected{outline-style:dashed}
@@ -105,6 +107,7 @@
 .pod-preview-error strong{font-size:12px}.pod-preview-error span{max-width:360px;overflow-wrap:anywhere;line-height:1.55}
 .pod-canvas-foot{display:flex;justify-content:space-between;gap:20px;min-height:34px;padding:8px 11px;border-top:1px solid var(--line);background:var(--paper);font-size:10px;color:var(--muted-3)}
 .pod-canvas-foot span:last-child{text-align:right}
+.pod-canvas-hint{white-space:nowrap;opacity:.8}
 
 .pod-editor-controls{display:flex;flex:1;flex-direction:column;gap:13px;overflow:auto}
 .pod-editor-controls .field{font-size:11px}

@@ -152,6 +152,15 @@ export function drawFlatArtwork(context, image, placement, width, height) {
   return plan;
 }
 
+// The editor stage lays a text layer out as a flex item centered in its box, so the block of lines sits in the
+// middle of the box however the lines are aligned, and align only places each line inside that block. A renderer
+// that anchors a line to the edge of the box instead moves the text away from the place the user approved.
+export function textLineOffset(lineWidth, blockWidth, align) {
+  if (align === 'center') return -lineWidth / 2;
+  if (align === 'right') return blockWidth / 2 - lineWidth;
+  return -blockWidth / 2;
+}
+
 function finite(value, fallback) {
   return Number.isFinite(value) ? value : fallback;
 }

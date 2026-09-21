@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import type {AppState, Product, ProductKind} from '../shared/types';
 import {INITIAL_PLACEMENT, PRODUCT_LABELS} from '../shared/types';
+import {productsInBatchOf} from '../shared/catalog.mjs';
 import {api, deleteRecord, downloadBlob, EMPTY_STATE, newId, saveRecord} from './lib/api';
 import {isPollingPaused} from './lib/poll-pause';
 import {Confirm, Segmented, Toast} from './components/ui';
@@ -122,6 +123,8 @@ export default function App() {
   }, []);
 
   const collapsed = prefs.sidebar === 'closed' || (prefs.sidebar === 'auto' && rootWidth - 240 < 1100);
+  // The switcher strip lists the batch the user actually configured, not every product ever made from the design.
+  const relatedProducts = productsInBatchOf(state.products, editing);
   const canFocus = editing !== null || FOCUS_PAGES.includes(page);
   const focusActive = focus && canFocus;
 
@@ -246,6 +249,7 @@ export default function App() {
   return (
     <StudioContext.Provider value={studio}>
       <div className={`app-shell ${focusActive ? 'focus' : ''}`} ref={rootRef}>
+        <span className="window-drag" aria-hidden="true" />
         {!focusActive && (
           <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
             <a className="brand" href="#" onClick={(event) => { event.preventDefault(); goto('home'); }}>
@@ -353,7 +357,7 @@ export default function App() {
                 key={editing.id}
                 product={editing}
                 designs={state.designs}
-                relatedProducts={state.products.filter(p=>p.designId===editing.designId&&!!editing.designId)}
+                relatedProducts={relatedProducts}
                 onSwitchProduct={async (draft,target)=>{await saveRecord('products',draft);await refresh();openEditor(target);}}
                 onBack={() => goto('products')}
                 onMockups={async (draft) => { try { await saveRecord('products',draft); await refresh(); navigate('/mockups?product='+encodeURIComponent(draft.id)); } catch(error){notify((error as Error).message,{error:true});} }}

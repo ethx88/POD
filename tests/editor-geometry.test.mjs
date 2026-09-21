@@ -10,6 +10,7 @@ import {
   mapPlacementToPrintZone,
   placementCorners,
   rotatedExtents,
+  textLineOffset,
 } from '../src/editor/geometry.mjs';
 
 test('rotated placement remains wholly inside the print area', () => {
@@ -115,4 +116,19 @@ test('export plan preserves exact output pixels and normalized placement', () =>
   assert.equal(plan.drawWidth, 1800);
   assert.equal(plan.drawHeight, 1680);
   assert.ok(Math.abs(plan.rotationRadians - Math.PI / 6) < 1e-9);
+});
+
+test('a line of text is aligned inside the block of lines, and the block is centered in its box', () => {
+  const block = 80;
+  // The editor stage is a flex box that centers the text item, so one line lands in the middle of the box whatever
+  // its alignment and the box edge anchors nothing.
+  for (const align of ['left', 'center', 'right']) {
+    assert.equal(textLineOffset(block, block, align), -block / 2, `a single line stays centered when aligned ${align}`);
+  }
+  // A shorter line moves inside the block: to its left edge, to its middle, to its right edge.
+  assert.equal(textLineOffset(30, block, 'left'), -40);
+  assert.equal(textLineOffset(30, block, 'center'), -15);
+  assert.equal(textLineOffset(30, block, 'right'), 10);
+  // An unknown alignment reads as the left of the block, the way the stage falls back to the start of the text.
+  assert.equal(textLineOffset(30, block, undefined), -40);
 });

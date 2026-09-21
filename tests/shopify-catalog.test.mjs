@@ -4,6 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import sharp from 'sharp';
+import {MOCKUP_COMPOSITOR} from '../shared/catalog.mjs';
+import {layoutWithLayers} from '../shared/print-layout.mjs';
 import {syncShopifyProduct} from '../server/shopify.mjs';
 
 const nativeFetch = globalThis.fetch;
@@ -570,6 +572,326 @@ test('catalog sync detaches only its prior variant media association before a co
   });
 });
 
+test('catalog sync blocks an approved mockup that was composited before the layer revision', async t => {
+  const media = await mediaFixture(t);
+  const layers = [{id: 'layer-1', type: 'text', text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
+  const product = withCatalog();
+  product.catalog.layouts[0].layers = layers;
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => error.status === 400 && /older visual layout/.test(error.message)
+  );
+});
+
+test('catalog sync accepts a layered mockup once its recipe records the current compositor', async t => {
+  const media = await mediaFixture(t);
+  const layers = [{id: 'layer-1', type: 'text', text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
+  const product = withCatalog();
+  product.catalog.layouts[0].layers = layers;
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a matching compositor lets the sync move past the visual preflight');
+});
+
+test('catalog sync keeps an approved layered mockup after a nonvisual layer edit', async t => {
+  const media = await mediaFixture(t);
+  const layer = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = [layer];
+  const product = withCatalog();
+  // Renaming, locking and re-keying a layer changes nothing composeLayers draws.
+  product.catalog.layouts[0].layers = [{...layer, id: 'layer-renamed', name: 'Tiêu đề', locked: true}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a nonvisual layer edit keeps the approved mockup');
+});
+
+test('catalog sync blocks an approved layered mockup once the text color changes', async t => {
+  const media = await mediaFixture(t);
+  const layer = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = [layer];
+  const product = withCatalog();
+  product.catalog.layouts[0].layers = [{...layer, color: '#ff0000'}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => error.status === 400 && /older visual layout/.test(error.message)
+  );
+});
+
+test('catalog sync keeps an approved layered mockup when only an unselected color artwork changes', async t => {
+  const media = await mediaFixture(t);
+  const layer = {id: 'layer-1', type: 'image', name: 'Thiết kế', visible: true, locked: false, src: '/assets/a11', x: .2, y: .2, width: .6, height: .6, rotation: 0};
+  const approved = media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0];
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
+  approved.colorArtworks = {red: '/assets/red'};
+  approved.layers = [layer];
+  const product = withCatalog();
+  // The selected color still renders /assets/red, so swapping the default source leaves the printed pixels alone.
+  product.catalog.layouts[0].colorArtworks = {red: '/assets/red'};
+  product.catalog.layouts[0].artworkUrl = '/assets/a77';
+  product.catalog.layouts[0].layers = [{...layer, src: '/assets/a77'}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'the fingerprint follows the artwork the selected color renders');
+});
+
+test('catalog sync keeps an approved layered mockup after a blank text layer moves', async t => {
+  const media = await mediaFixture(t);
+  const drawn = {id: 'layer-1', type: 'image', name: 'Ảnh nền', visible: true, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
+  const blank = {id: 'layer-2', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: '   ', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = [drawn, blank];
+  const product = withCatalog();
+  // composeLayers draws nothing for a text of whitespace, so moving and restyling it leaves the pixels alone.
+  product.catalog.layouts[0].layers = [{...blank, x: .4, y: .5, sizePt: 40, font: 'Playfair Display'}, drawn];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'only the layers that draw ink reach the fingerprint');
+});
+
+test('catalog sync keeps an approved layered mockup after a hidden layer moves in the list', async t => {
+  const media = await mediaFixture(t);
+  const drawn = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  const hidden = {id: 'layer-2', type: 'image', name: 'Ảnh nền', visible: false, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = [drawn, hidden];
+  const product = withCatalog();
+  // composeLayers skips a hidden layer, so reordering and moving one draws exactly the same pixels.
+  product.catalog.layouts[0].layers = [{...hidden, x: .4, y: .5, rotation: 30}, drawn];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'only the drawn layers reach the fingerprint');
+});
+
+test('catalog sync keeps an approved layered mockup after the hidden base image moves', async t => {
+  const media = await mediaFixture(t);
+  const drawn = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  const hidden = {id: 'layer-2', type: 'image', name: 'Ảnh nền', visible: false, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
+  const approved = media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0];
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0] = layoutWithLayers(approved, [drawn, hidden]);
+  const product = withCatalog();
+  // The editor keeps the legacy artwork URL and placement of a layout in sync with its first image layer, even
+  // when that layer is hidden. Moving one therefore rewrites both fields while composeLayers skips the layer and
+  // draws exactly the same pixels, so the approved mockup has to survive the edit.
+  const moved = layoutWithLayers(product.catalog.layouts[0], [drawn, {...hidden, src: '/assets/a22', x: .4, y: .5, rotation: 30}]);
+  product.catalog.layouts[0] = moved;
+  assert.notDeepEqual(moved.placement, media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].placement,
+    'the legacy placement of the layout follows the hidden layer');
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'the layer list is authoritative, so the legacy fields leave the fingerprint');
+});
+
+test('catalog sync keeps an approved mockup after the last layer that draws nothing leaves a blank layout', async t => {
+  const media = await mediaFixture(t);
+  const hidden = {id: 'layer-1', type: 'image', name: 'Ảnh nền', visible: false, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
+  const approved = media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0];
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0] = {...approved, artworkUrl: '', layers: [hidden]};
+  const product = withCatalog();
+  // A stack of one hidden layer draws the plain product, and so does the empty stack the deletion leaves: the
+  // layout resolves no flat artwork for the fallback to draw either. Neither render puts a pixel on the mockup,
+  // so the approval survives the deletion.
+  product.catalog.layouts[0] = {...product.catalog.layouts[0], artworkUrl: '', layers: []};
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'an empty stack with no flat artwork renders what a blank stack renders');
+});
+
+const BACK_SURFACE = {id: 'back', name: 'Back', kind: 'flat', widthMm: 300, heightMm: 400, dpi: 300, safeInsetMm: 5, handleGapMm: 0, views: ['back']};
+const WRAP_SURFACE = {id: 'front', name: 'Wrap', kind: 'wrap', widthMm: 220, heightMm: 95, dpi: 300, safeInsetMm: 5, handleGapMm: 20, views: ['front']};
+
+function shopFetch(operations) {
+  return async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+}
+
+test('catalog sync keeps an approved front mockup after a back layout changes', async t => {
+  const media = await mediaFixture(t);
+  const front = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  const back = {...front, id: 'layer-2', text: 'Mặt sau'};
+  const backLayout = layers => ({surfaceId: 'back', artworkUrl: '', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, layers});
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
+  approved.catalog.typeSnapshot.surfaces = [...approved.catalog.typeSnapshot.surfaces, BACK_SURFACE];
+  approved.catalog.layouts = [{...approved.catalog.layouts[0], layers: [front]}, backLayout([back])];
+  const product = withCatalog();
+  // The front recipe renders the front layout alone, so a design that only exists on the back cannot reach its
+  // pixels and cannot make the approved image stale.
+  product.catalog.typeSnapshot.surfaces = [...product.catalog.typeSnapshot.surfaces, BACK_SURFACE];
+  product.catalog.layouts = [{...product.catalog.layouts[0], layers: [front]}, backLayout([{...back, text: 'Dòng khác', x: .5, sizePt: 40}])];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'each saved image tracks the surface it rendered');
+});
+
+test('catalog sync keeps an approved wrap mockup after a dormant secondary placement changes', async t => {
+  const media = await mediaFixture(t);
+  const layer = {id: 'layer-1', type: 'image', name: 'Ảnh nền', visible: true, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
+  const wrapLayout = secondaryPlacement => ({surfaceId: 'front', artworkUrl: '/assets/a11', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, mode: 'opposed', secondaryPlacement, layers: [layer]});
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
+  approved.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
+  approved.catalog.layouts = [wrapLayout({x: .7, y: .2, width: .3, height: .3, rotation: 0})];
+  const product = withCatalog();
+  // Without a second artwork the opposed wrap repeats the composited layers half a turn away and never reads a
+  // secondary placement, so the stored one is dormant and changing it draws exactly the same pixels.
+  product.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
+  product.catalog.layouts = [wrapLayout({x: .1, y: .8, width: .2, height: .2, rotation: 45})];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a placement the renderer never reads leaves the fingerprint');
+});
+
+test('catalog sync blocks an approved wrap mockup once a drawn secondary placement moves', async t => {
+  const media = await mediaFixture(t);
+  const layer = {id: 'layer-1', type: 'image', name: 'Ảnh nền', visible: true, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
+  const wrapLayout = secondaryPlacement => ({surfaceId: 'front', artworkUrl: '/assets/a11', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, mode: 'opposed', secondaryArtworkUrl: '/assets/a22', secondaryPlacement, layers: [layer]});
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
+  approved.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
+  approved.catalog.layouts = [wrapLayout({x: .7, y: .2, width: .3, height: .3, rotation: 0})];
+  const product = withCatalog();
+  // The second artwork of the wrap does read its placement, so moving that one repaints the back of the mug.
+  product.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
+  product.catalog.layouts = [wrapLayout({x: .1, y: .8, width: .2, height: .2, rotation: 45})];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = shopFetch([]);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    /older visual layout/
+  );
+});
+
+test('catalog sync blocks an approved layered mockup once a hidden layer becomes visible', async t => {
+  const media = await mediaFixture(t);
+  const drawn = {id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  const hidden = {id: 'layer-2', type: 'image', name: 'Ảnh nền', visible: false, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = [drawn, hidden];
+  const product = withCatalog();
+  product.catalog.layouts[0].layers = [drawn, {...hidden, visible: true}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => error.status === 400 && /older visual layout/.test(error.message)
+  );
+});
+
 test('legacy catalog migration can reuse a visually identical approved legacy snapshot with one color', async t => {
   const media = await mediaFixture(t);
   delete media['mockups:mockup-red'].templateRecipe.product.catalog;
@@ -668,4 +990,367 @@ test('catalog sync removes an already-absent stale variant mapping and retries w
   assert.deepEqual((await storage.get('remoteMaps', mapId)).catalogVariantIds, {'variant-red-s': 'gid://shopify/ProductVariant/red-s'});
   assert.equal(mutations.some(item => item.query.includes('VariantDelete')), false);
   assert.equal(mutations.some(item => JSON.stringify(item.variables).includes('gid://shopify/ProductVariant/manual')), false);
+});
+
+test('catalog sync keeps an approved mockup after a nonvisual size selection', async t => {
+  const media = await mediaFixture(t);
+  const sizes = [{id: 's', name: 'Small', cost: 8, price: 20}, {id: 'm', name: 'Medium', cost: 8, price: 22}];
+  const variants = colorHex => [
+    {id: 'variant-red-s', colorId: 'red', sizeId: 's', colorName: 'Red', colorHex, sizeName: 'Small', sku: 'RED-S', enabled: true, cost: 8, price: 20},
+    {id: 'variant-red-m', colorId: 'red', sizeId: 'm', colorName: 'Red', colorHex, sizeName: 'Medium', sku: 'RED-M', enabled: true, cost: 8, price: 22}
+  ];
+  const combinations = [{colorId: 'red', sizeId: 's', enabled: true}, {colorId: 'red', sizeId: 'm', enabled: true}];
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.catalog.typeSnapshot.sizes = sizes;
+  approved.catalog.typeSnapshot.combinations = combinations;
+  approved.catalog.variants = variants('#ff0000');
+  const product = withCatalog({catalog: {selectedSizeId: 'm', variants: variants('#ff0000'), typeSnapshot: {sizes, combinations}}});
+  // Neither size overrides the print zone of the front surface and both paint the same color, so the renderer
+  // draws the same pixels and Shopify hands the one color mockup to every enabled size.
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a size that repaints nothing leaves the fingerprint');
+});
+
+test('catalog sync blocks an approved mockup once the selected size resizes the print zone', async t => {
+  const media = await mediaFixture(t);
+  const sizes = [
+    {id: 's', name: 'Small', cost: 8, price: 20},
+    {id: 'm', name: 'Medium', cost: 8, price: 22, surfaceOverrides: {front: {widthMm: 360, heightMm: 460}}}
+  ];
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.catalog.typeSnapshot.sizes = sizes;
+  // The medium size does widen the printable surface, so its mockup carries a different print zone.
+  const product = withCatalog({catalog: {selectedSizeId: 'm', typeSnapshot: {sizes}}});
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = shopFetch([]);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    /older visual layout/
+  );
+});
+
+test('catalog sync keeps an approved wrap mockup after the mode of a blank layout changes', async t => {
+  const media = await mediaFixture(t);
+  const layer = {id: 'layer-1', type: 'image', name: 'Ảnh nền', visible: false, locked: false, src: '/assets/a11', x: .1, y: .1, width: .8, height: .8, rotation: 0};
+  const wrapLayout = mode => ({surfaceId: 'front', artworkUrl: '/assets/a11', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, mode, layers: [layer]});
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
+  approved.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
+  approved.catalog.layouts = [wrapLayout('single')];
+  const product = withCatalog();
+  // An opposed wrap repeats what the layers draw, and a hidden layer draws nothing, so there is no second copy
+  // for the mode to place anywhere.
+  product.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
+  product.catalog.layouts = [wrapLayout('opposed')];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a mode with nothing to repeat leaves the fingerprint');
+});
+
+test('catalog sync keeps a front mockup saved before the compositor field when only the back carries layers', async t => {
+  const media = await mediaFixture(t);
+  const back = {id: 'layer-2', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Mặt sau', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  const backLayout = {surfaceId: 'back', artworkUrl: '', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, layers: [back]};
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  // The recipe predates the compositor field, so its compositor is guessed from the layouts. Only the layout the
+  // front view resolves reached that image, and it carries no layers, so the old and the current renderer draw it
+  // the same way and the approval still holds.
+  approved.catalog.typeSnapshot.surfaces = [...approved.catalog.typeSnapshot.surfaces, BACK_SURFACE];
+  approved.catalog.layouts = [approved.catalog.layouts[0], backLayout];
+  const product = withCatalog();
+  product.catalog.typeSnapshot.surfaces = [...product.catalog.typeSnapshot.surfaces, BACK_SURFACE];
+  product.catalog.layouts = [product.catalog.layouts[0], backLayout];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'layers the recipe never rendered leave its compositor alone');
+});
+
+test('catalog sync blocks a layered mockup drawn by a retired compositor', async t => {
+  // layers-v5 hands a line to the canvas whole and lets the browser shape it, so every release before layers-v4 placed
+  // the glyphs of a line elsewhere whatever that line is aligned to, and layers-v4 cleared the tracking on the way to
+  // the canvas. The recipe keeps the version that drew it and the approval retires with it.
+  for (const [compositor, align, tracking] of [['layers-v1', 'center', 0], ['layers-v2', 'left', 0], ['layers-v3', 'center', 0], ['layers-v4', 'center', 12]]) {
+    const media = await mediaFixture(t);
+    const layers = [{id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align, tracking, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+    media['mockups:mockup-red'].templateRecipe.compositor = compositor;
+    media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
+    const product = withCatalog();
+    product.catalog.layouts[0].layers = layers;
+    const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+    globalThis.fetch = async (_url, options) => {
+      const body = JSON.parse(options.body);
+      if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+      throw new Error(`Unexpected operation: ${body.query}`);
+    };
+
+    await assert.rejects(
+      syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+      error => error.status === 400 && /older visual layout/.test(error.message),
+      `${compositor} keeps its approval on a line aligned ${align}`
+    );
+  }
+});
+
+test('catalog sync keeps a layers-v2 mockup whose text layer drew nothing', async t => {
+  const media = await mediaFixture(t);
+  // Shaping moves the glyphs of a line, and a hidden layer has no line: the compositor leaves the canvas untouched for
+  // it under every release, so the version the recipe recorded says nothing about its pixels.
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v2';
+  const layers = [{id: 'layer-1', type: 'text', name: 'Dòng chữ', visible: false, locked: false, text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
+  const product = withCatalog();
+  product.catalog.layouts[0].layers = layers;
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a layer that draws nothing passes the visual preflight under any compositor');
+});
+
+test('catalog sync blocks a mockup the flat renderer left plain on an opposed wrap', async t => {
+  const media = await mediaFixture(t);
+  // The renderer that drew a recipe before the compositor existed reached the second artwork of an opposed wrap only
+  // once the layout resolved a first one, so a layout that names the second alone was approved plain. The renderer
+  // paints that second artwork on its own now, so the approval holds an image it no longer matches.
+  const surfaces = [{id: 'front', name: 'Wrap', kind: 'wrap', widthMm: 200, heightMm: 100, dpi: 300, safeInsetMm: 5, handleGapMm: 0, views: ['front']}];
+  const layout = {artworkUrl: '', mode: 'opposed', secondaryArtworkUrl: '/assets/back', layers: []};
+  delete media['mockups:mockup-red'].templateRecipe.compositor;
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.catalog.typeSnapshot.surfaces = surfaces;
+  approved.catalog.layouts = [{...approved.catalog.layouts[0], ...layout}];
+  const product = withCatalog();
+  product.catalog.typeSnapshot.surfaces = surfaces;
+  product.catalog.layouts = [{...product.catalog.layouts[0], ...layout}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = shopFetch([]);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    /older visual layout/
+  );
+});
+
+test('catalog sync blocks a mockup the flat renderer drew from the artwork of a layout that now carries layers', async t => {
+  const media = await mediaFixture(t);
+  // The renderer that drew a recipe before the compositor existed read no layer and painted the artwork the layout
+  // resolves. The layers that reached this layout put no ink on the product, so the compositor leaves it plain and the
+  // approved image is an artwork nothing draws any more.
+  const placement = {x: .2, y: .2, width: .6, height: .6, rotation: 0};
+  const layers = [{id: 'image-1', type: 'image', name: 'Thiết kế', visible: false, src: '/assets/a11', ...placement}];
+  delete media['mockups:mockup-red'].templateRecipe.compositor;
+  const layout = {artworkUrl: '/assets/a11', layers};
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.catalog.layouts = [{...approved.catalog.layouts[0], ...layout}];
+  const product = withCatalog();
+  product.catalog.layouts = [{...product.catalog.layouts[0], ...layout}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = shopFetch([]);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    /older visual layout/
+  );
+});
+
+test('catalog sync keeps an image an override leaves on a layer that draws nothing', async t => {
+  const media = await mediaFixture(t);
+  // The artwork of a color replaces the source of the base image layer, the first image of the stack. That layer is
+  // hidden here, so the source it takes is one no renderer ever painted and the pixels of the recipe never moved.
+  const placement = {x: .2, y: .2, width: .6, height: .6, rotation: 0};
+  const layers = [
+    {id: 'image-1', type: 'image', name: 'Thiết kế', visible: false, src: '/assets/a11', ...placement},
+    {id: 'image-2', type: 'image', name: 'Thiết kế phụ', visible: true, src: '/assets/a11', ...placement}
+  ];
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  const layout = {artworkUrl: '', layers, colorArtworks: {red: '/assets/red'}};
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.catalog.layouts = [{...approved.catalog.layouts[0], ...layout}];
+  const product = withCatalog();
+  product.catalog.layouts = [{...product.catalog.layouts[0], ...layout}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'an override on a layer that draws nothing passes the visual preflight');
+});
+
+test('catalog sync keeps a layerless mockup saved by an earlier compositor', async t => {
+  const media = await mediaFixture(t);
+  // Only layers reach the compositor, so a recipe whose surface carries none renders the same pixels under every
+  // version of it and the version it recorded must not retire the approval.
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v2';
+  const product = withCatalog();
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a layerless recipe passes the visual preflight whatever compositor it names');
+});
+
+test('catalog sync keeps a mockup whose layers draw nothing out of the compositor bump', async t => {
+  const media = await mediaFixture(t);
+  // The compositor leaves the canvas untouched for a hidden layer and for an image without a source, so a stack made
+  // only of those renders the flat artwork under every version of it and must not retire the approval either.
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v2';
+  const placement = {x: .2, y: .2, width: .6, height: .6, rotation: 0};
+  const product = withCatalog({catalog: {layouts: [{
+    surfaceId: 'front', artworkUrl: '/assets/a11', placement,
+    layers: [
+      {id: 'image-1', type: 'image', name: 'Thiết kế', visible: false, src: '/assets/a11', ...placement},
+      {id: 'text-1', type: 'text', name: 'Dòng chữ', visible: true, text: '   ', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, ...placement}
+    ]
+  }]}});
+  // The recipe rendered the very stack the product carries now, so only the compositor it named can retire it.
+  media['mockups:mockup-red'].templateRecipe.product.catalog.layouts = product.catalog.layouts;
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a stack that draws no ink passes the visual preflight whatever compositor it names');
+});
+
+test('catalog sync keeps an approved back mockup after a size override resizes the front surface', async t => {
+  const media = await mediaFixture(t);
+  const back = {id: 'layer-2', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Mặt sau', font: 'Inter', weight: 600, color: '#111111', align: 'center', tracking: 0, sizePt: 24, x: .2, y: .2, width: .6, height: .2, rotation: 0};
+  const backLayout = {surfaceId: 'back', artworkUrl: '', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, layers: [back]};
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  media['mockups:mockup-red'].templateRecipe.view = 'back';
+  media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
+  approved.catalog.typeSnapshot.surfaces = [...approved.catalog.typeSnapshot.surfaces, BACK_SURFACE];
+  approved.catalog.layouts = [approved.catalog.layouts[0], backLayout];
+  const product = withCatalog();
+  product.catalog.typeSnapshot.surfaces = [...product.catalog.typeSnapshot.surfaces, BACK_SURFACE];
+  product.catalog.layouts = [product.catalog.layouts[0], backLayout];
+  // A size override resizes the front surface alone, and syncCatalogProduct copies that surface into the export
+  // fields of the product. The back mockup is rendered from the back surface, which never moved, so those fields
+  // must not reach the fingerprint of a back recipe.
+  product.exportWidth = 4000;
+  product.exportHeight = 5200;
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a back recipe reads the size of the surface it rendered');
+});
+
+test('catalog sync retires an approved mockup once the flat artwork a layoutless surface draws is replaced', async t => {
+  const media = await mediaFixture(t);
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  // Without a layout on the surface it resolves, the renderer draws the flat artwork of the product and its
+  // placement. Those fields then hold every pixel of the mockup, so replacing the artwork after an approval must
+  // retire the image instead of letting the preflight upload the one drawn from the artwork before it.
+  approved.catalog.layouts = [];
+  approved.artworkUrl = '/assets/a11';
+  const product = withCatalog();
+  product.catalog.layouts = [];
+  product.artworkUrl = '/assets/a22';
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = async () => { throw new Error('transport must not run'); };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => error.status === 400 && /visual/i.test(error.message) && /mockup-red/.test(error.message)
+  );
+});
+
+test('catalog sync keeps an approved mockup a layoutless surface drew from an unchanged flat artwork', async t => {
+  const media = await mediaFixture(t);
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.catalog.layouts = [];
+  approved.artworkUrl = '/assets/a11';
+  const product = withCatalog();
+  product.catalog.layouts = [];
+  product.artworkUrl = '/assets/a11';
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a flat artwork that never moved leaves the approval standing');
+});
+
+test('catalog sync keeps an approved mockup of images saved by an earlier compositor', async t => {
+  const media = await mediaFixture(t);
+  const placement = {x: .2, y: .2, width: .6, height: .6, rotation: 0};
+  const image = {id: 'layer-1', type: 'image', name: 'Thiết kế', visible: true, locked: false, src: '/assets/a11', ...placement};
+  // Every release of the compositor so far changed how it draws text and nothing else, so a stack of images alone
+  // holds the pixels it was approved with whatever version drew it.
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.catalog.layouts = [{...approved.catalog.layouts[0], artworkUrl: '', layers: [image]}];
+  const product = withCatalog();
+  product.catalog.layouts = [{...product.catalog.layouts[0], artworkUrl: '', layers: [image]}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'a stack without text passes the visual preflight whatever compositor it names');
+});
+
+test('catalog sync retires an image a color override reached after the compositor that drew it', async t => {
+  const media = await mediaFixture(t);
+  const placement = {x: .2, y: .2, width: .6, height: .6, rotation: 0};
+  const image = {id: 'layer-1', type: 'image', name: 'Thiết kế', visible: true, locked: false, src: '/assets/a11', ...placement};
+  // The source of the base image layer did move inside layers-v1: the artwork of the selected color took it over.
+  // A recipe recorded there drew the source stored on the layer, which is not the image the renderer draws now.
+  media['mockups:mockup-red'].templateRecipe.compositor = 'layers-v1';
+  const layout = {artworkUrl: '', layers: [image], colorArtworks: {red: '/assets/red'}};
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.catalog.layouts = [{...approved.catalog.layouts[0], ...layout}];
+  const product = withCatalog();
+  product.catalog.layouts = [{...product.catalog.layouts[0], ...layout}];
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = shopFetch([]);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    /older visual layout/
+  );
 });

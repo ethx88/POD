@@ -14,6 +14,9 @@ const SAMPLES: Record<string, string> = {
 const sourceLabel = (design: Design) =>
   design.source?.startsWith('sample') ? 'Mẫu studio' : design.source === 'upload' ? 'Đã upload' : 'AI design';
 
+// The meta line already names the source, so a tag repeating it only adds noise to the card.
+const extraTags = (design: Design) => design.tags.filter((tag) => tag !== sourceLabel(design));
+
 export function LibraryPage() {
   const studio = useStudio();
   const {state, search} = studio;
@@ -178,15 +181,15 @@ export function LibraryPage() {
               <div className="item-body">
                 <h3 title={design.title}>{design.title}</h3>
                 <p className="meta">{dateLabel(design.createdAt)} · {sourceLabel(design)}</p>
-                {design.tags.length > 0 && (
-                  <div className="tags">{design.tags.map((tag) => <span className="tag-chip" key={tag}>{tag}</span>)}</div>
+                {extraTags(design).length > 0 && (
+                  <div className="tags">{extraTags(design).map((tag) => <span className="tag-chip" key={tag}>{tag}</span>)}</div>
                 )}
-                <div className="item-actions">
-                  <button type="button" className="text-button" onClick={() => useDesign(design)}>Áp dụng lên sản phẩm<ArrowUpRight size={14} /></button>
-                  <span className="spacer" />
-                  <IconButton label="Nhân bản" onClick={() => duplicate(design)}><Copy size={15} /></IconButton>
-                  <IconButton label="Xóa" danger onClick={() => remove(design)}><Trash2 size={15} /></IconButton>
-                </div>
+              </div>
+              <div className="item-foot">
+                <button type="button" className="text-button" title="Áp dụng lên sản phẩm" onClick={() => useDesign(design)}>Áp dụng<ArrowUpRight size={14} /></button>
+                <span className="spacer" />
+                <IconButton label="Nhân bản" onClick={() => duplicate(design)}><Copy size={15} /></IconButton>
+                <IconButton label="Xóa" danger onClick={() => remove(design)}><Trash2 size={15} /></IconButton>
               </div>
             </article>
           ))}

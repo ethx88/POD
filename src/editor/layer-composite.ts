@@ -3,12 +3,22 @@
 // every job carries a generation number so a stale result never lands on the canvas.
 import type {Layer, TextLayer} from '../../shared/types';
 import {fontStack, normalizeFont, normalizeWeight} from '../../shared/fonts.mjs';
+import {textLineOffset} from './geometry.mjs';
 
-export interface CompositeOptions {width:number; height:number; zoneHeightMm:number}
+// strict turns a source that will not decode into a rejection instead of a missing layer. An export sets it
+// so the saved file never claims success while a layer is absent; a preview leaves it off to stay usable.
+export interface CompositeOptions {width:number; height:number; zoneHeightMm:number; strict?:boolean}
 type Surface = OffscreenCanvas | HTMLCanvasElement;
 
 const PT_TO_MM = 25.4 / 72;
+// The stage asks for line widths as a multiple of the font size, so it measures at a size big enough that rounding
+// inside measureText stays far below a pixel of the rendered layer.
+const MEASURE_SIZE = 100;
+// Width of one character of the fallback estimate, used where no canvas can measure the glyphs.
+const ESTIMATED_EM = .58;
 const sources = new Map<string, Promise<CanvasImageSource>>();
+let measureContext: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null | undefined;
+let segmenter: Intl.Segmenter | null | undefined;
 
 export function layersFingerprint(layers: Layer[]) {
   return layers.map((layer) => layer.visible === false ? '' : layer.type === 'image'
@@ -54,9 +64,19 @@ export async function composeLayers(layers: Layer[], options: CompositeOptions):
     context.rotate(layer.rotation * Math.PI / 180);
     if (layer.type === 'image') {
       if (layer.src) {
-        try { context.drawImage(await loadSource(layer.src), -boxWidth / 2, -boxHeight / 2, boxWidth, boxHeight); } catch { /* a broken source keeps the other layers visible */ }
+        try { context.drawImage(await loadSource(layer.src), -boxWidth / 2, -boxHeight / 2, boxWidth, boxHeight); }
+        catch (cause) {
+          // Outside strict mode a broken source keeps the other layers visible.
+          if (options.strict) throw cause instanceof Error ? cause : new Error(`Không đọc được ảnh của lớp “${layer.name}”.`);
+        }
       }
     } else {
+      // The editor stage clips a text layer to its own box through overflow:hidden on .pod-layer-text, and
+      // drawTextLayer only fits the lines across the box, never down it. Clipping here keeps a stack of lines
+      // taller than the box, or a point size taller than one line of it, inside the frame the user approved.
+      context.beginPath();
+      context.rect(-boxWidth / 2, -boxHeight / 2, boxWidth, boxHeight);
+      context.clip();
       drawTextLayer(context, layer, boxWidth, boxHeight, textPixelSize(layer, height, options.zoneHeightMm));
     }
     context.restore();
@@ -87,34 +107,106 @@ export async function ensureFontsReady(layers: Layer[]) {
   }));
 }
 
-function drawTextLayer(context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, layer: TextLayer, boxWidth: number, boxHeight: number, size: number) {
-  const family = normalizeFont(layer.font);
+export function drawTextLayer(context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, layer: TextLayer, boxWidth: number, boxHeight: number, size: number) {
   const lines = (layer.text || '').split('\n');
-  context.font = `${normalizeWeight(family, layer.weight)} ${size}px ${fontStack(family)}`;
   context.fillStyle = layer.color;
   context.textAlign = 'left';
   context.textBaseline = 'middle';
   const spacing = size * (layer.tracking || 0) / 100;
-  const widths = lines.map((line) => measureTracked(context, line, spacing));
-  const scale = Math.min(1, boxWidth / Math.max(1, Math.max(...widths, 1)));
+  const widths = textLineWidths(layer, size, context);
+  const scale = textFitScale(widths, boxWidth);
   const lineHeight = size * 1.18 * scale;
   const top = -(lines.length - 1) * lineHeight / 2;
+  // The stage centers the block of lines in the box and aligns each line inside that block, so the box edge
+  // anchors nothing and a single line lands in the middle whatever its alignment.
+  const blockWidth = Math.max(...widths, 0) * scale;
+  // Drawn with the tracking it was measured with: textLineWidths leaves the context it measured on clean, so the
+  // spacing has to reach the context again before the first line or the glyphs would land inside a width they never
+  // filled.
+  applyTracking(context, spacing);
   for (const [index, line] of lines.entries()) {
     const lineWidth = widths[index] * scale;
-    let cursor = layer.align === 'center' ? -lineWidth / 2 : layer.align === 'right' ? boxWidth / 2 - lineWidth : -boxWidth / 2;
     const y = top + index * lineHeight;
-    for (const character of [...line]) {
-      context.save();
-      context.translate(cursor, y);
-      context.scale(scale, scale);
-      context.fillText(character, 0, 0);
-      context.restore();
-      cursor += (context.measureText(character).width + spacing) * scale;
-    }
+    context.save();
+    context.translate(textLineOffset(lineWidth, blockWidth, layer.align), y);
+    context.scale(scale, scale);
+    drawTrackedLine(context, line, spacing);
+    context.restore();
+  }
+  resetTracking(context);
+}
+
+// A line reaches the canvas whole wherever the canvas spaces the glyphs itself, so the browser shapes it the way the
+// stage does: the letters of a joined script stay connected, a combining mark stays on the letter it belongs to and an
+// emoji built from several code points stays one glyph. Drawing the code points one at a time broke all three, and no
+// font setting turns that shaping off. A canvas that cannot space the glyphs falls back to drawing whole grapheme
+// clusters, which at least keeps a mark and an emoji together.
+function drawTrackedLine(context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, line: string, spacing: number) {
+  if (tracksWholeLine(context, spacing)) { context.fillText(line, 0, 0); return; }
+  let cursor = 0;
+  for (const cluster of graphemes(line)) {
+    context.fillText(cluster, cursor, 0);
+    cursor += context.measureText(cluster).width + spacing;
   }
 }
 
+function tracksWholeLine(context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, spacing: number) {
+  return !spacing || 'letterSpacing' in context;
+}
+
+// The tracking of a layer belongs to that layer alone, and the measuring context outlives every one of them.
+function applyTracking(context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, spacing: number) {
+  if ('letterSpacing' in context) (context as CanvasRenderingContext2D).letterSpacing = `${spacing}px`;
+}
+
+function resetTracking(context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D) {
+  applyTracking(context, 0);
+}
+
+function graphemes(line: string) {
+  if (segmenter === undefined) segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+  return segmenter ? Array.from(segmenter.segment(line), (part) => part.segment) : [...line];
+}
+
+// Widths of every line of a text layer at a font size, measured with the glyphs the browser will draw. Passing the
+// drawing context measures on it, so the compositor reads the same widths it is about to paint.
+export function textLineWidths(layer: TextLayer, size: number, context = measuringContext()) {
+  const lines = (layer.text || '').split('\n');
+  const family = normalizeFont(layer.font);
+  const spacing = size * (layer.tracking || 0) / 100;
+  // Without a canvas nothing can measure a glyph, so the lines fall back to the estimate the stage used before.
+  if (!context) return lines.map((line) => graphemes(line).length * (ESTIMATED_EM * size + spacing) - spacing);
+  context.font = `${normalizeWeight(family, layer.weight)} ${size}px ${fontStack(family)}`;
+  applyTracking(context, spacing);
+  const widths = lines.map((line) => measureTracked(context, line, spacing));
+  resetTracking(context);
+  return widths;
+}
+
+// How much a block of text must shrink to fit across its box. The stage and the compositor both fit a text layer this
+// way, so a line the user sized on the stage keeps that size in the exported image.
+export function textFitScale(lineWidths: number[], boxWidth: number) {
+  return Math.min(1, boxWidth / Math.max(1, Math.max(...lineWidths, 1)));
+}
+
+// Width of the widest line of a text layer as a multiple of its own font size, for a stage that sizes its text in
+// container units and so never knows the pixel width of the box.
+export function textBlockEmWidth(layer: TextLayer) {
+  return Math.max(.01, Math.max(...textLineWidths(layer, MEASURE_SIZE), 0) / MEASURE_SIZE);
+}
+
+function measuringContext() {
+  if (measureContext !== undefined) return measureContext;
+  measureContext = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(1, 1).getContext('2d')
+    : typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d')
+    : null;
+  return measureContext;
+}
+
+// Measured the way the line will be drawn: the canvas that spaces the glyphs itself reports the tracking inside the
+// width, and the fallback adds it between the clusters it draws one at a time.
 function measureTracked(context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, line: string, spacing: number) {
-  const characters = [...line];
-  return characters.reduce((total, character) => total + context.measureText(character).width, 0) + spacing * Math.max(0, characters.length - 1);
+  if (tracksWholeLine(context, spacing)) return context.measureText(line).width;
+  const clusters = graphemes(line);
+  return clusters.reduce((total, cluster) => total + context.measureText(cluster).width, 0) + spacing * Math.max(0, clusters.length - 1);
 }

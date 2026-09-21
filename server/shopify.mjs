@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import sharp from 'sharp';
 import {escapeToHtml, sanitizeRichHtml} from '../shared/html.mjs';
+import {MOCKUP_COMPOSITOR, mockupCompositor} from '../shared/catalog.mjs';
+import {layersForColor, resolvePrintSurface, visualLayers} from '../shared/print-layout.mjs';
 
 const API_VERSION = '2026-07';
 const MEDIA_NORMALIZATION_VERSION = 'webp-v1';
@@ -723,36 +725,69 @@ function stableVisualValue(value) {
   return Object.fromEntries(Object.keys(value).filter(key => !ignored.has(key)).sort().map(key => [key, stableVisualValue(value[key])]));
 }
 
-function catalogVisualState(product, recipeRevision, view) {
+function catalogVisualState(product, recipeRevision, view, compositor) {
   const catalog = product.catalog;
   if (!catalog) return null;
   const snapshot = catalog.typeSnapshot || {};
   const color = (snapshot.colors || []).find(item => item.id === catalog.selectedColorId);
-  const size = (snapshot.sizes || []).find(item => item.id === catalog.selectedSizeId);
+  // The renderer reads the size only through the print zone the surface resolves below, and Shopify assigns the
+  // mockup of a color to every enabled size. Two sizes that resolve to the same surface therefore render the same
+  // pixels, so the fingerprint carries what the variant paints and never the identity of the size.
   const variant = (catalog.variants || []).find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId);
-  const layouts = (catalog.layouts || []).map(layout => ({
-    surfaceId: layout.surfaceId,
-    artworkUrl: layout.colorArtworks?.[catalog.selectedColorId] ?? layout.artworkUrl ?? '',
-    placement: layout.placement,
-    mode: layout.mode,
-    secondaryArtworkUrl: layout.secondaryArtworkUrl,
-    secondaryPlacement: layout.secondaryPlacement
-  }));
+  // A recipe renders one surface, the one resolvePrintSurface picks for its view, with the print zone the
+  // selected size overrides. The layouts of the other surfaces reach their own mockups, never this image.
+  const surface = resolvePrintSurface(catalog, view);
+  const layouts = (catalog.layouts || []).filter(layout => layout.surfaceId === surface?.id).map(layout => {
+    // Once a layout carries layers the compositor draws those and never reads the artwork URL of the layout,
+    // which layoutWithLayers keeps in sync with the first image layer even when that layer draws nothing.
+    const layered = !!layout.layers?.length;
+    const layers = visualLayers(layersForColor(layout, catalog.selectedColorId));
+    const artworkUrl = layered ? '' : (layout.colorArtworks?.[catalog.selectedColorId] ?? layout.artworkUrl ?? '');
+    const drawsPrimary = layered ? layers.length > 0 : !!artworkUrl;
+    // An opposed wrap repeats what the layout draws half a turn away unless it carries a second artwork of its
+    // own. With nothing drawn there is nothing to repeat, so the mode changes no pixel at all. Only that second
+    // artwork reads a placement, and only when it has none does it fall back to the placement of the layout, so a
+    // dormant one leaves the fingerprint.
+    const opposed = surface?.kind === 'wrap' && layout.mode === 'opposed'
+      && (drawsPrimary || !!layout.secondaryArtworkUrl);
+    const drawsSecondary = opposed && (!!layout.secondaryArtworkUrl || !layered);
+    return {
+      surfaceId: layout.surfaceId,
+      artworkUrl,
+      placement: (drawsPrimary && !layered) || (drawsSecondary && !layout.secondaryPlacement) ? layout.placement : null,
+      mode: opposed ? layout.mode : null,
+      secondaryArtworkUrl: opposed ? layout.secondaryArtworkUrl ?? '' : '',
+      secondaryPlacement: drawsSecondary ? layout.secondaryPlacement ?? null : null,
+      layers
+    };
+  });
+  // renderProductMockup takes the export size from the print surface it resolves for the view whenever that surface
+  // carries a layout, and reads the fields of the product only without one. Those fields hold the size of the front
+  // surface, which syncCatalogProduct rewrites whenever a size override moves it, so reading them for a back mockup
+  // retired an approved image whose own surface never moved a pixel. Without a layout the renderer draws the flat
+  // artwork of the product and its placement as well, so they decide every pixel of that mockup and travel with the
+  // size: leaving them out let an artwork swapped after an approval hand Shopify the image of the artwork before it.
+  const flat = surface && layouts.length
+    ? {exportWidth: Math.max(1, Math.round(surface.widthMm * surface.dpi / 25.4)), exportHeight: Math.max(1, Math.round(surface.heightMm * surface.dpi / 25.4))}
+    : {
+      exportWidth: product.exportWidth,
+      exportHeight: product.exportHeight,
+      flatArtworkUrl: (view === 'back' ? product.backArtworkUrl : product.artworkUrl) ?? '',
+      flatPlacement: (view === 'back' ? product.backPlacement : product.placement) ?? null
+    };
   return stableVisualValue({
     recipeRevision,
+    compositor,
     view,
     kind: snapshot.templateKind || product.kind,
     templateRevision: snapshot.templateRevision,
     selectedColorId: catalog.selectedColorId,
-    selectedSizeId: catalog.selectedSizeId,
     color: color && {id: color.id, hex: color.hex},
-    variant: variant && {colorId: variant.colorId, sizeId: variant.sizeId, colorHex: variant.colorHex},
-    size,
-    surfaces: snapshot.surfaces || [],
+    variant: variant && {colorId: variant.colorId, colorHex: variant.colorHex},
+    surface,
     layouts,
     mockupBackgroundColor: product.mockupBackgroundColor ?? snapshot.defaultBackground,
-    exportWidth: product.exportWidth,
-    exportHeight: product.exportHeight
+    ...flat
   });
 }
 
@@ -777,8 +812,8 @@ function catalogMockupColorId(mockup, product) {
   const renderedProduct = recipe?.product;
   if (!recipe || !renderedProduct) throw preflightError(`Mockup ${mockup.id} is missing its visual snapshot.`);
   if (renderedProduct.catalog) {
-    const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view);
-    const current = catalogVisualState(product, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view);
+    const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupCompositor(renderedProduct, recipe.compositor, recipe.view));
+    const current = catalogVisualState(product, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view, MOCKUP_COMPOSITOR);
     if (JSON.stringify(rendered) !== JSON.stringify(current)) {
       throw preflightError(`Mockup ${mockup.id} was approved for an older visual layout. Render and approve a current mockup before Shopify sync.`);
     }

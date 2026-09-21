@@ -26,4 +26,7 @@ import '@fontsource/dancing-script/600.css';
 import '@fontsource/dancing-script/700.css';
 import './styles.css';
 import App from './App';
+// The desktop shell hides the title bar of its main window and says so in the URL it loads, so the app reserves
+// room for the traffic lights and offers a drag strip. A window it opens keeps the native frame and no such mark.
+if (new URLSearchParams(window.location.search).get('titlebar') === 'hidden') document.documentElement.classList.add('is-frameless');
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);
