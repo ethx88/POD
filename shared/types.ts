@@ -13,7 +13,9 @@ export interface Product { storeOverrides?:Record<string,{title?:string;descript
 export interface PromptTemplate { id:string; title:string; category:string; prompt:string; version:number; variables?:string[]; createdAt:string }
 export interface Store { id:string; name:string; domain:string; authMode?:'token'|'client_credentials'; clientId?:string; hasSecret?:boolean; connected?:boolean; lastSync?:string; error?:string }
 export interface Connection { id:string; name:string; provider:'openai'|'anthropic'|'codex-acp'|'claude-acp'; model?:string; command?:string; args?:string[]; hasSecret?:boolean; connected?:boolean; error?:string }
-export interface Job { id:string; kind:string; status:'queued'|'running'|'succeeded'|'failed'|'cancelled'|'interrupted'; prompt:string; output?:string; error?:string; assetUrl?:string; createdAt:string; connectionId?:string }
+export interface AgentCommand { name:string; prefix:'/'|'$'; description?:string; hint?:string }
+export interface JobBlock { type:'thinking'|'text'; text:string; startedAt?:number; durationMs?:number }
+export interface Job { id:string; kind:string; status:'queued'|'running'|'succeeded'|'failed'|'cancelled'|'interrupted'; prompt:string; output?:string; blocks?:JobBlock[]; progress?:string; error?:string; assetUrl?:string; createdAt:string; connectionId?:string }
 export interface Order { id:string; name:string; storeId:string; createdAt:string; total?:string; currency?:string; financialStatus?:string; fulfillmentStatus?:string; lineItems?:unknown[]; lineItemsIncomplete?:boolean; reviewStatus?:string }
 export interface MockupRecipe { version:1|2; backgroundUrl:string; backgroundName?:string; maskUrl?:string; quad:[{x:number;y:number},{x:number;y:number},{x:number;y:number},{x:number;y:number}]; texture:number; shadow:number; opacity:number; displacement:number; productSnapshot:{title:string;artworkUrl:string;placement:Placement;exportWidth?:number;exportHeight?:number} }
 export type MockupTemplateRecipe = {version:1;view:'front'|'back';product:Product}|{version:2;templateRevision:'native-alpha-v3'|'native-alpha-v4';compositor?:string;view:'front'|'back';product:Product};

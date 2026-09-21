@@ -134,7 +134,8 @@ function validateRecord(collection, record) {
 
 function sanitize(value) {
   if (Array.isArray(value)) return value.map(sanitize);
-  if (typeof value === 'string') return value.replace(/\b(?:sk|shpat)-?[A-Za-z0-9_-]{8,}\b/g, '[redacted]');
+  // Keys carry their separator (sk-..., shpat_...); without it the mask eats ordinary words such as skill-creator.
+  if (typeof value === 'string') return value.replace(/\b(?:sk-|shpat_)[A-Za-z0-9_-]{8,}\b/g, '[redacted]');
   if (!value || typeof value !== 'object') return value;
   const clean = {};
   for (const [key, child] of Object.entries(value)) {
@@ -206,6 +207,8 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
   await migrateCatalog(store);
   const ai = createAIManager(store);
   await ai.interruptStale();
+  // Open event streams never end on their own, so shutdown has to end them before the server can close.
+  const eventStreams = new Set();
   async function storefrontConnection() {
     const saved = await store.getSecret('settings', 'storefront');
     if (saved) {
@@ -495,6 +498,53 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         return sendJson(res, 202, job, origin);
       }
 
+      match = /^\/api\/ai\/commands\/([^/]+)$/.exec(url.pathname);
+      if (req.method === 'GET' && match) {
+        const id = decodeURIComponent(match[1]);
+        assertId(id);
+        const connection = await store.get('connections', id);
+        if (!connection) throw new HttpError(404, 'Connection not found');
+        try {
+          return sendJson(res, 200, { commands: await ai.commands(connection, { refresh: url.searchParams.get('refresh') === '1' }) }, origin);
+        } catch (error) {
+          throw new HttpError(502, error.message);
+        }
+      }
+
+      match = /^\/api\/ai\/stream\/([^/]+)$/.exec(url.pathname);
+      if (req.method === 'GET' && match) {
+        const id = decodeURIComponent(match[1]);
+        assertId(id);
+        const stored = await store.get('jobs', id);
+        if (!stored) throw new HttpError(404, 'Job not found');
+        res.writeHead(200, {
+          'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive',
+          'x-accel-buffering': 'no', 'x-content-type-options': 'nosniff',
+          ...(origin ? { 'access-control-allow-origin': origin, vary: 'Origin' } : {})
+        });
+        const send = event => res.write(`data: ${JSON.stringify(sanitize(event))}\n\n`);
+        let unsubscribe;
+        const finish = () => {
+          clearInterval(heartbeat);
+          eventStreams.delete(finish);
+          unsubscribe?.();
+          res.end();
+        };
+        const heartbeat = setInterval(() => res.write(': keep-alive\n\n'), 15000);
+        eventStreams.add(finish);
+        req.once('close', finish);
+        unsubscribe = ai.subscribe(id, event => {
+          send(event);
+          if (event.type === 'done') finish();
+        });
+        // A settled job has no live stream: the stored record is the final event.
+        if (!unsubscribe && !res.writableEnded) {
+          send({ type: 'done', job: await store.get('jobs', id) });
+          finish();
+        }
+        return;
+      }
+
       match = /^\/api\/ai\/cancel\/([^/]+)$/.exec(url.pathname);
       if (req.method === 'POST' && match) {
         const job = await ai.cancel(decodeURIComponent(match[1]));
@@ -616,6 +666,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
     port: typeof address === 'object' ? address.port : port,
     store,
     close: async () => {
+      for (const finish of [...eventStreams]) finish();
       await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
       await ai.close();
       await store.close();

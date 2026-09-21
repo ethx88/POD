@@ -210,6 +210,273 @@ test('cancelling before ACP registration does not spawn the provider', async () 
   await fs.rm(dataDir, { recursive: true, force: true });
 });
 
+const FAKE_ACP_AGENT = path.resolve('tests/fixtures/fake-acp-agent.mjs');
+
+function memoryStore(dataDir) {
+  const records = new Map();
+  return {
+    dataDir,
+    async upsert(collection, record) { records.set(`${collection}:${record.id}`, structuredClone(record)); return structuredClone(record); },
+    async get(collection, id) { return structuredClone(records.get(`${collection}:${id}`) || null); },
+    async list(collection) { return [...records.entries()].filter(([key]) => key.startsWith(`${collection}:`)).map(([, value]) => structuredClone(value)); },
+    async getSecret() { return null; }
+  };
+}
+
+function fakeACPConnection(provider, env) {
+  const assignments = Object.entries(env).map(([key, value]) => `process.env[${JSON.stringify(key)}]=${JSON.stringify(value)};`).join('');
+  return { id: 'acp', provider, command: process.execPath, args: ['--input-type=module', '-e', `${assignments}await import(${JSON.stringify(FAKE_ACP_AGENT)});`] };
+}
+
+test('ACP jobs stream thinking and text blocks while the turn is still running', async () => {
+  const dataDir = await tempDir();
+  const metaFile = path.join(dataDir, 'meta.json');
+  const store = memoryStore(dataDir);
+  const manager = createAIManager(store);
+  const job = { id: 'acp-stream', kind: 'chat', status: 'queued', prompt: 'fixture', createdAt: new Date().toISOString(), connectionId: 'acp' };
+  const events = [];
+  let runningWhenTextArrived;
+  await manager.run(job, fakeACPConnection('claude-acp', {
+    FAKE_ACP_META_FILE: metaFile,
+    FAKE_ACP_SCRIPT: JSON.stringify([['agent_thought_chunk', 'Weigh '], ['agent_thought_chunk', 'options'], ['agent_message_chunk', '# Xin '], ['agent_message_chunk', 'chào'], ['agent_thought_chunk', 'Recheck'], ['agent_message_chunk', '\n\nDone']])
+  }));
+  const done = new Promise(resolve => {
+    manager.subscribe(job.id, event => {
+      events.push(event);
+      if (event.type === 'text' && runningWhenTextArrived === undefined) runningWhenTextArrived = job.status;
+      if (event.type === 'done') resolve();
+    });
+  });
+  await done;
+  await manager.close();
+
+  assert.equal(events[0].type, 'snapshot');
+  assert.equal(runningWhenTextArrived, 'running');
+  assert.deepEqual(events.filter(event => event.type === 'thinking' || event.type === 'text').map(event => [event.type, event.text]), [
+    ['thinking', 'Weigh '], ['thinking', 'options'], ['text', '# Xin '], ['text', 'chào'], ['thinking', 'Recheck'], ['text', '\n\nDone']
+  ]);
+  const saved = await store.get('jobs', job.id);
+  assert.equal(saved.status, 'succeeded');
+  assert.equal(saved.output, '# Xin chào\n\nDone');
+  assert.deepEqual(saved.blocks.map(block => [block.type, block.text]), [['thinking', 'Weigh options'], ['text', '# Xin chào'], ['thinking', 'Recheck'], ['text', '\n\nDone']]);
+  assert.ok(saved.blocks.filter(block => block.type === 'thinking').every(block => Number.isFinite(block.durationMs)));
+  assert.deepEqual(events.at(-1).job.blocks, saved.blocks);
+  assert.deepEqual(JSON.parse(await fs.readFile(metaFile, 'utf8')).claudeCode.options.thinking, { type: 'adaptive', display: 'summarized' });
+  assert.equal(manager.subscribe(job.id, () => {}), null);
+  await fs.rm(dataDir, { recursive: true, force: true });
+});
+
+test('adapter warnings stay out of the answer and a tool label ends when the agent writes again', async () => {
+  const dataDir = await tempDir();
+  const store = memoryStore(dataDir);
+  const manager = createAIManager(store);
+  const job = { id: 'acp-notice', kind: 'chat', status: 'queued', prompt: 'fixture', createdAt: new Date().toISOString(), connectionId: 'acp' };
+  const events = [];
+  const progressAtText = [];
+  await manager.run(job, fakeACPConnection('codex-acp', { FAKE_ACP_SCRIPT: JSON.stringify([
+    ['agent_message_chunk', 'Warning: Skill descriptions were shortened.\n\n'],
+    ['agent_message_chunk', 'Warning: ', { messageId: 'item-1' }],
+    ['tool_call', 'Read file'],
+    ['agent_message_chunk', 'kept', { messageId: 'item-1' }]
+  ]) }));
+  await new Promise(resolve => {
+    manager.subscribe(job.id, event => {
+      events.push(event);
+      if (event.type === 'text') progressAtText.push(job.progress);
+      if (event.type === 'done') resolve();
+    });
+  });
+  await manager.close();
+
+  assert.deepEqual(events.filter(event => event.type === 'progress').map(event => event.text), ['Warning: Skill descriptions were shortened.', 'Agent tool: Read file']);
+  assert.deepEqual(progressAtText, [undefined, undefined]);
+  const saved = await store.get('jobs', job.id);
+  assert.equal(saved.output, 'Warning: kept');
+  assert.deepEqual(saved.blocks.map(block => [block.type, block.text]), [['text', 'Warning: kept']]);
+
+  // Claude chunks carry no message id, so there the same words are the answer itself.
+  const claude = createAIManager(store);
+  const claudeJob = { ...job, id: 'acp-notice-claude', status: 'queued' };
+  await claude.run(claudeJob, fakeACPConnection('claude-acp', { FAKE_ACP_SCRIPT: JSON.stringify([['agent_message_chunk', 'Warning: wet paint']]) }));
+  await new Promise(resolve => { claude.subscribe(claudeJob.id, event => { if (event.type === 'done') resolve(); }); });
+  await claude.close();
+  assert.equal((await store.get('jobs', claudeJob.id)).output, 'Warning: wet paint');
+  await fs.rm(dataDir, { recursive: true, force: true });
+});
+
+test('cancelling a streaming ACP job keeps the partial answer', async () => {
+  const dataDir = await tempDir();
+  const store = memoryStore(dataDir);
+  const manager = createAIManager(store);
+  const job = { id: 'acp-partial', kind: 'chat', status: 'queued', prompt: 'fixture', createdAt: new Date().toISOString(), connectionId: 'acp' };
+  await manager.run(job, fakeACPConnection('codex-acp', { FAKE_ACP_HANG: '1', FAKE_ACP_SCRIPT: JSON.stringify([['agent_thought_chunk', 'Plan'], ['agent_message_chunk', 'Partial answer']]) }));
+  await new Promise(resolve => {
+    manager.subscribe(job.id, event => { if (event.type === 'text') resolve(); });
+  });
+  const cancelled = await manager.cancel(job.id);
+  await manager.close();
+  assert.equal(cancelled.status, 'cancelled');
+  assert.equal(cancelled.output, 'Partial answer');
+  assert.deepEqual(cancelled.blocks.map(block => [block.type, block.text]), [['thinking', 'Plan'], ['text', 'Partial answer']]);
+  await fs.rm(dataDir, { recursive: true, force: true });
+});
+
+test('an ACP adapter that dies mid turn fails the job and keeps what already streamed', async () => {
+  const dataDir = await tempDir();
+  const store = memoryStore(dataDir);
+  const manager = createAIManager(store);
+  const job = { id: 'acp-crash', kind: 'chat', status: 'queued', prompt: 'fixture', createdAt: new Date().toISOString(), connectionId: 'acp' };
+  await manager.run(job, fakeACPConnection('codex-acp', { FAKE_ACP_CRASH: '1', FAKE_ACP_SCRIPT: JSON.stringify([['agent_message_chunk', 'Half an answer']]) }));
+  await new Promise(resolve => {
+    manager.subscribe(job.id, event => { if (event.type === 'done') resolve(); });
+  });
+  await manager.close();
+  const saved = await store.get('jobs', job.id);
+  assert.equal(saved.status, 'failed');
+  assert.match(saved.error, /closed before the turn finished/);
+  assert.equal(saved.output, 'Half an answer');
+  await fs.rm(dataDir, { recursive: true, force: true });
+});
+
+async function readEvents(response, until) {
+  const events = [];
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for await (const bytes of response.body) {
+    buffer += decoder.decode(bytes, { stream: true });
+    let boundary;
+    while ((boundary = buffer.indexOf('\n\n')) >= 0) {
+      const data = buffer.slice(0, boundary).split('\n').filter(line => line.startsWith('data: ')).map(line => line.slice(6)).join('\n');
+      buffer = buffer.slice(boundary + 2);
+      if (!data) continue;
+      events.push(JSON.parse(data));
+      if (until(events.at(-1))) return events;
+    }
+  }
+  return events;
+}
+
+test('AI stream endpoint delivers live chunks over server-sent events', async t => {
+  const dataDir = await tempDir();
+  const app = await startServer({ dataDir });
+  t.after(async () => { await app.close(); await fs.rm(dataDir, { recursive: true, force: true }); });
+  const connection = fakeACPConnection('codex-acp', { FAKE_ACP_DELAY: '40', FAKE_ACP_SCRIPT: JSON.stringify([['agent_thought_chunk', 'Think'], ['agent_message_chunk', 'Xin '], ['agent_message_chunk', 'chào **bạn**']]) });
+  await api(app, '/api/records/connections', { method: 'POST', body: JSON.stringify({ ...connection, id: 'stream-connection', name: 'Fake ACP' }) });
+  const job = await (await api(app, '/api/ai/run', { method: 'POST', body: JSON.stringify({ connectionId: 'stream-connection', prompt: 'fixture', kind: 'chat' }) })).json();
+
+  const response = await nativeFetch(`http://127.0.0.1:${app.port}/api/ai/stream/${job.id}`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /^text\/event-stream/);
+  const events = await readEvents(response, event => event.type === 'done');
+  assert.equal(events[0].type, 'snapshot');
+  const replayed = events[0].blocks.map(block => block.text).join('') + events.filter(event => event.type === 'thinking' || event.type === 'text').map(event => event.text).join('');
+  assert.equal(replayed, 'ThinkXin chào **bạn**');
+  assert.equal(events.at(-1).job.status, 'succeeded');
+  assert.equal(events.at(-1).job.output, 'Xin chào **bạn**');
+
+  const finished = await readEvents(await nativeFetch(`http://127.0.0.1:${app.port}/api/ai/stream/${job.id}`), event => event.type === 'done');
+  assert.deepEqual(finished.map(event => event.type), ['done']);
+  assert.equal((await nativeFetch(`http://127.0.0.1:${app.port}/api/ai/stream/${crypto.randomUUID()}`)).status, 404);
+});
+
+async function settled(manager, job) {
+  await new Promise(resolve => { if (!manager.subscribe(job.id, event => { if (event.type === 'done') resolve(); })) resolve(); });
+}
+
+const FAKE_COMMANDS = [
+  { name: '/review', description: '  Review   uncommitted\nchanges ', input: { hint: 'optional instructions' } },
+  { name: 'frontend-design', description: 'Create distinctive interfaces', input: null },
+  { name: '$brainstorming', description: 'Turn an idea into a design' },
+  { name: 'frontend-design', description: 'Advertised twice' },
+  { name: 'logout', description: 'Sign out of Codex.' },
+  { name: 'two words', description: 'Cannot be typed as one word' },
+  { name: '__remote-workflow', description: 'Adapter plumbing' }
+];
+
+test('an ACP connection lists the commands and skills its adapter advertises without sending a prompt', async () => {
+  const dataDir = await tempDir();
+  const spawnLog = path.join(dataDir, 'spawns.log');
+  const promptFile = path.join(dataDir, 'prompt.txt');
+  const manager = createAIManager(memoryStore(dataDir));
+  const connection = fakeACPConnection('codex-acp', { FAKE_ACP_COMMANDS: JSON.stringify(FAKE_COMMANDS), FAKE_ACP_SPAWN_LOG: spawnLog, FAKE_ACP_PROMPT_FILE: promptFile });
+  const spawns = async () => (await fs.readFile(spawnLog, 'utf8')).trim().split('\n').length;
+
+  const [commands, concurrent] = await Promise.all([manager.commands(connection), manager.commands(connection)]);
+  assert.deepEqual(commands, [
+    { name: 'review', prefix: '/', description: 'Review uncommitted changes', hint: 'optional instructions' },
+    { name: 'frontend-design', prefix: '/', description: 'Create distinctive interfaces' },
+    { name: 'brainstorming', prefix: '$', description: 'Turn an idea into a design' }
+  ]);
+  assert.deepEqual(concurrent, commands);
+  assert.deepEqual(await manager.commands(connection), commands);
+  assert.equal(await spawns(), 1, 'concurrent and repeated reads share one adapter start');
+  await assert.rejects(fs.access(promptFile), 'discovery never spends a turn');
+
+  await manager.commands(connection, { refresh: true });
+  assert.equal(await spawns(), 2);
+  assert.deepEqual(await manager.commands({ id: 'api', provider: 'openai' }), []);
+  await manager.close();
+  await fs.rm(dataDir, { recursive: true, force: true });
+});
+
+test('a turn refreshes the command list for free, and a silent or broken adapter does not hang the composer', async () => {
+  const dataDir = await tempDir();
+  const spawnLog = path.join(dataDir, 'spawns.log');
+  const store = memoryStore(dataDir);
+  const manager = createAIManager(store, { commandWaitMs: 150 });
+  const connection = fakeACPConnection('claude-acp', { FAKE_ACP_COMMANDS: JSON.stringify(FAKE_COMMANDS), FAKE_ACP_SPAWN_LOG: spawnLog, FAKE_ACP_SCRIPT: JSON.stringify([['agent_message_chunk', 'Done']]) });
+  const job = { id: crypto.randomUUID(), kind: 'chat', status: 'queued', prompt: 'fixture', createdAt: new Date().toISOString(), connectionId: connection.id };
+  await manager.run(job, connection);
+  await settled(manager, job);
+  assert.deepEqual((await manager.commands(connection)).map(command => `${command.prefix}${command.name}`), ['/review', '/frontend-design', '$brainstorming']);
+  assert.equal((await fs.readFile(spawnLog, 'utf8')).trim().split('\n').length, 1, 'the list came from the turn itself');
+
+  assert.deepEqual(await manager.commands({ ...fakeACPConnection('claude-acp', {}), id: 'silent' }), []);
+  await assert.rejects(manager.commands({ id: 'broken', provider: 'claude-acp', command: process.execPath, args: ['-e', 'process.exit(1)'] }));
+  await manager.close();
+  await fs.rm(dataDir, { recursive: true, force: true });
+});
+
+test('a slash command stays the first word of the prompt when earlier turns are replayed as context', async () => {
+  const dataDir = await tempDir();
+  const store = memoryStore(dataDir);
+  const manager = createAIManager(store);
+  const promptFile = path.join(dataDir, 'prompt.txt');
+  const script = { FAKE_ACP_PROMPT_FILE: promptFile, FAKE_ACP_SCRIPT: JSON.stringify([['agent_message_chunk', 'Done']]) };
+  const turn = async (provider, prompt) => {
+    const job = { id: crypto.randomUUID(), kind: 'chat', status: 'queued', prompt, createdAt: new Date().toISOString(), connectionId: 'acp' };
+    await manager.run(job, fakeACPConnection(provider, script));
+    await settled(manager, job);
+    return fs.readFile(promptFile, 'utf8');
+  };
+  assert.equal(await turn('claude-acp', 'Cat mugs'), 'Cat mugs');
+  assert.equal(await turn('claude-acp', 'More'), 'User: Cat mugs\nAssistant: Done\n\nUser: More');
+  assert.match(await turn('claude-acp', '  /frontend-design a mug page'), /^\/frontend-design a mug page\n\n[^\n]+\n[^]*User: Cat mugs\nAssistant: Done/);
+  assert.equal(await turn('codex-acp', '/review'), '/review', 'Codex built-ins act on the session, so they travel alone');
+  assert.match(await turn('codex-acp', '$brainstorming mugs'), /^User: [^]*\n\nUser: \$brainstorming mugs$/);
+  await manager.close();
+  await fs.rm(dataDir, { recursive: true, force: true });
+});
+
+test('AI commands endpoint serves the list of a stored connection', async t => {
+  const dataDir = await tempDir();
+  const app = await startServer({ dataDir });
+  t.after(async () => { await app.close(); await fs.rm(dataDir, { recursive: true, force: true }); });
+  const connection = fakeACPConnection('claude-acp', { FAKE_ACP_COMMANDS: JSON.stringify(FAKE_COMMANDS) });
+  await api(app, '/api/records/connections', { method: 'POST', body: JSON.stringify({ ...connection, id: 'command-connection', name: 'Fake ACP' }) });
+  const response = await api(app, '/api/ai/commands/command-connection');
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).commands.map(command => command.name), ['review', 'frontend-design', 'brainstorming']);
+  assert.equal((await api(app, `/api/ai/commands/${crypto.randomUUID()}`)).status, 404);
+
+  // Only the shape of a real key is masked: a name like skill-creator is an ordinary word that happens to start with sk.
+  const lookalikes = [{ name: 'skill-creator', description: 'A sketchbook-style skill, keys sk-proj-abcdefgh12345678 and shpat_0123456789abcdef stay hidden' }];
+  await api(app, '/api/records/connections', { method: 'POST', body: JSON.stringify({ ...fakeACPConnection('claude-acp', { FAKE_ACP_COMMANDS: JSON.stringify(lookalikes) }), id: 'lookalike-connection', name: 'Fake ACP' }) });
+  assert.deepEqual((await (await api(app, '/api/ai/commands/lookalike-connection')).json()).commands, [
+    { name: 'skill-creator', prefix: '/', description: 'A sketchbook-style skill, keys [redacted] and [redacted] stay hidden' }
+  ]);
+});
+
 test('Shopify fixture sync is idempotent, draft by default, and paginates orders', async t => {
   const dataDir = await tempDir();
   const app = await startServer({ dataDir });
