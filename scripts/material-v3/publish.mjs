@@ -6,7 +6,12 @@ import { normalizeProvenancePath } from './cutout.mjs';
 const root=path.resolve('artifacts/material-v3/compiled');
 const dest=path.resolve('public/mockup-templates/v4');
 await fs.mkdir(path.join(dest,'layers'),{recursive:true});
-const manifest={version:4,revision:'native-alpha-v4',colorIndependent:true,backgroundIndependent:true,base:'separate-background-and-product-color',coverage:'native-source-alpha',products:{}};
+// Rebuilding the five legacy templates must preserve independently published kinds.
+const existing=JSON.parse(await fs.readFile(path.join(dest,'manifest.json'),'utf8').catch(error=>{
+  if(error.code==='ENOENT')return '{}';
+  throw error;
+}));
+const manifest={...existing,version:4,revision:'native-alpha-v4',colorIndependent:true,backgroundIndependent:true,base:'separate-background-and-product-color',coverage:'native-source-alpha',products:{...existing.products}};
 for(const kind of ['tshirt','sweatshirt','hoodie','mug','tote']){
   const files={};
   for(const [name,input,output] of [['photo','master-white.png',`${kind}.png`],['material','material.png',`layers/${kind}-material.png`],['optical','optical.png',`layers/${kind}-optical.png`],['shadow','shadow.png',`layers/${kind}-shadow.png`],['coverage','source.png',`layers/${kind}-source.png`],['backdrop','backdrop.png',`layers/${kind}-backdrop.png`]]){

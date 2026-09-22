@@ -6,20 +6,26 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { getSurfaceConfig, mapArtworkPoint } from '../src/lib/product-surfaces.mjs';
+import { NEW_PRODUCT_PROFILES, PHOTO_PRODUCT_KINDS } from '../shared/product-kinds.mjs';
 
-const kinds = ['tshirt', 'sweatshirt', 'hoodie', 'mug', 'tote'];
+const kinds = [...PHOTO_PRODUCT_KINDS];
 const views = ['front', 'back'];
 const root = fileURLToPath(new URL('../public/mockup-templates/v4/', import.meta.url));
 const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 const manifestPath = path.join(root, 'manifest.json');
 const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 
+function expectedMaterial(kind, view) {
+  if (view === 'back' && (kind === 'mousepad' || kind === 'doormat')) return 'rubber';
+  return NEW_PRODUCT_PROFILES[kind]?.profile ?? (kind === 'mug' ? 'ceramic' : 'cloth');
+}
+
 async function readManifest() {
   return JSON.parse(await fs.readFile(manifestPath, 'utf8'));
 }
 
 async function readPublished(entry, name) {
-  const descriptor = entry.files[name];
+  const descriptor = entry.files?.[name];
   assert.ok(descriptor?.file, `${entry.kind ?? 'product'}: missing ${name} file`);
   assert.match(descriptor.file, /\.png$/i, `${entry.kind ?? 'product'}: ${name} must be PNG`);
   assert.doesNotMatch(descriptor.file, /\.svg(?:$|[?#])/i, `${entry.kind ?? 'product'}: ${name} must not use SVG`);
@@ -75,7 +81,7 @@ test('published v4 assets are hash-addressed native-alpha diptychs', async () =>
       assert.equal(provenance?.material?.blendMode, 'source-over', `${kind} ${view}: blend mode`);
       assert.equal(provenance?.material?.colorIndependent, true, `${kind} ${view}: material depends on a baked color`);
       assert.equal(provenance?.material?.nativeAlphaDirect, true, `${kind} ${view}: native alpha contract missing`);
-      assert.equal(provenance?.material?.materialType ?? 'cloth', kind === 'mug' ? 'ceramic' : 'cloth', `${kind} ${view}: material type`);
+      assert.equal(provenance?.material?.materialType ?? 'cloth', expectedMaterial(kind, view), `${kind} ${view}: material type`);
 
       assert.match(provenance.sourcePath, /\.png$/i, `${kind} ${view}: compiler source must be raster PNG`);
       assert.doesNotMatch(provenance.sourcePath, /\.svg(?:$|[?#])/i, `${kind} ${view}: compiler still consumes SVG`);
@@ -143,7 +149,7 @@ test('optical and shadow layers contain no baked background color', async () => 
     const entry = { ...manifest.products[kind], kind };
     const [optical, shadow, coverage] = await Promise.all(['optical', 'shadow', 'coverage'].map(name => readPublished(entry, name)));
     let opticalPixels = 0;
-    let shadowPixels = 0;
+    const shadowPixels = [0, 0];
     let opticalAlphaMinimum = 255;
     let opticalAlphaMaximum = 0;
     for (let offset = 0; offset < optical.length; offset += 4) {
@@ -162,11 +168,18 @@ test('optical and shadow layers contain no baked background color', async () => 
       if (shadow[offset] !== 0 || shadow[offset + 1] !== 0 || shadow[offset + 2] !== 0) {
         assert.fail(`${kind}: shadow layer contains non-black RGB at pixel ${offset / 4}`);
       }
-      if (shadow[offset + 3] > 0) shadowPixels += 1;
+      if (shadow[offset + 3] > 0) {
+        const pixel = offset / 4;
+        shadowPixels[(pixel % 2048) < 1024 ? 0 : 1] += 1;
+      }
     }
     assert.ok(opticalPixels > 10000, `${kind}: optical response is empty`);
     assert.ok(opticalAlphaMaximum - opticalAlphaMinimum > 10, `${kind}: optical response is flat`);
-    assert.ok(shadowPixels > 1000, `${kind}: background shadow is empty`);
+    for (const [viewIndex, view] of views.entries()) {
+      const shadowType = entry.views[view].material.shadowType;
+      if (shadowType === 'none') assert.equal(shadowPixels[viewIndex], 0, `${kind} ${view}: shadowType none must keep the shadow layer empty`);
+      else assert.ok(shadowPixels[viewIndex] > 1000, `${kind} ${view}: ${shadowType} background shadow is empty`);
+    }
   }
 });
 
@@ -283,9 +296,12 @@ test('native coverage preserves handle openings without old source-coordinate pr
 });
 
 test('active v4 runtime references only separate raster layers', () => {
+  assert.equal(kinds.length, 20);
   for (const kind of kinds) {
     for (const view of views) {
       const surface = getSurfaceConfig(kind, view);
+      assert.equal(surface.kind, kind, `${kind} ${view}: runtime fell back to another product kind`);
+      assert.equal(surface.material, expectedMaterial(kind, view), `${kind} ${view}: runtime material`);
       assert.match(surface.templateUrl, /^\/mockup-templates\/v4\/.+\.png$/i);
       assert.match(surface.materialLayerUrl, /^\/mockup-templates\/v4\/.+-optical\.png$/i);
       assert.match(surface.coverageLayerUrl, /^\/mockup-templates\/v4\/.+-source\.png$/i);

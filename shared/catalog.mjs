@@ -1,18 +1,21 @@
-import { colorChangesInk, constrainSurfacePlacement, getPrintableRect, layerDrawsInk, layersForColor, resolveLayoutArtwork, resolvePrintSurface } from './print-layout.mjs';
+import { colorChangesInk, constrainSurfacePlacement, getPrintableRect, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface } from './print-layout.mjs';
+import { NEW_PRODUCT_PROFILES, PRODUCT_KINDS, WRAP_PRODUCT_KINDS } from './product-kinds.mjs';
 
-const PRODUCT_KINDS = new Set(['tshirt', 'sweatshirt', 'hoodie', 'mug', 'tote', 'poster']);
+const PRODUCT_KIND_SET = new Set(PRODUCT_KINDS);
+const WRAP_PRODUCT_KIND_SET = new Set(WRAP_PRODUCT_KINDS);
 const STATUS_VALUES = new Set(['draft', 'ready', 'archived']);
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const DEFAULT_PLACEMENT = Object.freeze({ x: .2, y: .2, width: .6, height: .6, rotation: 0 });
 const MUG_PLACEMENT = Object.freeze({ x: .1, y: .2, width: .3, height: .6, rotation: 0 });
 
 const TYPE_DEFAULTS = Object.freeze({
-  tshirt: { title: 'Áo thun cơ bản', material: 'Vải dệt kim', price: 29, sizes: ['S', 'M', 'L', 'XL'], surface: [300, 400] },
-  sweatshirt: { title: 'Sweatshirt cơ bản', material: 'Vải nỉ', price: 39, sizes: ['S', 'M', 'L', 'XL'], surface: [300, 350] },
-  hoodie: { title: 'Hoodie cơ bản', material: 'Vải nỉ', price: 49, sizes: ['S', 'M', 'L', 'XL'], surface: [300, 300] },
-  mug: { title: 'Cốc cơ bản', material: 'Gốm', price: 19, sizes: ['11 oz'], surface: [220, 95] },
-  tote: { title: 'Tote cơ bản', material: 'Vải canvas', price: 24, sizes: ['One size'], surface: [300, 320] },
-  poster: { title: 'Poster cơ bản', material: 'Giấy', price: 19, sizes: ['A3'], surface: [297, 420] },
+  tshirt: { title: 'Áo thun cơ bản', material: 'Vải dệt kim', price: 29, sizes: ['S', 'M', 'L', 'XL'], surface: [300, 400], views: ['front', 'back'], sizeLabel: 'Size' },
+  sweatshirt: { title: 'Sweatshirt cơ bản', material: 'Vải nỉ', price: 39, sizes: ['S', 'M', 'L', 'XL'], surface: [300, 350], views: ['front', 'back'], sizeLabel: 'Size' },
+  hoodie: { title: 'Hoodie cơ bản', material: 'Vải nỉ', price: 49, sizes: ['S', 'M', 'L', 'XL'], surface: [300, 300], views: ['front', 'back'], sizeLabel: 'Size' },
+  mug: { title: 'Cốc cơ bản', material: 'Gốm', price: 19, sizes: ['11 oz'], surface: [220, 95], views: ['front', 'back'], sizeLabel: 'Dung tích', wrap: true },
+  tote: { title: 'Tote cơ bản', material: 'Vải canvas', price: 24, sizes: ['One size'], surface: [300, 320], views: ['front', 'back'], sizeLabel: 'Tùy chọn' },
+  poster: { title: 'Poster cơ bản', material: 'Giấy', price: 19, sizes: ['A3'], surface: [297, 420], views: ['front'], sizeLabel: 'Kích thước' },
+  ...NEW_PRODUCT_PROFILES,
 });
 
 const DEFAULT_COLORS = Object.freeze([
@@ -129,17 +132,17 @@ function assertLayers(layers, field) {
   }
 }
 
-function defaultSurfaces(kind, dimensions) {
-  if (kind === 'mug') {
+function defaultSurfaces(kind, defaults) {
+  const dimensions = defaults.surface;
+  if (WRAP_PRODUCT_KIND_SET.has(kind)) {
     return [{
       id: 'wrap', name: 'Quanh thân', kind: 'wrap', widthMm: dimensions[0], heightMm: dimensions[1],
-      dpi: 300, safeInsetMm: 5, handleGapMm: 20, views: ['front', 'back'],
+      dpi: 300, safeInsetMm: 5, handleGapMm: kind === 'mug' ? 20 : 0, views: ['front', 'back'],
     }];
   }
-  const views = kind === 'poster' ? ['front'] : ['front', 'back'];
-  return views.map(view => ({
+  return defaults.views.map(view => ({
     id: view, name: view === 'front' ? 'Mặt trước' : 'Mặt sau', kind: 'flat',
-    widthMm: dimensions[0], heightMm: dimensions[1], dpi: 300, safeInsetMm: 5,
+    widthMm: dimensions[0], heightMm: dimensions[1], dpi: defaults.dpi || 300, safeInsetMm: 5,
     handleGapMm: 0, views: [view],
   }));
 }
@@ -150,6 +153,17 @@ function defaultSurfaces(kind, dimensions) {
 // drew the code points one at a time, which placed the glyphs of a line differently wherever the line holds more than
 // one, and layers-v4 itself dropped the tracking on the way to the canvas.
 export const MOCKUP_COMPOSITOR = 'layers-v5';
+
+// The mug renderer used to curve only the horizontal coordinate. cylinder-v2 also bends horizontal rings vertically,
+// so every mug recipe records which projection drew its approved pixels. Other product kinds never enter this branch;
+// normalizing them to the current value keeps this mug-only change from retiring their approvals.
+export const MOCKUP_PROJECTION = 'cylinder-v2';
+const LEGACY_MUG_PROJECTION = 'cylinder-v1';
+
+export function mockupProjection(product, projection) {
+  const kind = product?.catalog?.typeSnapshot?.templateKind || product?.kind;
+  return kind === 'mug' ? projection || LEGACY_MUG_PROJECTION : MOCKUP_PROJECTION;
+}
 
 // Every release of the layer compositor changed only how it draws text: layers-v2 clipped the glyphs that layers-v1
 // painted outside the box, layers-v3 centers the block of lines the way the stage does, layers-v4 shapes a line whole
@@ -298,7 +312,7 @@ export function mockupCompositor(product, compositor, view) {
 }
 
 export function createProductType(kind, id, title) {
-  if (!PRODUCT_KINDS.has(kind)) fail('Invalid product kind');
+  if (!PRODUCT_KIND_SET.has(kind)) fail('Invalid product kind');
   const defaults = TYPE_DEFAULTS[kind];
   const now = new Date().toISOString();
   const typeId = id || `${kind}-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`}`;
@@ -308,12 +322,14 @@ export function createProductType(kind, id, title) {
     name, cost: null, price: defaults.price,
   }));
   return {
-    id: typeId, title: title || defaults.title, kind, description: '', material: defaults.material,
+    id: typeId, title: title || defaults.title, kind,
+    description: NEW_PRODUCT_PROFILES[kind] ? 'Thông số và giá mặc định chỉ mang tính minh họa, có thể chỉnh sửa; chưa được nhà cung cấp xác nhận.' : '',
+    material: defaults.material,
     status: 'ready', revision: 1, createdAt: now, updatedAt: now, currency: 'USD',
-    sizeLabel: kind === 'mug' ? 'Dung tích' : kind === 'poster' ? 'Kích thước' : kind === 'tote' ? 'Tùy chọn' : 'Size',
+    sizeLabel: defaults.sizeLabel || 'Size',
     colors, sizes,
     combinations: colors.flatMap(color => sizes.map(size => ({ colorId: color.id, sizeId: size.id, enabled: true }))),
-    surfaces: defaultSurfaces(kind, defaults.surface), templateKind: kind,
+    surfaces: defaultSurfaces(kind, defaults), templateKind: kind,
     templateRevision: 'native-alpha-v4', defaultBackground: '#e8e6e2',
   };
 }
@@ -322,7 +338,7 @@ export function validateProductType(type) {
   if (!type || typeof type !== 'object' || Array.isArray(type)) fail('Product type is required');
   assertId(type.id, 'type id');
   assertText(type.title, 'type title');
-  if (!PRODUCT_KINDS.has(type.kind) || !PRODUCT_KINDS.has(type.templateKind)) fail('Invalid product kind');
+  if (!PRODUCT_KIND_SET.has(type.kind) || !PRODUCT_KIND_SET.has(type.templateKind)) fail('Invalid product kind');
   if (type.templateRevision !== 'native-alpha-v4' && !(type.kind === 'poster' && type.templateRevision === 'canvas-v1')) fail('Unsupported template revision');
   if (!STATUS_VALUES.has(type.status)) fail('Invalid type status');
   if (!Number.isInteger(type.revision) || type.revision < 1) fail('Invalid type revision');
@@ -458,11 +474,21 @@ export function createCatalogProduct(type, design, options) {
       ...(options.batchId ? { batchId: options.batchId } : {}),
     },
   };
-  if (type.kind === 'mug') {
+  if (WRAP_PRODUCT_KIND_SET.has(type.kind)) {
     product.backArtworkUrl = design.imageUrl;
     product.backPlacement = clone(MUG_PLACEMENT);
   }
   return product;
+}
+
+export function productHasInk(product) {
+  if (!product?.catalog) return Boolean(product?.artworkUrl);
+  const { layouts, selectedColorId, typeSnapshot } = product.catalog;
+  return layouts.some(layout => layoutDrawsInk(
+    layout,
+    typeSnapshot.surfaces.find(surface => surface.id === layout.surfaceId),
+    selectedColorId,
+  ));
 }
 
 export function validateCatalogProduct(product) {

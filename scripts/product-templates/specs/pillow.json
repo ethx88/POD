@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "pillow",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/expansion-15/pillow-front-v1.png",
+      "printQuad": {
+        "left": 0.23,
+        "top": 0.25,
+        "right": 0.77,
+        "bottom": 0.75
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/expansion-15/pillow-back-v1.png",
+      "printQuad": {
+        "left": 0.23,
+        "top": 0.25,
+        "right": 0.77,
+        "bottom": 0.75
+      }
+    }
+  }
+}

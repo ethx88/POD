@@ -1,4 +1,6 @@
-const PHOTO_KINDS = new Set(['tshirt', 'sweatshirt', 'hoodie', 'mug', 'tote']);
+import {PHOTO_PRODUCT_KINDS, NEW_PRODUCT_PROFILES} from '../../shared/product-kinds.mjs';
+import {NEW_PRINT_CALIBRATION} from '../../shared/product-print-calibration.mjs';
+const PHOTO_KINDS = new Set(PHOTO_PRODUCT_KINDS);
 
 const VIEW_CROPS = Object.freeze({
   front: Object.freeze({ x: 0, y: 0, width: 0.5, height: 1 }),
@@ -18,6 +20,9 @@ function surface(kind, view, quad, options = {}) {
     material: options.material ?? 'cloth',
     displacement: options.displacement ?? 0.72,
     cylindricalArc: options.cylindricalArc ?? 0,
+    cylindricalSag: options.cylindricalSag ?? 0,
+    verticalArc: options.verticalArc ?? 0,
+    preserveSourceColor: options.preserveSourceColor ?? false,
     occlusions: Object.freeze((options.occlusions ?? []).map((path) => Object.freeze(path.map((point) => Object.freeze(point))))),
   });
 }
@@ -25,6 +30,7 @@ function surface(kind, view, quad, options = {}) {
 // Coordinates are normalized within a single square of the front/back diptych.
 // They are intentionally centralized so photo-specific calibration stays data-only.
 export const PRODUCT_SURFACES = Object.freeze({
+  ...Object.fromEntries(Object.entries(NEW_PRINT_CALIBRATION).map(([kind,views])=>[kind,Object.freeze(Object.fromEntries(Object.entries(views).map(([view,config])=>[view,surface(kind,view,config.quad,{...config,material:view==='back'&&['mousepad','doormat'].includes(kind)?'rubber':NEW_PRODUCT_PROFILES[kind].profile,preserveSourceColor:view==='back'&&['mousepad','doormat','canvas'].includes(kind)})])))])),
   tshirt: Object.freeze({
     front: surface('tshirt', 'front', [{ x: .32, y: .29 }, { x: .68, y: .29 }, { x: .68, y: .72 }, { x: .32, y: .72 }]),
     back: surface('tshirt', 'back', [{ x: .32, y: .27 }, { x: .68, y: .27 }, { x: .68, y: .72 }, { x: .32, y: .72 }]),
@@ -38,8 +44,8 @@ export const PRODUCT_SURFACES = Object.freeze({
     back: surface('hoodie', 'back', [{ x: .31, y: .40 }, { x: .69, y: .40 }, { x: .69, y: .78 }, { x: .31, y: .78 }], { displacement: .9 }),
   }),
   mug: Object.freeze({
-    front: surface('mug', 'front', [{ x: .18, y: .28 }, { x: .58, y: .28 }, { x: .58, y: .73 }, { x: .18, y: .73 }], { material: 'ceramic', displacement: .25, cylindricalArc: 1.18 }),
-    back: surface('mug', 'back', [{ x: .43, y: .28 }, { x: .83, y: .28 }, { x: .83, y: .73 }, { x: .43, y: .73 }], { material: 'ceramic', displacement: .25, cylindricalArc: 1.18 }),
+    front: surface('mug', 'front', [{ x: .18, y: .28 }, { x: .58, y: .28 }, { x: .58, y: .73 }, { x: .18, y: .73 }], { material: 'ceramic', displacement: .25, cylindricalArc: 1.52, cylindricalSag: .027 }),
+    back: surface('mug', 'back', [{ x: .43, y: .28 }, { x: .83, y: .28 }, { x: .83, y: .73 }, { x: .43, y: .73 }], { material: 'ceramic', displacement: .25, cylindricalArc: 1.52, cylindricalSag: .027 }),
   }),
   tote: Object.freeze({
     front: surface('tote', 'front', [{ x: .30, y: .48 }, { x: .70, y: .48 }, { x: .70, y: .79 }, { x: .30, y: .79 }], { displacement: .78 }),
@@ -86,6 +92,20 @@ export function inverseBilinear(quad, x, y) {
   }
   if (u < -1e-5 || u > 1 + 1e-5 || v < -1e-5 || v > 1 + 1e-5) return null;
   return { u: clamp(u, 0, 1), v: clamp(v, 0, 1) };
+}
+
+// Inverse orthographic projection of a cylinder viewed slightly from above.
+// Horizontal rings bow down toward the camera; the full print region, not each
+// artwork's fitted rectangle, defines the cylinder so off-center ink stays attached.
+export function inverseSurfaceProjection(u, v, arc = 0, sag = 0, verticalArc = 0) {
+  if (!arc) return { u, v };
+  const halfArc = arc / 2;
+  const theta = Math.asin(clamp((u * 2 - 1) * Math.sin(halfArc), -1, 1));
+  const bow = sag * (Math.cos(theta) - Math.cos(halfArc)) / (1 - Math.cos(halfArc));
+  const flatV = (v - bow - Math.max(0, -sag)) / (1 - Math.abs(sag));
+  const projectedV = verticalArc && flatV >= 0 && flatV <= 1
+    ? Math.asin((flatV * 2 - 1) * Math.sin(verticalArc / 2)) / verticalArc + .5 : flatV;
+  return { u: theta / arc + .5, v: projectedV };
 }
 
 export function edgeOpacity(u, v, feather = 0.018) {

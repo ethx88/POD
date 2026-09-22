@@ -3,7 +3,7 @@ import {AlertTriangle, Check, CheckCircle2, Copy, ExternalLink, Layers3, Plus, R
 import type {CatalogVariant, ProductType} from '../../shared/catalog-types';
 import type {Product} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
-import {duplicateCatalogProduct, validateCatalogProduct, validateStoreOverrides} from '../../shared/catalog.mjs';
+import {duplicateCatalogProduct, productHasInk, validateCatalogProduct, validateStoreOverrides} from '../../shared/catalog.mjs';
 import {constrainSurfacePlacement} from '../../shared/print-layout.mjs';
 import {copyName, dateLabel, deleteRecord, newId, saveRecord} from '../lib/api';
 import {Chips, Empty, IconButton, Modal, PageHeader, StatusPill, TableWrap, ViewToggle} from '../components/ui';
@@ -24,7 +24,7 @@ function productFacts(product: Product, approved: number): ProductFacts {
   const enabled = product.catalog?.variants.filter((variant) => variant.enabled) ?? [];
   const prices = enabled.length ? enabled.map((variant) => variant.price) : [product.price];
   const blockers: string[] = [];
-  if (!product.artworkUrl || (product.catalog && product.catalog.layouts.some((layout) => !layout.artworkUrl))) blockers.push('Thiếu artwork');
+  if (!productHasInk(product)) blockers.push('Thiếu artwork');
   if (!approved) blockers.push('Chưa có ảnh mockup duyệt');
   if (!enabled.length && product.catalog) blockers.push('Không có biến thể được bật');
   if (prices.some((price) => !Number.isFinite(price) || price <= 0)) blockers.push('Giá bán chưa hợp lệ');

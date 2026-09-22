@@ -7,6 +7,7 @@ import {
   fitArtworkWindow,
   getSurfaceConfig,
   inverseBilinear,
+  inverseSurfaceProjection,
   normalizeView,
   samplePremultipliedBilinear,
 } from './product-surfaces.mjs';
@@ -38,6 +39,9 @@ export async function renderProductMockup(product: Product, options: ProductMock
       product=options.compositedArtwork?{...product,...size}:{...product,...size,...(view==='front'?{artworkUrl:url,placement:layout.placement}:{backArtworkUrl:url,backPlacement:layout.placement})};
     }
   }
+  // A catalog view without a printable surface is intentionally blank. Legacy fields
+  // may survive a type update, but cannot create a new print surface on the back.
+  if (catalog && !printSurface) product = {...product, artworkUrl: '', backArtworkUrl: ''};
   const maxDimension = clamp(Math.round(options.maxDimension ?? 1400), 320, 2400);
   // A layout with layers carries text as well as images, so the shared compositor draws it instead of the flat placement.
   // The stack is read as a list, not as anything carrying a count: a record that reached storage before the validator
@@ -74,6 +78,15 @@ export async function renderProductMockup(product: Product, options: ProductMock
   const materialCanvas = cropLayer(materialImage, sourceX, sourceY, sourceWidth, sourceHeight, width, height);
   const coverageCanvas = cropLayer(coverageImage, sourceX, sourceY, sourceWidth, sourceHeight, width, height);
   const shadowCanvas = cropLayer(shadowImage, sourceX, sourceY, sourceWidth, sourceHeight, width, height);
+  // Non-printable rubber bases and wooden stretchers keep their photographed
+  // materials. Their native RGBA already contains coverage, applied once here.
+  if (surface.preserveSourceColor) {
+    context.fillStyle = normalizeBackgroundColor(product.mockupBackgroundColor);
+    context.fillRect(0, 0, width, height);
+    context.drawImage(shadowCanvas, 0, 0);
+    context.drawImage(coverageCanvas, 0, 0);
+    return canvas;
+  }
   const productCanvas = createProductColorLayer(width, height, product.color);
   const productContext = getContext(productCanvas);
   const blankProductCanvas = createCanvas(width, height);
@@ -171,12 +184,12 @@ function compositeWarpedArtwork(
 
   for (let y = minY; y <= maxY; y += 1) {
     for (let x = minX; x <= maxX; x += 1) {
-      const uv = inverseBilinear(quad, (x + .5) / width, (y + .5) / height);
-      if (!uv) continue;
+      const projected = inverseBilinear(quad, (x + .5) / width, (y + .5) / height);
+      if (!projected) continue;
+      const uv = inverseSurfaceProjection(projected.u, projected.v, surface.cylindricalArc, surface.cylindricalSag, surface.verticalArc);
       if (uv.u < artworkWindow.uMin || uv.u > artworkWindow.uMax || uv.v < artworkWindow.vMin || uv.v > artworkWindow.vMax) continue;
       let u = (uv.u - artworkWindow.uMin) / (artworkWindow.uMax - artworkWindow.uMin);
       let v = (uv.v - artworkWindow.vMin) / (artworkWindow.vMax - artworkWindow.vMin);
-      u = inverseCylinder(u, surface.cylindricalArc);
       const gradientX = luminanceAt(source.data, width, height, x + radius, y) - luminanceAt(source.data, width, height, x - radius, y);
       const gradientY = luminanceAt(source.data, width, height, x, y + radius) - luminanceAt(source.data, width, height, x, y - radius);
       u -= (gradientX / 255) * .02 * surface.displacement;
@@ -296,12 +309,6 @@ function restoreOcclusions(
 
 function normalizeColor(value: string) {
   return /^#[\da-f]{6}$/i.test(value) ? value : '#e8e4db';
-}
-
-function inverseCylinder(value: number, arc: number) {
-  if (!arc) return value;
-  const projected = clamp((value * 2 - 1) * Math.sin(arc / 2), -1, 1);
-  return clamp(Math.asin(projected) / arc + .5, 0, 1);
 }
 
 function luminanceAt(data: Uint8ClampedArray, width: number, height: number, x: number, y: number) {

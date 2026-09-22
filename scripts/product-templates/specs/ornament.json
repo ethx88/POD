@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "ornament",
+  "materialType": "ceramic",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "none"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/expansion-15/ornament-front-v1.png",
+      "printQuad": {
+        "left": 0.265,
+        "top": 0.29,
+        "right": 0.735,
+        "bottom": 0.76
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/expansion-15/ornament-back-v1.png",
+      "printQuad": {
+        "left": 0.265,
+        "top": 0.29,
+        "right": 0.735,
+        "bottom": 0.76
+      }
+    }
+  }
+}

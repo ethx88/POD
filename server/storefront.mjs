@@ -5,6 +5,7 @@ import { isIP } from 'node:net';
 import path from 'node:path';
 
 import sharp from 'sharp';
+import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/storefront/', import.meta.url));
 const PUBLIC_ROOT = path.dirname(PUBLIC_DIR);
@@ -13,6 +14,7 @@ const IMAGE_LIMIT = 12 * 1024 * 1024;
 const ACCESS_TTL_MS = 30 * 60 * 1000;
 const REMOTE_RESPONSE_LIMIT = 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const PRODUCT_KIND_SET = new Set(PRODUCT_KINDS);
 const ATTEMPT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEFAULT_SNAPSHOT_LIMITS = Object.freeze({
   concurrent: 2,
@@ -353,7 +355,7 @@ function bridgeProduct(product) {
 function assertBridgeProduct(product) {
   if (!product || typeof product !== 'object' || Array.isArray(product) || !Array.isArray(product.slots) ||
     typeof product.id !== 'string' || typeof product.title !== 'string' || product.title.length > 240 ||
-    !['tshirt', 'sweatshirt', 'hoodie', 'mug', 'tote', 'poster'].includes(product.kind)) {
+    !PRODUCT_KIND_SET.has(product.kind)) {
     throw Object.assign(new Error('Product bridge payload không hợp lệ.'), { status: 400 });
   }
   validateTemplateProduct(product);

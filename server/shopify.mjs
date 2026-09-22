@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import sharp from 'sharp';
 import {escapeToHtml, sanitizeRichHtml} from '../shared/html.mjs';
-import {MOCKUP_COMPOSITOR, mockupCompositor} from '../shared/catalog.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection} from '../shared/catalog.mjs';
 import {layersForColor, resolvePrintSurface, visualLayers} from '../shared/print-layout.mjs';
 
 const API_VERSION = '2026-07';
@@ -725,7 +725,7 @@ function stableVisualValue(value) {
   return Object.fromEntries(Object.keys(value).filter(key => !ignored.has(key)).sort().map(key => [key, stableVisualValue(value[key])]));
 }
 
-function catalogVisualState(product, recipeRevision, view, compositor) {
+function catalogVisualState(product, recipeRevision, view, compositor, projection) {
   const catalog = product.catalog;
   if (!catalog) return null;
   const snapshot = catalog.typeSnapshot || {};
@@ -778,6 +778,7 @@ function catalogVisualState(product, recipeRevision, view, compositor) {
   return stableVisualValue({
     recipeRevision,
     compositor,
+    projection,
     view,
     kind: snapshot.templateKind || product.kind,
     templateRevision: snapshot.templateRevision,
@@ -791,9 +792,10 @@ function catalogVisualState(product, recipeRevision, view, compositor) {
   });
 }
 
-function legacyVisualState(product, recipeRevision, view) {
+function legacyVisualState(product, recipeRevision, view, projection) {
   return stableVisualValue({
     recipeRevision,
+    projection,
     view,
     kind: product.kind,
     color: product.color,
@@ -812,8 +814,8 @@ function catalogMockupColorId(mockup, product) {
   const renderedProduct = recipe?.product;
   if (!recipe || !renderedProduct) throw preflightError(`Mockup ${mockup.id} is missing its visual snapshot.`);
   if (renderedProduct.catalog) {
-    const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupCompositor(renderedProduct, recipe.compositor, recipe.view));
-    const current = catalogVisualState(product, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view, MOCKUP_COMPOSITOR);
+    const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupCompositor(renderedProduct, recipe.compositor, recipe.view), mockupProjection(renderedProduct, recipe.projection));
+    const current = catalogVisualState(product, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION);
     if (JSON.stringify(rendered) !== JSON.stringify(current)) {
       throw preflightError(`Mockup ${mockup.id} was approved for an older visual layout. Render and approve a current mockup before Shopify sync.`);
     }
@@ -822,8 +824,8 @@ function catalogMockupColorId(mockup, product) {
   const legacyType = product.catalog?.typeSnapshot?.legacyProductId === product.id;
   const enabledColors = [...new Set((product.catalog?.variants || []).filter(variant => variant.enabled).map(variant => variant.colorId))];
   if (legacyType && enabledColors.length === 1
-    && JSON.stringify(legacyVisualState(renderedProduct, recipe.templateRevision, recipe.view))
-      === JSON.stringify(legacyVisualState(product, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view))) {
+    && JSON.stringify(legacyVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupProjection(renderedProduct, recipe.projection)))
+      === JSON.stringify(legacyVisualState(product, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view, MOCKUP_PROJECTION))) {
     return enabledColors[0];
   }
   throw preflightError(`Mockup ${mockup.id} is missing a current catalog visual snapshot.`);

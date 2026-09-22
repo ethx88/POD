@@ -1,3 +1,4 @@
+import {newPrintZones} from './product-print-calibration.mjs';
 // Shared physical bounds used by the editor and packaged backend.
 function constrainPlacement(input,aspect) {
  const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
@@ -35,6 +36,7 @@ export function resolvePrintSurface(catalog,view) {
 // Default print zones (x0,y0,x1,y1 normalized on the template photo).
 // Values mirror the bounding box of PRODUCT_SURFACES[kind][view].quad so legacy data renders unchanged.
 export const DEFAULT_PRINT_ZONES=Object.freeze({
+ ...newPrintZones(),
  tshirt:{front:[.32,.29,.68,.72],back:[.32,.27,.68,.72]},
  sweatshirt:{front:[.32,.26,.68,.72],back:[.32,.24,.68,.72]},
  hoodie:{front:[.31,.365,.69,.6],back:[.31,.4,.69,.78]},

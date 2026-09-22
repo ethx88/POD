@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import sharp from 'sharp';
+import { getMaterialProfile, validateShadowType } from './material-profiles.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -38,12 +39,16 @@ export async function compileCutout({
   occupancy = 0.82,
   whiteReferencePercentile = 0.75,
   materialType = 'cloth',
+  shadowType,
   colors = DEFAULT_COLORS,
 } = {}) {
   if (!sourcePath || !outputDir) throw new Error('sourcePath and outputDir are required');
   if (!Number.isInteger(stageSize) || stageSize < 320) throw new Error('stageSize must be an integer >= 320');
   if (!(occupancy > 0.5 && occupancy < 0.96)) throw new Error('occupancy must be between 0.5 and 0.96');
-  if (!['cloth', 'ceramic'].includes(materialType)) throw new Error('materialType must be cloth or ceramic');
+  const materialProfile = getMaterialProfile(materialType);
+  const effectiveShadowType = shadowType === undefined
+    ? materialProfile.shadowType
+    : validateShadowType(shadowType);
 
   const provenanceSourcePath = normalizeProvenancePath(sourcePath);
 
@@ -134,8 +139,8 @@ export async function compileCutout({
     whiteReferencePercentile,
     128,
   );
-  const optical = await buildOpticalResponse(placed.data, stageSize, stageSize, whiteReference, materialType);
-  const shadow = await buildShadow(placed.data, stageSize, stageSize, materialType, placedBox);
+  const optical = await buildOpticalResponse(placed.data, stageSize, stageSize, whiteReference, materialProfile);
+  const shadow = await buildShadow(placed.data, stageSize, stageSize, effectiveShadowType, placedBox);
   const background = buildDefaultBackground(stageSize, stageSize);
   const opticalLayer = buildOpticalLayer(placed.data, optical, stageSize, stageSize);
   const shadowBytes = await encodeRgba(shadow, stageSize, stageSize);
@@ -223,6 +228,7 @@ export async function compileCutout({
       colorIndependent: true,
       nativeAlphaDirect: true,
       materialType,
+      shadowType: effectiveShadowType,
       alphaWeightedBlurSigma: optical.blurSigma,
       whiteReference,
       whiteReferencePercentile,
@@ -317,7 +323,7 @@ function weightedPercentileLuminance(data, percentile, minimumAlpha) {
   return 255;
 }
 
-async function buildOpticalResponse(source, width, height, whiteReference, materialType) {
+async function buildOpticalResponse(source, width, height, whiteReference, materialProfile) {
   const weightedLuminance = Buffer.alloc(width * height);
   const alpha = Buffer.alloc(width * height);
   for (let pixel = 0; pixel < width * height; pixel += 1) {
@@ -326,17 +332,15 @@ async function buildOpticalResponse(source, width, height, whiteReference, mater
     alpha[pixel] = source[offset + 3];
     weightedLuminance[pixel] = byte(luminance(source[offset], source[offset + 1], source[offset + 2]) * coverage);
   }
-  const ceramic = materialType === 'ceramic';
-  const blurSigma = Math.max(3, width * (ceramic ? 0.022 : 0.009));
+  const profile = materialProfile.optical;
+  const blurSigma = Math.max(profile.minimumBlurSigma, width * profile.blurScale);
   const [blurredWeighted, blurredAlpha] = await Promise.all([
     sharp(weightedLuminance, { raw: { width, height, channels: 1 } }).blur(blurSigma).toColourspace('b-w').raw().toBuffer(),
     sharp(alpha, { raw: { width, height, channels: 1 } }).blur(blurSigma).toColourspace('b-w').raw().toBuffer(),
   ]);
   const normalized = new Float32Array(width * height);
   const highlights = new Float32Array(width * height);
-  const broadStructureStrength = ceramic ? 0.72 : 0.32;
-  const detailStrength = ceramic ? 0.28 : 0.7;
-  const maximumHighlight = ceramic ? 0.075 : 0.09;
+  const { broadStructureStrength, detailStrength, maximumHighlight } = profile;
   for (let pixel = 0; pixel < width * height; pixel += 1) {
     const offset = pixel * 4;
     if (source[offset + 3] === 0) continue;
@@ -346,21 +350,22 @@ async function buildOpticalResponse(source, width, height, whiteReference, mater
       : whiteReference;
     const detail = (raw - low) / Math.max(1, whiteReference);
     const structure = (low - whiteReference) / Math.max(1, whiteReference);
-    const response = clamp((ceramic ? 0.92 : 0.95) + detail * detailStrength + structure * broadStructureStrength);
+    const response = clamp(profile.responseBase + detail * detailStrength + structure * broadStructureStrength);
     normalized[pixel] = response;
     highlights[pixel] = Math.min(
       maximumHighlight,
-      Math.max(0, response - (ceramic ? 0.94 : 0.91)) * (ceramic ? 0.22 : 0.32)
-        + Math.max(0, detail) * (ceramic ? 0.08 : 0.22),
+      Math.max(0, response - profile.highlightThreshold) * profile.responseHighlightStrength
+        + Math.max(0, detail) * profile.detailHighlightStrength,
     );
   }
   return { normalized, highlights, blurSigma, broadStructureStrength, detailStrength, maximumHighlight };
 }
 
-async function buildShadow(source, width, height, materialType, productBox) {
+async function buildShadow(source, width, height, shadowType, productBox) {
+  if (shadowType === 'none') return Buffer.alloc(width * height * 4);
   const alpha = Buffer.alloc(width * height);
   for (let pixel = 0; pixel < width * height; pixel += 1) alpha[pixel] = source[pixel * 4 + 3];
-  if (materialType === 'ceramic') {
+  if (shadowType === 'foot') {
     return buildFootShadow(alpha, width, height, productBox);
   }
   const [wide, tight] = await Promise.all([

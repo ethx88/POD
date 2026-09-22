@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "water-bottle",
+  "materialType": "coated-metal",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "foot"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/expansion-15/water-bottle-front-v1.png",
+      "printQuad": {
+        "left": 0.39,
+        "top": 0.38,
+        "right": 0.61,
+        "bottom": 0.85
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/expansion-15/water-bottle-back-v1.png",
+      "printQuad": {
+        "left": 0.39,
+        "top": 0.38,
+        "right": 0.61,
+        "bottom": 0.85
+      }
+    }
+  }
+}
