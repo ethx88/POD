@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "notebook",
+  "materialType": "paper",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/expansion-15/notebook-front-v1.png",
+      "printQuad": {
+        "left": 0.27,
+        "top": 0.14,
+        "right": 0.72,
+        "bottom": 0.85
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/expansion-15/notebook-back-v1.png",
+      "printQuad": {
+        "left": 0.26,
+        "top": 0.14,
+        "right": 0.71,
+        "bottom": 0.85
+      }
+    }
+  }
+}

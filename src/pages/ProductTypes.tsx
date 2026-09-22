@@ -25,6 +25,7 @@ import {
 import type {CatalogColor, CatalogCombination, CatalogSize, PrintSurface, ProductType} from '../../shared/catalog-types';
 import type {PrintZone, ProductKind} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
+import {createProductType} from '../../shared/catalog.mjs';
 import {defaultPrintZone, resolveSurfaceZone} from '../../shared/print-layout.mjs';
 import {deleteRecord, saveRecord} from '../lib/api';
 import {useDisplaySettings} from '../lib/display-settings';
@@ -100,22 +101,7 @@ function priceRange(type: ProductType) {
 }
 
 function newProductType(kind: ProductKind, title = `${PRODUCT_LABELS[kind]} mới`): ProductType {
-  const createdAt = new Date().toISOString();
-  const colors: CatalogColor[] = [{id: uid(), name: 'Trắng', code: 'WHT', hex: '#f4f2eb'}];
-  const sizes: CatalogSize[] = kind === 'mug'
-    ? [{id: uid(), name: '325 ml', cost: null, price: 0}]
-    : kind === 'poster'
-      ? [{id: uid(), name: 'A4', cost: null, price: 0}]
-      : ['S', 'M', 'L', 'XL'].map((name) => ({id: uid(), name, cost: null, price: 0}));
-  const surface: PrintSurface = kind === 'mug'
-    ? {id: uid(), name: 'Thân cốc', kind: 'wrap', widthMm: 210, heightMm: 85, dpi: 300, safeInsetMm: 3, handleGapMm: 20, views: ['front', 'back'], zone: [...defaultPrintZone(kind, 'front')]}
-    : {id: uid(), name: 'Mặt trước', kind: 'flat', widthMm: kind === 'poster' ? 210 : 300, heightMm: kind === 'poster' ? 297 : 400, dpi: 300, safeInsetMm: 5, handleGapMm: 0, views: ['front'], zone: [...defaultPrintZone(kind, 'front')]};
-  return {
-    id: uid(), title, kind, description: '', material: '', status: 'draft', revision: 0, createdAt, updatedAt: createdAt,
-    currency: 'USD', sizeLabel: kind === 'mug' ? 'Dung tích' : kind === 'poster' ? 'Kích thước' : 'Kích cỡ',
-    colors, sizes, combinations: buildCombinations(colors, sizes, []), surfaces: [surface], templateKind: kind,
-    templateRevision: 'native-alpha-v4', defaultBackground: '#e8e6e2',
-  };
+  return {...createProductType(kind, uid(), title), status: 'draft', revision: 0};
 }
 
 function buildCombinations(colors: CatalogColor[], sizes: CatalogSize[], current: CatalogCombination[]) {

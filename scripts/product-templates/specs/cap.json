@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "cap",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/expansion-15/cap-front-v1.png",
+      "printQuad": {
+        "left": 0.33,
+        "top": 0.32,
+        "right": 0.67,
+        "bottom": 0.56
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/expansion-15/cap-back-v1.png",
+      "printQuad": {
+        "left": 0.36,
+        "top": 0.3,
+        "right": 0.64,
+        "bottom": 0.45
+      }
+    }
+  }
+}

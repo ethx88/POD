@@ -7,6 +7,7 @@ import { createAIManager, testAIConnection } from './ai.mjs';
 import { migrateCatalog } from './catalog.mjs';
 import { createStorage } from './storage.mjs';
 import { createCatalogProduct, validateCatalogProduct, validateProductType, validateStoreOverrides } from '../shared/catalog.mjs';
+import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
 import { normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore } from './shopify.mjs';
 import { createStorefrontHandler, normalizeRemote, remoteJson, publishRemoteTemplate } from './storefront.mjs';
 
@@ -14,6 +15,7 @@ const PUBLIC_COLLECTIONS = new Set(['productTypes', 'designs', 'products', 'temp
 const STATE_COLLECTIONS = [...PUBLIC_COLLECTIONS];
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const PRODUCT_KIND_SET = new Set(PRODUCT_KINDS);
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -83,7 +85,7 @@ function validateRecord(collection, record) {
   if (record.id != null) assertId(record.id);
   if (collection === 'products') {
     assertString(record.title, 'title', { max: 240 });
-    if (!['tshirt', 'sweatshirt', 'hoodie', 'mug', 'tote', 'poster'].includes(record.kind)) throw new HttpError(400, 'Invalid product kind');
+    if (!PRODUCT_KIND_SET.has(record.kind)) throw new HttpError(400, 'Invalid product kind');
     assertFinite(record.price, 'price');
     if (record.price < 0) throw new HttpError(400, 'Invalid price');
     const exportWidth = record.exportWidth ?? 1800;

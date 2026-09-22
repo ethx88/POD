@@ -1,0 +1,142 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "assets/product-sources/expansion-15/canvas-front-v1.png",
+  "sourceSha256": "637e1ec7b5b33a930994033b0d000980d85d10f755a747c7cf80b6f0b97fd810",
+  "source": {
+    "width": 1086,
+    "height": 1448,
+    "transparentPixels": 626775,
+    "solidPixels": 922480,
+    "partialPixels": 23273,
+    "borderNonZeroPixels": 20,
+    "borderMaxAlpha": 1
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.7654329990884229,
+    "sourceCrop": {
+      "left": 86,
+      "top": 157,
+      "width": 915,
+      "height": 1158,
+      "mode": "native-alpha-content-window",
+      "framingAlphaThreshold": 2,
+      "margin": 28,
+      "discardedAlpha": {
+        "nonZeroPixels": 400,
+        "alphaSum": 400,
+        "maxAlpha": 1
+      }
+    },
+    "placement": {
+      "left": 162,
+      "top": 69,
+      "width": 700,
+      "height": 886
+    },
+    "productBounds": {
+      "left": 186,
+      "top": 92,
+      "right": 837,
+      "bottom": 930,
+      "width": 652,
+      "height": 839
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "canvas",
+    "shadowType": "flat",
+    "alphaWeightedBlurSigma": 6.144,
+    "whiteReference": 177,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.22,
+    "detailStrength": 0.92,
+    "maximumHighlight": 0.065,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 1157094,
+      "sha256": "b82074923498ff7caad60fbbcfe4fb60b81f72391c4ab4298d25a5ceb393d6f1"
+    },
+    "backdrop": {
+      "bytes": 43465,
+      "sha256": "2dc5d6e7b35f23da2147ec7c09eab597798bbff1b3077c21f080a48257628f24"
+    },
+    "shadow": {
+      "bytes": 15445,
+      "sha256": "991a1a0cc741d067494cf48afac1a63cd662b22f988e60f80105d55720e5d2af"
+    },
+    "optical": {
+      "bytes": 867914,
+      "sha256": "1cfcaae56a424d309d58c4da79054300b6e3a6b70bbae33cc2a32dfebcda1f16"
+    },
+    "masterSource": {
+      "bytes": 1072699,
+      "sha256": "e489d72a69328d4cfaf583572dd5cf55227644fc10468af79e78b1b383b6ef59"
+    },
+    "material": {
+      "bytes": 1128341,
+      "sha256": "6f9097f1588418a81f1d72fba254d1d940c8abc1a7849731b1b5270c5b14c800"
+    },
+    "masterWhite": {
+      "bytes": 557637,
+      "sha256": "49cabdefc43682c5a6aad6acceef36c616f0e5b96caaf8e6e7c6d808635fd570"
+    },
+    "preview-red": {
+      "bytes": 703449,
+      "sha256": "a60d85e4296c65e5da80916f26111b5af5bdbb1ea02381a9274c15aa1a1c6aa5"
+    },
+    "preview-black": {
+      "bytes": 609128,
+      "sha256": "c02b7d4449e6ec02d857f05b3f5ddf98676afc42573391dd39419688bcda08c5"
+    },
+    "preview-white": {
+      "bytes": 557637,
+      "sha256": "49cabdefc43682c5a6aad6acceef36c616f0e5b96caaf8e6e7c6d808635fd570"
+    },
+    "preview-navy": {
+      "bytes": 690507,
+      "sha256": "8a8b05e63eb4f5a76ceed5c40c2ff9ab6c42d88c0ca529db8cbcb8246777c9af"
+    },
+    "edges-red-4x": {
+      "bytes": 92369,
+      "sha256": "273f799447e72fb92ee14fe1a3b5f75c4e6c0bbc0995e3e13b27c31222e828e2"
+    },
+    "edges-black-4x": {
+      "bytes": 80825,
+      "sha256": "16b7e248578c06a8d50a27d61cabcaab9618fdd3472940b40d9d25e91d4e7bf4"
+    },
+    "edges-white-4x": {
+      "bytes": 76134,
+      "sha256": "18ece437c220b20f12de70f610a2e8fb040a210f56160209c530a4f5f48485dd"
+    },
+    "edges-navy-4x": {
+      "bytes": 90627,
+      "sha256": "8e7a0684cdf18639a4c6b4ca96c14f925551e7b10ab5cf7abb2869a9f0ab1626"
+    }
+  }
+}

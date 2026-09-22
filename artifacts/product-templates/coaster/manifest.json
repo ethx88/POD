@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "kind": "coaster",
+  "materialType": "ceramic",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/coaster.json",
+    "sha256": "cf9f77130e6e199bc8f0393fc4b1e9ffff4ec14764edf342bbccfabe24ffd8b2"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "ceramic",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/coaster-front-v1.png",
+        "sha256": "3d0e9190f2425523a7c1fbeeb58bfe57ab7adb19a4568bc7e4fe183db9e335d9",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/coaster-front-v1.png",
+        "sha256": "3d0e9190f2425523a7c1fbeeb58bfe57ab7adb19a4568bc7e4fe183db9e335d9"
+      },
+      "outputDir": "artifacts/product-templates/coaster/front",
+      "printQuad": {
+        "left": 0.24,
+        "top": 0.24,
+        "right": 0.76,
+        "bottom": 0.76
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.8876109936575053,
+        "sourceCrop": {
+          "left": 126,
+          "top": 128,
+          "width": 1005,
+          "height": 997,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 24,
+          "discardedAlpha": {
+            "nonZeroPixels": 37,
+            "alphaSum": 37,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 67,
+          "top": 70,
+          "width": 892,
+          "height": 885
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 94,
+          "right": 931,
+          "bottom": 930,
+          "width": 840,
+          "height": 837
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 894285,
+          "sha256": "65861d360de457c5c4e6504d23dcd1035768fe1ee9c233bdf7f76a64aa0d4a67"
+        },
+        "shadow": {
+          "bytes": 35437,
+          "sha256": "ec99a03dc588fac86b10f6cc08250156898c63f305a096ae65e00aaaa48969b8"
+        },
+        "optical": {
+          "bytes": 558264,
+          "sha256": "1c826c8db1f4319be0e5b66ef961b86b82f8d7ffe2aa061994fb7a3f77801fd1"
+        }
+      }
+    },
+    "back": {
+      "materialType": "ceramic",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/coaster-back-v1.png",
+        "sha256": "a885f9f4b02fef093bf8c5bd4c19bb637df50c33aca8b6af90a0367c79d63980",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/coaster-back-v1.png",
+        "sha256": "a885f9f4b02fef093bf8c5bd4c19bb637df50c33aca8b6af90a0367c79d63980"
+      },
+      "outputDir": "artifacts/product-templates/coaster/back",
+      "printQuad": {
+        "left": 0.24,
+        "top": 0.24,
+        "right": 0.76,
+        "bottom": 0.76
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.8894915254237288,
+        "sourceCrop": {
+          "left": 127,
+          "top": 128,
+          "width": 1000,
+          "height": 992,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 24,
+          "discardedAlpha": {
+            "nonZeroPixels": 13,
+            "alphaSum": 13,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 67,
+          "top": 70,
+          "width": 889,
+          "height": 882
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 94,
+          "right": 930,
+          "bottom": 928,
+          "width": 839,
+          "height": 835
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1033458,
+          "sha256": "ba3215cc67044e865daab2ec20ec8330e897fbbba8bdb391c618e60af3cd238c"
+        },
+        "shadow": {
+          "bytes": 35939,
+          "sha256": "fc244a4cec039a746559f95077e75fd05335455251d6e142581c32bebfbdcfa4"
+        },
+        "optical": {
+          "bytes": 616465,
+          "sha256": "42392d0f66c90c3213a60a06ee57b6fbce6f9bef0e827831dfad689b1c3eb0c7"
+        }
+      }
+    }
+  }
+}

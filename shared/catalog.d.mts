@@ -3,6 +3,8 @@ import type { ProductType } from './catalog-types';
 
 export const MOCKUP_COMPOSITOR: 'layers-v5';
 export function mockupCompositor(product: Product | undefined, compositor?: string, view?: 'front' | 'back'): string;
+export const MOCKUP_PROJECTION: 'cylinder-v2';
+export function mockupProjection(product: Product | undefined, projection?: string): string;
 
 export function createProductType(kind: ProductKind, id?: string, title?: string): ProductType;
 export function validateProductType(type: ProductType): ProductType;
@@ -13,6 +15,7 @@ export function createCatalogProduct(type: ProductType, design: Design, options:
   sizeIds?: string[];
 }): Product;
 export function validateCatalogProduct(product: Product): Product;
+export function productHasInk(product: Product | undefined): boolean;
 export function validateStoreOverrides(product: Product, storeIds?: Iterable<string>): Product;
 export function duplicateCatalogProduct(product: Product, options?: { id?: string; now?: string }): Product;
 export function productsInBatchOf(products: Product[], product: Product | null | undefined): Product[];

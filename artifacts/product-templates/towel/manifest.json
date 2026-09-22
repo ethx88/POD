@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "towel",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/towel.json",
+    "sha256": "f12950fc0f10db3662247738185a103115d2a3080ba7d489de4fe66c152e6609"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/towel-front-v1.png",
+        "sha256": "719c6de821f24a33be4840bc3c66c2f5b459fe504dd923f6e9c3682eaaac53a3",
+        "width": 1024,
+        "height": 1536
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/towel-front-v1.png",
+        "sha256": "719c6de821f24a33be4840bc3c66c2f5b459fe504dd923f6e9c3682eaaac53a3"
+      },
+      "outputDir": "artifacts/product-templates/towel/front",
+      "printQuad": {
+        "left": 0.33,
+        "top": 0.16,
+        "right": 0.67,
+        "bottom": 0.84
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6210650887573964,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1024,
+          "height": 1536,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 194,
+          "top": 36,
+          "width": 636,
+          "height": 954
+        },
+        "productBounds": {
+          "left": 292,
+          "top": 92,
+          "right": 730,
+          "bottom": 931,
+          "width": 439,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 828624,
+          "sha256": "342bb73c9e8c35194fafdab74cce1757e58d917e98597ad38343bdf0b4797f2c"
+        },
+        "shadow": {
+          "bytes": 18099,
+          "sha256": "0cff6a5853bed2a1012bc886bfbd2e5553f227feffc84080d2cdf43327de5987"
+        },
+        "optical": {
+          "bytes": 666847,
+          "sha256": "c31a00a75526816fdcaeb7fb5bea882b4da74cbdc934b9a09aa378107eb2b345"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/towel-back-v1.png",
+        "sha256": "343315aae3e79192e76bcf23e83ae97ef2879f0c0fdf38a3d1697f647eb77355",
+        "width": 1024,
+        "height": 1536
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/towel-back-v1.png",
+        "sha256": "343315aae3e79192e76bcf23e83ae97ef2879f0c0fdf38a3d1697f647eb77355"
+      },
+      "outputDir": "artifacts/product-templates/towel/back",
+      "printQuad": {
+        "left": 0.33,
+        "top": 0.16,
+        "right": 0.67,
+        "bottom": 0.84
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6210650887573964,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1024,
+          "height": 1536,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 194,
+          "top": 37,
+          "width": 636,
+          "height": 954
+        },
+        "productBounds": {
+          "left": 292,
+          "top": 92,
+          "right": 731,
+          "bottom": 931,
+          "width": 440,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 746317,
+          "sha256": "89bda380687b7c648cf7f5a296be18bc76ff31e5aed31b1eb99c2f54576fcef7"
+        },
+        "shadow": {
+          "bytes": 16141,
+          "sha256": "7d4158087e0ab01e4d5a569189b75a0be69a897605cee5a4a4a4a9cf1486fdca"
+        },
+        "optical": {
+          "bytes": 646659,
+          "sha256": "2c6c5106607354f9fc3086d103397364aafb3d6e8724fa22ddba9f3e0b49c5c1"
+        }
+      }
+    }
+  }
+}

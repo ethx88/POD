@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "cap",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/cap.json",
+    "sha256": "68b29912c91a31ccb53487697024d514940e9a6d6dd896768c6ab6cecce6d0a3"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/cap-front-v1.png",
+        "sha256": "a6b9fcf99ff6da1aeaee220d5408e628c8d97f5a440a2a726b830b2c0070e17a",
+        "width": 1350,
+        "height": 1165
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/cap-front-v1.png",
+        "sha256": "a6b9fcf99ff6da1aeaee220d5408e628c8d97f5a440a2a726b830b2c0070e17a"
+      },
+      "outputDir": "artifacts/product-templates/cap/front",
+      "printQuad": {
+        "left": 0.33,
+        "top": 0.32,
+        "right": 0.67,
+        "bottom": 0.56
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7365614035087719,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1350,
+          "height": 1165,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 15,
+          "top": 84,
+          "width": 994,
+          "height": 858
+        },
+        "productBounds": {
+          "left": 93,
+          "top": 140,
+          "right": 931,
+          "bottom": 883,
+          "width": 839,
+          "height": 744
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1069812,
+          "sha256": "9d28e171dc02387ee798a084500c374ea3744df7f45fab4ed3389b32899ebbac"
+        },
+        "shadow": {
+          "bytes": 38563,
+          "sha256": "6f9cc09f785b7a54911e72d562c70c08e81c2bbdd035895f4bf90b5c516fcd67"
+        },
+        "optical": {
+          "bytes": 850252,
+          "sha256": "da3fb42d2e23404cfa02e164aeb3cb2947d611c8bf85f72d393c08faef8e4627"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/cap-back-v1.png",
+        "sha256": "352286b0c5937da7613273a8548a5cb37eab0bd6ee5c59a630b9b49a2a2c140a",
+        "width": 1350,
+        "height": 1165
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/cap-back-v1.png",
+        "sha256": "352286b0c5937da7613273a8548a5cb37eab0bd6ee5c59a630b9b49a2a2c140a"
+      },
+      "outputDir": "artifacts/product-templates/cap/back",
+      "printQuad": {
+        "left": 0.36,
+        "top": 0.3,
+        "right": 0.64,
+        "bottom": 0.45
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7079932546374367,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1350,
+          "height": 1165,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 34,
+          "top": 113,
+          "width": 956,
+          "height": 825
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 185,
+          "right": 931,
+          "bottom": 838,
+          "width": 840,
+          "height": 654
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 866091,
+          "sha256": "97c013c296a2853401996907413b55303dba7e67629bd36eac84821cd7721e91"
+        },
+        "shadow": {
+          "bytes": 44710,
+          "sha256": "04e02add721f8cab479452940d0a10f74cfebc337c5f3b6a369d6aee129d647e"
+        },
+        "optical": {
+          "bytes": 694240,
+          "sha256": "63003b6de6307329f3fd124e2ce2f423b797b45255fff7126333188ca6994e08"
+        }
+      }
+    }
+  }
+}

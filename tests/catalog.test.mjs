@@ -5,11 +5,13 @@ import path from 'node:path';
 import test from 'node:test';
 import {
   MOCKUP_COMPOSITOR,
+  MOCKUP_PROJECTION,
   createCatalogProduct,
   createProductType,
   duplicateCatalogProduct,
   migrateCatalog,
   mockupCompositor,
+  mockupProjection,
   productsInBatchOf,
   validateCatalogProduct,
   validateProductType,
@@ -183,11 +185,17 @@ test('migration backs up once, repeats safely, and preserves legacy product data
   assert.equal((await store.get('mockups', 'approved-mockup')).status, 'approved');
   assert.equal((await store.get('remoteMaps', 'store-1:legacy-1')).remoteId, 'gid://shopify/Product/1');
 
+  const editedSeed = await store.get('productTypes', 'generic-tshirt');
+  editedSeed.title = 'Edited seed title';
+  editedSeed.material = 'Edited material';
+  await store.upsert('productTypes', editedSeed);
   await store.upsert('designs', { ...migratedDesign, title: 'Edited lineage title', version: 2 });
   await migrateCatalog(store);
   assert.deepEqual(await store.get('products', legacy.id), once);
   assert.equal((await store.get('designs', once.designId)).title, 'Edited lineage title');
   assert.equal((await store.get('designs', once.designId)).version, 2);
+  assert.equal((await store.get('productTypes', 'generic-tshirt')).title, 'Edited seed title');
+  assert.equal((await store.get('productTypes', 'generic-tshirt')).material, 'Edited material');
   assert.equal((await store.list('productTypes')).length, typeCount);
   assert.equal((await store.list('catalogBackups')).length, 1);
 });
@@ -198,7 +206,7 @@ test('catalog API persists seeded types, enforces revisions, and retries batches
   t.after(async () => { await app.close().catch(() => {}); await fs.rm(dataDir, { recursive: true, force: true }); });
 
   let state = await (await api(app, '/api/state')).json();
-  assert.equal(state.productTypes.length, 6);
+  assert.equal(state.productTypes.length, 21);
   const seed = state.productTypes.find(type => type.kind === 'tshirt');
   assert.equal(seed.status, 'ready');
 
@@ -374,6 +382,17 @@ test('the compositor of a recipe without one is read from the surface that recip
   // A view that resolves no surface names nothing the recipe could have drawn, so every layout stays in scope.
   assert.equal(mockupCompositor(product, undefined, 'side'), 'flat-v1');
   assert.equal(mockupCompositor(undefined, undefined, 'front'), MOCKUP_COMPOSITOR);
+});
+
+test('only mug recipes keep the projection revision that drew their approved pixels', () => {
+  assert.equal(mockupProjection({kind: 'mug'}, undefined), 'cylinder-v1');
+  assert.equal(mockupProjection({kind: 'mug'}, MOCKUP_PROJECTION), MOCKUP_PROJECTION);
+  assert.equal(mockupProjection({kind: 'tshirt'}, undefined), MOCKUP_PROJECTION);
+  assert.equal(mockupProjection({kind: 'tshirt'}, 'cylinder-v1'), MOCKUP_PROJECTION);
+  assert.equal(mockupProjection({
+    kind: 'tshirt',
+    catalog: {typeSnapshot: {templateKind: 'mug'}},
+  }, undefined), 'cylinder-v1', 'the catalog template kind selects the mug projection');
 });
 
 test('the compositor of a recipe is normalized on a surface whose layers draw nothing', () => {

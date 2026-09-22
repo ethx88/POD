@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import sharp from 'sharp';
-import {MOCKUP_COMPOSITOR} from '../shared/catalog.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, createCatalogProduct, createProductType} from '../shared/catalog.mjs';
 import {layoutWithLayers} from '../shared/print-layout.mjs';
 import {syncShopifyProduct} from '../server/shopify.mjs';
 
@@ -104,6 +104,54 @@ test('catalog sync rejects a store currency mismatch before any Shopify mutation
   );
   assert.equal(operations.some(query => /^\s*mutation\b/.test(query)), false);
   assert.equal(await storage.get('remoteMaps', 'store-1:catalog-product'), null);
+});
+
+test('new wrap kind keeps its local snapshot and capacity option through Shopify preflight', async t => {
+  const type = createProductType('water-bottle', 'water-bottle-type');
+  const product = createCatalogProduct(type, {
+    id: 'water-bottle-design', title: 'Bottle art', imageUrl: '/assets/a11',
+    createdAt: '2026-09-22T00:00:00.000Z', tags: [], version: 1,
+  }, {id: 'catalog-product'});
+  product.status = 'ready';
+  product.mockupIds = ['mockup-red'];
+  const media = await mediaFixture(t);
+  media['mockups:mockup-red'].templateRecipe.product = structuredClone(product);
+  const mapId = 'store-1:catalog-product';
+  const storage = fakeStorage({
+    'secret:store:store-1': 'token', ...media,
+    [`remoteMaps:${mapId}`]: {
+      id: mapId, storeId: 'store-1', productId: product.id,
+      remoteId: 'gid://shopify/Product/1', remoteUpdatedAt: '2026-09-22T00:00:00Z',
+    },
+  });
+  const operations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    if (body.query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {
+      id: 'gid://shopify/Product/1', title: product.title, descriptionHtml: '', tags: [], status: 'DRAFT',
+      handle: 'pod-studio-catalog-product', updatedAt: '2026-09-22T00:00:00Z',
+      options: [
+        {id: 'color', name: 'Color', optionValues: [{id: 'white', name: 'Trắng'}]},
+        {id: 'size', name: 'Size', optionValues: [{id: '500ml', name: '500 ml'}]},
+      ],
+      variants: {nodes: [], pageInfo: {hasNextPage: false, endCursor: null}},
+    }}});
+    throw new Error('mutation must not run');
+  };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => error.status === 409 && /Color, Dung tích/.test(error.message),
+  );
+  assert.notEqual(product.catalog.typeSnapshot, type, 'product keeps an independent type object');
+  assert.deepEqual(product.catalog.typeSnapshot, type);
+  assert.deepEqual(product.catalog.typeSnapshot.surfaces, [{
+    id: 'wrap', name: 'Quanh thân', kind: 'wrap', widthMm: 210, heightMm: 140,
+    dpi: 300, safeInsetMm: 5, handleGapMm: 0, views: ['front', 'back'],
+  }]);
+  assert.equal(operations.some(query => /^\s*mutation\b/.test(query)), false);
 });
 
 test('catalog sync blocks an unsafe legacy remote option migration without recreating variants', async t => {
@@ -591,6 +639,41 @@ test('catalog sync blocks an approved mockup that was composited before the laye
   );
 });
 
+test('catalog sync blocks an approved mug mockup from the retired cylinder projection', async t => {
+  const media = await mediaFixture(t);
+  const approved = media['mockups:mockup-red'].templateRecipe.product;
+  approved.kind = 'mug';
+  approved.catalog.typeSnapshot.templateKind = 'mug';
+  approved.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
+  const product = withCatalog({kind: 'mug', catalog: {typeSnapshot: {templateKind: 'mug', surfaces: [WRAP_SURFACE]}}});
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = shopFetch([]);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => error.status === 400 && /older visual layout/.test(error.message)
+  );
+});
+
+test('catalog sync accepts an approved mug mockup from the current cylinder projection', async t => {
+  const media = await mediaFixture(t);
+  const recipe = media['mockups:mockup-red'].templateRecipe;
+  recipe.projection = MOCKUP_PROJECTION;
+  recipe.product.kind = 'mug';
+  recipe.product.catalog.typeSnapshot.templateKind = 'mug';
+  recipe.product.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
+  const product = withCatalog({kind: 'mug', catalog: {typeSnapshot: {templateKind: 'mug', surfaces: [WRAP_SURFACE]}}});
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = shopFetch(operations);
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => !/older visual layout/.test(error.message)
+  );
+  assert.ok(operations.length > 1, 'the current mug projection passes the visual preflight');
+});
+
 test('catalog sync accepts a layered mockup once its recipe records the current compositor', async t => {
   const media = await mediaFixture(t);
   const layers = [{id: 'layer-1', type: 'text', text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
@@ -911,6 +994,22 @@ test('legacy catalog migration can reuse a visually identical approved legacy sn
     error => error.status === 400 && /USD/.test(error.message) && /CAD/.test(error.message)
   );
   assert.equal(operations.length, 1, 'legacy visual preflight reaches the currency check without a Shopify mutation');
+});
+
+test('legacy mug migration rejects an approved snapshot from the retired cylinder projection', async t => {
+  const media = await mediaFixture(t);
+  const recipe = media['mockups:mockup-red'].templateRecipe;
+  delete recipe.product.catalog;
+  recipe.product.kind = 'mug';
+  const product = withCatalog({kind: 'mug', catalog: {typeSnapshot: {templateKind: 'mug'}}});
+  product.catalog.typeSnapshot.legacyProductId = product.id;
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  globalThis.fetch = async () => { throw new Error('transport must not run'); };
+
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => error.status === 400 && /current catalog visual snapshot/.test(error.message)
+  );
 });
 
 test('catalog sync blocks before remote writes when a mapped remote variant is now disabled locally', async t => {

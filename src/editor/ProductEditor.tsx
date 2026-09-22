@@ -15,6 +15,7 @@ import {useDisplaySettings} from '../lib/display-settings';
 import {usePollPause} from '../lib/poll-pause';
 import {composeBlob, composeObjectUrl, ensureFontsReady, layersFingerprint, textBlockEmWidth, textPixelSize} from './layer-composite';
 import {constrainPlacement} from './geometry.mjs';
+import {DEFAULT_TEXT_LAYER_HEIGHT, defaultTextLayerSizePt} from './text-layer-defaults.mjs';
 import {escapeToHtml, htmlToPlainText} from '../../shared/html.mjs';
 import {CatalogVariants} from './CatalogVariants';
 import {ProductPreview} from './ProductPreview';
@@ -196,8 +197,8 @@ export function ProductEditor(props: ProductEditorProps) {
   }, [writeLayers, layers, printAspect]);
 
   const addTextLayer = useCallback(() => {
-    addLayer({id: crypto.randomUUID(), type: 'text', name: 'Dòng chữ mới', visible: true, locked: false, x: .15, y: .38, width: .7, height: .16, rotation: 0, text: 'Dòng chữ mới', font: DEFAULT_TEXT_FONT, weight: 700, sizePt: 42, color: '#292d27', align: 'center', tracking: 0});
-  }, [addLayer]);
+    addLayer({id: crypto.randomUUID(), type: 'text', name: 'Dòng chữ mới', visible: true, locked: false, x: .15, y: .38, width: .7, height: DEFAULT_TEXT_LAYER_HEIGHT, rotation: 0, text: 'Dòng chữ mới', font: DEFAULT_TEXT_FONT, weight: 700, sizePt: defaultTextLayerSizePt(zoneHeightMm), color: '#292d27', align: 'center', tracking: 0});
+  }, [addLayer, zoneHeightMm]);
 
   const addImageLayer = useCallback((src: string, name: string, designId?: string) => {
     addLayer({id: crypto.randomUUID(), type: 'image', name, visible: true, locked: false, x: .1, y: .1, width: .8, height: .8, rotation: 0, src, designId});
@@ -654,7 +655,7 @@ function TextProperties({layer, onPatch}: {layer: TextLayer; onPatch: (patch: Pa
     <label className="pod-field">Font<select value={font.id} onChange={(event) => onPatch({font: event.target.value, weight: normalizeWeight(event.target.value, layer.weight)})}>{TEXT_FONTS.map((item) => <option key={item.id} value={item.id} style={{fontFamily: item.stack}}>{item.label}</option>)}</select></label>
     <div className="pod-number-grid">
       <label className="pod-field">Độ đậm<select value={normalizeWeight(font.id, layer.weight)} onChange={(event) => onPatch({weight: Number(event.target.value) as TextLayer['weight']})}>{font.weights.map((weight) => <option key={weight} value={weight}>{weight === 400 ? 'Thường' : weight === 600 ? 'Đậm vừa' : 'Đậm'}</option>)}</select></label>
-      <NumberField label="Cỡ chữ (pt in)" value={layer.sizePt} min={6} max={400} step={1} suffix="pt" onChange={(value) => onPatch({sizePt: value})} />
+      <NumberField label="Cỡ chữ (pt in)" value={layer.sizePt} min={1} max={400} step={1} suffix="pt" onChange={(value) => onPatch({sizePt: value})} />
     </div>
     <ColorField label="Màu chữ" value={normalizeHex(layer.color)} onChange={(value) => onPatch({color: value})} />
     <div className="pod-selector-block"><span className="pod-field-label">Căn dòng</span><div className="pod-align-row">

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "canvas",
+  "materialType": "canvas",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/expansion-15/canvas-front-v1.png",
+      "printQuad": {
+        "left": 0.22,
+        "top": 0.13,
+        "right": 0.78,
+        "bottom": 0.87
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/expansion-15/canvas-back-v1.png",
+      "printQuad": {
+        "left": 0.22,
+        "top": 0.13,
+        "right": 0.78,
+        "bottom": 0.87
+      }
+    }
+  }
+}

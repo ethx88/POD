@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "apron",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/apron.json",
+    "sha256": "885abf93af86f328c4fdad8fe2c57c9184633560ec91eb403c69689bed577403"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/apron-front-v1.png",
+        "sha256": "2bc726055f56d3d448a380ce48699766b5ce50d888aaba8c918a76d687c0e754",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/apron-front-v1.png",
+        "sha256": "2bc726055f56d3d448a380ce48699766b5ce50d888aaba8c918a76d687c0e754"
+      },
+      "outputDir": "artifacts/product-templates/apron/front",
+      "printQuad": {
+        "left": 0.36,
+        "top": 0.43,
+        "right": 0.64,
+        "bottom": 0.76
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6997333333333333,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 72,
+          "top": 77,
+          "width": 877,
+          "height": 877
+        },
+        "productBounds": {
+          "left": 157,
+          "top": 92,
+          "right": 865,
+          "bottom": 930,
+          "width": 709,
+          "height": 839
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 588661,
+          "sha256": "0a85f9eb05afb7e34dd8ace0c43c6dc79521af5163fa5774289428ac32526076"
+        },
+        "shadow": {
+          "bytes": 55115,
+          "sha256": "18aef55e997ed9d4af65a359f57adbc79c9435b8feb06c401193b207f90e6405"
+        },
+        "optical": {
+          "bytes": 531567,
+          "sha256": "14d1ae15f31bbe562ffcd59606ca1a01dc3ca5a3b6317dfc23e03f56a5886924"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/apron-back-v1.png",
+        "sha256": "b288e5b1402cdcf95f1ec0c50f231814ef8705a31edfc7efc5bedece68dce58b",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/apron-back-v1.png",
+        "sha256": "b288e5b1402cdcf95f1ec0c50f231814ef8705a31edfc7efc5bedece68dce58b"
+      },
+      "outputDir": "artifacts/product-templates/apron/back",
+      "printQuad": {
+        "left": 0.36,
+        "top": 0.43,
+        "right": 0.64,
+        "bottom": 0.76
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6974086378737541,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 73,
+          "top": 80,
+          "width": 875,
+          "height": 875
+        },
+        "productBounds": {
+          "left": 148,
+          "top": 92,
+          "right": 875,
+          "bottom": 931,
+          "width": 728,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 573723,
+          "sha256": "5ee031881ec593c3cad9661d6e05558a307bc915172ce27648396066acb3a6e2"
+        },
+        "shadow": {
+          "bytes": 57214,
+          "sha256": "2e1bc07bd656e65d75d4a0eb1b0a2dce4cd7d8f55565cbb9768c4993a0691212"
+        },
+        "optical": {
+          "bytes": 530030,
+          "sha256": "8b155bcc3ed434e787c104f35d611a90e8f6420c010612904aa593c8676e7b16"
+        }
+      }
+    }
+  }
+}
