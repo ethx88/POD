@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { getSurfaceConfig, mapArtworkPoint } from '../src/lib/product-surfaces.mjs';
@@ -307,6 +308,25 @@ test('active v4 runtime references only separate raster layers', () => {
       assert.match(surface.coverageLayerUrl, /^\/mockup-templates\/v4\/.+-source\.png$/i);
       assert.match(surface.shadowLayerUrl, /^\/mockup-templates\/v4\/.+-shadow\.png$/i);
       assert.doesNotMatch(JSON.stringify(surface), /\.svg(?:$|[?"#])/i, `${kind} ${view}: active surface still consumes SVG`);
+    }
+  }
+});
+
+test('published template provenance is committed and hash-verified', async () => {
+  const manifest = await readManifest();
+  const tracked = new Set(execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot }).toString().split('\0'));
+  const verify = async (label, file, expected) => {
+    assert.ok(tracked.has(file), `${label}: ${file} is not committed`);
+    assert.equal(sha256(await fs.readFile(path.join(repoRoot, file))), expected, `${label}: ${file} hash drifted`);
+  };
+  for (const [kind, entry] of Object.entries(manifest.products)) {
+    const template = entry.template;
+    if (!template?.manifestPath) continue;
+    await verify(kind, template.manifestPath, template.manifestSha256);
+    const build = JSON.parse(await fs.readFile(path.join(repoRoot, template.manifestPath), 'utf8'));
+    await verify(kind, build.spec.path, build.spec.sha256);
+    for (const [view, original] of Object.entries(template.original ?? {})) {
+      await verify(`${kind} ${view}`, original.path, original.sha256);
     }
   }
 });

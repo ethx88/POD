@@ -1,0 +1,135 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "assets/product-sources/expansion-15/mousepad-back-v1.png",
+  "sourceSha256": "ba5b5e05fc7c2df42dab22e47c8e41b947621c48508d22a992e12309dec8f1f7",
+  "source": {
+    "width": 1254,
+    "height": 1254,
+    "transparentPixels": 599119,
+    "solidPixels": 957153,
+    "partialPixels": 16244,
+    "borderNonZeroPixels": 23,
+    "borderMaxAlpha": 1
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.7724747010119595,
+    "sourceCrop": {
+      "left": 0,
+      "top": 0,
+      "width": 1254,
+      "height": 1254,
+      "mode": "full-source"
+    },
+    "placement": {
+      "left": 28,
+      "top": 26,
+      "width": 969,
+      "height": 969
+    },
+    "productBounds": {
+      "left": 92,
+      "top": 167,
+      "right": 931,
+      "bottom": 856,
+      "width": 840,
+      "height": 690
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "rubber",
+    "shadowType": "flat",
+    "alphaWeightedBlurSigma": 12.288,
+    "whiteReference": 76,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.44,
+    "detailStrength": 0.48,
+    "maximumHighlight": 0.035,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 1134659,
+      "sha256": "0c8f1303f571c3895125899a39be4e0b830ed214b9cf863a9a26bda9941df65e"
+    },
+    "backdrop": {
+      "bytes": 45633,
+      "sha256": "eea251ccb02151833c470d2d7803da7f124671e584da61c532fc8faca9a9f55f"
+    },
+    "shadow": {
+      "bytes": 18397,
+      "sha256": "2af5a5244fec52806dc567ec8b83da5b68283290bc60702155e823d4169c7772"
+    },
+    "optical": {
+      "bytes": 894617,
+      "sha256": "f3a3b2fa683f8413c000b18f5d0823b812f3e797c02385cf2ef3f6bcfcbdd3c9"
+    },
+    "masterSource": {
+      "bytes": 1117986,
+      "sha256": "890454a59828447494b12aaddb11895a535ab62e69f8690a88ec9d1be90be9e7"
+    },
+    "material": {
+      "bytes": 1105756,
+      "sha256": "c74b7782f347d41ae5107824560599985e90c341f86c7f31898e16c658079ff7"
+    },
+    "masterWhite": {
+      "bytes": 622263,
+      "sha256": "3195ba7e6985e88c6a8af9a394608c11898809e46950eedd8a3f7f669b36ce79"
+    },
+    "preview-red": {
+      "bytes": 745321,
+      "sha256": "49f4a6e0b8578c7923af9c460fcc1c235432d9d05b557fe2f51e5d2cd02c49e9"
+    },
+    "preview-black": {
+      "bytes": 567736,
+      "sha256": "dfcbca2ffc86d3e8c563c224d4e66dab8daacf5b66063cefddd889224c44e557"
+    },
+    "preview-white": {
+      "bytes": 622263,
+      "sha256": "3195ba7e6985e88c6a8af9a394608c11898809e46950eedd8a3f7f669b36ce79"
+    },
+    "preview-navy": {
+      "bytes": 669885,
+      "sha256": "0196c97dd9ef4adbf87df399f3b48bef6ca7817965fb170380036dc30516f8b3"
+    },
+    "edges-red-4x": {
+      "bytes": 96879,
+      "sha256": "37ea72f816a4a9ea40e52a168dd3d557af5ec830de79cd8a42444a68073425ce"
+    },
+    "edges-black-4x": {
+      "bytes": 79120,
+      "sha256": "f41d9241efd7d61859c8034654a2bb609565a63dfb453cdb7eb4020ba64deb1d"
+    },
+    "edges-white-4x": {
+      "bytes": 85399,
+      "sha256": "3d5b6a166b9e2af2ec47c267edaa4be17592d6d8abc6e580d33f9a9d6fc55adb"
+    },
+    "edges-navy-4x": {
+      "bytes": 90055,
+      "sha256": "b3043d08aacf4f06727eb4497a0c8f90d929872e4bfea09ea7f05918e206128a"
+    }
+  }
+}

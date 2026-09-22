@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "kind": "pillow",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/pillow.json",
+    "sha256": "7933883465843acf015cf36001825e688cedf2d33b30b5ab66dfb491f233d0f7"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/pillow-front-v1.png",
+        "sha256": "38e83d2c246685b139e50e2aedf0fada454392a124b3e97dbd2332c1fe5820b9",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/pillow-front-v1.png",
+        "sha256": "38e83d2c246685b139e50e2aedf0fada454392a124b3e97dbd2332c1fe5820b9"
+      },
+      "outputDir": "artifacts/product-templates/pillow/front",
+      "printQuad": {
+        "left": 0.23,
+        "top": 0.25,
+        "right": 0.77,
+        "bottom": 0.75
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.8321902874132804,
+        "sourceCrop": {
+          "left": 93,
+          "top": 129,
+          "width": 1068,
+          "height": 992,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 26,
+          "discardedAlpha": {
+            "nonZeroPixels": 484,
+            "alphaSum": 484,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 67,
+          "top": 99,
+          "width": 889,
+          "height": 826
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 123,
+          "right": 931,
+          "bottom": 900,
+          "width": 840,
+          "height": 778
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1288442,
+          "sha256": "2e4cbd9517ac6900f7bf37d04571336bda0c5071e5969137d8da9d8e242e48b2"
+        },
+        "shadow": {
+          "bytes": 40167,
+          "sha256": "379cd6baeea8824eba7ace4c79047fad1ffd546a285433d2add418c3e5f4e7b6"
+        },
+        "optical": {
+          "bytes": 940132,
+          "sha256": "de076c1feb04d4cc77149fb0e69257e5409f58635ef7dc1ad69b943e7150a66e"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/pillow-back-v1.png",
+        "sha256": "1af82a7d91912c01785252b16c32f86502b44741e1857f278a2eddf4d84dc344",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/pillow-back-v1.png",
+        "sha256": "1af82a7d91912c01785252b16c32f86502b44741e1857f278a2eddf4d84dc344"
+      },
+      "outputDir": "artifacts/product-templates/pillow/back",
+      "printQuad": {
+        "left": 0.23,
+        "top": 0.25,
+        "right": 0.77,
+        "bottom": 0.75
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.8289042448173741,
+        "sourceCrop": {
+          "left": 88,
+          "top": 127,
+          "width": 1078,
+          "height": 999,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 26,
+          "discardedAlpha": {
+            "nonZeroPixels": 195,
+            "alphaSum": 195,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 65,
+          "top": 98,
+          "width": 894,
+          "height": 828
+        },
+        "productBounds": {
+          "left": 93,
+          "top": 122,
+          "right": 931,
+          "bottom": 900,
+          "width": 839,
+          "height": 779
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1215132,
+          "sha256": "961e63b5a4e9c58b979f447346186494a1695c4a353d13427264f2342225e5fe"
+        },
+        "shadow": {
+          "bytes": 41205,
+          "sha256": "41b5bd4098adc521c6a4aac14d6494c7384e73b5f47536e11a540a58f0ac6665"
+        },
+        "optical": {
+          "bytes": 921340,
+          "sha256": "6fd95f6c8cf3c19dce6be1895dccf6ca9a1736fd7cc13d6b3a34e810342ba8ee"
+        }
+      }
+    }
+  }
+}

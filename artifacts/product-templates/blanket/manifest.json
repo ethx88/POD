@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "blanket",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/blanket.json",
+    "sha256": "39da13657e85b4e632a2fcbd2c699354918b90c1b8562196c4d17675ecb2293b"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/blanket-front-v1.png",
+        "sha256": "4227eb006e756c6daea9ef1a177b208f38de1637dde829e8cb9cb2a041343ede",
+        "width": 1024,
+        "height": 1536
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/blanket-front-v1.png",
+        "sha256": "4227eb006e756c6daea9ef1a177b208f38de1637dde829e8cb9cb2a041343ede"
+      },
+      "outputDir": "artifacts/product-templates/blanket/front",
+      "printQuad": {
+        "left": 0.27,
+        "top": 0.16,
+        "right": 0.73,
+        "bottom": 0.84
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6429402756508422,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1024,
+          "height": 1536,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 182,
+          "top": 13,
+          "width": 658,
+          "height": 988
+        },
+        "productBounds": {
+          "left": 231,
+          "top": 92,
+          "right": 791,
+          "bottom": 931,
+          "width": 561,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1007032,
+          "sha256": "aeed41332d57c6e2f0638bada92a8c64706883b468b70613eb4771f4a1c75fb7"
+        },
+        "shadow": {
+          "bytes": 39316,
+          "sha256": "58bbf28654e323efacb761848e1bf992abd3b7977313cbb7094d04da4bb74b98"
+        },
+        "optical": {
+          "bytes": 821942,
+          "sha256": "2ec154b74fd65213a3fdf0ef3d0f0920d47da4c90f45570e4ed3985a0cb7f240"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/blanket-back-v1.png",
+        "sha256": "0dbc4e0af38bac445cb8917348b33c2c31601d6a3acf50079312aae6fd6b4254",
+        "width": 1024,
+        "height": 1536
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/blanket-back-v1.png",
+        "sha256": "0dbc4e0af38bac445cb8917348b33c2c31601d6a3acf50079312aae6fd6b4254"
+      },
+      "outputDir": "artifacts/product-templates/blanket/back",
+      "printQuad": {
+        "left": 0.27,
+        "top": 0.16,
+        "right": 0.73,
+        "bottom": 0.84
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6380547112462006,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1024,
+          "height": 1536,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 184,
+          "top": 30,
+          "width": 653,
+          "height": 980
+        },
+        "productBounds": {
+          "left": 226,
+          "top": 92,
+          "right": 796,
+          "bottom": 931,
+          "width": 571,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1012818,
+          "sha256": "572cc62011a17fd0c62f2484136ac36cb74e7b21b3152b21d10a115fbe363500"
+        },
+        "shadow": {
+          "bytes": 39237,
+          "sha256": "7cd09b38bdd95091bd77aefeaefc025efc5253a8461345c85c7bfa56b1a9fb09"
+        },
+        "optical": {
+          "bytes": 824164,
+          "sha256": "c0c6e5c755064794dd7d91790a726083f5a482842a123da83b5ca17ff2020712"
+        }
+      }
+    }
+  }
+}

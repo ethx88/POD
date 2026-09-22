@@ -1,0 +1,135 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "assets/product-sources/expansion-15/tumbler-back-v1.png",
+  "sourceSha256": "158fa11580e2bb19e4114710876540052becc13b937af22f22a8a2b14333fdcf",
+  "source": {
+    "width": 1254,
+    "height": 1254,
+    "transparentPixels": 1052744,
+    "solidPixels": 506892,
+    "partialPixels": 12880,
+    "borderNonZeroPixels": 0,
+    "borderMaxAlpha": 0
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.7746125461254612,
+    "sourceCrop": {
+      "left": 0,
+      "top": 0,
+      "width": 1254,
+      "height": 1254,
+      "mode": "full-source"
+    },
+    "placement": {
+      "left": 26,
+      "top": 26,
+      "width": 971,
+      "height": 971
+    },
+    "productBounds": {
+      "left": 309,
+      "top": 93,
+      "right": 713,
+      "bottom": 931,
+      "width": 405,
+      "height": 839
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "coated-metal",
+    "shadowType": "foot",
+    "alphaWeightedBlurSigma": 20.48,
+    "whiteReference": 132,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.8,
+    "detailStrength": 0.2,
+    "maximumHighlight": 0.12,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 647204,
+      "sha256": "52b2ac8cc459d77dca73c700885a5b49340dec982f49cf40cd65725c32e5ad92"
+    },
+    "backdrop": {
+      "bytes": 31732,
+      "sha256": "b3d92a34ecf14cb7488a3a433c75aa338a824f9bd8b997c84b3bd3b373484dfc"
+    },
+    "shadow": {
+      "bytes": 7929,
+      "sha256": "ddf7c4f75235464c03c9b3f5f461ca4b6bdc5c4ad47f407c5459210731b7018e"
+    },
+    "optical": {
+      "bytes": 369734,
+      "sha256": "8432f26c7157469de4d609189d6df5cad1aba86d7822458e879adbfc940258fe"
+    },
+    "masterSource": {
+      "bytes": 619948,
+      "sha256": "e4e4641a9003d03d7a96df47e12fc043c62a0faa6d39a3f70c659f57e9c32c08"
+    },
+    "material": {
+      "bytes": 500878,
+      "sha256": "a29dab6897e31f9dbba4c3314267ef441fc4d62767ecba189de0b0b5d0cc7b1f"
+    },
+    "masterWhite": {
+      "bytes": 217099,
+      "sha256": "7e7e6a3bc674700faac8d8056567a454f68a25c757ab3df00fb992ab55dcffdc"
+    },
+    "preview-red": {
+      "bytes": 309522,
+      "sha256": "cc6d66f72fc884208c0ca00b35ae1f84c50fa7e05788e66c6dd5767317a12249"
+    },
+    "preview-black": {
+      "bytes": 218842,
+      "sha256": "a95af7d9fe2bdb6ddfa06c61dab99363fcf41be41f8cf149403a45d2193056b5"
+    },
+    "preview-white": {
+      "bytes": 217099,
+      "sha256": "7e7e6a3bc674700faac8d8056567a454f68a25c757ab3df00fb992ab55dcffdc"
+    },
+    "preview-navy": {
+      "bytes": 261446,
+      "sha256": "3cb3e08feb2d18cb308b1909657362ab8315dbd35ad0a98af2f50e2f71eabdbe"
+    },
+    "edges-red-4x": {
+      "bytes": 66466,
+      "sha256": "faf52de16ad375ee68d7533b1a27ab1709fddd77c38bf57e254b9cfb89ddaed9"
+    },
+    "edges-black-4x": {
+      "bytes": 48847,
+      "sha256": "064fd2f4410ed14318bad62448742daeee82fb977bc52fd5898938ea3e3d3154"
+    },
+    "edges-white-4x": {
+      "bytes": 52100,
+      "sha256": "94ed3af3bcf6eb1af2f6ad930089801ef3e7b88bab36c475844664afeea712c5"
+    },
+    "edges-navy-4x": {
+      "bytes": 56522,
+      "sha256": "662a741a2380bb90ceb7e07b0f169e99904de919e99daf65f9c171b97d52fcd6"
+    }
+  }
+}

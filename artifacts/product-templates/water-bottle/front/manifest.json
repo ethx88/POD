@@ -1,0 +1,142 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "assets/product-sources/expansion-15/water-bottle-front-v1.png",
+  "sourceSha256": "d322883888fffc4a6581c775dc3f0a613425f71a945b631941185728752fa63c",
+  "source": {
+    "width": 1254,
+    "height": 1254,
+    "transparentPixels": 1247951,
+    "solidPixels": 313197,
+    "partialPixels": 11368,
+    "borderNonZeroPixels": 0,
+    "borderMaxAlpha": 0
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.8058349328214971,
+    "sourceCrop": {
+      "left": 428,
+      "top": 94,
+      "width": 400,
+      "height": 1105,
+      "mode": "native-alpha-content-window",
+      "framingAlphaThreshold": 2,
+      "margin": 27,
+      "discardedAlpha": {
+        "nonZeroPixels": 70,
+        "alphaSum": 70,
+        "maxAlpha": 1
+      }
+    },
+    "placement": {
+      "left": 351,
+      "top": 68,
+      "width": 322,
+      "height": 890
+    },
+    "productBounds": {
+      "left": 376,
+      "top": 92,
+      "right": 647,
+      "bottom": 930,
+      "width": 272,
+      "height": 839
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "coated-metal",
+    "shadowType": "foot",
+    "alphaWeightedBlurSigma": 20.48,
+    "whiteReference": 127,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.8,
+    "detailStrength": 0.2,
+    "maximumHighlight": 0.12,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 435971,
+      "sha256": "f04ca320b8b12185ceea67ad653368e116eb3464f323f9a36bc92f442181ef98"
+    },
+    "backdrop": {
+      "bytes": 31473,
+      "sha256": "8d55bf5d4aebec93d560eaed9c363bec5ebc87640c9366c07694759a33a30842"
+    },
+    "shadow": {
+      "bytes": 7559,
+      "sha256": "2eb86246fed260b5f1289915cbecc192cd1636c410aa7efa7715de149c6853ef"
+    },
+    "optical": {
+      "bytes": 252418,
+      "sha256": "484f79b7fbef8ce8b7479cbd21534b94198fcbe5169326d3284e15bd99a789b7"
+    },
+    "masterSource": {
+      "bytes": 425111,
+      "sha256": "7802c8991ccf6b006c78db2c1c458a32476675e0d0022a913b710f41b9f70a39"
+    },
+    "material": {
+      "bytes": 339659,
+      "sha256": "7902f6cb7e7de6982d91871692212d38b85bdf6124b1800c5a4823167f330933"
+    },
+    "masterWhite": {
+      "bytes": 154093,
+      "sha256": "313a1cee8b2b2278471ee08c13f18ff67f93232b4e911c43001e278edf52153c"
+    },
+    "preview-red": {
+      "bytes": 214349,
+      "sha256": "2ec95ac3f9a468d24e053cc6cd1ef2fa80ee4ae7cbcb843cc1bf933ca8febc6d"
+    },
+    "preview-black": {
+      "bytes": 152069,
+      "sha256": "6b1f1208a9cd422dcb2b1554f2dda2cff467541ea355d7df1deffdb2918760af"
+    },
+    "preview-white": {
+      "bytes": 154093,
+      "sha256": "313a1cee8b2b2278471ee08c13f18ff67f93232b4e911c43001e278edf52153c"
+    },
+    "preview-navy": {
+      "bytes": 186661,
+      "sha256": "d7a10845ef87ff5f4988d1dbe4f08b2cf4686ad1c5df38bf00c81a3d18eab06c"
+    },
+    "edges-red-4x": {
+      "bytes": 61004,
+      "sha256": "b9d136c5bf97aa4f7c19a43b18207a2605ad08d7da632dca4e33c0b5d97d2a76"
+    },
+    "edges-black-4x": {
+      "bytes": 47706,
+      "sha256": "c5faf7302b63e0f137532c2ba65d8044b95bcb66a1f40a88168efc04dc756230"
+    },
+    "edges-white-4x": {
+      "bytes": 44604,
+      "sha256": "9234a599840ec8fb511272ad67148b97eab17a2514b5652d60c05ac1b22e131b"
+    },
+    "edges-navy-4x": {
+      "bytes": 55149,
+      "sha256": "2d0de4018bed8c53009af1cc1ad1ec76b4fbab79ff4c0bee957a06406a48bf02"
+    }
+  }
+}

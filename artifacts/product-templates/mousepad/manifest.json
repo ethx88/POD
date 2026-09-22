@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "mousepad",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/mousepad.json",
+    "sha256": "11bf8eefb5c12c9e9b66f397b6a5eb3a101d4fd2ce0c025f2ce90c060b1ef065"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/mousepad-front-v1.png",
+        "sha256": "8391b6ad9690e3902990056985737e107d8547fef4fec696187f6554fa060d70",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/mousepad-front-v1.png",
+        "sha256": "8391b6ad9690e3902990056985737e107d8547fef4fec696187f6554fa060d70"
+      },
+      "outputDir": "artifacts/product-templates/mousepad/front",
+      "printQuad": {
+        "left": 0.14,
+        "top": 0.21,
+        "right": 0.86,
+        "bottom": 0.79
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7753277931671283,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 26,
+          "top": 24,
+          "width": 972,
+          "height": 972
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 167,
+          "right": 930,
+          "bottom": 856,
+          "width": 839,
+          "height": 690
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1301735,
+          "sha256": "c1770c20aa7ceac4f1623a0eac6d5c509c5cf7fa8dbe69a1be4503d162043468"
+        },
+        "shadow": {
+          "bytes": 18905,
+          "sha256": "b5f53cf148a71d0d1078d5981278f0cd467e8d7ddfd3c88c7a65edbd8f24307c"
+        },
+        "optical": {
+          "bytes": 971792,
+          "sha256": "f598ccbbaba9a4cc10ca078a06aeb1602df988664644094c429bed157da26047"
+        }
+      }
+    },
+    "back": {
+      "materialType": "rubber",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/mousepad-back-v1.png",
+        "sha256": "ba5b5e05fc7c2df42dab22e47c8e41b947621c48508d22a992e12309dec8f1f7",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/mousepad-back-v1.png",
+        "sha256": "ba5b5e05fc7c2df42dab22e47c8e41b947621c48508d22a992e12309dec8f1f7"
+      },
+      "outputDir": "artifacts/product-templates/mousepad/back",
+      "printQuad": {
+        "left": 0.14,
+        "top": 0.21,
+        "right": 0.86,
+        "bottom": 0.79
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7724747010119595,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 28,
+          "top": 26,
+          "width": 969,
+          "height": 969
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 167,
+          "right": 931,
+          "bottom": 856,
+          "width": 840,
+          "height": 690
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1134659,
+          "sha256": "0c8f1303f571c3895125899a39be4e0b830ed214b9cf863a9a26bda9941df65e"
+        },
+        "shadow": {
+          "bytes": 18397,
+          "sha256": "2af5a5244fec52806dc567ec8b83da5b68283290bc60702155e823d4169c7772"
+        },
+        "optical": {
+          "bytes": 894617,
+          "sha256": "f3a3b2fa683f8413c000b18f5d0823b812f3e797c02385cf2ef3f6bcfcbdd3c9"
+        }
+      }
+    }
+  }
+}

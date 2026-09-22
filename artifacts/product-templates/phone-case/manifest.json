@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "phone-case",
+  "materialType": "polymer",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/phone-case.json",
+    "sha256": "fd4b151c413c3f26af828a9fb5c776989e24142a3d1902e855a81c2781296f66"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "polymer",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/phone-case-front-v1.png",
+        "sha256": "14bd2b345cd1ba381d4e402c44b763f1c02f81e220a9f110b3c65b2ba28993b9",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/phone-case-front-v1.png",
+        "sha256": "14bd2b345cd1ba381d4e402c44b763f1c02f81e220a9f110b3c65b2ba28993b9"
+      },
+      "outputDir": "artifacts/product-templates/phone-case/front",
+      "printQuad": {
+        "left": 0.33,
+        "top": 0.36,
+        "right": 0.67,
+        "bottom": 0.85
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.737208077260755,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 50,
+          "top": 49,
+          "width": 924,
+          "height": 924
+        },
+        "productBounds": {
+          "left": 296,
+          "top": 92,
+          "right": 726,
+          "bottom": 930,
+          "width": 431,
+          "height": 839
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 549854,
+          "sha256": "e2574bd9ee052ce2bf6648c4ae060ae8c2b4c6282af9ee98a8ba2e3583f76e25"
+        },
+        "shadow": {
+          "bytes": 27125,
+          "sha256": "39ef7117fc06c0eeb609c4dd8409c5bc673b1eda1f49d2d22c0c188b42f78ace"
+        },
+        "optical": {
+          "bytes": 390303,
+          "sha256": "e3588ec4336d86f9919cd7bf7bce37ec4f57437a1a8833a401867b27b4fb23db"
+        }
+      }
+    },
+    "back": {
+      "materialType": "polymer",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/phone-case-back-v1.png",
+        "sha256": "8031692d78662a20d2d4c9ed1110e1debc708ae9e082c5966c4243f4ef48deba",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/phone-case-back-v1.png",
+        "sha256": "8031692d78662a20d2d4c9ed1110e1debc708ae9e082c5966c4243f4ef48deba"
+      },
+      "outputDir": "artifacts/product-templates/phone-case/back",
+      "printQuad": {
+        "left": 0.33,
+        "top": 0.36,
+        "right": 0.67,
+        "bottom": 0.85
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7352714535901926,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 51,
+          "top": 51,
+          "width": 922,
+          "height": 922
+        },
+        "productBounds": {
+          "left": 295,
+          "top": 92,
+          "right": 728,
+          "bottom": 931,
+          "width": 434,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 577356,
+          "sha256": "4dfd33f2bf4cc01dacb027515e5c1e989762f2627844947ac694d47706a8c0ee"
+        },
+        "shadow": {
+          "bytes": 27566,
+          "sha256": "f3ca5f3c14467c900847f7b21b1debede99e3aa739a0d841e17d023d0a763739"
+        },
+        "optical": {
+          "bytes": 413148,
+          "sha256": "be2ab1596a7ecc4edc9ad54959605d80fb5d091f7b828cb9fcf3d20bab42ec02"
+        }
+      }
+    }
+  }
+}

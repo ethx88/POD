@@ -1,0 +1,142 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "assets/product-sources/expansion-15/notebook-front-v1.png",
+  "sourceSha256": "a96723aaca427ccf5c2c2948c64a46466bcc71a85e3e8b7c4db868d541612fe2",
+  "source": {
+    "width": 1054,
+    "height": 1493,
+    "transparentPixels": 528906,
+    "solidPixels": 1020686,
+    "partialPixels": 24030,
+    "borderNonZeroPixels": 23,
+    "borderMaxAlpha": 1
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.7003169307756464,
+    "sourceCrop": {
+      "left": 67,
+      "top": 111,
+      "width": 930,
+      "height": 1269,
+      "mode": "native-alpha-content-window",
+      "framingAlphaThreshold": 2,
+      "margin": 31,
+      "discardedAlpha": {
+        "nonZeroPixels": 507,
+        "alphaSum": 507,
+        "maxAlpha": 1
+      }
+    },
+    "placement": {
+      "left": 186,
+      "top": 68,
+      "width": 651,
+      "height": 889
+    },
+    "productBounds": {
+      "left": 212,
+      "top": 92,
+      "right": 811,
+      "bottom": 931,
+      "width": 600,
+      "height": 840
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "paper",
+    "shadowType": "flat",
+    "alphaWeightedBlurSigma": 7.168,
+    "whiteReference": 137,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.2,
+    "detailStrength": 0.82,
+    "maximumHighlight": 0.045,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 1000418,
+      "sha256": "6d3262247e8ffe363923f14e715db6b6893325c9f717f353c4dce6ffedebf43f"
+    },
+    "backdrop": {
+      "bytes": 43164,
+      "sha256": "77824edd27605ee556534fedaf8f630e1c49402a4d68cee4c02b4cc186e793e5"
+    },
+    "shadow": {
+      "bytes": 15605,
+      "sha256": "891a4112ccb421eafba5031558e0bc67cda33da87cacc94b5ce9c11934dcc09f"
+    },
+    "optical": {
+      "bytes": 769944,
+      "sha256": "bfb3af9101523ede0823f09ebd37a20a31e6bca5e2beb848a9d5d6c0158bb5bf"
+    },
+    "masterSource": {
+      "bytes": 968184,
+      "sha256": "f7d3035c8543ed290653c084562a4e6e5eed95eaa2fc5f217c53757ad7472554"
+    },
+    "material": {
+      "bytes": 1022325,
+      "sha256": "b5c240b1075fe1f89e07641252b4385faec721021a09a69c97cdd1d7f8d9cfb6"
+    },
+    "masterWhite": {
+      "bytes": 497041,
+      "sha256": "f35772f81fd55074f3d3032877fc469e1b4e1fe541aa1940e513e080e6eac12c"
+    },
+    "preview-red": {
+      "bytes": 571647,
+      "sha256": "ff2dd8f15be157fecdfe715caa55a23f6a843c9952c27558c9e603c4fb229912"
+    },
+    "preview-black": {
+      "bytes": 446407,
+      "sha256": "c5d3ae1afacff4d9182d08dbb7bf9bb9788e7988bfbc5154b76a33a969f4715f"
+    },
+    "preview-white": {
+      "bytes": 497041,
+      "sha256": "f35772f81fd55074f3d3032877fc469e1b4e1fe541aa1940e513e080e6eac12c"
+    },
+    "preview-navy": {
+      "bytes": 560714,
+      "sha256": "83fcae6cb14f9d8299207a1f0d92e27ad74bd0ae04942cef0cfed51e934c208e"
+    },
+    "edges-red-4x": {
+      "bytes": 81939,
+      "sha256": "51892936df7d13089fcbcdff256aca9bffac9b188867e5c1a26ad0ce713af16a"
+    },
+    "edges-black-4x": {
+      "bytes": 67800,
+      "sha256": "a5186e0f202a8f5b25ed54b7587ae6d6e806f857ded65229fe93a0bd0af3dc58"
+    },
+    "edges-white-4x": {
+      "bytes": 74233,
+      "sha256": "5e9c97f951413022f167c7ef59dc42fe221bb0ec491a6ddf4aa3480b22af585a"
+    },
+    "edges-navy-4x": {
+      "bytes": 80640,
+      "sha256": "8bfe0b12b4f5490149c711cbd26755219ddca9aca493bdf2e4118af89eeb195a"
+    }
+  }
+}
