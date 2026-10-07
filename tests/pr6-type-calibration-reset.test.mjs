@@ -8,15 +8,16 @@ import {PRODUCT_SURFACES, mapArtworkPoint} from '../src/lib/product-surfaces.mjs
 
 const text = readFileSync(new URL('../src/pages/ProductTypes.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('ProductTypes.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const SAMPLE_PLACEMENT = Function(`return (${ast.statements.filter(ts.isVariableStatement).flatMap(statement => [...statement.declarationList.declarations]).find(node => node.name.getText(ast) === 'SAMPLE_PLACEMENT').initializer.getText(ast)});`)();
 function harness(source, selectedId = source.surfaces[0].id) {
-  const names = ['surfaceView', 'surfaceZone', 'SurfacesTab'], functions = [], components = new Set();
+  const names = ['typePreviewCatalog', 'surfaceView', 'surfaceZone', 'SurfacesTab'], functions = [], components = new Set();
   function visit(node) {
     if (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) functions.push(node.getText(ast));
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {const name = node.tagName.getText(ast); if (/^[A-Z]\w*$/.test(name)) components.add(name);}
     ts.forEachChild(node, visit);
   }
   visit(ast); assert.equal(functions.length, names.length);
-  const bindings = {...Object.fromEntries([...components].map(name => [name, name])), createProductType, defaultPrintZone, resolveSurfaceZone, PRODUCT_SURFACES,
+  const bindings = {SAMPLE_PLACEMENT, ...Object.fromEntries([...components].map(name => [name, name])), createProductType, defaultPrintZone, resolveSurfaceZone, PRODUCT_SURFACES,
     React: {createElement(type, props, ...children) {return {type: typeof type === 'function' ? type.name : type, props: {...props, children}};}},
     useState: initial => [initial, () => {}], useMemo: recipe => recipe(), useCallback: callback => callback,
   };

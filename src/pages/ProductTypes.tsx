@@ -23,7 +23,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type {CatalogColor, CatalogCombination, CatalogSize, PrintSurface, ProductType} from '../../shared/catalog-types';
-import type {PrintZone, ProductKind} from '../../shared/types';
+import type {PrintZone, ProductKind, ProductCatalog} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
 import {createProductType} from '../../shared/catalog.mjs';
 import {defaultPrintZone, resolveSurfaceZone} from '../../shared/print-layout.mjs';
@@ -96,6 +96,21 @@ function surfaceView(surface?: PrintSurface): 'front' | 'back' {
 function surfaceZone(type: ProductType, surface?: PrintSurface): PrintZone {
   const target = surface ?? type.surfaces[0];
   return resolveSurfaceZone(target, type.templateKind, surfaceView(target));
+}
+
+// Preview catalogs are disposable and never validate or persist an unfinished type draft.
+function typePreviewCatalog(type: ProductType, surface = type.surfaces[0], color = type.colors[0]?.hex ?? '#e5e3da', artworkUrl = ''): ProductCatalog {
+  const colorOption = type.colors.find(item => item.hex === color);
+  const size = type.sizes[0];
+  const colorId = colorOption?.id ?? 'preview-color';
+  const sizeId = size?.id ?? 'preview-size';
+  return {
+    version: 1, typeId: type.id, typeRevision: type.revision, typeSnapshot: type, designVersion: 1,
+    selectedColorId: colorId, selectedSizeId: sizeId, selectedSurfaceId: surface?.id,
+    variants: [{id: 'preview-variant', colorId, sizeId, colorName: colorOption?.name ?? '', colorHex: color,
+      sizeName: size?.name ?? '', sku: '', enabled: true, cost: null, price: 0}],
+    layouts: type.surfaces.map(panel => ({surfaceId: panel.id, artworkUrl: panel.id === surface?.id ? artworkUrl : '', placement: SAMPLE_PLACEMENT})),
+  };
 }
 
 function priceRange(type: ProductType) {
@@ -270,7 +285,7 @@ function ProductTypeCard({type, usage, onOpen, duplicate, toggleArchive, remove}
   const surface = type.surfaces[0];
   return <article className="pt-card">
     <button type="button" className="pt-card-preview" onClick={() => onOpen(type.id)} aria-label={`Mở ${type.title}`}>
-      <ProductPreview kind={type.templateKind} color={type.colors[0]?.hex ?? '#e5e3da'} mockupBackgroundColor={type.defaultBackground} artworkUrl="" placement={SAMPLE_PLACEMENT} zone={surfaceZone(type)} view={surfaceView(surface)} />
+      <ProductPreview catalog={typePreviewCatalog(type)} surfaceId={surface?.id} kind={type.templateKind} color={type.colors[0]?.hex ?? '#e5e3da'} mockupBackgroundColor={type.defaultBackground} artworkUrl="" placement={SAMPLE_PLACEMENT} view={surfaceView(surface)} />
       <span className="pt-card-status"><StatusPill tone={STATUS_TONE[type.status]}>{STATUS_LABEL[type.status]}</StatusPill></span>
       {surface && <span className="pt-card-size">{surface.widthMm} × {surface.heightMm} mm</span>}
     </button>
@@ -297,7 +312,7 @@ function ProductTypeRow({type, usage, onOpen, duplicate, toggleArchive, remove}:
   return <tr>
     <td>
       <button type="button" className="pt-row-title" onClick={() => onOpen(type.id)}>
-        <span className="pt-row-thumb"><ProductPreview kind={type.templateKind} color={type.colors[0]?.hex ?? '#e5e3da'} mockupBackgroundColor={type.defaultBackground} artworkUrl="" placement={SAMPLE_PLACEMENT} zone={surfaceZone(type)} view={surfaceView(surface)} width={44} height={44} /></span>
+        <span className="pt-row-thumb"><ProductPreview catalog={typePreviewCatalog(type)} surfaceId={surface?.id} kind={type.templateKind} color={type.colors[0]?.hex ?? '#e5e3da'} mockupBackgroundColor={type.defaultBackground} artworkUrl="" placement={SAMPLE_PLACEMENT} view={surfaceView(surface)} width={44} height={44} /></span>
         <span><strong>{type.title || 'Mẫu chưa đặt tên'}</strong><small>{usage} sản phẩm</small></span>
       </button>
     </td>
@@ -322,7 +337,7 @@ function CreateTypeModal({onClose, onCreate}: {onClose: () => void; onCreate: (k
   return <Modal title="Chọn nhóm cho mẫu mới" width={820} onClose={onClose}>
     <p className="subtle">Mẫu mới bắt đầu ở trạng thái Nháp. Thông số mặc định chỉ là điểm khởi đầu và cần được review.</p>
     <div className="pt-kind-grid">{KINDS.map((kind) => <button type="button" key={kind} disabled={busy !== null} onClick={() => {setBusy(kind); void onCreate(kind).finally(() => setBusy(null));}}>
-      <span><ProductPreview kind={kind} color={kind === 'hoodie' ? '#68705a' : '#e8e1d2'} artworkUrl="" placement={SAMPLE_PLACEMENT} /></span>
+      <span><ProductPreview catalog={typePreviewCatalog(createProductType(kind, `preview-${kind}`), undefined, kind === 'hoodie' ? '#68705a' : '#e8e1d2')} kind={kind} color={kind === 'hoodie' ? '#68705a' : '#e8e1d2'} artworkUrl="" placement={SAMPLE_PLACEMENT} /></span>
       <strong>{PRODUCT_LABELS[kind]}</strong><small>{busy === kind ? 'Đang tạo...' : 'Tạo mẫu cụ thể'}</small>
     </button>)}</div>
   </Modal>;
@@ -462,7 +477,7 @@ function ProductTypeDetail({typeId, onBack, onOpen, onUse}: ProductTypesPageProp
       </main>
       <aside className="pt-preview-panel">
         <div className="pt-preview-head"><div><span>Live preview</span><strong>{PRODUCT_LABELS[draft.templateKind]}</strong></div><span className="pt-revision">revision {baseRevision}</span></div>
-        <div className="pt-preview-canvas"><ProductPreview kind={draft.templateKind} color={previewColor?.hex ?? '#e5e3da'} mockupBackgroundColor={draft.defaultBackground} artworkUrl={SAMPLE_ARTWORK} placement={SAMPLE_PLACEMENT} zone={surfaceZone(draft, previewSurface)} view={surfaceView(previewSurface)} /></div>
+        <div className="pt-preview-canvas"><ProductPreview catalog={typePreviewCatalog(draft, previewSurface, previewColor?.hex, SAMPLE_ARTWORK)} surfaceId={previewSurface?.id} kind={draft.templateKind} color={previewColor?.hex ?? '#e5e3da'} mockupBackgroundColor={draft.defaultBackground} artworkUrl={SAMPLE_ARTWORK} placement={SAMPLE_PLACEMENT} view={surfaceView(previewSurface)} /></div>
         <div className="pt-preview-swatches">{draft.colors.map((color) => <button type="button" key={color.id} className={color.id === previewColor?.id ? 'active' : ''} title={`${color.name} · ${color.hex}`} aria-label={`Xem màu ${color.name}`} style={{background: color.hex}} onClick={() => setPreviewColorId(color.id)} />)}</div>
         <div className="pt-validation">
           <div className="pt-validation-title">{issues.length ? <><AlertTriangle size={16} />Cần hoàn thiện</> : <><Check size={16} />Đủ dữ liệu cơ bản</>}<b>{issues.length}</b></div>
@@ -712,7 +727,7 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
     </div>
     <div className="pt-surface-layout">
       <div className="pt-zone-column">
-        <ZoneStage kind={draft.templateKind} view={view} color={previewColor} background={draft.defaultBackground} name={surface.name}
+        <ZoneStage catalog={typePreviewCatalog(draft, surface, previewColor)} surfaceId={surface.id} kind={draft.templateKind} view={view} color={previewColor} background={draft.defaultBackground} name={surface.name}
           widthMm={surface.widthMm} heightMm={surface.heightMm} zone={zone} onChange={(next) => patch({zone: next})} />
         <div className="pt-zone-tools">
           <button type="button" className="button small" onClick={center}><Move size={14} />Căn giữa</button>
@@ -779,7 +794,9 @@ function snapZone(zone: PrintZone, handle: ZoneHandle | 'move', tolerance: numbe
   return {zone: [x0, y0, x1, y1] as PrintZone, guideX, guideY};
 }
 
-function ZoneStage({kind, view, color, background, name, widthMm, heightMm, zone, onChange}: {
+function ZoneStage({catalog, surfaceId, kind, view, color, background, name, widthMm, heightMm, zone, onChange}: {
+  catalog?: ProductCatalog;
+  surfaceId?: string;
   kind: ProductKind;
   view: 'front' | 'back';
   color: string;
@@ -848,7 +865,7 @@ function ZoneStage({kind, view, color, background, name, widthMm, heightMm, zone
 
   const [x0, y0, x1, y1] = zone;
   return <div className="pt-zone-stage" ref={stageRef}>
-    <ProductPreview kind={kind} view={view} color={color} mockupBackgroundColor={background} artworkUrl="" placement={SAMPLE_PLACEMENT} />
+    <ProductPreview catalog={catalog} surfaceId={surfaceId} kind={kind} view={view} color={color} mockupBackgroundColor={background} artworkUrl="" placement={SAMPLE_PLACEMENT} />
     <span className="pt-zone-guide vertical" ref={guideXRef} />
     <span className="pt-zone-guide horizontal" ref={guideYRef} />
     <div className="pt-zone-frame" ref={frameRef} style={{left: `${x0 * 100}%`, top: `${y0 * 100}%`, width: `${(x1 - x0) * 100}%`, height: `${(y1 - y0) * 100}%`}}
@@ -873,13 +890,12 @@ function QuadFields({zone, onChange}: {zone: PrintZone; onChange: (zone: PrintZo
 function MockupsTab({draft}: {draft: ProductType}) {
   const [surfaceId, setSurfaceId] = useState(draft.surfaces[0]?.id ?? '');
   const surface = draft.surfaces.find((item) => item.id === surfaceId) ?? draft.surfaces[0];
-  const zone = surfaceZone(draft, surface);
   const view = surfaceView(surface);
   return <section className="pt-section">
     <SectionHeading eyebrow="Mockup" title="Xem trước theo từng màu" note="Ảnh dùng artwork mẫu và vùng in hiện tại, không ảnh hưởng thiết kế thật." />
     {draft.surfaces.length > 1 && <div className="pt-surface-chips compact">{draft.surfaces.map((item) => <button type="button" key={item.id} className={item.id === surface?.id ? 'active' : ''} onClick={() => setSurfaceId(item.id)}><strong>{item.name}</strong></button>)}</div>}
     <div className="pt-mockup-grid">{draft.colors.map((color) => <figure key={color.id}>
-      <ProductPreview kind={draft.templateKind} color={color.hex} mockupBackgroundColor={draft.defaultBackground} artworkUrl={SAMPLE_ARTWORK} placement={SAMPLE_PLACEMENT} zone={zone} view={view} />
+      <ProductPreview catalog={typePreviewCatalog(draft, surface, color.hex, SAMPLE_ARTWORK)} surfaceId={surface?.id} kind={draft.templateKind} color={color.hex} mockupBackgroundColor={draft.defaultBackground} artworkUrl={SAMPLE_ARTWORK} placement={SAMPLE_PLACEMENT} view={view} />
       <figcaption><i style={{background: color.hex}} />{color.name}<small>{color.code} · {color.hex.toUpperCase()}</small></figcaption>
     </figure>)}</div>
   </section>;

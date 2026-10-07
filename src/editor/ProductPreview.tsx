@@ -45,6 +45,7 @@ function ProductPreviewImpl({
 
   useEffect(() => {
     const version = ++renderVersion.current;
+    setStatus('loading');
     const timer = window.setTimeout(() => {
       setMessage('');
       const previewProduct: Product = {

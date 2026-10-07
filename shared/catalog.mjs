@@ -431,6 +431,7 @@ function invalidTypeRenderingContract(type) {
   }
   for (const surface of Array.isArray(type.surfaces) ? type.surfaces : []) {
     if (!surface || surface.zone === undefined) continue;
+    if (surface.quad != null) return 'Surface must define either quad or zone, not both';
     const zone = surface.zone;
     if (!Array.isArray(zone) || zone.length !== 4 || zone.some(value => typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1)
       || zone[2] - zone[0] < .02 - 1e-12 || zone[3] - zone[1] < .02 - 1e-12) return 'Invalid surface zone: use an ordered normalized rectangle with minimum width and height 0.02';
@@ -717,6 +718,7 @@ export function validateCatalogProduct(product) {
   const selectedVariant = catalog.variants.find(variant => `${variant.colorId}:${variant.sizeId}` === selectedPair);
   if (!colors.has(catalog.selectedColorId) || !sizes.has(catalog.selectedSizeId) || !selectedVariant || (enabledVariantCount && !selectedVariant.enabled)) fail('Invalid selected variant');
   if (product.status !== 'draft' && enabledVariantCount === 0) fail('Ready catalog product requires an enabled variant');
+  if (['ready', 'synced'].includes(product.status) && enabledVariantCount > 2048) fail('Ready catalog product exceeds Shopify\'s 2048 enabled variant limit');
   const surfaces = new Map(catalog.typeSnapshot.surfaces.map(surface => [surface.id, surface]));
   const layoutSurfaces = new Set();
   if (!Array.isArray(catalog.layouts) || catalog.layouts.some(layout => {

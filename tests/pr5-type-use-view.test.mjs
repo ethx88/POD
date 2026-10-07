@@ -8,6 +8,7 @@ import {PRODUCT_SURFACES} from '../src/lib/product-surfaces.mjs';
 
 const text = readFileSync(new URL('../src/pages/ProductTypes.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('ProductTypes.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const SAMPLE_PLACEMENT = Function(`return (${ast.statements.filter(ts.isVariableStatement).flatMap(statement => [...statement.declarationList.declarations]).find(node => node.name.getText(ast) === 'SAMPLE_PLACEMENT').initializer.getText(ast)});`)();
 function declarations(names) {
   const found = [];
   function visit(node) {if (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) found.push(node.getText(ast)); ts.forEachChild(node, visit);}
@@ -79,12 +80,12 @@ function renderHarness() {
   }
   visit(ast);
   const bindings = Object.fromEntries([...components].map(name => [name, name]));
-  return instantiate(['surfaceView', 'surfaceZone', 'SurfacesTab', 'ZoneStage', 'MockupsTab'], {
+  return instantiate(['typePreviewCatalog', 'surfaceView', 'surfaceZone', 'SurfacesTab', 'ZoneStage', 'MockupsTab'], {
     ...bindings, PRODUCT_SURFACES,
     React: {createElement(type, props, ...children) {return {type: typeof type === 'function' ? type.name : type, props: {...props, children}};}},
     useState: initial => [initial, () => {}], useMemo: recipe => recipe(), useCallback: callback => callback, useRef: () => ({current: null}), useEffect() {},
     useDisplaySettings: () => ({snapPx: 8}), resolveSurfaceZone, defaultPrintZone,
-    SAMPLE_PLACEMENT: {x: .12, y: .12, width: .76, height: .76, rotation: 0}, SAMPLE_ARTWORK: 'sample-artwork', HANDLES: [],
+    SAMPLE_PLACEMENT, SAMPLE_ARTWORK: 'sample-artwork', HANDLES: [],
   });
 }
 function elements(tree, type) {
@@ -105,7 +106,7 @@ test('back-only surface uses the back template and its unchanged zone in both ta
   assert.equal(stagePreview.props.view, 'back'); assert.equal(stagePreview.props.kind, draft.templateKind);
   const mockupPreviews = elements(render.MockupsTab({draft}), 'ProductPreview');
   assert.equal(mockupPreviews.length, draft.colors.length);
-  for (const preview of mockupPreviews) {assert.equal(preview.props.view, 'back'); assert.deepEqual(preview.props.zone, draft.surfaces[0].zone);}
+  for (const preview of mockupPreviews) {assert.equal(preview.props.view, 'back'); assert.equal(preview.props.surfaceId, draft.surfaces[0].id); assert.deepEqual(preview.props.catalog.typeSnapshot.surfaces, draft.surfaces);}
   assert.deepEqual(draft, before);
 });
 
