@@ -24,8 +24,14 @@ export function ApplyDesignPage({designId, typeId, onBack}:{designId?:string;typ
  const studio=useStudio();
  const types=studio.state.productTypes.filter(t=>t.status==='ready');
  function availableDraft(value:BatchDraft):BatchDraft {
-  const items=value.items.filter(item=>types.some(type=>type.id===item.typeId));
-  return items.length===value.items.length?value:{...value,items};
+  const items=value.items.flatMap(item=>{
+   const type=types.find(type=>type.id===item.typeId);
+   if(!type)return [];
+   const colorIds=item.colorIds.filter(id=>type.colors.some(color=>color.id===id));
+   const sizeIds=item.sizeIds.filter(id=>type.sizes.some(size=>size.id===id));
+   return [colorIds.length===item.colorIds.length&&sizeIds.length===item.sizeIds.length?item:{...item,colorIds,sizeIds}];
+  });
+  return items.length===value.items.length&&items.every((item,index)=>item===value.items[index])?value:{...value,items};
  }
  const [draft,setDraft]=useState<BatchDraft>(()=>{
   try {const saved=JSON.parse(localStorage.getItem(KEY)||'null'); if(saved && (!designId||saved.designId===designId) && (!typeId||saved.items.some((i:Selection)=>i.typeId===typeId))) return availableDraft(saved);} catch {}

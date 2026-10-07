@@ -45,7 +45,7 @@ async function responseValue(response) {
 
 function requestError(response, value) {
   const errors = Array.isArray(value?.errors) ? value.errors.map(error => error.message || String(error)).join('; ') : value?.errors;
-  return new Error(value?.error_description || errors || `Shopify request failed (${response.status})`);
+  return Object.assign(new Error(value?.error_description || errors || `Shopify request failed (${response.status})`), {shopifyHttpStatus: response.status});
 }
 
 function retryAfterMs(response, fallback) {
@@ -418,11 +418,33 @@ function assertCatalogRemoteShape(remoteProduct, catalog) {
   }
 }
 
+function unmappedCatalogRemoteVariants(mapping, remoteProduct, catalog, recoverOptionPairs = true) {
+  if (!catalog) return [];
+  const remoteVariants = remoteProduct.variants?.nodes || [];
+  const enabledIds = new Set(catalog.variants.map(variant => variant.id));
+  const used = new Set(Object.entries(mapping.catalogVariantIds || {})
+    .filter(([localId]) => enabledIds.has(localId)).map(([, remoteId]) => remoteId));
+  // Recover only a unique option-pair match for a local variant that has no live mapping.
+  for (const local of recoverOptionPairs ? catalog.variants : []) {
+    const mappedId = mapping.catalogVariantIds?.[local.id];
+    if (remoteVariants.some(remote => remote.id === mappedId)) continue;
+    const candidates = remoteVariants.filter(remote => !used.has(remote.id)
+      && remoteVariantOption(remote, 'Color') === local.colorName
+      && remoteVariantOption(remote, catalog.sizeLabel) === local.sizeName);
+    if (candidates.length === 1) used.add(candidates[0].id);
+  }
+  return remoteVariants.filter(remote => !used.has(remote.id)).map(remote => remote.id);
+}
+
+function uncoveredVariantMessage(ids) {
+  return `Shopify variants have no enabled local catalog mapping: ${ids.join(', ')}. Review the remote variants and local catalog before syncing or attaching a customizer.`;
+}
+
 async function preflightCatalogVariantMapping(storage, mapId, mapping, remoteProduct, catalog) {
-  if (!catalog || !mapping?.catalogVariantIds) return mapping;
+  if (!catalog) return mapping;
   const remoteIds = new Set((remoteProduct.variants?.nodes || []).map(variant => variant.id));
   const enabledIds = new Set(catalog.variants.map(variant => variant.id));
-  const blocked = Object.entries(mapping.catalogVariantIds)
+  const blocked = Object.entries(mapping.catalogVariantIds || {})
     .filter(([localId, remoteId]) => !enabledIds.has(localId) && remoteIds.has(remoteId));
   if (blocked.length) {
     const details = blocked.map(([localId, remoteId]) => `${localId} -> ${remoteId}`).join(', ');
@@ -430,9 +452,15 @@ async function preflightCatalogVariantMapping(storage, mapId, mapping, remotePro
       `Variant local đã tắt hoặc không còn trong catalog nhưng Shopify variant được map vẫn tồn tại: ${details}. Hãy review và chủ động xóa variant trên Shopify rồi reconcile, hoặc bật lại variant local trước khi đồng bộ.`
     ), {status: 409});
   }
-  const catalogVariantIds = Object.fromEntries(Object.entries(mapping.catalogVariantIds)
+  const uncovered = unmappedCatalogRemoteVariants(mapping, remoteProduct, catalog);
+  if (uncovered.length) {
+    await storage.upsert('remoteMaps', {...mapping, unmappedRemoteVariantIds: uncovered, needsReconcile: true, lastError: uncoveredVariantMessage(uncovered), updatedAt: new Date().toISOString()});
+    throw Object.assign(new Error(uncoveredVariantMessage(uncovered)), {status: 409});
+  }
+  mapping = {...mapping, unmappedRemoteVariantIds: []};
+  const catalogVariantIds = Object.fromEntries(Object.entries(mapping.catalogVariantIds || {})
     .filter(([, remoteId]) => remoteIds.has(remoteId)));
-  if (Object.keys(catalogVariantIds).length === Object.keys(mapping.catalogVariantIds).length) return mapping;
+  if (Object.keys(catalogVariantIds).length === Object.keys(mapping.catalogVariantIds || {}).length) return mapping;
   const catalogMediaAssignments = Object.fromEntries(Object.entries(mapping.catalogMediaAssignments || {}).flatMap(([key, assignment]) => {
     const variantIds = (assignment?.variantIds || []).filter(remoteId => remoteIds.has(remoteId));
     return variantIds.length ? [[key, {...assignment, variantIds}]] : [];
@@ -1190,8 +1218,15 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
     const pruned = await pruneObsoleteOwnedMedia(storeRecord, storage, remoteProduct.id, preparedMedia, await storage.get('remoteMaps', mapId), signal);
     ({mediaAssetIds, mediaIdsByAsset, pendingMedia} = pruned);
     const finalRemote = await remoteProductState(storeRecord, storage, { id: remoteProduct.id }, signal, {paginateVariants: Boolean(catalog)});
+    const finalMapping = await storage.get('remoteMaps', mapId);
+    const uncovered = unmappedCatalogRemoteVariants(finalMapping, finalRemote, catalog, false);
+    if (uncovered.length) {
+      await storage.upsert('remoteMaps', {...finalMapping, unmappedRemoteVariantIds: uncovered});
+      throw Object.assign(new Error(uncoveredVariantMessage(uncovered)), {status: 409});
+    }
     await storage.upsert('remoteMaps', {
-      ...(await storage.get('remoteMaps', mapId)),
+      ...finalMapping,
+      unmappedRemoteVariantIds: [],
       remoteUpdatedAt: finalRemote.updatedAt,
       remoteFingerprint: remoteProductFingerprint(finalRemote, Boolean(catalog)),
       mediaAssetIds,
@@ -1248,6 +1283,7 @@ export async function reconcileShopifyProduct(storeRecord, product, storage, { e
     if (current.updatedAt !== expectedRemoteUpdatedAt) {
       throw Object.assign(new Error('The Shopify product changed after it was reviewed. Review the latest remote state before retrying.'), { status: 409 });
     }
+    const unmappedRemoteVariantIds = unmappedCatalogRemoteVariants(mapping, current, catalogPreflight(product, storeRecord.id), false);
     const pendingMedia = Object.fromEntries(Object.entries(mapping.pendingMedia || {})
       .filter(([, pending]) => !(pending && typeof pending === 'object' && pending.unresolved)));
     await storage.upsert('remoteMaps', {
@@ -1256,11 +1292,12 @@ export async function reconcileShopifyProduct(storeRecord, product, storage, { e
       remoteFingerprint: remoteProductFingerprint(current, Boolean(product.catalog)),
       pendingMedia,
       syncInProgress: false,
-      needsReconcile: false,
-      lastError: undefined,
+      needsReconcile: unmappedRemoteVariantIds.length > 0,
+      unmappedRemoteVariantIds,
+      lastError: unmappedRemoteVariantIds.length ? uncoveredVariantMessage(unmappedRemoteVariantIds) : undefined,
       updatedAt: new Date().toISOString()
     });
-    return { ...result, reconciled: true };
+    return { ...result, reconciled: unmappedRemoteVariantIds.length === 0, unmappedRemoteVariantIds };
   });
 }
 
@@ -1269,6 +1306,7 @@ export async function attachShopifyCustomizer(storeRecord, product, storage, { e
   if (!mapping?.remoteId || !/^gid:\/\/shopify\/Product\/\d+$/.test(mapping.remoteId)) {
     throw Object.assign(new Error('No mapped Shopify product exists for this product.'), { status: 409 });
   }
+  if (product.catalog && (mapping.needsReconcile || mapping.lastError || mapping.unmappedRemoteVariantIds?.length)) throw Object.assign(new Error('Shopify variant mapping must be reviewed before attaching a customizer.'), {status: 409});
   if (expectedRemoteProductId !== undefined && mapping.remoteId !== expectedRemoteProductId) throw Object.assign(new Error('Shopify listing mapping changed before customizer attachment. Reconcile before retrying.'), {status: 409});
   let endpointUrl;
   try { endpointUrl = new URL(endpoint); } catch { throw preflightError('Customizer endpoint must be a valid HTTPS URL.'); }
@@ -1276,7 +1314,8 @@ export async function attachShopifyCustomizer(storeRecord, product, storage, { e
   if (typeof token !== 'string' || !token.trim() || token.length > 4096) {
     throw preflightError('Customizer public token is required.');
   }
-  const data = await graphql(storeRecord, storage, `
+  let data;
+  try { data = await graphql(storeRecord, storage, `
     mutation PodStudioCustomizer($metafields: [MetafieldsSetInput!]!) {
       metafieldsSet(metafields: $metafields) {
         metafields { id }
@@ -1289,7 +1328,17 @@ export async function attachShopifyCustomizer(storeRecord, product, storage, { e
       type: 'json',
       value: JSON.stringify({ endpoint: endpointUrl.toString(), token })
     }] }, signal, beforeDispatch);
-  const payload = assertNoUserErrors(data.metafieldsSet, 'metafieldsSet');
+  } catch (error) {
+    if (error.shopifyHttpStatus >= 400 && error.shopifyHttpStatus < 500) error.customizerDefinitelyRejected = true;
+    throw error;
+  }
+  let payload;
+  try { payload = assertNoUserErrors(data.metafieldsSet, 'metafieldsSet'); }
+  catch (error) {
+    const errors = data?.metafieldsSet?.userErrors;
+    if (Array.isArray(errors) && errors.length && errors.every(item => item && typeof item.message === 'string' && item.message.trim())) error.customizerDefinitelyRejected = true;
+    throw error;
+  }
   const metafieldId = payload.metafields?.[0]?.id;
   if (!metafieldId) throw new Error('Shopify returned no customizer metafield ID');
   return { id: metafieldId, productId: mapping.remoteId };

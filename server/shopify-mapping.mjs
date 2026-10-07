@@ -26,3 +26,16 @@ export async function readShopifyMapping(storage, storeId, productId) {
   // Never infer ownership from an ambiguous legacy key, including records without owner fields.
   return shopifyMappingOwnsPair(legacy, storeId, productId) ? legacy : null;
 }
+
+export function shopifyMappingSummaryPair(mapping) {
+  if (!mapping || typeof mapping.id !== 'string') return null;
+  if (typeof mapping.storeId === 'string' && typeof mapping.productId === 'string') {
+    const {storeId, productId} = mapping;
+    if (mapping.id !== shopifyMappingKey(storeId, productId) && mapping.id !== `${storeId}:${productId}`) return null;
+    return {storeId, productId};
+  }
+  const parts = mapping.id.split(':');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  const [storeId, productId] = parts;
+  return shopifyMappingOwnsPair(mapping, storeId, productId) ? {storeId, productId} : null;
+}
