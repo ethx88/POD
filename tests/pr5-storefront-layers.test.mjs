@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import sharp from 'sharp';
 import { createCatalogProduct, createProductType } from '../shared/catalog.mjs';
+import { resolvePrintSurface } from '../shared/print-layout.mjs';
 import { createStorefrontHandler } from '../server/storefront.mjs';
 
 const ADMIN_TOKEN = 'catalog-bridge-test-admin-secret-123456';
@@ -98,6 +99,24 @@ function countColor(pixels, color, region = [0, 0, pixels.info.width, pixels.inf
   return count;
 }
 
+function surfacePixels(product, view, surfaceId) {
+  const surface = resolvePrintSurface(product.catalog, view, surfaceId);
+  const preferred = Math.max(product.exportWidth, product.exportHeight);
+  const scale = Math.min(1, preferred / Math.max(surface.widthMm * surface.dpi / 25.4, surface.heightMm * surface.dpi / 25.4));
+  return { width: Math.round(surface.widthMm * surface.dpi / 25.4 * scale), height: Math.round(surface.heightMm * surface.dpi / 25.4 * scale) };
+}
+
+function colorBounds(pixels, color, region) {
+  const points = [];
+  for (let y = region[1]; y < region[3]; y++) for (let x = region[0]; x < region[2]; x++) {
+    const offset = (y * pixels.info.width + x) * 4;
+    if (color.every((channel, index) => Math.abs(pixels.data[offset + index] - channel) < 12)) points.push([x, y]);
+  }
+  assert.ok(points.length > 1000, 'colored artwork has meaningful visible coverage');
+  const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
+  return {width: Math.max(...xs) - Math.min(...xs) + 1, height: Math.max(...ys) - Math.min(...ys) + 1};
+}
+
 test('remote publish preserves every layer and remaps images, with selected-color and back pixels in customer/order previews', async t => {
   const remote = await fixture(t);
   await remote.store.saveAsset({ name: 'unrelated.png', dataUrl: await dataUrl('#000000') });
@@ -115,11 +134,14 @@ test('remote publish preserves every layer and remaps images, with selected-colo
     const urls = [layout.artworkUrl, layout.secondaryArtworkUrl, ...Object.values(layout.colorArtworks || {}), ...layout.layers.filter(layer => layer.type === 'image').map(layer => layer.src)].filter(Boolean);
     for (const url of urls) assert.ok(await remote.store.assetById(url.split('/').pop()), 'every design image is owned remotely');
   }
-  assert.equal(pixels.info.width, 1200, 'both printable sides are included');
-  assert.ok(countColor(pixels, [0, 255, 0], [0, 0, 600, 600]) > 10000, 'selected-color override reaches preview');
-  assert.ok(countColor(pixels, [0, 255, 255], [0, 0, 600, 600]) > 2000, 'additional rotated image reaches preview');
-  assert.ok(countColor(pixels, [0, 17, 255], [0, 300, 600, 600]) > 100, 'styled text reaches preview, including XML metacharacters');
-  assert.ok(countColor(pixels, [255, 0, 255], [600, 0, 1200, 600]) > 10000, 'back layout reaches preview');
+  const frontSize = surfacePixels(product, 'front');
+  const backSize = surfacePixels(product, 'back');
+  assert.equal(pixels.info.width, frontSize.width + backSize.width, 'both printable sides preserve their physical widths');
+  assert.equal(pixels.info.height, Math.max(frontSize.height, backSize.height));
+  assert.ok(countColor(pixels, [0, 255, 0], [0, 0, 450, 600]) > 10000, 'selected-color override reaches preview');
+  assert.ok(countColor(pixels, [0, 255, 255], [0, 0, 450, 600]) > 2000, 'additional rotated image reaches preview');
+  assert.ok(countColor(pixels, [0, 17, 255], [0, 300, 450, 600]) > 100, 'styled text reaches preview, including XML metacharacters');
+  assert.ok(countColor(pixels, [255, 0, 255], [450, 0, 900, 600]) > 10000, 'back layout reaches preview');
   assert.equal(countColor(pixels, [255, 0, 0]), 0, 'legacy artwork must not cover catalog layers');
   assert.equal(countColor(pixels, [255, 255, 0]), 0, 'hidden layer must stay hidden');
   const order = await fetch(`${local.base}/api/customize/snapshots/${snapshot.customizationToken}`, { headers: { authorization: `Bearer ${ADMIN_TOKEN}` } }).then(response => response.json());
@@ -177,20 +199,20 @@ test('opposed wrap repeats the full stack across the seam and resolves explicit 
   layout.placement = { x: .2, y: .25, width: .2, height: .2, rotation: 0 };
   layout.layers = [{ id: 'wrap-image', type: 'image', src: base.url, ...layout.placement }];
   let result = await publishAndSnapshot(remote, local, product);
-  assert.ok(countColor(result.pixels, [0, 255, 0], [100, 120, 250, 300]) > 10000);
-  assert.ok(countColor(result.pixels, [0, 255, 0], [400, 120, 550, 300]) > 10000, 'stack repeats half a turn away without an explicit second image');
+  assert.ok(countColor(result.pixels, [0, 255, 0], [100, 52, 250, 130]) > 5000);
+  assert.ok(countColor(result.pixels, [0, 255, 0], [400, 52, 550, 130]) > 5000, 'stack repeats half a turn away without an explicit second image');
   layout.secondaryArtworkUrl = secondary.url;
   result = await publishAndSnapshot(remote, local, product);
-  assert.ok(countColor(result.pixels, [255, 0, 255], [400, 120, 550, 300]) > 1000, 'default secondary placement shifts by half a turn');
-  assert.equal(countColor(result.pixels, [255, 0, 255], [100, 120, 250, 300]), 0);
+  assert.ok(countColor(result.pixels, [255, 0, 255], [400, 52, 550, 130]) > 1000, 'default secondary placement shifts by half a turn');
+  assert.equal(countColor(result.pixels, [255, 0, 255], [100, 52, 250, 130]), 0);
   layout.secondaryPlacement = { x: .55, y: .6, width: .15, height: .2, rotation: 0 };
   result = await publishAndSnapshot(remote, local, product);
-  assert.ok(countColor(result.pixels, [255, 0, 255], [320, 350, 450, 500]) > 1000, 'explicit secondary placement is honored');
+  assert.ok(countColor(result.pixels, [255, 0, 255], [320, 151, 450, 216]) > 1000, 'explicit secondary placement is honored');
   delete layout.layers;
   delete layout.secondaryArtworkUrl;
   delete layout.secondaryPlacement;
   result = await publishAndSnapshot(remote, local, product);
-  assert.ok(countColor(result.pixels, [0, 255, 0], [400, 120, 550, 300]) > 1000, 'flat primary artwork also repeats');
+  assert.ok(countColor(result.pixels, [0, 255, 0], [400, 52, 550, 130]) > 1000, 'flat primary artwork also repeats');
 });
 
 test('prepared Cloudflare container carries the complete storefront module dependency graph', async t => {
@@ -229,9 +251,9 @@ test('remote previews preserve additional same-view panels introduced by the exp
   product.catalog.typeSnapshot.surfaces.splice(1,0,extra);
   product.catalog.layouts.splice(1,0,{surfaceId:extra.id,artworkUrl:assets.back.url,placement:{x:.2,y:.2,width:.2,height:.2,rotation:0}});
   const result=await publishAndSnapshot(remote,local,product);
-  assert.equal(result.pixels.info.width,1800);
-  assert.ok(countColor(result.pixels,[255,0,255],[720,120,840,240])>1000,'second front panel design remains visible in its preview');
-  assert.ok(countColor(result.pixels,[255,0,255],[1320,150,1440,270])>1000,'back panel remains visible after adding a front panel');
+  assert.equal(result.pixels.info.width, surfacePixels(product, 'front').width + surfacePixels(product, 'front', extra.id).width + surfacePixels(product, 'back').width);
+  assert.ok(countColor(result.pixels,[255,0,255],[540,120,630,240])>1000,'second front panel design remains visible in its preview');
+  assert.ok(countColor(result.pixels,[255,0,255],[990,150,1080,270])>1000,'back panel remains visible after adding a front panel');
 });
 
 test('remote text honors opted-in contrast on the selected product color and preserves manual text color', async t => {
@@ -245,12 +267,12 @@ test('remote text honors opted-in contrast on the selected product color and pre
   const text=product.catalog.layouts[0].layers.find(item=>item.type==='text');
   text.autoContrast=true;
   const contrasted=await publishAndSnapshot(remote,local,product);
-  assert.ok(countColor(contrasted.pixels,[255,255,255],[150,345,450,470])>50);
+  assert.ok(countColor(contrasted.pixels,[255,255,255],[112,345,337,470])>50);
   assert.equal(text.color,'#0011ff','contrast must not replace the authored manual color');
   text.autoContrast=false;
   const manual=await publishAndSnapshot(remote,local,product);
-  assert.ok(countColor(manual.pixels,[0,17,255],[150,345,450,470])>50);
-  assert.equal(countColor(manual.pixels,[255,255,255],[150,345,450,470]),0);
+  assert.ok(countColor(manual.pixels,[0,17,255],[112,345,337,470])>50);
+  assert.equal(countColor(manual.pixels,[255,255,255],[112,345,337,470]),0);
 });
 
 test('remote calendar preview renders the selected month without overlaying or tiling other pages', async t => {
@@ -267,10 +289,45 @@ test('remote calendar preview renders the selected month without overlaying or t
   march.artworkUrl=magenta.url;
   march.layers=[{id:'march-photo',type:'image',src:magenta.url,x:.2,y:.25,width:.2,height:.2,rotation:0}];
   let result=await publishAndSnapshot(remote,local,product);
-  assert.equal(result.pixels.info.width,600,'calendar preview is one selected page');
-  assert.ok(countColor(result.pixels,[255,0,255],[120,150,240,270])>1000,'March image is present');
-  assert.equal(countColor(result.pixels,[0,255,0],[120,150,240,270]),0,'cover and other months do not overlay March');
+  assert.equal(result.pixels.info.width,surfacePixels(product, 'front').width,'calendar preview is one selected page');
+  assert.equal(result.pixels.info.height,surfacePixels(product, 'front').height);
+  assert.ok(countColor(result.pixels,[255,0,255],[85,150,170,270])>1000,'March image is present');
+  assert.equal(countColor(result.pixels,[0,255,0],[85,150,170,270]),0,'cover and other months do not overlay March');
   product.catalog.selectedSurfaceId='cover';
   result=await publishAndSnapshot(remote,local,product);
-  assert.ok(countColor(result.pixels,[0,255,0],[120,150,240,270])>1000,'switching to cover changes the preview');
+  assert.ok(countColor(result.pixels,[0,255,0],[85,150,170,270])>1000,'switching to cover changes the preview');
+});
+
+
+test('unbound backpack preview preserves physical main and pocket geometry without stretching artwork', async t => {
+  const remote = await fixture(t);
+  const local = await fixture(t, {remoteUrl: remote.base, remoteToken: ADMIN_TOKEN});
+  const type = createProductType('backpack', 'backpack-type', 'Backpack');
+  type.status = 'ready';
+  const circleAsset = async (name, color) => local.store.saveAsset({name, dataUrl: `data:image/png;base64,${(await sharp(Buffer.from(`<svg width="200" height="200" xmlns="http://www.w3.org/2000/svg"><circle cx="100" cy="100" r="80" fill="${color}"/></svg>`)).png().toBuffer()).toString('base64')}`});
+  const mainArt = await circleAsset('main-circle.png', '#00ffff');
+  const pocketArt = await circleAsset('pocket-circle.png', '#ff00ff');
+  const product = createCatalogProduct(type, {id: 'backpack-design', title: 'Backpack', imageUrl: mainArt.url}, {id: 'backpack-product'});
+  product.exportWidth = 600;
+  product.exportHeight = 600;
+  product.slots = [{id: 'name', label: 'Name', type: 'text', required: false, x: .05, y: .05, width: .5, height: .1, fontSize: 24, color: '#111111', maxLength: 20}];
+  const main = product.catalog.layouts.find(layout => layout.surfaceId === 'main-panel');
+  const pocket = product.catalog.layouts.find(layout => layout.surfaceId === 'front-pocket');
+  main.layers = [{id: 'main-circle', type: 'image', src: mainArt.url, x: .2, y: .3, width: .22, height: .2, rotation: 25}];
+  pocket.artworkUrl = pocketArt.url;
+  pocket.layers = [{id: 'pocket-circle', type: 'image', src: pocketArt.url, x: .2, y: .3, width: .22, height: .4, rotation: 25}];
+  product.catalog.selectedSurfaceId = 'front-pocket';
+  const result = await publishAndSnapshot(remote, local, product);
+  const mainSize = surfacePixels(product, 'front', 'main-panel');
+  const pocketSize = surfacePixels(product, 'front', 'front-pocket');
+  assert.deepEqual(mainSize, {width: 545, height: 600}, 'main uses its 200 x 220 mm aspect');
+  assert.deepEqual(pocketSize, {width: 600, height: 330}, 'pocket uses its 200 x 110 mm aspect');
+  assert.equal(result.pixels.info.width, mainSize.width + pocketSize.width, 'selecting pocket keeps both ink-bearing panels in the preview');
+  assert.equal(result.pixels.info.height, mainSize.height);
+  const mainCircle = colorBounds(result.pixels, [0, 255, 255], [0, 0, mainSize.width, mainSize.height]);
+  const pocketCircle = colorBounds(result.pixels, [255, 0, 255], [mainSize.width, 0, result.pixels.info.width, pocketSize.height]);
+  assert.ok(Math.abs(mainCircle.width - mainCircle.height) <= 2, 'rotated physical circle stays circular on main');
+  assert.ok(Math.abs(pocketCircle.width - pocketCircle.height) <= 2, 'rotated physical circle stays circular on pocket');
+  assert.ok(pocketCircle.width > mainCircle.width, 'different panel pixel scales are preserved');
+  assert.equal(countColor(result.pixels, [255, 0, 255], [mainSize.width, pocketSize.height, result.pixels.info.width, result.pixels.info.height]), 0, 'pocket is not stretched to the main panel height');
 });

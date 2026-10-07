@@ -398,6 +398,7 @@ export function validateProductType(type) {
   }
   const surfaceIds = new Set();
   const surfaceById = new Map();
+  const posterViews = new Set();
   for (const surface of type.surfaces) {
     assertId(surface?.id, 'surface id');
     if (surfaceIds.has(surface.id)) fail('Surface ids must be unique');
@@ -415,6 +416,13 @@ export function validateProductType(type) {
     // The editor has an explicit surface selector and the compositor renders all visible panels.
     // Multiple surfaces may share a view, while a single surface must not repeat its view entries.
     if (new Set(surface.views).size !== surface.views.length) fail('Surface views must be unique');
+    // Poster export renders one canvas per view; it has no photo panel compositor.
+    if (type.kind === 'poster' || type.templateKind === 'poster') {
+      for (const view of surface.views) {
+        if (posterViews.has(view)) fail('Poster views must belong to one print surface');
+        posterViews.add(view);
+      }
+    }
     const horizontalInset = surface.safeInsetMm + (surface.kind === 'wrap' ? surface.handleGapMm / 2 : 0);
     if (horizontalInset * 2 >= surface.widthMm || surface.safeInsetMm * 2 >= surface.heightMm) fail('Surface safe area must have positive dimensions');
     if (surface.quad != null && (!Array.isArray(surface.quad) || surface.quad.length !== 4 || surface.quad.some(point =>

@@ -854,6 +854,11 @@ function catalogMockupVariants(mockup, product) {
   const renderedProduct = recipe?.product;
   if (!recipe || !renderedProduct) throw preflightError(`Mockup ${mockup.id} is missing its visual snapshot.`);
   if (renderedProduct.catalog) {
+    const snapshot = product.catalog.typeSnapshot;
+    if ((snapshot.kind === 'calendar' || snapshot.templateKind === 'calendar') && recipe.surfaceId != null
+      && !snapshot.surfaces.some(surface => surface.id === recipe.surfaceId && surface.views.includes(recipe.view))) {
+      throw preflightError(`Mockup ${mockup.id} was approved for an older calendar page. Render and approve a current mockup before Shopify sync.`);
+    }
     const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupCompositor(renderedProduct, recipe.compositor, recipe.view, recipe.surfaceId), mockupProjection(renderedProduct, recipe.projection), recipe.surfaceId);
     const colorId = renderedProduct.catalog.selectedColorId;
     const visualKey = JSON.stringify(rendered);

@@ -322,8 +322,8 @@ async function renderArtworkView(store, template, values, view = 'front', surfac
   const layout = catalog?.layouts.find(item => item.surfaceId === surface?.id);
   let width = Math.max(320, Math.min(2400, Number(product.exportWidth) || 1200));
   let height = Math.max(320, Math.min(2400, Number(product.exportHeight) || 1200));
-  if (template.shopifyVariantId && surface) {
-    // Keep one proportional pixel scale so physical geometry survives size selection.
+  if (surface) {
+    // Keep one proportional pixel scale so physical geometry survives every catalog surface.
     const physicalWidth = surface.widthMm * surface.dpi / 25.4;
     const physicalHeight = surface.heightMm * surface.dpi / 25.4;
     const scale = Math.min(1, Math.max(width, height) / Math.max(physicalWidth, physicalHeight));
