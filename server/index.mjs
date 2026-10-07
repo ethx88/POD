@@ -127,6 +127,7 @@ function validateSlots(slots) {
     if (!['text', 'image'].includes(slot.type) || typeof slot.required !== 'boolean') throw new HttpError(400, 'Invalid slot type or required value');
     validatePlacement({ x: slot.x, y: slot.y, width: slot.width, height: slot.height, rotation: 0 }, `slot.${slot.id}`);
     if (slot.type === 'text') {
+      if (slot.color !== undefined && (typeof slot.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(slot.color))) throw new HttpError(400, 'Invalid slot color');
       if (!Number.isFinite(slot.fontSize) || slot.fontSize < 6 || slot.fontSize > 240) throw new HttpError(400, 'Invalid slot fontSize');
       if (!Number.isInteger(slot.maxLength) || slot.maxLength < 1 || slot.maxLength > 500) throw new HttpError(400, 'Invalid slot maxLength');
     }

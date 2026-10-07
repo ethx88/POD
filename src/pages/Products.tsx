@@ -3,7 +3,7 @@ import {AlertTriangle, Check, CheckCircle2, Copy, ExternalLink, Layers3, Plus, R
 import type {CatalogVariant, ProductType} from '../../shared/catalog-types';
 import type {Product} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
-import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, duplicateCatalogProduct, productHasInk, validateCatalogProduct, validateStoreOverrides} from '../../shared/catalog.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, duplicateCatalogProduct, variantSku, productHasInk, validateCatalogProduct, validateStoreOverrides} from '../../shared/catalog.mjs';
 import {constrainSurfacePlacement, fitLayerToSurfaces} from '../../shared/print-layout.mjs';
 import {CURRENT_MOCKUP_RECIPE_REVISION, catalogVisualState, countCurrentApprovedMockups} from '../../shared/mockup-readiness.mjs';
 import {copyName, dateLabel, deleteRecord, newId, saveRecord} from '../lib/api';
@@ -103,7 +103,7 @@ function variantsForTypeUpdate(product: Product, target: ProductType, prices = f
     return {
       id: candidate.length <= 128 ? candidate : `${product.id.slice(0, 64)}:${stableSuffix(product.id)}:${stableSuffix(color.id)}:${stableSuffix(size.id)}`,
       colorId: color.id, sizeId: size.id, colorName: color.name, colorHex: color.hex, sizeName: size.name,
-      sku: `${product.id}-${target.id}-${color.code}-${size.id}`.replace(/[^A-Za-z0-9._:-]+/g, '-').toUpperCase(), enabled: true,
+      sku: variantSku(product.id, target.id, color.code, size.id), enabled: true,
       cost: Object.hasOwn(combination, 'cost') ? combination.cost ?? null : size.cost,
       price: Object.hasOwn(combination, 'price') ? combination.price! : size.price,
       ...(Object.hasOwn(combination, 'price') ? {priceOverride: true} : {}),

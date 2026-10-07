@@ -116,7 +116,7 @@ function skuDigest(value) {
   return Array.from(hash, value => value.toString(16).padStart(8, '0')).join('').toUpperCase();
 }
 
-function variantSku(productId, typeId, colorCode, sizeId) {
+export function variantSku(productId, typeId, colorCode, sizeId) {
   const candidate = `${productId}-${typeId}-${colorCode}-${sizeId}`.replace(/[^A-Za-z0-9._:-]+/g, '-').toUpperCase();
   if (candidate.length <= 255) return candidate;
   // Hash the unsanitized tuple so hidden ID tails and normalized punctuation remain distinct.
@@ -704,7 +704,8 @@ export function validateCatalogProduct(product) {
   const catalog = product.catalog;
   if (!catalog || catalog.version !== 1) fail('Invalid product catalog');
   validateProductType(catalog.typeSnapshot);
-  if (['ready', 'synced'].includes(product.status)) assertCatalogLabelLimits(catalog.typeSnapshot);
+  // The enclosing product must satisfy Ready semantics without rewriting its captured type status.
+  if (['ready', 'synced'].includes(product.status)) validateProductType({...catalog.typeSnapshot, status: 'ready'});
   if (product.kind !== catalog.typeSnapshot.kind) fail('Product kind must match its type snapshot');
   if (catalog.typeId !== catalog.typeSnapshot.id || catalog.typeRevision !== catalog.typeSnapshot.revision) fail('Invalid type snapshot reference');
   if (!Number.isInteger(catalog.designVersion) || catalog.designVersion < 1) fail('Invalid design version');

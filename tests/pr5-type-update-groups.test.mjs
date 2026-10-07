@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
 import sharp from 'sharp';
-import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, createProductType, createCatalogProduct, migrateCatalog, validateCatalogProduct, validateStoreOverrides} from '../shared/catalog.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, createProductType, createCatalogProduct, variantSku, migrateCatalog, validateCatalogProduct, validateStoreOverrides} from '../shared/catalog.mjs';
 import {fitLayerToSurfaces, constrainSurfacePlacement, resolvePrintSurface} from '../shared/print-layout.mjs';
 import {startServer} from '../server/index.mjs';
 import {createStorage} from '../server/storage.mjs';
@@ -33,7 +33,7 @@ const typeUpdateVisualSignature = execute(named('typeUpdateVisualSignature'), as
 const typeUpdateChangesVisualState = execute(named('typeUpdateChangesVisualState'), ast, {typeUpdateVisualSignature});
 const projectTypeUpdateGroups = execute(named('projectTypeUpdateGroups'), ast);
 const stableSuffix = execute(named('stableSuffix'), ast);
-const variantsForTypeUpdate = execute(named('variantsForTypeUpdate'), ast, {stableSuffix});
+const variantsForTypeUpdate = execute(named('variantsForTypeUpdate'), ast, {stableSuffix, variantSku});
 const modal = named('UpdateTypeModal');
 const apply = find(modal, node => ts.isFunctionDeclaration(node) && node.name?.text === 'apply');
 
