@@ -1,4 +1,4 @@
-import {constrainSurfacePlacement} from './print-layout.mjs';
+import {fitLayerToSurfaces} from './print-layout.mjs';
 // UTC arithmetic keeps printed weekdays independent of the desktop timezone.
 export function normalizeCalendarYear(year) {
  const value = Math.trunc(Number(year));
@@ -35,11 +35,19 @@ export function updateCalendarYear(catalog,year,artworkUrl='',designId) {
  year=normalizeCalendarYear(year);
  const layouts=catalog.typeSnapshot.surfaces.map(surface=>{
   const existing=catalog.layouts.find(layout=>layout.surfaceId===surface.id);
-  const generated=createCalendarLayers(surface,year,existing?.artworkUrl??artworkUrl,existing?.designId??designId);
-  if (!existing) return {surfaceId:surface.id,artworkUrl,designId,placement:constrainSurfacePlacement({x:0,y:0,width:1,height:1,rotation:0},surface),layers:generated};
+  const sizeIds=[...new Set((catalog.variants??[]).filter(variant=>variant.enabled).map(variant=>variant.sizeId))];
+  if(!sizeIds.length) sizeIds.push(catalog.selectedSizeId);
+  const resolvedSurfaces=sizeIds.map(sizeId=>({...surface,...catalog.typeSnapshot.sizes?.find(size=>size.id===sizeId)?.surfaceOverrides?.[surface.id]}));
+  const generated=createCalendarLayers(surface,year,existing?.artworkUrl??artworkUrl,existing?.designId??designId).map(layer=>fitLayerToSurfaces(layer,resolvedSurfaces));
+  if (!existing) {
+   const placementSizeIds=[...new Set((catalog.variants??[]).map(variant=>variant.sizeId))];
+   if(!placementSizeIds.length) placementSizeIds.push(catalog.selectedSizeId);
+   const placementSurfaces=placementSizeIds.map(sizeId=>({...surface,...catalog.typeSnapshot.sizes?.find(size=>size.id===sizeId)?.surfaceOverrides?.[surface.id]}));
+   return {surfaceId:surface.id,artworkUrl,designId,placement:fitLayerToSurfaces({x:0,y:0,width:1,height:1,rotation:0},placementSurfaces),layers:generated};
+  }
   const oldLayers=existing.layers??generated;
   // Only generated date and title layers change; photos and user layers retain their exact edits.
-  const system=id=>/^calendar-(date-|weekday-|month-title$|cover-title$)/.test(id);
+  const system=id=>/^calendar-(?:date-(?:[1-9]|[12]\d|3[01])|weekday-[0-6]|month-title|cover-title)$/.test(id);
   const replacements=new Map(generated.filter(layer=>system(layer.id)).map(layer=>[layer.id,layer]));
   const layers=[];
   let insertionIndex=-1;
@@ -48,7 +56,9 @@ export function updateCalendarYear(catalog,year,artworkUrl='',designId) {
    const replacement=replacements.get(layer.id);
    if(replacement) {
     const style=Object.fromEntries(['font','weight','sizePt','color','align','tracking','visible','locked','autoContrast'].map(key=>[key,layer[key]]));
-    layers.push({...replacement,...style});replacements.delete(layer.id);
+    const keepGeometry=!layer.id.startsWith('calendar-date-')||year===catalog.typeSnapshot.calendarYear;
+    const geometry=keepGeometry?Object.fromEntries(['x','y','width','height','rotation'].map(key=>[key,layer[key]])):{};
+    layers.push({...replacement,...style,...geometry});replacements.delete(layer.id);
    }
    insertionIndex=layers.length;
   }

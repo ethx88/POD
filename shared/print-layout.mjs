@@ -87,6 +87,29 @@ export function fitLayer(layer,aspect) {
  const y=clamp(finite(layer.y,0)+height/2,ey,1-ey)-height/2;
  return {...layer,x:round(x),y:round(y),width:round(width),height:round(height),rotation:round(rotation)};
 }
+// Fit an edited layer to the intersection of every enabled size's physical safe bounds.
+// Keep full precision: rounding a coordinate can move rotated ink outside a narrow margin.
+export function fitLayerToSurfaces(layer,surfaces) {
+ if (!surfaces.length) return layer;
+ const bounds=surfaces.map(surface=>({rect:getPrintableRect(surface),aspect:surface.widthMm/surface.heightMm}));
+ let scale=1;
+ for (const {rect,aspect} of bounds) {
+  const {ex,ey}=layerExtents(layer.width,layer.height,layer.rotation,aspect);
+  scale=Math.min(scale,rect.width/(2*Math.max(ex,1e-12)),rect.height/(2*Math.max(ey,1e-12)));
+ }
+ const width=layer.width*scale,height=layer.height*scale;
+ let minX=0,maxX=1,minY=0,maxY=1;
+ for (const {rect,aspect} of bounds) {
+  const {ex,ey}=layerExtents(width,height,layer.rotation,aspect);
+  minX=Math.max(minX,rect.x+ex);maxX=Math.min(maxX,rect.x+rect.width-ex);
+  minY=Math.max(minY,rect.y+ey);maxY=Math.min(maxY,rect.y+rect.height-ey);
+ }
+ const centerX=layer.x+layer.width/2,centerY=layer.y+layer.height/2;
+ // Preserve exact authored geometry when fitting would only introduce arithmetic drift.
+ if(scale===1&&centerX>=minX-1e-12&&centerX<=maxX+1e-12&&centerY>=minY-1e-12&&centerY<=maxY+1e-12)return layer;
+ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+ return {...layer,width,height,x:clamp(centerX,minX,maxX)-width/2,y:clamp(centerY,minY,maxY)-height/2};
+}
 // The step every stored coordinate lands on.
 const ROUND_STEP=1e-4;
 

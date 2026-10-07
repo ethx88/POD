@@ -23,3 +23,4 @@ export function layersFromLayout(layout:SurfaceLayout|undefined):Layer[];
 export function layoutWithLayers(layout:SurfaceLayout,layers:Layer[]):SurfaceLayout;
 
 export function resolveLayerTextColor(layer:Layer,productColor?:string):string|undefined;
+export function fitLayerToSurfaces<T extends {x:number;y:number;width:number;height:number;rotation:number}>(layer:T,surfaces:PrintSurface[]):T;

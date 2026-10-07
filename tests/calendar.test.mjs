@@ -191,3 +191,179 @@ test('actual calendar stage resolves contrast and color picker explicitly disabl
   assert.throws(()=>validateCatalogProduct(invalid),/autoContrast/);
  } finally {await server.close();}
 });
+
+
+for (const allDisabled of [false, true]) {
+ test(`actual year UI and API preserve calibrated titles and regenerate safe correct weekdays with allDisabled=${allDisabled}`, async t => {
+  const fs = await import('node:fs/promises'), os = await import('node:os'), path = await import('node:path');
+  const {default: sharp} = await import('sharp');
+  const {startServer} = await import('../server/index.mjs');
+  const {createProductType, createCatalogProduct, validateCatalogProduct} = await import('../shared/catalog.mjs');
+  const {fitLayerToSurfaces} = await import('../shared/print-layout.mjs');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-calendar-year-fit-'));
+  const app = await startServer({dataDir: dir});
+  t.after(async () => {await app.close(); await fs.rm(dir, {recursive: true, force: true});});
+  const png = await sharp({create: {width: 8, height: 8, channels: 4, background: '#123456'}}).png().toBuffer();
+  const asset = await app.store.saveAsset({name: 'year-fit.png', dataUrl: 'data:image/png;base64,' + png.toString('base64')});
+  const type = createProductType('calendar', 'calibrated-calendar'); type.calendarYear = 2027;
+  const product = createCatalogProduct(type, {id: 'year-design', title: 'Year', imageUrl: asset.url}, {id: 'calibrated-product'});
+  product.catalog.typeSnapshot.surfaces.forEach(surface => {surface.safeInsetMm = 20;});
+  if (allDisabled) product.catalog.variants.forEach(variant => {variant.enabled = false;});
+  const february = product.catalog.typeSnapshot.surfaces.find(surface => surface.month === 2);
+  product.catalog.typeSnapshot.sizes[0].surfaceOverrides = Object.fromEntries(product.catalog.typeSnapshot.surfaces.map(surface => [surface.id, {widthMm: 180, heightMm: 250}]));
+  const resolvedFebruary = {...february, ...product.catalog.typeSnapshot.sizes[0].surfaceOverrides[february.id]};
+  product.catalog.selectedSurfaceId = february.id;
+  for (const layout of product.catalog.layouts) {
+   const base = product.catalog.typeSnapshot.surfaces.find(item => item.id === layout.surfaceId);
+   const surface = {...base, ...product.catalog.typeSnapshot.sizes[0].surfaceOverrides[base.id]};
+   layout.layers = layout.layers.map(layer => fitLayerToSurfaces(layer, [surface]));
+   layout.placement = fitLayerToSurfaces(layout.placement, [surface]);
+  }
+  const layout = product.catalog.layouts.find(item => item.surfaceId === february.id);
+  const personal = {...layout.layers.find(layer => layer.type === 'text'), id: 'personal-year-overlay', text: 'Keep my words', locked: false, autoContrast: false, color: '#ff0000'};
+  const userPrefixLayers = ['calendar-date-user', 'calendar-weekday-user'].map(id => ({...personal, id}));
+  layout.layers.push(personal, ...userPrefixLayers);
+  validateCatalogProduct(product);
+  const before = structuredClone(product);
+  const historic = {id: 'year-fit-history', productId: product.id, imageUrl: asset.url, status: 'approved', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', view: 'front', surfaceId: february.id, product: before}};
+  await app.store.upsert('mockups', historic);
+  const editorSource = ts.createSourceFile('editor.tsx', readFileSync(new URL('../src/editor/ProductEditor.tsx', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let yearHandler;
+  function visit(node) {
+   if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(editorSource) === 'NumberField' && node.attributes.properties.some(attribute => attribute.name?.getText(editorSource) === 'label' && attribute.initializer?.text === 'Năm lịch')) {
+    yearHandler = node.attributes.properties.find(attribute => attribute.name?.getText(editorSource) === 'onChange').initializer.expression;
+   }
+   ts.forEachChild(node, visit);
+  }
+  visit(editorSource); assert.ok(yearHandler, 'actual year field exists');
+  const handlerCode = ts.transpileModule(`const change=${yearHandler.getText(editorSource)};`, {compilerOptions: {target: ts.ScriptTarget.ES2022}}).outputText;
+  let updated;
+  const change = Function('catalog', 'draft', 'updateCalendarYear', 'updateCatalog', handlerCode + ';return change;')(product.catalog, product, updateCalendarYear, next => {updated = next;});
+  change(2028);
+  const updatedLayout = updated.layouts.find(item => item.surfaceId === february.id);
+  assert.deepEqual(updatedLayout.layers.filter(layer => layer.type === 'image' || layer.id === personal.id), layout.layers.filter(layer => layer.type === 'image' || layer.id === personal.id));
+  for (const old of layout.layers.filter(layer => layer.id.startsWith('calendar-weekday-') || layer.id === 'calendar-month-title')) {
+   const next = updatedLayout.layers.find(layer => layer.id === old.id);
+   for (const key of ['x', 'y', 'width', 'height', 'rotation', 'font', 'color', 'autoContrast']) assert.equal(next[key], old[key]);
+  }
+  for (const user of userPrefixLayers) assert.deepEqual(updatedLayout.layers.find(layer => layer.id === user.id), user, 'user IDs sharing a calendar prefix are preserved exactly');
+  assert.equal(updatedLayout.layers.find(layer => layer.id === 'calendar-month-title').text, 'THÁNG 2 · 2028');
+  const expectedDates = createCalendarLayers(february, 2028).filter(layer => /^calendar-date-\d+$/.test(layer.id)).map(layer => fitLayerToSurfaces(layer, [resolvedFebruary]));
+  const dates = updatedLayout.layers.filter(layer => /^calendar-date-\d+$/.test(layer.id));
+  assert.equal(dates.length, 29);
+  for (const expected of expectedDates) {
+   const actual = dates.find(layer => layer.id === expected.id);
+   for (const key of ['text', 'x', 'y', 'width', 'height', 'rotation']) assert.equal(actual[key], expected[key], 'new-year weekday placement fits revised safe bounds');
+  }
+  assert.notDeepEqual(dates.find(layer => layer.id === 'calendar-date-1'), layout.layers.find(layer => layer.id === 'calendar-date-1'), 'weekday change repositions January-independent February date');
+  const next = {...product, catalog: updated}; validateCatalogProduct(next);
+  const response = await fetch(`http://127.0.0.1:${app.port}/api/records/products`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(next)});
+  assert.equal(response.status, 200, await response.clone().text());
+  const saved = await response.json();
+  assert.deepEqual((await app.store.get('products', saved.id)).catalog, updated);
+  const {renderPrintArtworkView} = await import('../server/storefront.mjs');
+  const output = await renderPrintArtworkView(app.store, {product: saved, slots: []}, {});
+  const metadata = await sharp(output).metadata();
+  const physicalWidth = resolvedFebruary.widthMm * resolvedFebruary.dpi / 25.4, physicalHeight = resolvedFebruary.heightMm * resolvedFebruary.dpi / 25.4;
+  const renderScale = Math.min(1, 1200 / Math.max(physicalWidth, physicalHeight));
+  assert.equal(metadata.width, Math.round(physicalWidth * renderScale));
+  assert.equal(metadata.height, Math.round(physicalHeight * renderScale));
+  const {data, info} = await sharp(output).ensureAlpha().raw().toBuffer({resolveWithObject: true});
+  assert.equal(data[3], 0, 'production PNG keeps the safe corner transparent');
+  assert.ok(data.some((value, index) => index % info.channels === 3 && value > 10), 'production PNG contains actual date/photo ink');
+  assert.deepEqual(await app.store.get('mockups', historic.id), historic);
+  assert.deepEqual(await fs.readFile((await app.store.assetById(asset.id)).path), png);
+  assert.deepEqual(product, before);
+ });
+}
+
+
+test('year change creates missing month with safe authored layers and legacy placement across disabled retained dimensions', async t => {
+ const fs = await import('node:fs/promises'), os = await import('node:os'), path = await import('node:path');
+ const {createProductType, createCatalogProduct, validateCatalogProduct} = await import('../shared/catalog.mjs');
+ const {fitLayerToSurfaces} = await import('../shared/print-layout.mjs');
+ const {startServer} = await import('../server/index.mjs');
+ const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-calendar-missing-size-')), app = await startServer({dataDir: dir});
+ t.after(async () => {await app.close(); await fs.rm(dir, {recursive: true, force: true});});
+ const type = createProductType('calendar', 'missing-year-calendar'); type.calendarYear = 2027;
+ type.surfaces.forEach(surface => {surface.safeInsetMm = 20;});
+ type.sizes[0].surfaceOverrides = Object.fromEntries(type.surfaces.map(surface => [surface.id, {widthMm: 100, heightMm: 180}]));
+ const small = {...type.sizes[0], id: 'disabled-small', name: 'Small', surfaceOverrides: Object.fromEntries(type.surfaces.map(surface => [surface.id, {widthMm: 60, heightMm: 80}]))};
+ type.sizes.push(small);
+ type.combinations.push(...type.colors.map(color => ({colorId: color.id, sizeId: small.id, enabled: true})));
+ const product = createCatalogProduct(type, {id: 'missing-year-design', title: 'Missing', imageUrl: ''}, {id: 'missing-year-product'});
+ product.catalog.variants.forEach(variant => {if (variant.sizeId === small.id) variant.enabled = false;});
+ for (const layout of product.catalog.layouts) {
+  const surface = type.surfaces.find(item => item.id === layout.surfaceId);
+  const enabledSurface = {...surface, ...type.sizes[0].surfaceOverrides[surface.id]}, disabledSurface = {...surface, ...small.surfaceOverrides[surface.id]};
+  layout.layers = layout.layers.map(layer => fitLayerToSurfaces(layer, [enabledSurface]));
+  layout.placement = fitLayerToSurfaces(layout.placement, [enabledSurface, disabledSurface]);
+ }
+ const month = type.surfaces.find(surface => surface.month === 2);
+ product.catalog.selectedSurfaceId = month.id;
+ product.catalog.layouts = product.catalog.layouts.filter(layout => layout.surfaceId !== month.id);
+ const before = structuredClone(product);
+ const next = {...product, catalog: updateCalendarYear(product.catalog, 2028, product.artworkUrl, product.designId)};
+ assert.equal(next.catalog.selectedSurfaceId, month.id);
+ const added = next.catalog.layouts.find(layout => layout.surfaceId === month.id);
+ assert.equal(added.layers.filter(layer => /^calendar-date-\d+$/.test(layer.id)).length, 29);
+ assert.equal(validateCatalogProduct(next), next);
+ assert.ok(added.placement.x >= 20 / 60 - 1e-9, 'legacy placement honors disabled retained smaller size');
+ const response = await fetch(`http://127.0.0.1:${app.port}/api/records/products`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(next)});
+ assert.equal(response.status, 200, await response.clone().text());
+ const saved = await response.json();
+ assert.deepEqual((await app.store.get('products', saved.id)).catalog, next.catalog);
+ assert.deepEqual(product, before);
+});
+
+
+test('custom calendar batch API creates safe generated layers for exactly the selected enabled size set', async t => {
+ const fs = await import('node:fs/promises'), os = await import('node:os'), path = await import('node:path');
+ const {default: sharp} = await import('sharp');
+ const {createProductType, validateCatalogProduct} = await import('../shared/catalog.mjs');
+ const {startServer} = await import('../server/index.mjs');
+ const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-calendar-batch-safe-')), app = await startServer({dataDir: dir});
+ t.after(async () => {await app.close(); await fs.rm(dir, {recursive: true, force: true});});
+ const png = await sharp({create: {width: 8, height: 8, channels: 4, background: '#123456'}}).png().toBuffer();
+ const asset = await app.store.saveAsset({name: 'batch-safe.png', dataUrl: 'data:image/png;base64,' + png.toString('base64')});
+ const type = createProductType('calendar', 'custom-batch-calendar'); type.calendarYear = 2028;
+ type.surfaces.forEach(surface => {Object.assign(surface, {widthMm: 100, heightMm: 100, safeInsetMm: 20});});
+ type.sizes.push({...type.sizes[0], id: 'narrow-calendar', name: 'Narrow', surfaceOverrides: Object.fromEntries(type.surfaces.map(surface => [surface.id, {widthMm: 60, heightMm: 80}]))});
+ type.combinations.push(...type.colors.map(color => ({colorId: color.id, sizeId: 'narrow-calendar', enabled: true})));
+ const design = {id: 'custom-batch-design', title: 'Custom calendar', imageUrl: asset.url, createdAt: '2026-10-07', tags: []};
+ const before = structuredClone({type, design});
+ const post = (route, body) => fetch(`http://127.0.0.1:${app.port}${route}`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+ for (const [collection, record] of [['productTypes', type], ['designs', design]]) {
+  const response = await post(`/api/records/${collection}`, record);
+  assert.equal(response.status, 200, await response.clone().text());
+ }
+ const response = await post('/api/catalog/batch', {batchId: 'custom-calendar-batch', designId: design.id, items: [
+  {typeId: type.id, productId: 'selected-base-calendar', colorIds: [type.colors[0].id], sizeIds: [type.sizes[0].id]},
+  {typeId: type.id, productId: 'selected-both-calendar', colorIds: [type.colors[0].id], sizeIds: type.sizes.map(size => size.id)},
+ ]});
+ assert.equal(response.status, 200, await response.clone().text());
+ const result = await response.json(); assert.deepEqual(result.errors, []);
+ assert.equal(result.products.length, 2);
+ for (const product of result.products) {
+  assert.equal(validateCatalogProduct(product), product);
+  assert.equal(product.catalog.layouts.length, 13);
+  assert.equal(product.catalog.typeSnapshot.calendarYear, 2028);
+  assert.deepEqual(await app.store.get('products', product.id), product);
+ }
+ const base = result.products.find(product => product.id === 'selected-base-calendar');
+ const both = result.products.find(product => product.id === 'selected-both-calendar');
+ assert.ok(base.catalog.layouts[0].layers[0].width > both.catalog.layouts[0].layers[0].width, 'an unselected narrower size does not constrain the base-only product');
+ assert.deepEqual(base.catalog.variants.map(variant => variant.sizeId), [type.sizes[0].id]);
+ assert.equal(both.catalog.layouts[2].layers.filter(layer => /^calendar-date-\d+$/.test(layer.id)).length, 29);
+ assert.deepEqual(await fs.readFile((await app.store.assetById(asset.id)).path), png);
+ assert.deepEqual({type, design}, before);
+});
+
+
+test('default calendar creation preserves exact native generated coordinates', async () => {
+ const {createProductType, createCatalogProduct} = await import('../shared/catalog.mjs');
+ const type = createProductType('calendar', 'exact-default-calendar'); type.calendarYear = 2028;
+ const design = {id: 'exact-default-design', title: 'Default', imageUrl: '/samples/default.png'};
+ const product = createCatalogProduct(type, design, {id: 'exact-default-product'});
+ for (const surface of type.surfaces) assert.deepEqual(product.catalog.layouts.find(layout => layout.surfaceId === surface.id).layers, createCalendarLayers(surface, type.calendarYear, design.imageUrl, design.id));
+});
