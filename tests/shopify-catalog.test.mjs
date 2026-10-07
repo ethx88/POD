@@ -13,12 +13,34 @@ const nativeFetch = globalThis.fetch;
 
 function fakeStorage(records = {}) {
   const values = new Map(Object.entries(records));
+  const fixtureMedia = new Map(Object.values(records).flatMap(record => Object.values(record?.mediaIdsByAsset || {}).map(id => [id, {id, status: 'READY'}])));
   return {
+    fixtureMedia,
     async get(collection, id) { return values.get(`${collection}:${id}`) || null; },
     async list(collection) { return [...values.entries()].filter(([key]) => key.startsWith(`${collection}:`)).map(([, value]) => value); },
     async upsert(collection, value) { values.set(`${collection}:${value.id}`, value); return value; },
+    async upsertSnapshot(collection, value, expected) {
+      const key = `${collection}:${value.id}`;
+      if (JSON.stringify(values.get(key)) !== JSON.stringify(expected)) throw Object.assign(new Error('Snapshot conflict'), {code: 'REVISION_CONFLICT'});
+      values.set(key, value); return value;
+    },
     async getSecret(kind, id) { return values.get(`secret:${kind}:${id}`) || null; },
     async assetById(id) { return values.get(`asset:${id}`) || null; }
+  };
+}
+
+// These fixtures declare their existing checkpoint images as live Shopify product media.
+function fixtureMediaFetch(storage, transport) {
+  return async (url, options) => {
+    const request = options?.body && typeof options.body === 'string' ? JSON.parse(options.body) : {};
+    if (request.query?.includes('PodStudioProductMedia')) return Response.json({data: {product: {media: {nodes: [...storage.fixtureMedia.values()], pageInfo: {hasNextPage: false}}}}});
+    const response = await transport(url, options);
+    if (request.query) {
+      const value = await response.clone().json();
+      for (const media of value.data?.productCreateMedia?.media || []) storage.fixtureMedia.set(media.id, media);
+      if (value.data?.node?.id && value.data.node.status) storage.fixtureMedia.set(value.data.node.id, value.data.node);
+    }
+    return response;
   };
 }
 
@@ -90,14 +112,14 @@ test('catalog sync rejects a store currency mismatch before any Shopify mutation
   const media = await mediaFixture(t);
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
   const operations = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     operations.push(body.query);
     if (body.query.includes('PodStudioShopCurrency')) {
       return Response.json({data: {shop: {currencyCode: 'CAD'}}});
     }
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage),
@@ -126,7 +148,7 @@ test('new wrap kind keeps its local snapshot and capacity option through Shopify
     },
   });
   const operations = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     operations.push(body.query);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
@@ -140,7 +162,7 @@ test('new wrap kind keeps its local snapshot and capacity option through Shopify
       variants: {nodes: [], pageInfo: {hasNextPage: false, endCursor: null}},
     }}});
     throw new Error('mutation must not run');
-  };
+  });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
@@ -169,7 +191,7 @@ test('catalog sync blocks an unsafe legacy remote option migration without recre
   storage.shopifyRequestWait = async milliseconds => { waits.push(milliseconds); };
   let currencyReads = 0;
   const mutations = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     if (/^\s*mutation\b/.test(body.query)) mutations.push(body);
     if (body.query.includes('PodStudioShopCurrency')) {
@@ -186,7 +208,7 @@ test('catalog sync blocks an unsafe legacy remote option migration without recre
       }}});
     }
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage),
@@ -218,7 +240,7 @@ test('catalog sync keeps local variant IDs across renames and updates only enabl
   let redCost = '7.00';
   let remoteUpdatedAt = '2026-09-13T00:00:00Z';
   const mutations = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
     if (body.query.includes('PodStudioRemoteProduct')) {
@@ -253,7 +275,7 @@ test('catalog sync keeps local variant IDs across renames and updates only enabl
       return Response.json({data: {productVariantsBulkUpdate: {productVariants: [{id: 'gid://shopify/ProductVariant/red-s'}], userErrors: []}}});
     }
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage);
   assert.equal(mutations.some(item => item.query.includes('PodStudioVariantDelete')), false);
@@ -287,7 +309,7 @@ test('catalog sync follows remote variant pagination before resolving a local va
     }
   });
   let secondPageReads = 0;
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
     if (body.query.includes('PodStudioRemoteProduct')) {
@@ -312,7 +334,7 @@ test('catalog sync follows remote variant pagination before resolving a local va
     if (body.query.includes('PodStudioProductUpdate')) return Response.json({data: {productUpdate: {product: {id: 'gid://shopify/Product/1', title: 'Catalog shirt', status: 'DRAFT'}, userErrors: []}}});
     if (body.query.includes('PodStudioCatalogVariantUpdate')) return Response.json({data: {productVariantsBulkUpdate: {productVariants: [{id: 'gid://shopify/ProductVariant/red-s'}], userErrors: []}}});
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage);
   assert.equal(secondPageReads, 3, 'conflict check, variant sync and final fingerprint each read all pages');
@@ -331,7 +353,7 @@ test('catalog sync associates an approved mockup with every enabled variant of i
     }
   });
   const mediaMutations = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
     if (body.query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {
@@ -354,7 +376,7 @@ test('catalog sync associates an approved mockup with every enabled variant of i
       return Response.json({data: {productVariantsBulkUpdate: {userErrors: []}}});
     }
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage);
   assert.deepEqual(mediaMutations.map(item => item.variables), [
@@ -388,7 +410,7 @@ test('catalog sync maps created variants by returned option values and omits unk
       catalogMediaAssignments: {'webp-v1:a55': {mediaId: 'gid://shopify/MediaImage/red', colorId: 'red', variantIds: ['gid://shopify/ProductVariant/red-s']}}
     }
   });
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
     if (body.query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {
@@ -414,7 +436,7 @@ test('catalog sync maps created variants by returned option values and omits unk
     if (body.query.includes('PodStudioCatalogAppendMedia')) return Response.json({data: {productVariantAppendMedia: {userErrors: []}}});
     if (body.query.includes('PodStudioCatalogFeaturedMedia')) return Response.json({data: {productVariantsBulkUpdate: {userErrors: []}}});
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage);
   assert.deepEqual((await storage.get('remoteMaps', mapId)).catalogVariantIds, {
@@ -438,7 +460,7 @@ test('catalog sync enforces the Shopify color by size variant limit before trans
     }
   }});
   const storage = fakeStorage({'secret:store:store-1': 'token'});
-  globalThis.fetch = async () => { throw new Error('transport must not run'); };
+  globalThis.fetch = fixtureMediaFetch(storage, async () => { throw new Error('transport must not run'); });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
@@ -450,7 +472,7 @@ test('catalog sync accepts only explicitly approved mockups, never ready as a su
   const media = await mediaFixture(t);
   media['mockups:mockup-red'].status = 'ready';
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
-  globalThis.fetch = async () => { throw new Error('transport must not run'); };
+  globalThis.fetch = fixtureMediaFetch(storage, async () => { throw new Error('transport must not run'); });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage),
@@ -478,7 +500,7 @@ test('catalog sync applies independent store title, description, currency and va
     'remoteMaps:store-ca:catalog-product': mapping('store-ca')
   });
   const observed = new Map();
-  globalThis.fetch = async (url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (url, options) => {
     const body = JSON.parse(options.body);
     const storeId = String(url).includes('us.myshopify.com') ? 'store-us' : 'store-ca';
     if (body.query.includes('PodStudioShopCurrency')) {
@@ -504,7 +526,7 @@ test('catalog sync applies independent store title, description, currency and va
       return Response.json({data: {productVariantsBulkUpdate: {productVariants: [{id: `gid://shopify/ProductVariant/${storeId}-red-s`}], userErrors: []}}});
     }
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await syncShopifyProduct({id: 'store-us', domain: 'us.myshopify.com'}, product, storage);
   await syncShopifyProduct({id: 'store-ca', domain: 'ca.myshopify.com'}, product, storage);
@@ -531,7 +553,7 @@ test('foreign-currency store override requires an explicit price for every enabl
     }
   });
   const storage = fakeStorage({'secret:store:store-ca': 'token'});
-  globalThis.fetch = async () => { throw new Error('transport must not run'); };
+  globalThis.fetch = fixtureMediaFetch(storage, async () => { throw new Error('transport must not run'); });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-ca', domain: 'ca.myshopify.com'}, product, storage),
@@ -544,7 +566,7 @@ test('catalog sync rejects an approved mockup after its visual layout changes be
   const product = withCatalog();
   product.catalog.layouts[0].placement = {x: .1, y: .2, width: .6, height: .6, rotation: 0};
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
-  globalThis.fetch = async () => { throw new Error('transport must not run'); };
+  globalThis.fetch = fixtureMediaFetch(storage, async () => { throw new Error('transport must not run'); });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
@@ -581,7 +603,7 @@ test('catalog sync detaches only its prior variant media association before a co
     }
   });
   const associationMutations = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
     if (body.query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {
@@ -607,7 +629,7 @@ test('catalog sync detaches only its prior variant media association before a co
       return Response.json({data: {productVariantsBulkUpdate: {userErrors: []}}});
     }
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage);
   assert.deepEqual(associationMutations.map(item => item.variables), [
@@ -627,11 +649,11 @@ test('catalog sync blocks an approved mockup that was composited before the laye
   const product = withCatalog();
   product.catalog.layouts[0].layers = layers;
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
@@ -683,12 +705,12 @@ test('catalog sync accepts a layered mockup once its recipe records the current 
   product.catalog.layouts[0].layers = layers;
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
   const operations = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     operations.push(body.query);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
@@ -707,12 +729,12 @@ test('catalog sync keeps an approved layered mockup after a nonvisual layer edit
   product.catalog.layouts[0].layers = [{...layer, id: 'layer-renamed', name: 'Tiêu đề', locked: true}];
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
   const operations = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     operations.push(body.query);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
@@ -729,11 +751,11 @@ test('catalog sync blocks an approved layered mockup once the text color changes
   const product = withCatalog();
   product.catalog.layouts[0].layers = [{...layer, color: '#ff0000'}];
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
@@ -755,12 +777,12 @@ test('catalog sync keeps an approved layered mockup when only an unselected colo
   product.catalog.layouts[0].layers = [{...layer, src: '/assets/a77'}];
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
   const operations = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     operations.push(body.query);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
@@ -780,12 +802,12 @@ test('catalog sync keeps an approved layered mockup after a blank text layer mov
   product.catalog.layouts[0].layers = [{...blank, x: .4, y: .5, sizePt: 40, font: 'Playfair Display'}, drawn];
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
   const operations = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     operations.push(body.query);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
@@ -805,12 +827,12 @@ test('catalog sync keeps an approved layered mockup after a hidden layer moves i
   product.catalog.layouts[0].layers = [{...hidden, x: .4, y: .5, rotation: 30}, drawn];
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
   const operations = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     operations.push(body.query);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
@@ -836,12 +858,12 @@ test('catalog sync keeps an approved layered mockup after the hidden base image 
     'the legacy placement of the layout follows the hidden layer');
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
   const operations = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     operations.push(body.query);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
@@ -992,11 +1014,11 @@ test('catalog sync blocks an approved layered mockup once a hidden layer becomes
   const product = withCatalog();
   product.catalog.layouts[0].layers = [drawn, {...hidden, visible: true}];
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
@@ -1011,12 +1033,12 @@ test('legacy catalog migration can reuse a visually identical approved legacy sn
   product.catalog.typeSnapshot.legacyProductId = product.id;
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
   const operations = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     operations.push(body.query);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'CAD'}}});
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
@@ -1033,7 +1055,7 @@ test('legacy mug migration rejects an approved snapshot from the retired cylinde
   const product = withCatalog({kind: 'mug', catalog: {typeSnapshot: {templateKind: 'mug'}}});
   product.catalog.typeSnapshot.legacyProductId = product.id;
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
-  globalThis.fetch = async () => { throw new Error('transport must not run'); };
+  globalThis.fetch = fixtureMediaFetch(storage, async () => { throw new Error('transport must not run'); });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
@@ -1057,7 +1079,7 @@ test('catalog sync blocks before remote writes when a mapped remote variant is n
     }
   });
   const mutations = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     if (/^\s*mutation\b/.test(body.query)) mutations.push(body);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
@@ -1070,7 +1092,7 @@ test('catalog sync blocks before remote writes when a mapped remote variant is n
       ], pageInfo: {hasNextPage: false, endCursor: 'end'}}
     }}});
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage),
@@ -1098,7 +1120,7 @@ test(`catalog stale mapping ${merchantExtra ? 'blocks an uncovered merchant vari
     }
   });
   const mutations = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
     if (body.query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {
@@ -1113,7 +1135,7 @@ test(`catalog stale mapping ${merchantExtra ? 'blocks an uncovered merchant vari
     if (body.query.includes('PodStudioProductUpdate')) return Response.json({data: {productUpdate: {product: {id: 'gid://shopify/Product/1', title: 'Catalog shirt', status: 'DRAFT'}, userErrors: []}}});
     if (body.query.includes('PodStudioCatalogVariantUpdate')) return Response.json({data: {productVariantsBulkUpdate: {productVariants: [{id: 'gid://shopify/ProductVariant/red-s'}], userErrors: []}}});
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
 
   if (merchantExtra) {
     await assert.rejects(syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage), error => error.status === 409 && /no enabled local catalog mapping/.test(error.message));
@@ -1229,11 +1251,11 @@ test('catalog sync blocks a layered mockup drawn by a retired compositor', async
     const product = withCatalog();
     product.catalog.layouts[0].layers = layers;
     const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
-    globalThis.fetch = async (_url, options) => {
+    globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
       const body = JSON.parse(options.body);
       if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
       throw new Error(`Unexpected operation: ${body.query}`);
-    };
+    });
 
     await assert.rejects(
       syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
@@ -1401,7 +1423,7 @@ test('catalog sync retires an approved mockup once the flat artwork a layoutless
   product.catalog.layouts = [];
   product.artworkUrl = '/assets/a22';
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
-  globalThis.fetch = async () => { throw new Error('transport must not run'); };
+  globalThis.fetch = fixtureMediaFetch(storage, async () => { throw new Error('transport must not run'); });
 
   await assert.rejects(
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
@@ -1512,7 +1534,7 @@ async function sizeMediaSyncFixture(t, {sameGeometry = false, mediumMockup = fal
     }}} : {})
   }});
   const operations = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     operations.push(body);
     if (body.query.includes('PodStudioOwnedMedia')) return Response.json({data: {product: {media: {nodes: [
@@ -1538,7 +1560,7 @@ async function sizeMediaSyncFixture(t, {sameGeometry = false, mediumMockup = fal
     if (body.query.includes('PodStudioCatalogAppendMedia')) return Response.json({data: {productVariantAppendMedia: {userErrors: []}}});
     if (body.query.includes('PodStudioCatalogVariantUpdate') || body.query.includes('PodStudioCatalogFeaturedMedia')) return Response.json({data: {productVariantsBulkUpdate: {productVariants: Object.values(remoteIds).map(id => ({id})), userErrors: []}}});
     throw new Error(`Unexpected operation: ${body.query}`);
-  };
+  });
   return {product, storage, operations, mapId};
 }
 
@@ -1620,12 +1642,12 @@ test('approved saved lifestyle mockup survives actual single-color catalog migra
   const {storage, product, mockup} = await migratedLifestyleFixture(t);
   const operations = [];
   const originalMockup = structuredClone(mockup);
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = fixtureMediaFetch(storage, async (_url, options) => {
     const body = JSON.parse(options.body);
     operations.push(body.query);
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'CAD'}}});
     throw new Error('Unexpected mutation');
-  };
+  });
   await assert.rejects(syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage), error => error.status === 400 && /USD/.test(error.message) && /CAD/.test(error.message));
   assert.equal(operations.length, 1, 'verified migrated lifestyle media reaches currency preflight');
   assert.deepEqual(await storage.get('mockups', mockup.id), originalMockup);
@@ -1643,7 +1665,7 @@ for (const change of ['color', 'size', 'artwork', 'image', 'recipe', 'missing-ba
     if (change === 'image') mockup.imageUrl = '/assets/changed';
     if (change === 'recipe') mockup.recipe.quad[0].x = .1;
     if (change === 'missing-backup') await storage.upsert('catalogBackups', {id: 'catalog-v1', products: [], mockups: []});
-    globalThis.fetch = async () => {throw new Error('Transport must not run');};
+    globalThis.fetch = fixtureMediaFetch(storage, async () => {throw new Error('Transport must not run');});
     await assert.rejects(syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage), error => error.status === 400);
   });
 }

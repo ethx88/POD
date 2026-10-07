@@ -235,9 +235,9 @@ function mediaFilename(value) {
   try { return decodeURIComponent(new URL(value).pathname.split('/').pop() || ''); } catch { return null; }
 }
 
-async function findProductMediaByFilename(storeRecord, storage, productId, filename, signal) {
+async function productMediaState(storeRecord, storage, productId, signal) {
   let after = null;
-  const matches = [];
+  const mediaNodes = [];
   const seenCursors = new Set();
   while (true) {
     const data = await graphql(storeRecord, storage, `
@@ -255,17 +255,27 @@ async function findProductMediaByFilename(storeRecord, storage, productId, filen
         }
       }`, { id: productId, after }, signal);
     if (!data.product) throw new Error('The mapped Shopify product no longer exists');
-    for (const media of data.product.media?.nodes || []) {
-      const filenames = [media.originalSource?.url, media.image?.url].map(mediaFilename);
-      if (filenames.includes(filename)) matches.push(media);
+    if (!Array.isArray(data.product.media?.nodes) || typeof data.product.media.pageInfo?.hasNextPage !== 'boolean'
+      || data.product.media.nodes.some(media => !media || typeof media.id !== 'string' || !/^gid:\/\/shopify\/[^/]+\/[^/]+$/.test(media.id) || typeof media.status !== 'string' || !media.status)) {
+      throw new Error('Shopify returned no verifiable product media state');
     }
+    mediaNodes.push(...data.product.media.nodes);
     const pageInfo = data.product.media?.pageInfo || {};
     if (!pageInfo.hasNextPage) break;
     after = pageInfo.endCursor;
     if (!after || seenCursors.has(after)) throw new Error('Shopify returned an invalid product media cursor');
     seenCursors.add(after);
   }
+  return mediaNodes;
+}
+
+function matchingProductMedia(mediaNodes, filename) {
+  const matches = mediaNodes.filter(media => [media.originalSource?.url, media.image?.url].map(mediaFilename).includes(filename));
   return matches.find(media => media.status === 'READY') || matches.find(media => media.status !== 'FAILED') || matches[0] || null;
+}
+
+async function findProductMediaByFilename(storeRecord, storage, productId, filename, signal) {
+  return matchingProductMedia(await productMediaState(storeRecord, storage, productId, signal), filename);
 }
 
 async function remoteMediaStatus(storeRecord, storage, mediaId, signal) {
@@ -333,6 +343,7 @@ function catalogPreflight(product, storeId) {
     const sizeName = String(variant.sizeName || size.name || '').trim();
     if (colorName.length > 255 || sizeName.length > 255) throw preflightError('Catalog variant option names must be at most 255 characters before Shopify sync.');
     const sku = String(variant.sku || '').trim();
+    if (String(variant.sku || '').length > 255) throw preflightError(`Catalog variant ${id} SKU must be at most 255 characters before Shopify sync.`);
     const price = Number(variant.price);
     const cost = variant.cost == null ? null : Number(variant.cost);
     if (!colorName || !sizeName || !sku || !Number.isFinite(price) || price < 0
@@ -1084,6 +1095,16 @@ async function pruneObsoleteOwnedMedia(storeRecord, storage, productId, prepared
 async function syncShopifyProductUnlocked(storeRecord, product, storage, { publish = false, signal } = {}) {
   let mapping = await readShopifyMapping(storage, storeRecord.id, product.id);
   const mapId = mapping?.id || shopifyMappingKey(storeRecord.id, product.id);
+  let ownedCheckpoint = mapping;
+  const checkpointUpsert = storage.upsert;
+  const checkpointCompareAndSet = storage.upsertSnapshot;
+  // Error recovery may mark only the last mapping acknowledged by this sync, never a newer owner.
+  const trackCheckpoint = operation => async (collection, record, ...args) => {
+    const saved = await operation(collection, record, ...args);
+    if (collection === 'remoteMaps' && record.id === mapId) ownedCheckpoint = structuredClone(saved);
+    return saved;
+  };
+  storage = {...storage, upsert: trackCheckpoint(checkpointUpsert), upsertSnapshot: trackCheckpoint(checkpointCompareAndSet)};
   const catalog = catalogPreflight(product, storeRecord.id);
   const preparedMedia = await prepareMockupMedia(product, storage);
   await assertCatalogStoreCurrency(storeRecord, storage, catalog, signal);
@@ -1156,6 +1177,29 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
     let mediaAssetIds = [...previousMedia];
     let mediaIdsByAsset = {...(checkpoint?.mediaIdsByAsset || {})};
     let pendingMedia = { ...(checkpoint?.pendingMedia || {}) };
+    const committedAssets = preparedMedia.filter(asset => previousMedia.has(asset.checkpointKey));
+    if (committedAssets.length) {
+      const liveMedia = await productMediaState(storeRecord, storage, remoteProduct.id, signal);
+      const catalogMediaAssignments = {...(checkpoint?.catalogMediaAssignments || {})};
+      let invalidated = false;
+      for (const asset of committedAssets) {
+        const committedId = mediaIdsByAsset[asset.checkpointKey];
+        const live = liveMedia.find(media => media.id === committedId);
+        if (live?.status === 'READY') continue;
+        previousMedia.delete(asset.checkpointKey);
+        delete mediaIdsByAsset[asset.checkpointKey];
+        delete catalogMediaAssignments[asset.checkpointKey];
+        const recovered = live || matchingProductMedia(liveMedia, asset.markerFilename);
+        if (recovered?.id) pendingMedia[asset.checkpointKey] = {mediaId: recovered.id};
+        invalidated = true;
+      }
+      if (invalidated) {
+        mediaAssetIds = mediaAssetIds.filter(key => previousMedia.has(key));
+        await storage.upsertSnapshot('remoteMaps', {...checkpoint, mediaAssetIds, mediaIdsByAsset, catalogMediaAssignments, pendingMedia, syncInProgress: true}, checkpoint);
+      } else if (JSON.stringify(await storage.get('remoteMaps', mapId)) !== JSON.stringify(checkpoint)) {
+        throw Object.assign(new Error('Shopify media checkpoint changed while checking remote images. Reconcile before retrying.'), {code: 'REVISION_CONFLICT'});
+      }
+    }
     for (const asset of preparedMedia) {
       if (previousMedia.has(asset.checkpointKey)) continue;
       const pending = pendingMedia[asset.checkpointKey];
@@ -1217,14 +1261,24 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
     );
     const pruned = await pruneObsoleteOwnedMedia(storeRecord, storage, remoteProduct.id, preparedMedia, await storage.get('remoteMaps', mapId), signal);
     ({mediaAssetIds, mediaIdsByAsset, pendingMedia} = pruned);
+    const expectedFinalMapping = await storage.get('remoteMaps', mapId);
     const finalRemote = await remoteProductState(storeRecord, storage, { id: remoteProduct.id }, signal, {paginateVariants: Boolean(catalog)});
-    const finalMapping = await storage.get('remoteMaps', mapId);
+    if (preparedMedia.length) {
+      const liveMedia = await productMediaState(storeRecord, storage, remoteProduct.id, signal);
+      for (const asset of preparedMedia) {
+        const mediaId = mediaIdsByAsset[asset.checkpointKey];
+        if (!liveMedia.some(media => media.id === mediaId && media.status === 'READY')) {
+          throw Object.assign(new Error(`Shopify mockup media ${asset.name} disappeared or is not ready. Reconcile before retrying.`), {status: 409});
+        }
+      }
+    }
+    const finalMapping = expectedFinalMapping;
     const uncovered = unmappedCatalogRemoteVariants(finalMapping, finalRemote, catalog, false);
     if (uncovered.length) {
-      await storage.upsert('remoteMaps', {...finalMapping, unmappedRemoteVariantIds: uncovered});
+      await storage.upsertSnapshot('remoteMaps', {...finalMapping, unmappedRemoteVariantIds: uncovered}, expectedFinalMapping);
       throw Object.assign(new Error(uncoveredVariantMessage(uncovered)), {status: 409});
     }
-    await storage.upsert('remoteMaps', {
+    await storage.upsertSnapshot('remoteMaps', {
       ...finalMapping,
       unmappedRemoteVariantIds: [],
       remoteUpdatedAt: finalRemote.updatedAt,
@@ -1237,14 +1291,19 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
       needsReconcile: false,
       lastError: undefined,
       updatedAt: new Date().toISOString()
-    });
+    }, expectedFinalMapping);
     return { remoteId: remoteProduct.id, status: remoteProduct.status, title: remoteProduct.title };
   } catch (error) {
-    if (syncAttemptStarted) {
-      const failedMapping = await storage.get('remoteMaps', mapId);
+    if (syncAttemptStarted && ownedCheckpoint && error.code !== 'REVISION_CONFLICT') {
+      const failedMapping = ownedCheckpoint;
       let remoteUpdatedAt = failedMapping?.remoteUpdatedAt;
       try { remoteUpdatedAt = (await remoteProductState(storeRecord, storage, { id: failedMapping.remoteId }, signal, {paginateVariants: Boolean(catalog)}))?.updatedAt || remoteUpdatedAt; } catch {}
-      await storage.upsert('remoteMaps', { ...failedMapping, remoteUpdatedAt, syncInProgress: false, needsReconcile: true, lastError: String(error?.message || error).slice(0, 500), updatedAt: new Date().toISOString() });
+      try {
+        await storage.upsertSnapshot('remoteMaps', { ...failedMapping, remoteUpdatedAt, syncInProgress: false, needsReconcile: true, lastError: String(error?.message || error).slice(0, 500), updatedAt: new Date().toISOString() }, failedMapping);
+      } catch (markError) {
+        if (markError.code !== 'REVISION_CONFLICT') throw markError;
+        // A concurrent replacement owns its own recovery state; preserve the original request failure.
+      }
     }
     throw error;
   }

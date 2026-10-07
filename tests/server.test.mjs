@@ -489,7 +489,7 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
   const syncAsset = await (await api(app, '/api/assets', { method: 'POST', body: JSON.stringify({ name: 'sync.png', dataUrl: `data:image/png;base64,${pixel}` }) })).json();
   await api(app, '/api/records/mockups', { method: 'POST', body: JSON.stringify({ id: 'sync-mockup', title: 'Sync', productId: 'product-1', imageUrl: syncAsset.url, createdAt: new Date().toISOString(), status: 'approved' }) });
   await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(validProduct({ sizes: ['S', 'M'], mockupIds: ['sync-mockup'], status: 'ready' })) });
-  const operations = [];
+  const operations = [], gallery = [];
   let remoteExists = false;
   let remoteUpdatedAt = '2026-09-12T01:00:00Z';
   let remoteTitle = 'Fixture shirt';
@@ -557,7 +557,11 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
     }
     if (body.query.includes('PodStudioOptionDelete')) { remoteSizes = []; remoteSizeValues = []; return Response.json({ data: { productOptionsDelete: { userErrors: [] } } }); }
     if (body.query.includes('PodStudioStage')) return Response.json({ data: { stagedUploadsCreate: { stagedTargets: [{ url: 'https://storage.googleapis.com/sync.webp', resourceUrl: 'https://storage.googleapis.com/resource-sync.webp', parameters: [] }], userErrors: [] } } });
-    if (body.query.includes('PodStudioMedia')) return Response.json({ data: { productCreateMedia: { media: [{ id: 'gid://shopify/MediaImage/1', status: 'READY' }], mediaUserErrors: [] } } });
+    if (body.query.includes('PodStudioProductMedia')) return Response.json({data: {product: {media: {nodes: gallery, pageInfo: {hasNextPage: false}}}}});
+    if (body.query.includes('mutation PodStudioMedia')) {
+      const media = {id: 'gid://shopify/MediaImage/1', status: 'READY'}; gallery.push(media);
+      return Response.json({data: {productCreateMedia: {media: [media], mediaUserErrors: []}}});
+    }
     if (body.query.includes('PodStudioOrders')) {
       const secondPage = body.variables.after != null;
       return Response.json({ data: { orders: {
@@ -682,6 +686,7 @@ test('Shopify media checkpoints reconcile processing media without duplicate upl
     remoteId: 'gid://shopify/Product/9', remoteUpdatedAt: '2026-09-12T03:00:00Z',
     mediaAssetIds: [firstAsset.id], mediaIdsByAsset: { [firstAsset.id]: 'gid://shopify/MediaImage/first-1' }, syncInProgress: false
   });
+  const gallery = new Map();
   globalThis.fetch = async (url, options) => {
     if (String(url).startsWith('http://127.0.0.1')) return nativeFetch(url, options);
     if (String(url).startsWith('https://storage.googleapis.com/')) {
@@ -711,6 +716,7 @@ test('Shopify media checkpoints reconcile processing media without duplicate upl
       assert.equal(Object.hasOwn(body.variables.input[0], 'model'), false);
       return Response.json({ data: { stagedUploadsCreate: { stagedTargets: [{ url: `https://storage.googleapis.com/${name}`, resourceUrl: `https://storage.googleapis.com/resource-${logicalName}.webp`, parameters: [] }], userErrors: [] } } });
     }
+    if (body.query.includes('PodStudioProductMedia')) return Response.json({data: {product: {media: {nodes: [...gallery.values()], pageInfo: {hasNextPage: false}}}}});
     if (body.query.includes('mutation PodStudioMedia')) {
       assert.equal(JSON.stringify(body.variables).includes('model'), false);
       const source = body.variables.media[0].originalSource;
@@ -718,7 +724,8 @@ test('Shopify media checkpoints reconcile processing media without duplicate upl
       mediaAttempts.set(source, count);
       const name = /resource-([^.]+)\.webp$/.exec(source)?.[1];
       const status = name === 'third' && count > 1 ? 'READY' : 'PROCESSING';
-      return Response.json({ data: { productCreateMedia: { media: [{ id: `gid://shopify/MediaImage/${name}-${count}`, status }], mediaUserErrors: [] } } });
+      const media = {id: `gid://shopify/MediaImage/${name}-${count}`, status}; gallery.set(media.id, media);
+      return Response.json({data: {productCreateMedia: {media: [media], mediaUserErrors: []}}});
     }
     if (body.query.includes('PodStudioMediaStatus')) {
       const mediaId = body.variables.id;
@@ -731,6 +738,7 @@ test('Shopify media checkpoints reconcile processing media without duplicate upl
           : mediaId === 'gid://shopify/MediaImage/third-1'
             ? 'FAILED'
             : 'READY';
+      gallery.set(mediaId, {id: mediaId, status});
       return Response.json({ data: { node: { id: mediaId, status } } });
     }
     throw new Error(`Unexpected media fixture operation: ${body.query}`);

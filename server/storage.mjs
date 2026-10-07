@@ -82,6 +82,17 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
   if (!columns.includes('expires_at')) db.run('ALTER TABLE secrets ADD COLUMN expires_at INTEGER');
   db.run("UPDATE secrets SET expires_at = ? WHERE scope = 'storefront-asset-access' AND expires_at IS NULL", [Date.now() + 30 * 60 * 1000]);
   db.run('CREATE INDEX IF NOT EXISTS secrets_scope_expiry ON secrets(scope,expires_at,id)');
+  // Additive startup migration: index existing valid records without rewriting history.
+  db.run(`CREATE INDEX IF NOT EXISTS customization_journal_scope_order
+  ON records(CASE WHEN json_valid(data) THEN json_extract(data,'$.scopeKey') END,updated_at,id)
+  WHERE collection = 'customizations' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.kind') END IN ('snapshot-write','template-import-write');
+CREATE INDEX IF NOT EXISTS customization_snapshot_template
+  ON records(CASE WHEN json_valid(data) THEN json_extract(data,'$.templateId') END)
+  WHERE collection = 'customizations' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.kind') END = 'snapshot';
+CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
+  ON records(CASE WHEN json_valid(data) THEN json_extract(data,'$.productId') END,CASE WHEN json_valid(data) THEN json_extract(data,'$.template.version') END)
+  WHERE collection = 'customizations' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.kind') END = 'snapshot' AND CASE WHEN json_valid(data) THEN COALESCE(json_extract(data,'$.templateId'),'') END IN ('',0);
+`);
   const sessionSecrets = new Map();
   const storeIdentityEpochs = new Map();
   const sessionGrantExpirations = new Map();
@@ -146,6 +157,27 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     while (statement.step()) result.push(JSON.parse(statement.getAsObject().data));
     statement.free();
     return clone(result);
+  }
+
+  async function listSnapshotWriteJournals(scopeKey) {
+    if (typeof scopeKey !== 'string') throw new TypeError('Invalid recovery scope');
+    const statement = db.prepare("SELECT data FROM records WHERE collection = 'customizations' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.kind') END IN ('snapshot-write','template-import-write') AND CASE WHEN json_valid(data) THEN json_extract(data,'$.scopeKey') END = ? ORDER BY updated_at,id LIMIT 17");
+    statement.bind([scopeKey]);
+    const rows = [];
+    try {while (statement.step()) rows.push(JSON.parse(statement.getAsObject().data));}
+    finally {statement.free();}
+    return clone(rows);
+  }
+
+  async function hasSnapshotReferences({templateId, templateVersion, productId}) {
+    if (![templateId, templateVersion, productId].every(value => typeof value === 'string')) throw new TypeError('Invalid snapshot reference');
+    for (const [query, args] of [["SELECT 1 FROM records WHERE collection = 'customizations' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.kind') END = 'snapshot' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.templateId') END = ? LIMIT 1", [templateId]], ["SELECT 1 FROM records WHERE collection = 'customizations' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.kind') END = 'snapshot' AND CASE WHEN json_valid(data) THEN COALESCE(json_extract(data,'$.templateId'),'') END IN ('',0) AND CASE WHEN json_valid(data) THEN json_extract(data,'$.productId') END = ? AND CASE WHEN json_valid(data) THEN json_extract(data,'$.template.version') END = ? LIMIT 1", [productId, templateVersion]]]) {
+      const statement = db.prepare(query);
+      statement.bind(args);
+      try {if (statement.step()) return true;}
+      finally {statement.free();}
+    }
+    return false;
   }
 
   async function get(collection, id) {
@@ -561,6 +593,6 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     return scoped;
   }
 
-  const storage = { list, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductSync, commitMockupMutation, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
+  const storage = { list, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductSync, commitMockupMutation, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
   return storage;
 }

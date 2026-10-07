@@ -84,6 +84,18 @@ export function createCloudStorage({
     return clone((await responseJson(response)).records);
   }
 
+  async function listSnapshotWriteJournals(scopeKey) {
+    if (typeof scopeKey !== 'string') throw new TypeError('Invalid recovery scope');
+    const response = await storageFetch(url(`/snapshot-write-journals?scopeKey=${encodeURIComponent(scopeKey)}`));
+    return clone((await responseJson(response)).records);
+  }
+
+  async function hasSnapshotReferences(reference) {
+    if (![reference?.templateId, reference?.templateVersion, reference?.productId].every(value => typeof value === 'string')) throw new TypeError('Invalid snapshot reference');
+    const response = await storageFetch(url('/snapshot-references'), {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(reference)});
+    return (await responseJson(response)).referenced;
+  }
+
   async function get(collection, id) {
     assertCollection(collection);
     const response = await storageFetch(url(`/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}`));
@@ -191,5 +203,5 @@ export function createCloudStorage({
 
   async function close() {}
 
-  return { list, get, upsert, delete: remove, saveAsset, assetById, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close };
+  return { list, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, delete: remove, saveAsset, assetById, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close };
 }

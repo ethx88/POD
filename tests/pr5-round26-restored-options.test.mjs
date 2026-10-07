@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
-import {createProductType} from '../shared/catalog.mjs';
+import {createCatalogProduct,createProductType} from '../shared/catalog.mjs';
 import {startServer} from '../server/index.mjs';
 
 const KEY='pod-studio-catalog-batch-v1';
@@ -22,7 +22,7 @@ function harness(studio,saved,api=async()=>({products:[],errors:[]})) {
  const code=ts.transpileModule('const component = '+declaration.getText(source).replace(/^export /,''),{compilerOptions:{target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText;
  const states=[],dependencies=[],effects=[],storage=new Map([[KEY,JSON.stringify(saved)]]);
  let stateIndex,effectIndex,changed=false,idCalls=0;
- const bindings={React,KEY,useStudio:()=>studio,useState(initial){const index=stateIndex++;if(!(index in states))states[index]=typeof initial==='function'?initial():initial;return [states[index],update=>{const value=typeof update==='function'?update(states[index]):update;if(value!==states[index])changed=true;states[index]=value;}];},useEffect(callback,deps){const index=effectIndex++;if(!dependencies[index]||deps.some((value,i)=>value!==dependencies[index][i])){dependencies[index]=deps;effects.push(callback);}},localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},newId:()=>`new-${++idCalls}`,api,ArrowLeft:'left',ArrowRight:'right',Check:'check',Layers:'layers',LoaderCircle:'loader',ProductPreview:'preview',PRODUCT_LABELS:{tshirt:'Tshirt'},frontZone:()=>[],batchPriceRange:()=>''};
+ const bindings={React,createCatalogProduct,KEY,useStudio:()=>studio,useState(initial){const index=stateIndex++;if(!(index in states))states[index]=typeof initial==='function'?initial():initial;return [states[index],update=>{const value=typeof update==='function'?update(states[index]):update;if(value!==states[index])changed=true;states[index]=value;}];},useEffect(callback,deps){const index=effectIndex++;if(!dependencies[index]||deps.some((value,i)=>value!==dependencies[index][i])){dependencies[index]=deps;effects.push(callback);}},localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},newId:()=>`new-${++idCalls}`,api,ArrowLeft:'left',ArrowRight:'right',Check:'check',Layers:'layers',LoaderCircle:'loader',ProductPreview:'preview',PRODUCT_LABELS:{tshirt:'Tshirt'},frontZone:()=>[],batchPriceRange:()=>''};
  const component=Function(...Object.keys(bindings),code+';return component;')(...Object.values(bindings));
  return {get draft(){return states[0];},get saved(){return JSON.parse(storage.get(KEY)||'null');},get busy(){return states[1];},get idCalls(){return idCalls;},render(){let tree,turns=0;do{changed=false;stateIndex=effectIndex=0;tree=component({onBack(){}});while(effects.length)effects.shift()();assert.ok(++turns<10,'component effects settle');}while(changed);return tree;}};
 }

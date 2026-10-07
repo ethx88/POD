@@ -929,7 +929,7 @@ async function recoverSnapshotWrites(store, scopeKey) {
   try { await store.recoverCanceledAssets(scopeKey); }
   catch (cause) { throw snapshotCleanupError(cause); }
   // Recovery runs under the same publication lock as commits. Other bindings remain independent.
-  const journals = (await store.list('customizations')).filter(record => ['snapshot-write', 'template-import-write'].includes(record.kind) && record.scopeKey === scopeKey);
+  const journals = await store.listSnapshotWriteJournals(scopeKey);
   for (const journal of journals.slice(0, 16)) {
     if (journal.state === 'committed') {
       try { await store.delete('customizations', journal.id); }
@@ -1082,9 +1082,7 @@ export function createStorefrontHandler({
             throw Object.assign(new Error('Staged template không có ownership import khớp.'), {status: 409});
           }
           const active = await activePublication(store, body.shopifyBinding);
-          const records = await store.list('customizations');
-          const referenced = records.some(record => record.kind === 'snapshot' && (record.templateId === published.id
-            || (!record.templateId && record.template?.version === published.template.version && record.productId === published.productId)));
+          const referenced = await store.hasSnapshotReferences({templateId: published.id, templateVersion: published.template.version, productId: published.productId});
           if (active?.templateId === published.id || published.publication.activationAttempted || referenced) {
             throw Object.assign(new Error('Template đã có activation hoặc snapshot; giữ lịch sử để reconcile.'), {status: 409});
           }

@@ -134,6 +134,25 @@ async function storageRequest(request: Request, bindings: Bindings) {
     return failed ? error(503, 'Canceled asset recovery incomplete') : json({ recovered: rows.results.length });
   }
 
+  if (parts[0] === 'snapshot-write-journals') {
+    if (parts.length !== 1 || request.method !== 'GET') return error(405, 'Method not allowed');
+    const scopeKey = url.searchParams.get('scopeKey');
+    if (!validPart(scopeKey || undefined)) return error(400, 'Invalid recovery scope');
+    const rows = await bindings.DB.prepare("SELECT data FROM records WHERE collection = 'customizations' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.kind') END IN ('snapshot-write','template-import-write') AND CASE WHEN json_valid(data) THEN json_extract(data,'$.scopeKey') END = ? ORDER BY updated_at,id LIMIT 17").bind(scopeKey).all<{data: string}>();
+    return json({records: rows.results.map(row => JSON.parse(row.data))});
+  }
+
+  if (parts[0] === 'snapshot-references') {
+    if (parts.length !== 1 || request.method !== 'POST') return error(405, 'Method not allowed');
+    let reference: {templateId: string; templateVersion: string; productId: string};
+    try {reference = JSON.parse(new TextDecoder().decode(await limitedBytes(request, JSON_LIMIT)));}
+    catch {return error(400, 'Invalid snapshot reference');}
+    if (![reference?.templateId, reference?.templateVersion, reference?.productId].every(value => typeof value === 'string')) return error(400, 'Invalid snapshot reference');
+    const direct = await bindings.DB.prepare("SELECT 1 FROM records WHERE collection = 'customizations' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.kind') END = 'snapshot' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.templateId') END = ? LIMIT 1").bind(reference.templateId).first();
+    const legacy = direct || await bindings.DB.prepare("SELECT 1 FROM records WHERE collection = 'customizations' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.kind') END = 'snapshot' AND CASE WHEN json_valid(data) THEN COALESCE(json_extract(data,'$.templateId'),'') END IN ('',0) AND CASE WHEN json_valid(data) THEN json_extract(data,'$.productId') END = ? AND CASE WHEN json_valid(data) THEN json_extract(data,'$.template.version') END = ? LIMIT 1").bind(reference.productId, reference.templateVersion).first();
+    return json({referenced: Boolean(legacy)});
+  }
+
   if (parts[0] === 'records') {
     const [, collection, id] = parts;
     if (!COLLECTIONS.has(collection) || (id !== undefined && !validPart(id))) return error(400, 'Invalid record path');

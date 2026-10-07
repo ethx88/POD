@@ -94,7 +94,7 @@ test('all captured product and type preview callers forward the optional revisio
   const expected = [
     ['src/pages/Products.tsx', 'ProductPreview', ['type.templateAssetRevision', 'product.templateAssetRevision']],
     ['src/pages/Mockups.tsx', 'ProductPreview', ['templateProduct.templateAssetRevision']],
-    ['src/pages/ApplyDesign.tsx', 'ProductPreview', ['t.templateAssetRevision']],
+    ['src/pages/ApplyDesign.tsx', 'ProductPreview', ['preview.templateAssetRevision']],
     ['src/editor/ProductEditor.tsx', 'LivePreview', ['draft.templateAssetRevision']],
     ['src/editor/ProductEditor.tsx', 'ProductPreview', ['templateAssetRevision']],
   ];
