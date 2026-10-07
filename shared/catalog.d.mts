@@ -7,6 +7,7 @@ export const MOCKUP_PROJECTION: 'cylinder-v2';
 export function mockupProjection(product: Product | undefined, projection?: string): string;
 
 export function createProductType(kind: ProductKind, id?: string, title?: string): ProductType;
+export function assertCatalogLabelLimits(type: ProductType): void;
 export function validateProductType(type: ProductType): ProductType;
 export function createCatalogProduct(type: ProductType, design: Design, options: {
   id: string;

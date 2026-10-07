@@ -299,6 +299,20 @@ async function activateAttachedPublication(remote, published, assertIdentity, be
 export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path.resolve('.pod-studio-data'), staticDir, encrypt, decrypt } = {}) {
   if (!LOOPBACK_HOSTS.has(host)) throw new Error('Admin server must bind to a loopback host');
   const store = await createStorage({ dataDir, encrypt, decrypt });
+  async function mutateMockup(id, record, existing, expectedMutationVersion) {
+    const mockups = (await store.list('mockups')).filter(mockup => mockup.id !== id);
+    if (record) mockups.push(record);
+    const products = [];
+    for (const productId of new Set([existing?.productId, record?.productId].filter(Boolean))) {
+      const product = await store.get('products', productId);
+      if (!product || !['ready', 'synced'].includes(product.status)) continue;
+      const approval = await deriveMockupApprovals(product, mockups, store);
+      if (!approval.mockupIds.length) products.push({...product, status: 'draft', ...(product.catalog ? {
+        revision: product.revision + 1, updatedAt: new Date().toISOString(),
+      } : {})});
+    }
+    return store.commitMockupMutation(id, record, existing, products, expectedMutationVersion);
+  }
   await migrateCatalog(store);
   const ai = createAIManager(store);
   await ai.interruptStale();
@@ -415,6 +429,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         assertObject(body);
         const id = body.id || crypto.randomUUID();
         assertId(id);
+        const recordMutationVersion = store.mutationVersion();
         const existing = await store.get(collection, id);
         let record = { ...existing, ...body, id };
         if (collection === 'productTypes') {
@@ -442,6 +457,9 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           if (Object.hasOwn(body, field)) delete record[field];
         }
         validateRecord(collection, record);
+        if (collection === 'mockups') {
+          return sendJson(res, 200, await mutateMockup(id, record, existing, recordMutationVersion), origin);
+        }
         if (collection === 'products' && record.catalog && record.status === 'ready') {
           const approval = await deriveMockupApprovals(record, await store.list('mockups'), store);
           if (!approval.mockupIds.length) throw new HttpError(400, 'Hãy duyệt ít nhất một mockup có thiết kế hiện tại trước khi lưu sản phẩm sẵn sàng.');
@@ -471,7 +489,8 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         }
         const isRevisioned = collection === 'productTypes' || (collection === 'products' && record.catalog);
         const saved = isRevisioned
-          ? await store.upsertRevision(collection, record, existing ? body.revision : null)
+          ? await store.upsertRevision(collection, record, existing ? body.revision : null,
+            collection === 'products' && record.status === 'ready' ? {expectedMutationVersion: recordMutationVersion} : {})
           : await store.upsert(collection, record);
         return sendJson(res, 200, saved, origin);
       }
@@ -579,6 +598,12 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const id = decodeURIComponent(match[2]);
         if (!PUBLIC_COLLECTIONS.has(collection)) throw new HttpError(404, 'Unknown collection');
         assertId(id);
+        if (collection === 'mockups') {
+          const version = store.mutationVersion();
+          const existing = await store.get('mockups', id);
+          await mutateMockup(id, null, existing, version);
+          return sendJson(res, 200, {ok: true}, origin);
+        }
         if (collection === 'jobs') {
           const job = await store.get('jobs', id);
           if (ai.isActive(id) || ['queued', 'running'].includes(job?.status)) throw new HttpError(409, 'Hãy hủy và chờ tác vụ kết thúc trước khi xóa.');

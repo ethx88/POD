@@ -6,6 +6,8 @@ const WRAP_PRODUCT_KIND_SET = new Set(WRAP_PRODUCT_KINDS);
 const NONPRINTABLE_BACK_KINDS = new Set(['mousepad', 'doormat', 'canvas']);
 const STATUS_VALUES = new Set(['draft', 'ready', 'archived']);
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+const PRODUCT_TITLE_LIMIT = 240;
+const SHOPIFY_OPTION_LABEL_LIMIT = 255;
 const DEFAULT_PLACEMENT = Object.freeze({ x: .2, y: .2, width: .6, height: .6, rotation: 0 });
 const MUG_PLACEMENT = Object.freeze({ x: .1, y: .2, width: .3, height: .6, rotation: 0 });
 
@@ -37,8 +39,30 @@ function assertId(value, field) {
   if (typeof value !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value)) fail(`Invalid ${field}`);
 }
 
-function assertText(value, field) {
+function assertText(value, field, max = Infinity) {
   if (typeof value !== 'string' || !value.trim()) fail(`Invalid ${field}`);
+  // UTF-16 budgets match the local API and conservatively fit Shopify's character limits.
+  if (value.length > max) fail(`${field} must be at most ${max} characters`);
+}
+
+function shortenGeneratedLabel(value, max) {
+  if (value.length <= max) return value;
+  let result = '';
+  for (const {segment} of new Intl.Segmenter(undefined, {granularity: 'grapheme'}).segment(value)) {
+    if (result.length + segment.length > max - 1) break;
+    result += segment;
+  }
+  return `${result}…`;
+}
+
+function generatedProductTitle(designTitle, typeTitle) {
+  const combined = `${designTitle} - ${typeTitle}`;
+  if (combined.length <= PRODUCT_TITLE_LIMIT) return combined;
+  const budget = PRODUCT_TITLE_LIMIT - 3;
+  let designBudget = Math.min(designTitle.length, Math.floor(budget / 2));
+  const typeBudget = Math.min(typeTitle.length, budget - designBudget);
+  designBudget = Math.min(designTitle.length, budget - typeBudget);
+  return `${shortenGeneratedLabel(designTitle, designBudget)} - ${shortenGeneratedLabel(typeTitle, typeBudget)}`;
 }
 
 function assertMoney(value, field, { nullable = false } = {}) {
@@ -368,7 +392,9 @@ function duplicateEnabledOptionLabel(type) {
 }
 
 function legacyTypeNeedsDraft(type) {
-  return duplicateEnabledOptionLabel(type) != null || type.combinations.some(combination => combination.enabled
+  return type.title.length > PRODUCT_TITLE_LIMIT || type.sizeLabel.length > SHOPIFY_OPTION_LABEL_LIMIT
+    || [...type.colors, ...type.sizes].some(option => option.name.length > SHOPIFY_OPTION_LABEL_LIMIT)
+    || duplicateEnabledOptionLabel(type) != null || type.combinations.some(combination => combination.enabled
     && Number((combination.price ?? type.sizes.find(size => size.id === combination.sizeId).price).toFixed(2)) <= 0);
 }
 
@@ -386,10 +412,24 @@ function assertSurfaceQuad(quad) {
   if (Math.abs(twiceArea) / 2 < .002 || !(turns.every(turn => turn > 1e-6) || turns.every(turn => turn < -1e-6))) fail('Invalid surface quad');
 }
 
+export function assertCatalogLabelLimits(type) {
+  const assertLabel = (value, field, max) => {
+    if (typeof value !== 'string' || !value.trim()) throw Object.assign(new Error(`Invalid ${field}`), {status: 400});
+    if (value.length > max) throw Object.assign(new Error(`${field} must be at most ${max} characters`), {status: 400});
+  };
+  assertLabel(type.title, 'type title', PRODUCT_TITLE_LIMIT);
+  assertLabel(type.sizeLabel, 'sizeLabel', SHOPIFY_OPTION_LABEL_LIMIT);
+  for (const color of type.colors) assertLabel(color.name, 'color name', SHOPIFY_OPTION_LABEL_LIMIT);
+  for (const size of type.sizes) assertLabel(size.name, 'size name', SHOPIFY_OPTION_LABEL_LIMIT);
+}
+
 export function validateProductType(type) {
   if (!type || typeof type !== 'object' || Array.isArray(type)) fail('Product type is required');
   assertId(type.id, 'type id');
-  assertText(type.title, 'type title');
+  // Draft and archived labels preserve historical merchant data; readiness enforces downstream budgets.
+  const titleLimit = type.status === 'ready' ? PRODUCT_TITLE_LIMIT : Infinity;
+  const optionLimit = type.status === 'ready' ? SHOPIFY_OPTION_LABEL_LIMIT : Infinity;
+  assertText(type.title, 'type title', titleLimit);
   if (!PRODUCT_KIND_SET.has(type.kind) || !PRODUCT_KIND_SET.has(type.templateKind)) fail('Invalid product kind');
   if (type.templateRevision !== 'native-alpha-v4' && !(type.kind === 'poster' && type.templateRevision === 'canvas-v1')) fail('Unsupported template revision');
   if (!STATUS_VALUES.has(type.status)) fail('Invalid type status');
@@ -397,7 +437,7 @@ export function validateProductType(type) {
   assertText(type.createdAt, 'createdAt');
   assertText(type.updatedAt, 'updatedAt');
   if (typeof type.currency !== 'string' || !/^[A-Z]{3}$/.test(type.currency)) fail('Invalid type currency');
-  assertText(type.sizeLabel, 'sizeLabel');
+  assertText(type.sizeLabel, 'sizeLabel', optionLimit);
   if (type.defaultBackground !== undefined && (typeof type.defaultBackground !== 'string' || !HEX_COLOR.test(type.defaultBackground))) fail('Invalid type default background: use a 6-digit hex color');
   if (!Array.isArray(type.colors) || !Array.isArray(type.sizes) || !Array.isArray(type.combinations) || !Array.isArray(type.surfaces)) fail('Invalid type catalog arrays');
   const colorIds = new Set();
@@ -405,7 +445,7 @@ export function validateProductType(type) {
     assertId(color?.id, 'color id');
     if (colorIds.has(color.id)) fail('Color ids must be unique');
     colorIds.add(color.id);
-    assertText(color.name, 'color name');
+    assertText(color.name, 'color name', optionLimit);
     assertText(color.code, 'color code');
     if (!HEX_COLOR.test(color.hex)) fail('Invalid color hex');
   }
@@ -414,7 +454,7 @@ export function validateProductType(type) {
     assertId(size?.id, 'size id');
     if (sizeIds.has(size.id)) fail('Size ids must be unique');
     sizeIds.add(size.id);
-    assertText(size.name, 'size name');
+    assertText(size.name, 'size name', optionLimit);
     assertMoney(size.cost, 'size cost', { nullable: true });
     assertMoney(size.price, 'size price');
   }
@@ -542,7 +582,7 @@ function createCatalogProductSnapshot(type, design, options, allowDraft = false)
   const first = variants[0];
   const now = new Date().toISOString();
   const product = {
-    id: options.id, title: `${design.title} - ${type.title}`, kind: type.kind,
+    id: options.id, title: generatedProductTitle(design.title, type.title), kind: type.kind,
     color: first.colorHex, mockupBackgroundColor: type.defaultBackground, price: first.price,
     artworkUrl: design.imageUrl, designId: design.id, placement: clone(layouts[0]?.placement || DEFAULT_PLACEMENT),
     createdAt: now, status: 'draft', sizes: [...new Set(variants.map(variant => variant.sizeName))], revision: 1,
@@ -582,6 +622,7 @@ export function validateCatalogProduct(product) {
   const catalog = product.catalog;
   if (!catalog || catalog.version !== 1) fail('Invalid product catalog');
   validateProductType(catalog.typeSnapshot);
+  if (['ready', 'synced'].includes(product.status)) assertCatalogLabelLimits(catalog.typeSnapshot);
   if (product.kind !== catalog.typeSnapshot.kind) fail('Product kind must match its type snapshot');
   if (catalog.typeId !== catalog.typeSnapshot.id || catalog.typeRevision !== catalog.typeSnapshot.revision) fail('Invalid type snapshot reference');
   if (!Number.isInteger(catalog.designVersion) || catalog.designVersion < 1) fail('Invalid design version');
@@ -729,7 +770,7 @@ export function duplicateCatalogProduct(product, options = {}) {
   const duplicate = {
     ...local,
     id,
-    title: `${local.title} (bản sao)`,
+    title: `${shortenGeneratedLabel(local.title, PRODUCT_TITLE_LIMIT - ' (bản sao)'.length)} (bản sao)`,
     revision: 1,
     status: 'draft',
     createdAt,
@@ -775,7 +816,7 @@ function legacyTypeId(productId) {
 }
 
 function createLegacyType(product) {
-  const type = createProductType(product.kind, legacyTypeId(product.id), `${product.title} (legacy)`);
+  const type = createProductType(product.kind, legacyTypeId(product.id), `${shortenGeneratedLabel(product.title, PRODUCT_TITLE_LIMIT - ' (legacy)'.length)} (legacy)`);
   const sizeNames = Array.isArray(product.sizes) && product.sizes.length ? product.sizes : ['Default'];
   const colorHex = typeof product.color === 'string' && HEX_COLOR.test(product.color) ? product.color : '#ffffff';
   type.legacyProductId = product.id;

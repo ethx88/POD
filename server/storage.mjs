@@ -217,7 +217,10 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     return clone(saved);
   }
 
-  async function upsertRevision(collection, record, expectedRevision) {
+  async function upsertRevision(collection, record, expectedRevision, {expectedMutationVersion} = {}) {
+    if (expectedMutationVersion !== undefined && expectedMutationVersion !== mutationVersion()) {
+      throw Object.assign(new Error('Approval state changed. Reload before saving.'), {code: 'REVISION_CONFLICT'});
+    }
     assertCollection(collection);
     if (!record || typeof record !== 'object' || Array.isArray(record) || !record.id) throw new Error('Record id is required');
     const statement = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?');
@@ -238,6 +241,29 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
       [collection, saved.id, JSON.stringify(saved), now]
     );
     markMutation(collection);
+    await enqueuePersist();
+    return clone(saved);
+  }
+
+  async function commitMockupMutation(id, record, expectedRecord, products, expectedMutationVersion) {
+    if (expectedMutationVersion !== mutationVersion()) throw Object.assign(new Error('Approval state changed. Reload before saving.'), {code: 'REVISION_CONFLICT'});
+    const statement = db.prepare("SELECT data FROM records WHERE collection = 'mockups' AND id = ?");
+    statement.bind([id]);
+    const current = statement.step() ? statement.getAsObject().data : null;
+    statement.free();
+    if (current !== (expectedRecord == null ? null : JSON.stringify(expectedRecord))) throw Object.assign(new Error('Mockup changed. Reload before saving.'), {code: 'REVISION_CONFLICT'});
+    const saved = clone(record);
+    const now = new Date().toISOString();
+    // Proof evaluation has finished. CAS and all related writes run without yielding.
+    db.run('BEGIN TRANSACTION');
+    try {
+      if (saved) db.run(`INSERT INTO records(collection,id,data,updated_at) VALUES('mockups',?,?,?)
+        ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`, [id, JSON.stringify(saved), now]);
+      else db.run("DELETE FROM records WHERE collection = 'mockups' AND id = ?", [id]);
+      for (const product of products) db.run("UPDATE records SET data = ?, updated_at = ? WHERE collection = 'products' AND id = ?", [JSON.stringify(product), now, product.id]);
+      db.run('COMMIT');
+    } catch (error) {db.run('ROLLBACK'); throw error;}
+    markMutation('mockups');
     await enqueuePersist();
     return clone(saved);
   }
@@ -517,6 +543,6 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     return scoped;
   }
 
-  const storage = { list, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductSync, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
+  const storage = { list, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductSync, commitMockupMutation, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
   return storage;
 }

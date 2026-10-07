@@ -80,8 +80,7 @@ for (const status of ['ready', 'synced']) {
 }
 test('failed actual DELETE keeps product status and record intact', async t => {
   const f = await fixture(t);
-  const remove = f.app.store.delete;
-  f.app.store.delete = async (collection, id) => {if (collection === 'mockups') throw new Error('Fixture delete failure'); return remove(collection, id);};
+  f.app.store.commitMockupMutation = async () => {throw new Error('Fixture delete failure');};
   await f.remove(f.first);
   assert.equal(f.notices.filter(item => item.options?.error).length, 1);
   assert.deepEqual(await f.app.store.get('products', f.product.id), f.product);
@@ -114,17 +113,19 @@ test('actual generic undo restores the approved record verbatim while retaining 
 
 test('concurrent save during demotion wins CAS and is never overwritten', async t => {
   const f = await fixture(t);
-  f.beforeSave(async (collection, record) => {
-    if (collection !== 'products') return;
-    const current = await f.app.store.get('products', record.id);
+  const commit = f.app.store.commitMockupMutation;
+  f.app.store.commitMockupMutation = async (...args) => {
+    const current = await f.app.store.get('products', f.product.id);
     await f.request('/api/records/products', {...current, status: 'draft', title: 'Saved while deleting'});
-  });
+    return commit(...args);
+  };
   await f.remove(f.first);
   const product = await f.app.store.get('products', f.product.id);
   assert.equal(product.title, 'Saved while deleting');
   assert.equal(product.status, 'draft');
   assert.equal(product.revision, f.product.revision + 1);
   assert.equal(f.notices.filter(item => item.options?.error).length, 1, 'the rejected stale CAS is reported');
-  assert.equal(await f.app.store.get('mockups', f.first.id), null);
+  assert.deepEqual(await f.app.store.get('mockups', f.first.id), f.first, 'rejected transaction preserves the proof');
+  assert.deepEqual(await fs.readFile(f.asset.path), f.bytes);
   assert.deepEqual(f.busy, [true, false]);
 });
