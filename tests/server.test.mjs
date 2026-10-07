@@ -565,7 +565,7 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
     if (body.query.includes('PodStudioOrders')) {
       const secondPage = body.variables.after != null;
       return Response.json({ data: { orders: {
-        nodes: [{ id: `gid://shopify/Order/${secondPage ? 2 : 1}`, name: secondPage ? '#2' : '#1', createdAt: '2026-09-12T00:00:00Z', currentTotalPriceSet: { shopMoney: { amount: '24.00', currencyCode: 'USD' } }, lineItems: { nodes: [] } }],
+        nodes: [{ id: `gid://shopify/Order/${secondPage ? 2 : 1}`, name: secondPage ? '#2' : '#1', createdAt: '2026-09-12T00:00:00Z', currentTotalPriceSet: { shopMoney: { amount: '24.00', currencyCode: 'USD' } }, lineItems: { nodes: [], pageInfo: {hasNextPage: false} } }],
         pageInfo: { hasNextPage: !secondPage, endCursor: secondPage ? null : 'fixture-cursor' }
       } } });
     }
@@ -646,7 +646,7 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
   assert.equal(response.status, 200);
   assert.equal(operations.filter(item => /\bmutation\b/.test(item.query)).length > mutationCount, true);
 
-  await api(app, '/api/records/orders', { method: 'POST', body: JSON.stringify({ id: 'store-1:1', name: '#1', storeId: 'store-1', createdAt: '2026-09-12T00:00:00Z', reviewStatus: 'reviewed' }) });
+  await api(app, '/api/records/orders', { method: 'POST', body: JSON.stringify({ id: 'store-1:1', remoteId: 'gid://shopify/Order/1', remoteStoreDomain: 'fixture.myshopify.com', name: '#1', storeId: 'store-1', createdAt: '2026-09-12T00:00:00Z', reviewStatus: 'reviewed' }) });
   response = await api(app, '/api/stores/store-1/orders', { method: 'POST', body: '{}' });
   assert.equal(response.status, 200);
   const orders = (await response.json()).orders;

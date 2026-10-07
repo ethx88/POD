@@ -37,7 +37,9 @@ export function planTextRaster(layer,width,height,surface) {
     const embeddedLines=line.split(/[\r\u0085\u2028\u2029]/).length;
     const estimatedHeight=Math.ceil(size*4*(1+marks)*embeddedLines+8);
     const area=estimatedWidth*estimatedHeight;
-    if(!Number.isFinite(area)||estimatedWidth>TEXT_RASTER_LIMITS.dimension||estimatedHeight>TEXT_RASTER_LIMITS.dimension||area>TEXT_RASTER_LIMITS.linePixels)reject('line dimensions');
+    // A conservative em envelope is a pixel-cost screen, not an actual glyph edge.
+    // Keep the independent actual raster dimension cap after Pango decodes the line.
+    if(!Number.isFinite(area)||area>TEXT_RASTER_LIMITS.linePixels)reject('line dimensions');
     pixels+=area;
   }
   if(pixels>TEXT_RASTER_LIMITS.layerPixels)reject('layer pixels');

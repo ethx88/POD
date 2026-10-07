@@ -19,6 +19,15 @@ function fakeStorage(records = {}) {
       if (JSON.stringify(values.get(key)) !== JSON.stringify(expected)) throw Object.assign(new Error('Snapshot conflict'), {code: 'REVISION_CONFLICT'});
       values.set(key, value); return value;
     },
+    async commitOrderRefresh(checkpoint, expectedCheckpoint, order, expectedOrder) {
+      const checkpointKey = `orderRefreshes:${checkpoint.id}`;
+      assert.equal(JSON.stringify(values.get(checkpointKey) || null), JSON.stringify(expectedCheckpoint || null));
+      if (order) assert.equal(JSON.stringify(values.get(`orders:${order.id}`) || null), JSON.stringify(expectedOrder || null));
+      const saved = structuredClone(checkpoint);
+      if (order) values.set(`orders:${order.id}`, structuredClone(order));
+      values.set(checkpointKey, saved);
+      return structuredClone(saved);
+    },
     async getSecret(kind, id) { return values.get(`secret:${kind}:${id}`) || null; },
     async assetById(id) { return values.get(`asset:${id}`) || null; }
   };

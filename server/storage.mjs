@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 
 const INTERNAL_COLLECTIONS = new Set([
   'productTypes', 'designs', 'products', 'templates', 'stores', 'connections', 'orders',
-  'jobs', 'mockups', 'remoteMaps', 'customizations', 'webhookEvents', 'catalogBackups', 'storefrontOrigins'
+  'jobs', 'mockups', 'remoteMaps', 'customizations', 'webhookEvents', 'catalogBackups', 'storefrontOrigins', 'orderRefreshes'
 ]);
 
 function assertCollection(collection) {
@@ -300,6 +300,32 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return clone(saved);
   }
 
+  async function commitOrderRefresh(checkpoint, expectedCheckpoint, order, expectedOrder) {
+    function matches(collection, id, expected) {
+      const statement = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?');
+      statement.bind([collection, id]);
+      const current = statement.step() ? statement.getAsObject().data : null;
+      statement.free();
+      return current === (expected == null ? null : JSON.stringify(expected));
+    }
+    if (!matches('orderRefreshes', checkpoint.id, expectedCheckpoint) ||
+      (order && !matches('orders', order.id, expectedOrder))) {
+      throw Object.assign(new Error('Order refresh state changed. Retry with the current store.'), {code: 'REVISION_CONFLICT'});
+    }
+    const saved = clone(checkpoint), now = new Date().toISOString();
+    db.run('BEGIN TRANSACTION');
+    try {
+      for (const [collection, record] of [['orderRefreshes', saved], ...(order ? [['orders', order]] : [])]) {
+        db.run(`INSERT INTO records(collection,id,data,updated_at) VALUES(?,?,?,?)
+          ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`,
+          [collection, record.id, JSON.stringify(record), now]);
+      }
+      db.run('COMMIT');
+    } catch (error) {db.run('ROLLBACK'); throw error;}
+    await enqueuePersist();
+    return clone(saved);
+  }
+
   async function commitProductSync(record, expectedRecord, {storeId, expectedMapping, fingerprint}) {
     if (!record?.id || !expectedRecord || !storeId) throw new Error('Sync checkpoint is required');
     const productStatement = db.prepare("SELECT data FROM records WHERE collection = 'products' AND id = ?");
@@ -406,6 +432,7 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     db.run('BEGIN TRANSACTION');
     try {
       db.run('DELETE FROM records WHERE collection = ? AND id = ?', [collection, id]);
+      if (collection === 'stores') db.run("DELETE FROM records WHERE collection = 'orderRefreshes' AND json_extract(data, '$.storeId') = ?", [id]);
       if (collection === 'stores') deleteStoreMappings(id);
       if (collection === 'products') deleteProductMappings(id);
       if (scope) db.run('DELETE FROM secrets WHERE scope = ? AND id = ?', [scope, id]);
@@ -605,13 +632,13 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     }
     // Guards and synchronous SQL reads/writes run without yielding. Epochs also reject an A -> B -> A replacement.
     const scoped = {...storage, assertStoreIdentity: assertIdentity};
-    for (const method of ['get', 'list', 'upsert', 'upsertRevision', 'upsertSnapshot', 'commitProductSync', 'updateCredentialStatus', 'getSecret']) {
+    for (const method of ['get', 'list', 'upsert', 'upsertRevision', 'upsertSnapshot', 'commitProductSync', 'commitOrderRefresh', 'updateCredentialStatus', 'getSecret']) {
       scoped[method] = (...args) => {assertIdentity(); return storage[method](...args);};
     }
     assertIdentity();
     return scoped;
   }
 
-  const storage = { list, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductSync, commitMockupMutation, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
+  const storage = { list, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductSync, commitMockupMutation, commitOrderRefresh, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
   return storage;
 }
