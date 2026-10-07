@@ -62,7 +62,7 @@ test('raster static draft paths remain accepted without claiming their files exi
   assert.equal((await api('/api/records/products', saved)).catalog.layouts[0].layers[0].src, asset.url);
 });
 function proof(product, asset, id) {
-  return {id, title: id, productId: product.id, imageUrl: asset.url, status: 'approved', source: 'product-template', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: 'front', product: structuredClone(product)}};
+  return {id, title: id, productId: product.id, imageUrl: asset.url, status: 'approved', createdAt: '2026-01-01T00:00:00Z', source: 'product-template', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: 'front', product: structuredClone(product)}};
 }
 for (const status of ['ready', 'synced']) {
   for (const remaining of [false, true]) {

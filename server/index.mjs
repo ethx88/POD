@@ -149,6 +149,117 @@ function validateRasterArtworkSource(value, field) {
   if (!/\.(png|jpe?g|webp)$/i.test(pathname)) throw new HttpError(400, `Invalid ${field}: use PNG, JPEG or WebP artwork`);
 }
 
+function validateMockupTimestamp(value, field) {
+  assertString(value, field, {max: 100});
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) || !Number.isFinite(Date.parse(value))) {
+    throw new HttpError(400, `Invalid ${field}`);
+  }
+}
+
+function validateMockupComposition(recipe, field) {
+  assertString(recipe.backgroundUrl, `${field}.backgroundUrl`, {max: 2048});
+  // Backgrounds and masks can reference bundled local photographs as well as uploaded assets.
+  for (const key of ['backgroundUrl', 'maskUrl']) {
+    const value = recipe[key];
+    if (value === undefined || value === '') continue;
+    if (typeof value !== 'string' || !/^\/[A-Za-z0-9._/-]+$/.test(value) || value.includes('..')) throw new HttpError(400, `Invalid ${field}.${key}`);
+  }
+  if (recipe.backgroundName !== undefined) assertString(recipe.backgroundName, `${field}.backgroundName`, {max: 1000});
+  if (!Array.isArray(recipe.quad) || recipe.quad.length !== 4) throw new HttpError(400, `Invalid ${field}.quad`);
+  for (const point of recipe.quad) {
+    assertObject(point, `Invalid ${field}.quad point`);
+    for (const key of ['x', 'y']) {
+      assertFinite(point[key], `${field}.quad.${key}`);
+      if (point[key] < 0 || point[key] > 1) throw new HttpError(400, `Invalid ${field}.quad.${key}`);
+    }
+  }
+  for (const key of ['texture', 'shadow', 'opacity', 'displacement']) {
+    assertFinite(recipe[key], `${field}.${key}`);
+    if (recipe[key] < 0 || recipe[key] > 100) throw new HttpError(400, `Invalid ${field}.${key}`);
+  }
+}
+
+function validateCapturedMockupProduct(product, field) {
+  assertObject(product, `Invalid ${field}`);
+  assertString(product.title, `${field}.title`, {max: 50000});
+  if (product.id !== undefined) assertId(product.id);
+  for (const key of ['kind', 'color', 'status', 'createdAt']) if (product[key] !== undefined) assertString(product[key], `${field}.${key}`, {max: 240});
+  for (const key of ['artworkUrl', 'backArtworkUrl']) {
+    if (product[key] !== undefined && (typeof product[key] !== 'string' || product[key].length > 4096)) throw new HttpError(400, `Invalid ${field}.${key}`);
+  }
+  for (const key of ['price', 'exportWidth', 'exportHeight']) if (product[key] !== undefined) assertFinite(product[key], `${field}.${key}`);
+  const placement = (value, label) => {
+    assertObject(value, `Invalid ${label}`);
+    for (const key of ['x', 'y', 'width', 'height', 'rotation']) assertFinite(value[key], `${label}.${key}`);
+    if (value.width <= 0 || value.height <= 0) throw new HttpError(400, `Invalid ${label} size`);
+  };
+  placement(product.placement, `${field}.placement`);
+  if (product.backPlacement !== undefined) placement(product.backPlacement, `${field}.backPlacement`);
+  if (product.catalog === undefined) return;
+  const catalog = product.catalog;
+  assertObject(catalog, `Invalid ${field}.catalog`);
+  assertObject(catalog.typeSnapshot, `Invalid ${field}.catalog.typeSnapshot`);
+  const array = (value, label) => {
+    if (!Array.isArray(value) || value.length > 10000) throw new HttpError(400, `Invalid ${label}`);
+    for (const item of value) assertObject(item, `Invalid ${label} entry`);
+  };
+  for (const key of ['surfaces', 'colors', 'sizes']) array(catalog.typeSnapshot[key], `${field}.catalog.typeSnapshot.${key}`);
+  for (const surface of catalog.typeSnapshot.surfaces) {
+    assertString(surface.id, `${field}.surface.id`, {max: 1000});
+    if (!Array.isArray(surface.views) || surface.views.some(view => !['front', 'back'].includes(view))) throw new HttpError(400, `Invalid ${field}.surface.views`);
+    for (const key of ['widthMm', 'heightMm', 'dpi']) assertFinite(surface[key], `${field}.surface.${key}`);
+  }
+  array(catalog.variants, `${field}.catalog.variants`);
+  array(catalog.layouts, `${field}.catalog.layouts`);
+  for (const layout of catalog.layouts) {
+    assertString(layout.surfaceId, `${field}.layout.surfaceId`, {max: 1000});
+    if (layout.layers !== undefined) {
+      array(layout.layers, `${field}.layout.layers`);
+      for (const layer of layout.layers) {
+        if (!['image', 'text'].includes(layer.type)) throw new HttpError(400, `Invalid ${field}.layer.type`);
+        placement(layer, `${field}.layer`);
+        if (typeof layer[layer.type === 'image' ? 'src' : 'text'] !== 'string') throw new HttpError(400, `Invalid ${field}.layer content`);
+        if (layer.type === 'text' && layer.font !== undefined && typeof layer.font !== 'string') throw new HttpError(400, `Invalid ${field}.layer.font`);
+      }
+    }
+  }
+}
+
+function validateMockupRecipes(record) {
+  if (record.recipe !== undefined) {
+    const recipe = record.recipe;
+    assertObject(recipe, 'Invalid mockup recipe');
+    if (![1, 2].includes(recipe.version)) throw new HttpError(400, 'Invalid mockup recipe version');
+    validateMockupComposition(recipe, 'recipe');
+    assertObject(recipe.productSnapshot, 'Invalid recipe.productSnapshot');
+    const snapshot = recipe.productSnapshot;
+    assertString(snapshot.title, 'recipe.productSnapshot.title', {max: 50000});
+    if (typeof snapshot.artworkUrl !== 'string') throw new HttpError(400, 'Invalid recipe.productSnapshot.artworkUrl');
+    safeAssetUrl(snapshot.artworkUrl, 'recipe.productSnapshot.artworkUrl');
+    for (const key of ['exportWidth', 'exportHeight']) {
+      if (snapshot[key] !== undefined && (!Number.isInteger(snapshot[key]) || snapshot[key] < 1 || snapshot[key] > 16000)) throw new HttpError(400, `Invalid recipe.productSnapshot.${key}`);
+    }
+    validatePlacement(snapshot.placement, 'recipe.productSnapshot.placement', (snapshot.exportWidth ?? 1800) / (snapshot.exportHeight ?? 2400));
+  }
+  for (const field of ['templateRecipe', 'lifestyleRecipe']) {
+    const recipe = record[field];
+    if (recipe === undefined) continue;
+    assertObject(recipe, `Invalid ${field}`);
+    if (!['front', 'back'].includes(recipe.view)) throw new HttpError(400, `Invalid ${field}.view`);
+    if (field === 'templateRecipe') {
+      if (![1, 2].includes(recipe.version) || (recipe.version === 2 && !['native-alpha-v3', 'native-alpha-v4'].includes(recipe.templateRevision))) throw new HttpError(400, 'Invalid template recipe version');
+      for (const key of ['compositor', 'projection']) if (recipe[key] !== undefined) assertString(recipe[key], `${field}.${key}`, {max: 240});
+    } else {
+      if (recipe.version !== 1 || recipe.projection !== 'lifestyle-quad-v1') throw new HttpError(400, 'Invalid lifestyle recipe version');
+      assertString(recipe.compositor, 'lifestyleRecipe.compositor', {max: 240});
+      validateMockupComposition(recipe, field);
+    }
+    if (recipe.surfaceId !== undefined) assertId(recipe.surfaceId);
+    // Frozen recipes retain historical layout, font and catalog rules; only their shape is checked.
+    validateCapturedMockupProduct(recipe.product, `${field}.product`);
+  }
+}
+
 function validateRecord(collection, record) {
   assertObject(record);
   if (record.id != null) assertId(record.id);
@@ -194,6 +305,16 @@ function validateRecord(collection, record) {
     if (record.tags === undefined) record.tags = [];
     if (!Array.isArray(record.tags) || record.tags.length > 100) throw new HttpError(400, 'Invalid design tags');
     for (const tag of record.tags) assertString(tag, 'design tag', {max: 240});
+  } else if (collection === 'mockups') {
+    assertString(record.title, 'title', {max: 240});
+    assertId(record.productId);
+    assertString(record.imageUrl, 'imageUrl', {max: 2048});
+    safeAssetUrl(record.imageUrl, 'imageUrl');
+    validateMockupTimestamp(record.createdAt, 'createdAt');
+    if (record.updatedAt !== undefined) validateMockupTimestamp(record.updatedAt, 'updatedAt');
+    if (record.status !== undefined && !['draft', 'approved', 'ready'].includes(record.status)) throw new HttpError(400, 'Invalid mockup status');
+    if (record.source !== undefined) assertString(record.source, 'source', {max: 1000});
+    validateMockupRecipes(record);
   } else if (collection === 'templates') {
     assertString(record.title, 'title', { max: 240 });
     assertString(record.prompt, 'prompt', { max: 50000 });

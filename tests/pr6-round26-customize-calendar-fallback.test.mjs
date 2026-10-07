@@ -160,7 +160,7 @@ test('actual attach callback succeeds with current calendar proof and still fail
   const f = await fixture(t);
   const product = {...f.product, mockupIds: ['approved']};
   await f.app.store.upsert('products', product);
-  await f.app.store.upsert('mockups', {id: 'approved', productId: product.id, status: 'approved', imageUrl: f.asset.url, templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: 'front', surfaceId: 'saved-month-02', product: structuredClone(product)}});
+  await f.app.store.upsert('mockups', {id: 'approved', title: 'Approved calendar proof', createdAt: '2026-10-07T00:00:00.000Z', productId: product.id, status: 'approved', imageUrl: f.asset.url, templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: 'front', surfaceId: 'saved-month-02', product: structuredClone(product)}});
   await f.app.store.upsert('stores', {id: 'shop', name: 'Shop', kind: 'shopify', domain: 'round26.myshopify.com'});
   await f.app.store.setSecret('store', 'shop', 'disposable-shopify-token');
   await f.app.store.upsert('remoteMaps', {id: `shop:${product.id}`, storeId: 'shop', productId: product.id, remoteId: 'gid://shopify/Product/123', status: 'synced', catalogVariantIds: Object.fromEntries(product.catalog.variants.map((variant, index) => [variant.id, `gid://shopify/ProductVariant/${index + 100}`]))});

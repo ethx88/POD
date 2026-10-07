@@ -374,8 +374,9 @@ export function createAIManager(store, { commandWaitMs = COMMAND_WAIT_MS } = {})
   }
 
   async function update(job, patch) {
+    // Publish status changes only after storage accepts them.
+    await store.upsert('jobs', { ...job, ...patch });
     Object.assign(job, patch);
-    await store.upsert('jobs', job);
   }
 
   function openStream(job) {
@@ -441,8 +442,8 @@ export function createAIManager(store, { commandWaitMs = COMMAND_WAIT_MS } = {})
     let cancelProvider = async () => controller.abort();
     active.set(job.id, async () => { controller.abort(); await cancelProvider(); });
     const stream = openStream(job);
-    await update(job, { status: 'running' });
     try {
+      await update(job, { status: 'running' });
       const secret = await store.getSecret('connection', connection.id, connection.provider);
       if ((connection.provider === 'openai' || connection.provider === 'anthropic') && !secret) throw new Error('Connection secret is missing');
       const history = (await store.list('jobs'))
@@ -474,6 +475,7 @@ export function createAIManager(store, { commandWaitMs = COMMAND_WAIT_MS } = {})
       if (controller.signal.aborted || error?.name === 'AbortError') await update(job, { status: 'cancelled' });
       else await update(job, { status: 'failed', error: errorMessage(error).slice(0, 1000) });
     } finally {
+      stream.finish();
       active.delete(job.id);
       stream.done();
     }
@@ -483,7 +485,13 @@ export function createAIManager(store, { commandWaitMs = COMMAND_WAIT_MS } = {})
     await store.upsert('jobs', job);
     const execution = execute(job, connection);
     executions.set(job.id, execution);
-    void execution.finally(() => executions.delete(job.id));
+    void execution.then(
+      () => executions.delete(job.id),
+      error => {
+        executions.delete(job.id);
+        console.error('AI job execution could not be persisted:', errorMessage(error));
+      }
+    );
     return job;
   }
 

@@ -382,6 +382,24 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     for (const id of ownedIds) db.run("DELETE FROM records WHERE collection = 'remoteMaps' AND id = ?", [id]);
   }
 
+  function deleteProductMappings(productId) {
+    const statement = db.prepare("SELECT id, data FROM records WHERE collection = 'remoteMaps' AND (json_extract(data, '$.productId') = ? OR json_type(data, '$.productId') IS NULL)");
+    statement.bind([productId]);
+    const ownedIds = [];
+    try {
+      while (statement.step()) {
+        const row = statement.getAsObject(), mapping = JSON.parse(row.data);
+        const parts = row.id.split(':');
+        // A fieldless legacy owner is inferred only from the same two-part key accepted by reads.
+        const legacyOwned = mapping.productId === undefined && parts.length === 2 && parts[0] !== '' && parts[1] === productId
+          && shopifyMappingOwnsPair(mapping, parts[0], productId);
+        if (mapping.productId === productId || legacyOwned) ownedIds.push(row.id);
+      }
+    } finally {statement.free();}
+    // The caller owns the transaction; ownership checks and mapping removal never yield.
+    for (const id of ownedIds) db.run("DELETE FROM records WHERE collection = 'remoteMaps' AND id = ?", [id]);
+  }
+
   async function remove(collection, id) {
     assertCollection(collection);
     const scope = collection === 'connections' ? 'connection' : collection === 'stores' ? 'store' : null;
@@ -389,6 +407,7 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     try {
       db.run('DELETE FROM records WHERE collection = ? AND id = ?', [collection, id]);
       if (collection === 'stores') deleteStoreMappings(id);
+      if (collection === 'products') deleteProductMappings(id);
       if (scope) db.run('DELETE FROM secrets WHERE scope = ? AND id = ?', [scope, id]);
       db.run('COMMIT');
     } catch (error) {db.run('ROLLBACK'); throw error;}

@@ -103,7 +103,12 @@ for (const legacy of [false, true]) for (const mutation of ['edit', 'delete', 'm
   }};
   await assert.rejects(completeProductSync(racingStore, product, 'shop'), error => error.status === 409);
   assert.deepEqual(await f.app.store.get('products', product.id), mutation === 'delete' ? null : mutation === 'edit' ? edited : product);
-  assert.deepEqual(await f.app.store.get('remoteMaps', f.mapping.id), mutation === 'mapping' ? changedMapping : f.mapping);
+  assert.deepEqual(await f.app.store.get('remoteMaps', f.mapping.id), mutation === 'delete' ? null : mutation === 'mapping' ? changedMapping : f.mapping);
+  if (mutation === 'delete') {
+    await f.restart();
+    assert.equal(await f.app.store.get('products', product.id), null);
+    assert.equal(await f.app.store.get('remoteMaps', f.mapping.id), null);
+  }
 });
 
 test('missing mapping prevents syncing or increasing the product revision', async t => {
