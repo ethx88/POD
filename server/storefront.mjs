@@ -409,13 +409,16 @@ async function renderArtwork(store, template, values) {
   const catalog = template.product.catalog;
   if (!catalog) return renderArtworkView(store, template, values);
   const calendar = catalog.typeSnapshot.kind === 'calendar';
-  const frontSurfaces = calendar ? [resolvePrintSurface(catalog, 'front')].filter(Boolean) : resolvePrintSurfaces(catalog, 'front');
+  const allFrontSurfaces = resolvePrintSurfaces(catalog, 'front');
+  const slotSurface = allFrontSurfaces.find(surface => surface.id === catalog.selectedSurfaceId) || allFrontSurfaces[0];
+  const frontSurfaces = calendar ? [slotSurface].filter(Boolean) : allFrontSurfaces;
   const panels = [];
   const renderedIds = new Set();
-  for (const [index, surface] of frontSurfaces.entries()) {
+  for (const surface of frontSurfaces) {
     const layout = catalog.layouts.find(item => item.surfaceId === surface.id);
-    if (index > 0 && !layoutDrawsInk(layout, surface, catalog.selectedColorId)) continue;
-    panels.push(await renderArtworkView(store, template, index === 0 ? values : {}, 'front', surface.id));
+    const carriesSlots = surface.id === slotSurface?.id;
+    if (!carriesSlots && !layoutDrawsInk(layout, surface, catalog.selectedColorId)) continue;
+    panels.push(await renderArtworkView(store, template, carriesSlots ? values : {}, 'front', surface.id));
     renderedIds.add(surface.id);
   }
   if (!panels.length) panels.push(await renderArtworkView(store, template, values));

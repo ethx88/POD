@@ -338,3 +338,42 @@ test('unbound backpack preview preserves physical main and pocket geometry witho
   assert.ok(pocketCircle.width > mainCircle.width, 'different panel pixel scales are preserved');
   assert.equal(countColor(result.pixels, [255, 0, 255], [mainSize.width, pocketSize.height, result.pixels.info.width, result.pixels.info.height]), 0, 'pocket is not stretched to the main panel height');
 });
+
+test('backpack customer text belongs only to the selected front panel, including a blank pocket', async t => {
+  const remote = await fixture(t);
+  const local = await fixture(t, {remoteUrl: remote.base, remoteToken: ADMIN_TOKEN});
+  const art = await local.store.saveAsset({name: 'main.png', dataUrl: await dataUrl('#00ffff')});
+  const type = createProductType('backpack', 'slot-backpack-type', 'Slot backpack');
+  type.status = 'ready';
+  const product = createCatalogProduct(type, {id: 'slot-design', title: 'Slot design', imageUrl: art.url}, {id: 'slot-backpack'});
+  product.exportWidth = 600;
+  product.exportHeight = 600;
+  product.slots = [{id: 'name', label: 'Name', type: 'text', required: true, x: .2, y: .35, width: .6, height: .25, fontSize: 24, color: '#0011ff', maxLength: 20}];
+  const pocket = product.catalog.layouts.find(layout => layout.surfaceId === 'front-pocket');
+  pocket.artworkUrl = '';
+  pocket.layers = [];
+  product.catalog.selectedSurfaceId = 'front-pocket';
+  let result = await publishAndSnapshot(remote, local, product);
+  assert.equal(result.pixels.info.width, 1145, 'blank selected pocket renders beside the ink-bearing main');
+  assert.equal(result.pixels.info.height, 600);
+  assert.equal(countColor(result.pixels, [0, 17, 255], [0, 0, 545, 600]), 0, 'main must not duplicate the customer text');
+  assert.ok(countColor(result.pixels, [0, 17, 255], [665, 115, 1025, 198]) > 100, 'text uses pocket-local normalized slot geometry on the 600 x 330 panel');
+  assert.equal(countColor(result.pixels, [0, 17, 255], [545, 330, 1145, 600]), 0, 'pocket slot is not projected with main height');
+  product.catalog.selectedSurfaceId = 'main-panel';
+  result = await publishAndSnapshot(remote, local, product);
+  assert.equal(result.pixels.info.width, 545, 'unselected blank pocket is skipped');
+  assert.ok(countColor(result.pixels, [0, 17, 255], [109, 210, 436, 360]) > 100, 'switching to main moves the customer text into main geometry');
+  const backOnly = {...clone(type.surfaces[0]), id: 'back-only', views: ['back']};
+  product.catalog.typeSnapshot.surfaces.push(backOnly);
+  product.catalog.layouts.push({...clone(pocket), surfaceId: backOnly.id});
+  product.catalog.selectedSurfaceId = backOnly.id;
+  result = await publishAndSnapshot(remote, local, product);
+  assert.equal(result.pixels.info.width, 545, 'a back-only selection safely falls back to the first front slot panel');
+  assert.ok(countColor(result.pixels, [0, 17, 255], [109, 210, 436, 360]) > 100);
+  for (const layout of product.catalog.layouts) {layout.artworkUrl = ''; layout.layers = [];}
+  product.catalog.selectedSurfaceId = 'front-pocket';
+  result = await publishAndSnapshot(remote, local, product);
+  assert.equal(result.pixels.info.width, 600, 'unselected blank main is skipped');
+  assert.equal(result.pixels.info.height, 330, 'selected blank pocket alone keeps its physical aspect');
+  assert.ok(countColor(result.pixels, [0, 17, 255], [120, 115, 480, 198]) > 100);
+});

@@ -225,3 +225,27 @@ test('personalization canvas applies opt-in contrast for selected variant color 
   assert.equal(preview(product).layers[0].color, '#123456');
   assert.deepEqual(product.catalog.layouts[0].layers, [manual, automatic]);
 });
+
+test('personalization preview selects backpack pocket geometry and safely falls back from a back-only selection', () => {
+  const type = createProductType('backpack', 'selected-pocket-type', 'Backpack');
+  const product = createCatalogProduct(type, {id: 'selected-design', title: 'Design', imageUrl: 'main-art'}, {id: 'selected-backpack'});
+  const pocket = product.catalog.layouts.find(layout => layout.surfaceId === 'front-pocket');
+  pocket.artworkUrl = '';
+  pocket.layers = [];
+  product.catalog.selectedSurfaceId = 'front-pocket';
+  let resolved = preview(product);
+  assert.ok(Math.abs(resolved.width / resolved.height - 200 / 110) < .001);
+  assert.equal(resolved.zoneHeightMm, 110);
+  assert.deepEqual(resolved.layers, [], 'blank selected pocket does not inherit main artwork');
+  product.catalog.typeSnapshot.sizes.find(size => size.id === product.catalog.selectedSizeId).surfaceOverrides = {'front-pocket': {widthMm: 160, heightMm: 100}};
+  resolved = preview(product);
+  assert.ok(Math.abs(resolved.width / resolved.height - 1.6) < .001);
+  assert.equal(resolved.zoneHeightMm, 100);
+  const backOnly = {...product.catalog.typeSnapshot.surfaces[0], id: 'back-only', views: ['back']};
+  product.catalog.typeSnapshot.surfaces.push(backOnly);
+  product.catalog.selectedSurfaceId = 'back-only';
+  resolved = preview(product);
+  assert.ok(Math.abs(resolved.width / resolved.height - 200 / 220) < .001, 'front slots safely fall back to first front panel');
+  assert.equal(resolved.zoneHeightMm, 220);
+  assert.equal(resolved.layers[0].src, 'main-art');
+});

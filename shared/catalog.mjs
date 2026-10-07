@@ -331,6 +331,11 @@ export function mockupCompositor(product, compositor, view, surfaceId) {
   return recorded;
 }
 
+function upcomingCalendarYear(now) {
+  // New calendars target the next UTC year; saved and explicitly selected years stay unchanged.
+  return new Date(now).getUTCFullYear() + 1;
+}
+
 export function createProductType(kind, id, title) {
   if (!PRODUCT_KIND_SET.has(kind)) fail('Invalid product kind');
   const defaults = TYPE_DEFAULTS[kind];
@@ -351,7 +356,7 @@ export function createProductType(kind, id, title) {
     combinations: colors.flatMap(color => sizes.map(size => ({ colorId: color.id, sizeId: size.id, enabled: true }))),
     surfaces: defaultSurfaces(kind, defaults), templateKind: kind,
     templateRevision: 'native-alpha-v4', defaultBackground: '#e8e6e2',
-    ...(kind==='calendar'?{calendarYear:2027}:{}),
+    ...(kind==='calendar'?{calendarYear:upcomingCalendarYear(now)}:{}),
   };
 }
 

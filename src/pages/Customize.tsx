@@ -325,7 +325,9 @@ export function CustomizePage() {
 // Slots share the normalized coordinates of the customer's selected front print surface.
 function customizationArtwork(product: Product) {
   const catalog = product.catalog;
-  const surface = resolvePrintSurface(catalog, 'front');
+  const frontSurfaces = catalog?.typeSnapshot.surfaces.filter((item) => item.views.includes('front'));
+  const slotSurface = frontSurfaces?.find((item) => item.id === catalog?.selectedSurfaceId) ?? frontSurfaces?.[0];
+  const surface = resolvePrintSurface(catalog, 'front', slotSurface?.id);
   const layout = surface ? catalog?.layouts.find((item) => item.surfaceId === surface.id) : undefined;
   const width = surface ? Math.max(1, Math.round(surface.widthMm * surface.dpi / 25.4)) : product.exportWidth ?? 1800;
   const height = surface ? Math.max(1, Math.round(surface.heightMm * surface.dpi / 25.4)) : product.exportHeight ?? 2400;
