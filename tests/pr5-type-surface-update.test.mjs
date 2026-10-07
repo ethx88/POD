@@ -3,7 +3,7 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {createProductType, createCatalogProduct, validateCatalogProduct, validateStoreOverrides} from '../shared/catalog.mjs';
-import {constrainSurfacePlacement, resolvePrintSurface} from '../shared/print-layout.mjs';
+import {fitLayerToSurfaces, constrainSurfacePlacement, resolvePrintSurface} from '../shared/print-layout.mjs';
 import {getPrintableRect} from '../shared/print-layout.mjs';
 
 function source(file) {
@@ -34,7 +34,7 @@ async function update(product, target, options = {}, persist) {
     product, target, current: product.catalog.typeSnapshot,
     palette: true, prices: true, surfaces: true, ...options,
     storePrices: {}, missingForeignPrices: [], variantsForTypeUpdate, projectTypeUpdateGroups,
-    constrainSurfacePlacement, resolvePrintSurface, validateCatalogProduct, validateStoreOverrides,
+    fitLayerToSurfaces, constrainSurfacePlacement, resolvePrintSurface, validateCatalogProduct, validateStoreOverrides,
     setBusy: value => busy.push(value), studio: {state: {stores: []}, notify: (...args) => messages.push(args)},
     saveRecord: async (collection, value) => {assert.equal(collection, 'products'); saved = persist ? await persist(value) : structuredClone(value);},
     onSaved: () => complete++,
@@ -62,6 +62,20 @@ function fixture(kind = 'tshirt') {
   target.revision++;
   return {product, target};
 }
+function layerContent(layer) {
+  const {x, y, width, height, ...content} = layer;
+  return content;
+}
+function assertLayerFits(layer, surface) {
+  const rect = getPrintableRect(surface);
+  const aspect = surface.widthMm / surface.heightMm;
+  const radians = layer.rotation * Math.PI / 180;
+  const ex = (layer.width * Math.abs(Math.cos(radians)) + layer.height * Math.abs(Math.sin(radians)) / aspect) / 2;
+  const ey = (layer.width * Math.abs(Math.sin(radians)) * aspect + layer.height * Math.abs(Math.cos(radians))) / 2;
+  const cx = layer.x + layer.width / 2, cy = layer.y + layer.height / 2;
+  assert.ok(cx - ex >= rect.x - 1e-9 && cx + ex <= rect.x + rect.width + 1e-9, 'rotated horizontal bounds fit');
+  assert.ok(cy - ey >= rect.y - 1e-9 && cy + ey <= rect.y + rect.height + 1e-9, 'rotated vertical bounds fit');
+}
 function assertFits(product) {
   for (const layout of product.catalog.layouts) {
     const surface = product.catalog.typeSnapshot.surfaces.find(item => item.id === layout.surfaceId);
@@ -70,6 +84,12 @@ function assertFits(product) {
     assert.ok(layout.placement.y >= rect.y - 1e-9);
     assert.ok(layout.placement.x + layout.placement.width <= rect.x + rect.width + 1e-9);
     assert.ok(layout.placement.y + layout.placement.height <= rect.y + rect.height + 1e-9);
+    const sizeIds = [...new Set(product.catalog.variants.filter(variant => variant.enabled).map(variant => variant.sizeId))];
+    if (!sizeIds.length) sizeIds.push(product.catalog.selectedSizeId);
+    for (const sizeId of sizeIds) {
+      const resolved = {...surface, ...product.catalog.typeSnapshot.sizes.find(size => size.id === sizeId)?.surfaceOverrides?.[surface.id]};
+      for (const layer of layout.layers ?? []) assertLayerFits(layer, resolved);
+    }
   }
   assert.equal(validateCatalogProduct(product), product);
 }
@@ -111,7 +131,12 @@ for (const [from, to] of [['tshirt', 'mug'], ['mug', 'tshirt']]) {
     const primary = result.catalog.layouts.find(layout => layout.surfaceId === target.surfaces[0].id);
     assert.equal(primary.artworkUrl, '/authored-photo.png');
     assert.equal(primary.designId, 'authored-design');
-    assert.deepEqual(primary.layers, before.catalog.layouts[0].layers);
+    assert.deepEqual(primary.layers.map(layerContent), before.catalog.layouts[0].layers.map(layerContent));
+    assert.notDeepEqual(primary.layers, before.catalog.layouts[0].layers, 'oversized authored geometry must change');
+    assert.ok(primary.layers[0].width < before.catalog.layouts[0].layers[0].width);
+    for (let index = 0; index < primary.layers.length; index++) {
+      assert.ok(Math.abs(primary.layers[index].width / primary.layers[index].height - before.catalog.layouts[0].layers[index].width / before.catalog.layouts[0].layers[index].height) < 1e-9, 'fitting preserves layer aspect ratio');
+    }
     assert.deepEqual(primary.colorArtworks, before.catalog.layouts[0].colorArtworks);
     assert.deepEqual(result.slots, before.slots);
     for (const secondary of result.catalog.layouts.slice(1)) assert.equal(secondary.artworkUrl, '');
@@ -158,4 +183,60 @@ test('unselected surface revision preserves kind and all layouts', async () => {
   assert.equal(result.kind, product.kind);
   assert.equal(result.catalog.typeSnapshot.kind, product.catalog.typeSnapshot.kind);
   assert.deepEqual(result.catalog.layouts, product.catalog.layouts);
+});
+
+
+test('same-kind surface revision fits rotated authored layers to every retained enabled size while preserving content', async () => {
+  const {product, target} = fixture();
+  const surface = target.surfaces[0];
+  product.catalog.layouts[0].layers[0].rotation = 37;
+  product.catalog.layouts[0].layers[1].rotation = -25;
+  product.catalog.variants.forEach(variant => {variant.enabled = variant.sizeId !== target.sizes.at(-1).id;});
+  const before = structuredClone(product);
+  const enabledSizes = [...new Set(product.catalog.variants.filter(variant => variant.enabled).map(variant => variant.sizeId))];
+  assert.ok(enabledSizes.length >= 2, 'fixture tests more than selected size');
+  target.sizes.find(size => size.id === enabledSizes[0]).surfaceOverrides = {[surface.id]: {widthMm: 180, heightMm: 60}};
+  target.sizes.find(size => size.id === enabledSizes[1]).surfaceOverrides = {[surface.id]: {widthMm: 60, heightMm: 180}};
+  target.sizes.at(-1).surfaceOverrides = {[surface.id]: {widthMm: 11, heightMm: 11}};
+  const result = await update(product, target, {palette: false});
+  const layers = result.catalog.layouts[0].layers;
+  assert.equal(result.kind, product.kind);
+  assert.deepEqual(layers.map(layerContent), before.catalog.layouts[0].layers.map(layerContent));
+  assert.notDeepEqual(layers, before.catalog.layouts[0].layers);
+  assert.deepEqual(result.catalog.layouts[0].colorArtworks, before.catalog.layouts[0].colorArtworks);
+  assert.deepEqual(result.slots, before.slots);
+  assert.deepEqual(result.catalog.variants.map(variant => [variant.id, variant.enabled]), before.catalog.variants.map(variant => [variant.id, variant.enabled]));
+  assert.deepEqual(product, before);
+  assertFits(result);
+  const disabled = {...surface, ...target.sizes.at(-1).surfaceOverrides[surface.id]};
+  assert.throws(() => assertLayerFits(layers[0], disabled), 'disabled size must not needlessly shrink authored layers');
+});
+
+test('surface fitting is stable for already fitting authored layers', async () => {
+  const {product, target} = fixture();
+  const first = await update(product, target);
+  const next = structuredClone(target);
+  next.revision++;
+  const second = await update(first, next);
+  assert.deepEqual(second.catalog.layouts, first.catalog.layouts);
+  assert.deepEqual(first.catalog.layouts[0].layers, product.catalog.layouts[0].layers);
+});
+
+
+test('all-disabled palette removal fits to the replacement selected size rather than the removed size', async () => {
+  const {product, target} = fixture();
+  const removed = product.catalog.selectedSizeId;
+  product.catalog.variants.forEach(variant => {variant.enabled = false;});
+  const before = structuredClone(product);
+  target.sizes = target.sizes.filter(size => size.id !== removed);
+  target.combinations = target.combinations.filter(combination => combination.sizeId !== removed);
+  const replacement = target.sizes[0];
+  replacement.surfaceOverrides = {[target.surfaces[0].id]: {widthMm: 20, heightMm: 20}};
+  const result = await update(product, target);
+  assert.equal(result.catalog.selectedSizeId, replacement.id);
+  assert.ok(result.catalog.variants.every(variant => !variant.enabled));
+  assert.deepEqual(result.catalog.layouts[0].layers.map(layerContent), before.catalog.layouts[0].layers.map(layerContent));
+  assert.notDeepEqual(result.catalog.layouts[0].layers, before.catalog.layouts[0].layers);
+  assert.deepEqual(product, before);
+  assertFits(result);
 });

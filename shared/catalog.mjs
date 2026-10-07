@@ -459,7 +459,8 @@ export function validateProductType(type) {
     if (!size.surfaceOverrides || typeof size.surfaceOverrides !== 'object' || Array.isArray(size.surfaceOverrides)) fail('Invalid size surface overrides');
     for (const [surfaceId, override] of Object.entries(size.surfaceOverrides)) {
       const surface = surfaceById.get(surfaceId);
-      if (!surface || !override || typeof override !== 'object') fail('Size override references an unknown surface');
+      if (!surface || !override || typeof override !== 'object' || Array.isArray(override)) fail('Size override references an unknown surface');
+      if (Object.keys(override).some(field => !['widthMm', 'heightMm'].includes(field))) fail('Size surface overrides may contain dimensions only');
       for (const field of ['widthMm', 'heightMm']) {
         if (typeof override[field] !== 'number' || !Number.isFinite(override[field]) || override[field] <= 0) fail(`Invalid size surface override ${field}`);
       }
@@ -581,6 +582,7 @@ export function validateCatalogProduct(product) {
   const catalog = product.catalog;
   if (!catalog || catalog.version !== 1) fail('Invalid product catalog');
   validateProductType(catalog.typeSnapshot);
+  if (product.kind !== catalog.typeSnapshot.kind) fail('Product kind must match its type snapshot');
   if (catalog.typeId !== catalog.typeSnapshot.id || catalog.typeRevision !== catalog.typeSnapshot.revision) fail('Invalid type snapshot reference');
   if (!Number.isInteger(catalog.designVersion) || catalog.designVersion < 1) fail('Invalid design version');
   if (catalog.batchId != null) assertId(catalog.batchId, 'batch id');
@@ -618,7 +620,15 @@ export function validateCatalogProduct(product) {
     if (!surface || layoutSurfaces.has(layout.surfaceId) || typeof layout.artworkUrl !== 'string') return true;
     layoutSurfaces.add(layout.surfaceId);
     assertLayerSource(layout.artworkUrl, 'layout artwork source');
-    if (layout.layers != null) assertLayers(layout.layers, 'layout layer');
+    if (layout.layers != null) {
+      assertLayers(layout.layers, 'layout layer');
+      const layerSizes = [...new Set(catalog.variants.filter(variant => variant.enabled).map(variant => variant.sizeId))];
+      if (!layerSizes.length) layerSizes.push(catalog.selectedSizeId);
+      for (const sizeId of layerSizes) {
+        const resolvedSurface = {...surface, ...sizes.get(sizeId)?.surfaceOverrides?.[surface.id]};
+        for (const layer of layout.layers) assertPlacementOnSurface(layer, resolvedSurface, 'layout layer placement');
+      }
+    }
     try {
       const variantSizes = [...new Set(catalog.variants.map(variant => variant.sizeId))];
       for (const sizeId of variantSizes) {

@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {createProductType, createCatalogProduct, validateProductType, validateCatalogProduct, validateStoreOverrides} from '../shared/catalog.mjs';
-import {constrainSurfacePlacement} from '../shared/print-layout.mjs';
+import {fitLayerToSurfaces, constrainSurfacePlacement} from '../shared/print-layout.mjs';
 import {startServer} from '../server/index.mjs';
 
 test('ready types require positive effective prices only for enabled combinations', () => {
@@ -73,7 +73,7 @@ test('partial type update keeps skipped groups reachable and full update advance
       latest.surfaces[0].safeInsetMm = 8;
     }
     let index=0, saved;
-    const context = vm.createContext({structuredClone, validateCatalogProduct, validateStoreOverrides, constrainSurfacePlacement,
+    const context = vm.createContext({structuredClone, validateCatalogProduct, validateStoreOverrides, fitLayerToSurfaces, constrainSurfacePlacement,
       useStudio:() => ({state:{stores:[]},notify:() => {}}),
       useState:initial => [index < 3 ? selected[index++] : initial, () => {}],
       variantsForTypeUpdate:() => structuredClone(input.catalog.variants), priceRangeForType:() => '', surfaceSummary:() => '',

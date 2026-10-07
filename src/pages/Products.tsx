@@ -4,7 +4,7 @@ import type {CatalogVariant, ProductType} from '../../shared/catalog-types';
 import type {Product} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
 import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, duplicateCatalogProduct, productHasInk, validateCatalogProduct, validateStoreOverrides} from '../../shared/catalog.mjs';
-import {constrainSurfacePlacement} from '../../shared/print-layout.mjs';
+import {constrainSurfacePlacement, fitLayerToSurfaces} from '../../shared/print-layout.mjs';
 import {CURRENT_MOCKUP_RECIPE_REVISION, catalogVisualState, countCurrentApprovedMockups} from '../../shared/mockup-readiness.mjs';
 import {copyName, dateLabel, deleteRecord, newId, saveRecord} from '../lib/api';
 import {Chips, Empty, IconButton, Modal, PageHeader, StatusPill, TableWrap, ViewToggle} from '../components/ui';
@@ -277,10 +277,12 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
       }
       if (surfaces) {
         const sizeIds = [...new Set(variants.map((variant) => variant.sizeId))];
+        const layerSizeIds = [...new Set(variants.filter((variant) => variant.enabled).map((variant) => variant.sizeId))];
+        if (!layerSizeIds.length) layerSizeIds.push(variants[0]?.sizeId ?? product.catalog!.selectedSizeId);
         layouts = layouts.map((layout) => {
           const surface = snapshot.surfaces.find((item) => item.id === layout.surfaceId);
           if (!surface) return layout;
-          const before = JSON.stringify({placement: layout.placement, secondaryPlacement: layout.secondaryPlacement});
+          const before = JSON.stringify({placement: layout.placement, secondaryPlacement: layout.secondaryPlacement, layers: layout.layers});
           let placement = layout.placement;
           let secondaryPlacement = layout.secondaryPlacement;
           for (const sizeId of sizeIds) {
@@ -289,8 +291,10 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
             placement = constrainSurfacePlacement(placement, resolved);
             if (secondaryPlacement) secondaryPlacement = constrainSurfacePlacement(secondaryPlacement, resolved);
           }
-          const next = {...layout, placement, ...(secondaryPlacement ? {secondaryPlacement} : {})};
-          if (JSON.stringify({placement: next.placement, secondaryPlacement: next.secondaryPlacement}) !== before) adjustedLayouts += 1;
+          const layerSurfaces = layerSizeIds.map(sizeId => ({...surface, ...snapshot.sizes.find(size => size.id === sizeId)?.surfaceOverrides?.[surface.id]}));
+          const layers = layout.layers?.map(layer => fitLayerToSurfaces(layer, layerSurfaces));
+          const next = {...layout, placement, ...(secondaryPlacement ? {secondaryPlacement} : {}), ...(layers ? {layers} : {})};
+          if (JSON.stringify({placement: next.placement, secondaryPlacement: next.secondaryPlacement, layers: next.layers}) !== before) adjustedLayouts += 1;
           return next;
         });
       }

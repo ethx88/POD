@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
 import {createProductType, createCatalogProduct, validateCatalogProduct, validateStoreOverrides} from '../shared/catalog.mjs';
-import {constrainSurfacePlacement, resolvePrintSurface} from '../shared/print-layout.mjs';
+import {fitLayerToSurfaces, constrainSurfacePlacement, resolvePrintSurface} from '../shared/print-layout.mjs';
 import {startServer} from '../server/index.mjs';
 
 function source(file) {
@@ -49,7 +49,7 @@ async function update(product, target, options = {}, persist) {
     product, target, current: product.catalog.typeSnapshot,
     palette: true, prices: true, surfaces: false, ...options,
     storePrices: {}, missingForeignPrices: [], variantsForTypeUpdate, projectTypeUpdateGroups,
-    constrainSurfacePlacement, resolvePrintSurface, validateCatalogProduct, validateStoreOverrides,
+    fitLayerToSurfaces, constrainSurfacePlacement, resolvePrintSurface, validateCatalogProduct, validateStoreOverrides,
     setBusy: value => busy.push(value), studio: {state: {stores: []}, notify: (...args) => messages.push(args)},
     saveRecord: async (collection, value) => {assert.equal(collection, 'products'); saved = persist ? await persist(value) : structuredClone(value);},
     onSaved: () => complete++,

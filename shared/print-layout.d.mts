@@ -20,3 +20,5 @@ export function visualLayer(layer:Layer):Record<string,unknown>;
 export function visualLayers(layers:Layer[]|undefined):Record<string,unknown>[];
 export function layersFromLayout(layout:SurfaceLayout|undefined):Layer[];
 export function layoutWithLayers(layout:SurfaceLayout,layers:Layer[]):SurfaceLayout;
+
+export function fitLayerToSurfaces<T extends {x:number;y:number;width:number;height:number;rotation:number}>(layer:T,surfaces:PrintSurface[]):T;

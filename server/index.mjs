@@ -109,8 +109,8 @@ function validateSlots(slots) {
     if (!['text', 'image'].includes(slot.type) || typeof slot.required !== 'boolean') throw new HttpError(400, 'Invalid slot type or required value');
     validatePlacement({ x: slot.x, y: slot.y, width: slot.width, height: slot.height, rotation: 0 }, `slot.${slot.id}`);
     if (slot.type === 'text') {
-      if (slot.fontSize != null && (!Number.isFinite(slot.fontSize) || slot.fontSize <= 0 || slot.fontSize > 1000)) throw new HttpError(400, 'Invalid slot fontSize');
-      if (slot.maxLength != null && (!Number.isInteger(slot.maxLength) || slot.maxLength < 1 || slot.maxLength > 10000)) throw new HttpError(400, 'Invalid slot maxLength');
+      if (!Number.isFinite(slot.fontSize) || slot.fontSize < 6 || slot.fontSize > 240) throw new HttpError(400, 'Invalid slot fontSize');
+      if (!Number.isInteger(slot.maxLength) || slot.maxLength < 1 || slot.maxLength > 500) throw new HttpError(400, 'Invalid slot maxLength');
     }
     if (slot.fit != null && !['contain', 'cover'].includes(slot.fit)) throw new HttpError(400, 'Invalid slot fit');
   }

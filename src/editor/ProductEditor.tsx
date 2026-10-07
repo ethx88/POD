@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import type {Design, ImageLayer, Layer, Placement, PrintSurface, Product, ProductCatalog, ProductKind, SurfaceLayout, TextLayer} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
-import {fitLayer, fitResizedLayer, layersForColor, layersFromLayout, layoutWithLayers, resizeLayer, resolvePrintSurface, resolveSurfaceZone} from '../../shared/print-layout.mjs';
+import {fitLayer as fitCanvasLayer, fitResizedLayer as fitCanvasResizedLayer, fitLayerToSurfaces, layersForColor, layersFromLayout, layoutWithLayers, resizeLayer, resolvePrintSurface, resolveSurfaceZone} from '../../shared/print-layout.mjs';
 import {DEFAULT_TEXT_FONT, TEXT_FONTS, fontStack, normalizeFont, normalizeWeight} from '../../shared/fonts.mjs';
 import {Segmented} from '../components/ui';
 import {ColorField, NumberField, RangeField} from '../components/fields';
@@ -137,6 +137,25 @@ export function ProductEditor(props: ProductEditorProps) {
   const zoneWidthMm = surface?.widthMm ?? Math.round(exportSize.width / 300 * 25.4);
   const zoneHeightMm = surface?.heightMm ?? Math.round(exportSize.height / 300 * 25.4);
   const printAspect = zoneWidthMm / Math.max(1, zoneHeightMm);
+  const layerFitSurfaces = useMemo(() => {
+    if (!catalog || !surface) return [];
+    const base = catalog.typeSnapshot.surfaces.find(item => item.id === surface.id);
+    if (!base) return [];
+    const sizeIds = [...new Set(catalog.variants.filter(item => item.enabled).map(item => item.sizeId))];
+    if (!sizeIds.length) sizeIds.push(catalog.selectedSizeId);
+    return sizeIds.map(sizeId => ({...base, ...catalog.typeSnapshot.sizes.find(item => item.id === sizeId)?.surfaceOverrides?.[base.id]}));
+  }, [catalog, surface]);
+  // The first image also becomes the legacy placement, whose contract includes disabled retained sizes.
+  const imageFitSurfaces = useMemo(() => {
+    if (!catalog || !surface) return [];
+    const base = catalog.typeSnapshot.surfaces.find(item => item.id === surface.id);
+    if (!base) return [];
+    const sizeIds = [...new Set(catalog.variants.map(item => item.sizeId))];
+    if (!sizeIds.length) sizeIds.push(catalog.selectedSizeId);
+    return sizeIds.map(sizeId => ({...base, ...catalog.typeSnapshot.sizes.find(item => item.id === sizeId)?.surfaceOverrides?.[base.id]}));
+  }, [catalog, surface]);
+  const fitLayer = useCallback((layer: Layer, aspect: number) => fitLayerToSurfaces(fitCanvasLayer(layer, aspect), layer.type === 'image' ? imageFitSurfaces : layerFitSurfaces), [layerFitSurfaces, imageFitSurfaces]);
+  const fitResizedLayer = useCallback((layer: Layer, base: Placement, mode: string, aspect: number, lockAspect?: boolean) => fitLayerToSurfaces(fitCanvasResizedLayer(layer, base, mode, aspect, lockAspect), layer.type === 'image' ? imageFitSurfaces : layerFitSurfaces), [layerFitSurfaces, imageFitSurfaces]);
   const zone = useMemo(() => resolveSurfaceZone(surface, draft.kind, currentSide), [surface, draft.kind, currentSide]);
   // Measuring a glyph before its font arrives reports the fallback face, so the stage re-reads its text layers once
   // the fonts they name are ready and lays them out on the widths the compositor will measure.
@@ -182,25 +201,30 @@ export function ProductEditor(props: ProductEditorProps) {
 
   // Single write path for the layer list; legacy products keep using artworkUrl/placement.
   const writeLayers = useCallback((next: Layer[], withHistory = true) => {
-    if (catalog && surface) { updateLayout((current) => layoutWithLayers(current, next), withHistory); return; }
+    if (catalog && surface) {
+      updateLayout((current) => {
+        const updated = layoutWithLayers(current, next);
+        return {...updated, placement: fitLayerToSurfaces(updated.placement, imageFitSurfaces)};
+      }, withHistory); return;
+    }
     const base = next.find((layer): layer is ImageLayer => layer.type === 'image');
     const placement: Placement = base ? {x: base.x, y: base.y, width: base.width, height: base.height, rotation: base.rotation} : draft.placement;
     applyDraft(currentSide === 'front'
       ? {...draft, artworkUrl: base?.src ?? '', designId: base?.designId, placement}
       : {...draft, backArtworkUrl: base?.src ?? '', backPlacement: placement}, withHistory);
-  }, [catalog, surface, updateLayout, draft, currentSide, applyDraft]);
+  }, [catalog, surface, updateLayout, draft, currentSide, applyDraft, imageFitSurfaces]);
 
   const patchLayer = useCallback((id: string, patch: Partial<Layer>, withHistory = true) => {
     const target = layers.find((layer) => layer.id === id);
     if (!target || (target.locked && !(Object.keys(patch).length === 1 && patch.locked === false))) return;
     writeLayers(layers.map((layer) => layer.id === id ? fitLayer({...layer, ...patch} as Layer, printAspect) : layer), withHistory);
-  }, [writeLayers, layers, printAspect]);
+  }, [writeLayers, layers, printAspect, fitLayer]);
 
   const addLayer = useCallback((layer: Layer) => {
     const fitted = fitLayer(layer, printAspect);
     writeLayers([...layers, fitted]);
     setSelectedId(fitted.id);
-  }, [writeLayers, layers, printAspect]);
+  }, [writeLayers, layers, printAspect, fitLayer]);
 
   const addTextLayer = useCallback(() => {
     addLayer({id: crypto.randomUUID(), type: 'text', name: 'Dòng chữ mới', visible: true, locked: false, x: .15, y: .38, width: .7, height: DEFAULT_TEXT_LAYER_HEIGHT, rotation: 0, text: 'Dòng chữ mới', font: DEFAULT_TEXT_FONT, weight: 700, sizePt: defaultTextLayerSizePt(zoneHeightMm), color: '#292d27', align: 'center', tracking: 0});
@@ -244,7 +268,7 @@ export function ProductEditor(props: ProductEditorProps) {
     const copy = fitLayer({...source, id: crypto.randomUUID(), name: `${source.name} (bản sao)`, x: source.x + .03, y: source.y + .03} as Layer, printAspect);
     writeLayers([...layers, copy]);
     setSelectedId(copy.id);
-  }, [layers, writeLayers, printAspect]);
+  }, [layers, writeLayers, printAspect, fitLayer]);
 
   async function uploadArtwork(file: File) {
     setMessage('Đang tải artwork vào thư viện…');
@@ -343,7 +367,7 @@ export function ProductEditor(props: ProductEditorProps) {
       drag.next = fitResizedLayer(snapped, drag.base, drag.mode, printAspect, event.shiftKey);
     }
     if (!rafRef.current) rafRef.current = requestAnimationFrame(paint);
-  }, [snapEnabled, display.rotateSnap, display.snapPx, printAspect, paint]);
+  }, [snapEnabled, display.rotateSnap, display.snapPx, printAspect, paint, fitLayer, fitResizedLayer]);
 
   const endDrag = useCallback(() => {
     const drag = dragRef.current;
