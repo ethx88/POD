@@ -25,10 +25,15 @@ async function fixture(t) {
     const u=new URL(String(input));
     if(u.hostname==='storefront.example') {
       calls.push({kind:'publish',body:JSON.parse(options.body)});
-      const token='a'.repeat(40);return Response.json({token,url:`https://storefront.example/customize/${token}`});
+      const token='a'.repeat(40);return Response.json({token,url:`https://storefront.example/customize/${token}`,registeredOrigins:JSON.parse(options.body).storefrontOrigins});
     }
     if(u.hostname.endsWith('.myshopify.com')) {
-      calls.push({kind:'attach',body:JSON.parse(options.body)});
+      const body=JSON.parse(options.body);
+      if(body.query.includes('PodStudioStorefrontOrigins')) {
+        calls.push({kind:'origins',body});
+        return Response.json({data:{shop:{myshopifyDomain:u.hostname,primaryDomain:{url:`https://${u.hostname.replace('.myshopify.com','.example')}`}}}});
+      }
+      calls.push({kind:'attach',body});
       return Response.json({data:{metafieldsSet:{metafields:[{id:'gid://shopify/Metafield/1'}],userErrors:[]}}});
     }
     return original(input,options);
@@ -51,6 +56,9 @@ test('unchanged and slot-only Customize saves retain synced listing proof and at
     }
   }
   assert.equal(calls.filter(c=>c.kind==='publish').length,4);
+  assert.equal(calls.filter(c=>c.kind==='origins').length,4);
+  assert.equal(calls.filter(c=>c.kind==='attach').length,4);
+  assert.deepEqual(calls.map(c=>c.kind),Array(4).fill(['origins','publish','attach']).flat());
   assert.deepEqual(calls.at(-2).body.product.slots,product.slots);
   const mapping=await app.store.get('remoteMaps','a:product');assert.equal(mapping.localProductFingerprint,catalogSyncFingerprint(product));
   const stale=await post('/api/records/products',synced);assert.equal(stale.status,409,'slot saves still use revision CAS');

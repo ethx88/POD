@@ -7,7 +7,7 @@
   "workers_dev": true,
   "vars": {
     "POD_STOREFRONT_PUBLIC_URL": "https://pod-shopify-storefront.ho-31c.workers.dev",
-    "POD_STOREFRONT_ORIGINS": "https://ecuzy.myshopify.com"
+    "POD_STOREFRONT_ORIGINS": ""
   },
   "d1_databases": [
     {

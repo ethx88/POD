@@ -7,7 +7,7 @@ export { ContainerProxy } from '@cloudflare/containers';
 
 const COLLECTIONS = new Set([
   'designs', 'products', 'templates', 'stores', 'connections', 'orders',
-  'jobs', 'mockups', 'remoteMaps', 'customizations', 'webhookEvents'
+  'jobs', 'mockups', 'remoteMaps', 'customizations', 'webhookEvents', 'storefrontOrigins'
 ]);
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/;
 const JSON_LIMIT = 20 * 1024 * 1024;

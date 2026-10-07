@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 
 const INTERNAL_COLLECTIONS = new Set([
   'productTypes', 'designs', 'products', 'templates', 'stores', 'connections', 'orders',
-  'jobs', 'mockups', 'remoteMaps', 'customizations', 'webhookEvents', 'catalogBackups'
+  'jobs', 'mockups', 'remoteMaps', 'customizations', 'webhookEvents', 'catalogBackups', 'storefrontOrigins'
 ]);
 
 function assertCollection(collection) {

@@ -675,8 +675,9 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         if (product.catalog && (product.status !== 'synced' || mapping.syncInProgress || mapping.needsReconcile || mapping.lastError || ['failed', 'error'].includes(mapping.status) || mapping.localProductFingerprint !== catalogSyncFingerprint(product))) {
           throw new HttpError(409, 'Sản phẩm đã thay đổi hoặc chưa có bằng chứng đồng bộ hiện tại cho cửa hàng này. Hãy đồng bộ lại trước khi gắn cá nhân hóa.');
         }
-        const published = await publishRemoteTemplate(store, product, remote, {storeId: storeRecord.id});
-        const { attachShopifyCustomizer } = await import('./shopify.mjs');
+        const { attachShopifyCustomizer, shopifyStorefrontOrigins } = await import('./shopify.mjs');
+        const storefrontOrigins = await shopifyStorefrontOrigins(storeRecord, store);
+        const published = await publishRemoteTemplate(store, product, remote, {storeId: storeRecord.id, storefrontOrigins});
         const attached = await attachShopifyCustomizer(storeRecord, product, store, { endpoint: remote.origin, token: published.token });
         return sendJson(res, 200, { ok: true, ...published, attached }, origin);
       }

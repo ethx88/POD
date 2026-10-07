@@ -170,6 +170,19 @@ function assertSafeUploadTarget(value) {
   return url.toString();
 }
 
+export async function shopifyStorefrontOrigins(storeRecord, storage, signal) {
+  const data = await graphql(storeRecord, storage, `query PodStudioStorefrontOrigins { shop { myshopifyDomain primaryDomain { url } } }`, {}, signal);
+  const canonical = data?.shop?.myshopifyDomain;
+  if (typeof canonical !== 'string' || !/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i.test(canonical)) throw new Error('Shopify returned an invalid canonical shop domain');
+  const origins = [`https://${canonical.toLowerCase()}`, data?.shop?.primaryDomain?.url];
+  for (const value of origins) {
+    let parsed;
+    try { parsed = new URL(value); } catch { throw new Error('Shopify returned an invalid storefront origin'); }
+    if (parsed.protocol !== 'https:' || parsed.pathname !== '/' || parsed.search || parsed.hash || parsed.username || parsed.password) throw new Error('Shopify returned an unsafe storefront origin');
+  }
+  return [...new Set(origins.map(value => new URL(value).origin))].sort();
+}
+
 export async function testShopifyStore(storeRecord, storage, signal) {
   const data = await graphql(storeRecord, storage, `query PodStudioShop { shop { id name myshopifyDomain } }`, {}, signal);
   if (!data?.shop?.id) throw new Error('Shopify returned no shop identity');
