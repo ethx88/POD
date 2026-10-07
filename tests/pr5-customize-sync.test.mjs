@@ -17,7 +17,7 @@ async function fixture(t) {
   product.slots=[{id:'name',label:'Name',type:'text',required:false,maxLength:30,fontSize:20,x:.1,y:.1,width:.3,height:.1}];
   product.mockupIds=['approved'];
   await app.store.upsert('products',product);
-  await app.store.upsert('mockups',{id:'approved',productId:product.id,status:'approved',imageUrl:artwork.url,
+  await app.store.upsert('mockups',{id:'approved',title:'Approved proof',createdAt:'2026-10-07T00:00:00.000Z',productId:product.id,status:'approved',imageUrl:artwork.url,
     templateRecipe:{version:2,templateRevision:'native-alpha-v4',compositor:MOCKUP_COMPOSITOR,projection:MOCKUP_PROJECTION,view:'front',product:structuredClone(product)}});
   for(const id of ['a','b']) {
     await app.store.upsert('stores',{id,name:id,kind:'shopify',domain:`${id}.myshopify.com`});

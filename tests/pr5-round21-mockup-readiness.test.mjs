@@ -20,7 +20,7 @@ async function fixture(t, status = 'ready') {
   const asset = await app.store.saveAsset({name: 'proof.png', dataUrl: 'data:image/png;base64,' + bytes.toString('base64')});
   const product = createCatalogProduct(createProductType('tshirt'), {id: 'design', title: 'Design', imageUrl: asset.url}, {id: 'product'});
   product.status = status; product.mockupIds = ['proof'];
-  const proof = {id: 'proof', title: 'Proof', productId: product.id, imageUrl: asset.url, status: 'approved', source: 'product-template', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: 'front', product: structuredClone(product)}};
+  const proof = {id: 'proof', title: 'Proof', productId: product.id, imageUrl: asset.url, status: 'approved', createdAt: '2026-01-01T00:00:00Z', source: 'product-template', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: 'front', product: structuredClone(product)}};
   await app.store.upsert('products', product); await app.store.upsert('mockups', proof);
   return {app, request, product, proof, asset, bytes, dataDir};
 }

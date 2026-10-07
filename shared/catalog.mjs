@@ -933,6 +933,7 @@ function provenSyntheticLegacyBack(type, product, backup) {
   if (!original || JSON.stringify(original) !== JSON.stringify(product) || type.id !== legacyTypeId(product.id)
     || type.legacyProductId !== product.id || type.kind !== product.kind || type.templateKind !== product.kind
     || type.templateRevision !== 'native-alpha-v4') return false;
+  if (Array.isArray(product.sizes) && product.sizes.some(name => typeof name !== 'string')) return false;
   const front = createLegacyType(product).surfaces[0];
   const back = {...front, id: 'back', name: 'Mặt sau legacy', views: ['back']};
   return type.surfaces.length === 2 && type.surfaces.some(surface => JSON.stringify(surface) === JSON.stringify(front))
@@ -989,6 +990,13 @@ export async function migrateCatalog(store) {
   for (const product of legacyProducts) {
     const typeId = legacyTypeId(product.id);
     let type = existingTypes.get(typeId);
+    const invalidSourceSizes = Array.isArray(product.sizes) && product.sizes.some(name => typeof name !== 'string');
+    const validationSource = invalidSourceSizes ? {...product, sizes: ['Default']} : product;
+    if (type && type.legacyProductId !== product.id) {
+      // A merchant-authored type owns this ID. Validate the source contract, then preserve both records.
+      createLegacyType(validationSource);
+      continue;
+    }
     let repaired = false;
     if (type?.legacyProductId === product.id && (NONPRINTABLE_BACK_KINDS.has(type.kind) || NONPRINTABLE_BACK_KINDS.has(type.templateKind))
       && type.surfaces.some(surface => surface.views.includes('back'))) {
@@ -1018,6 +1026,12 @@ export async function migrateCatalog(store) {
       // A previous startup may have saved the legacy type before product creation failed.
       type = {...type, status: 'draft'};
       repaired = true;
+    }
+    if (invalidSourceSizes) {
+      // Historical labels cannot be guessed. Ephemeral labels verify old geometry without persisting substitutes.
+      createLegacyType(validationSource);
+      if (type) validateProductType(type);
+      continue;
     }
     if (repaired) {
       validateProductType(type);
