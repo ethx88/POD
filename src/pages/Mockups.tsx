@@ -375,16 +375,7 @@ export function MockupsPage() {
     try {
       const updatedMockup: Mockup = {...mockup, status: approved ? 'draft' : 'approved'};
       await saveRecord('mockups', updatedMockup);
-      if (approved) {
-        const nextMockups = state.mockups.map(item => item.id === mockup.id ? updatedMockup : item);
-        for (const product of products) {
-          if (product.id !== mockup.productId || !['ready', 'synced'].includes(product.status)) continue;
-          if (countCurrentApprovedMockups(product, state.mockups, state.mockupApprovals) > 0
-            && countCurrentApprovedMockups(product, nextMockups, state.mockupApprovals) === 0) {
-            await saveRecord('products', {...product, status: 'draft'});
-          }
-        }
-      }
+      // The API atomically demotes products when their last current proof is revoked.
       await studio.refresh();
       studio.notify(approved ? 'Đã chuyển mockup về bản nháp' : 'Đã duyệt mockup để dùng cho listing');
     } catch (error) {

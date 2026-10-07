@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { shopifyMappingKey, readShopifyMapping } from './shopify-mapping.mjs';
 export { shopifyMappingKey, shopifyMappingOwnsPair, readShopifyMapping } from './shopify-mapping.mjs';
 import {escapeToHtml, sanitizeRichHtml} from '../shared/html.mjs';
-import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, migrateCatalog} from '../shared/catalog.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, migrateCatalog, assertCatalogLabelLimits} from '../shared/catalog.mjs';
 import {CURRENT_MOCKUP_RECIPE_REVISION, stableVisualValue, catalogVisualState, catalogMockupVariants, isCurrentApprovedMockup, mockupDrawsInk} from '../shared/mockup-readiness.mjs';
 
 const API_VERSION = '2026-07';
@@ -310,6 +310,10 @@ function catalogPreflight(product, storeId) {
   if (!sizeLabel || sizeLabel.toLowerCase() === 'color') {
     throw preflightError('Catalog size option label must be present and different from Color.');
   }
+  try { assertCatalogLabelLimits(snapshot); } catch (error) {
+    if (error.status !== 400) throw error;
+    throw preflightError(error.message);
+  }
   const colors = new Map((snapshot.colors || []).map(color => [color.id, color]));
   const sizes = new Map((snapshot.sizes || []).map(size => [size.id, size]));
   const combinations = new Map((snapshot.combinations || []).map(item => [`${item.colorId}\0${item.sizeId}`, item]));
@@ -327,6 +331,7 @@ function catalogPreflight(product, storeId) {
     }
     const colorName = String(variant.colorName || color.name || '').trim();
     const sizeName = String(variant.sizeName || size.name || '').trim();
+    if (colorName.length > 255 || sizeName.length > 255) throw preflightError('Catalog variant option names must be at most 255 characters before Shopify sync.');
     const sku = String(variant.sku || '').trim();
     const price = Number(variant.price);
     const cost = variant.cost == null ? null : Number(variant.cost);

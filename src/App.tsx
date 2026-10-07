@@ -403,7 +403,7 @@ export default function App() {
               <>
                 {page === 'home' && <HomePage />}
                 {page === 'designs' && (route.split('?')[0].endsWith('/apply') ? <ApplyDesignPage key={route} designId={route.split('/')[2]==='select'?undefined:decodeURIComponent(route.split('/')[2])} typeId={new URLSearchParams(route.split('?')[1]).get('type')??undefined} onBack={()=>goto('designs')}/> : <LibraryPage />)}
-                {page === 'product-types' && <ProductTypesPage typeId={route.split('/')[2]} onOpen={id=>navigate('/product-types/'+id)} onBack={()=>goto('product-types')} onUse={id=>applyDesign(undefined,id)}/>}
+                {page === 'product-types' && <ProductTypesPage typeId={route.split('/')[2] ? decodeURIComponent(route.split('/')[2]) : undefined} onOpen={id=>navigate('/product-types/'+encodeURIComponent(id))} onBack={()=>goto('product-types')} onUse={id=>applyDesign(undefined,id)}/>}
                 {page === 'products' && <ProductsPage />}
                 {page === 'mockups' && <MockupsPage />}
                 {page === 'ai' && <AIPage />}

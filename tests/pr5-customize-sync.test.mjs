@@ -112,7 +112,9 @@ for (const phase of ['origins', 'publish', 'attach', 'activate']) {
     assert.equal((await app.store.get('mockups', 'approved')).status, 'draft');
     const expected = ['origins', 'publish', 'attach', 'activate'].slice(0, ['origins', 'publish', 'attach', 'activate'].indexOf(phase) + 1);
     assert.deepEqual(calls.map(call => call.kind), expected, 'no subsequent remote operation or retry may claim success after losing proof');
-    assert.equal((await app.store.get('products', synced.id)).revision, synced.revision, 'proof revocation does not need a product revision change to stop the operation');
+    const demoted = await app.store.get('products', synced.id);
+    assert.equal(demoted.status, 'draft');
+    assert.equal(demoted.revision, synced.revision + 1, 'proof revocation atomically demotes the product before attachment continues');
   });
 }
 

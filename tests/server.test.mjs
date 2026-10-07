@@ -786,12 +786,16 @@ test('Shopify mockup preflight rejects draft products and invalid media before r
 
   await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(validProduct({ id: 'preflight-product', mockupIds: ['preflight-mockup'], status: 'ready' })) });
   await api(app, '/api/records/mockups', { method: 'POST', body: JSON.stringify({ id: 'preflight-mockup', title: 'Preflight', productId: 'preflight-product', imageUrl: asset.url, createdAt: new Date().toISOString(), status: 'draft' }) });
+  assert.equal((await app.store.get('products', 'preflight-product')).status, 'draft');
   response = await api(app, '/api/stores/preflight-store/sync', { method: 'POST', body: JSON.stringify({ productId: 'preflight-product' }) });
   assert.equal(response.status, 400);
-  assert.match((await response.json()).error, /chưa được duyệt/);
+  assert.match((await response.json()).error, /trạng thái sẵn sàng/);
   assert.equal(remoteRequests, 0);
 
   await api(app, '/api/records/mockups', { method: 'POST', body: JSON.stringify({ id: 'preflight-mockup', title: 'Preflight', productId: 'preflight-product', imageUrl: asset.url, createdAt: new Date().toISOString(), status: 'approved' }) });
+  const readyResponse = await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify({...await app.store.get('products', 'preflight-product'), status: 'ready'}) });
+  assert.equal(readyResponse.status, 200);
+  assert.equal((await readyResponse.json()).status, 'ready');
   const storedAsset = await app.store.assetById(asset.id);
   await fs.writeFile(storedAsset.path, Buffer.from('glTF\x02\x00\x00\x00fixture'));
   response = await api(app, '/api/stores/preflight-store/sync', { method: 'POST', body: JSON.stringify({ productId: 'preflight-product' }) });

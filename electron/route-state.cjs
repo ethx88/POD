@@ -8,8 +8,19 @@ const PAGE_ROUTES = new Set([
   '/templates', '/stores', '/orders', '/customize', '/settings',
 ]);
 const ID = '[A-Za-z0-9][A-Za-z0-9._:-]{0,127}';
-const DETAIL_ROUTE = new RegExp(`^/(?:products|product-types)/${ID}$`);
-const APPLY_ROUTE = new RegExp(`^/designs/${ID}/apply$`);
+const VALID_ID = new RegExp(`^${ID}$`);
+
+function canonicalPathname(pathname) {
+  if (PAGE_ROUTES.has(pathname)) return pathname;
+  const segments = pathname.split('/');
+  const detail = segments.length === 3 && ['products', 'product-types'].includes(segments[1]);
+  const apply = segments.length === 4 && segments[1] === 'designs' && segments[3] === 'apply';
+  if (!detail && !apply) return null;
+  let id;
+  try { id = decodeURIComponent(segments[2]); } catch { return null; }
+  if (!VALID_ID.test(id)) return null;
+  return `/${segments[1]}/${encodeURIComponent(id)}${apply ? '/apply' : ''}`;
+}
 
 function sanitizeRouteHash(input, expectedOrigin) {
   if (typeof input !== 'string' || input.length > 2048 || /[\u0000-\u001f\\]/.test(input)) return HOME_HASH;
@@ -26,16 +37,14 @@ function sanitizeRouteHash(input, expectedOrigin) {
   if (!hash.startsWith('#/')) return HOME_HASH;
   const route = hash.slice(1);
   const question = route.indexOf('?');
-  const pathname = question === -1 ? route : route.slice(0, question);
+  const pathname = canonicalPathname(question === -1 ? route : route.slice(0, question));
   const query = question === -1 ? '' : route.slice(question + 1);
-  if (pathname.includes('..') || pathname.includes('%') || pathname.includes('//')) return HOME_HASH;
-  const validPath = PAGE_ROUTES.has(pathname) || DETAIL_ROUTE.test(pathname) || APPLY_ROUTE.test(pathname);
-  if (!validPath) return HOME_HASH;
+  if (!pathname) return HOME_HASH;
   if (!query) return `#${pathname}`;
   const parameters = new URLSearchParams(query);
   const entries = [...parameters.entries()];
-  const allowedKey = APPLY_ROUTE.test(pathname) ? 'type' : ['/stores', '/mockups'].includes(pathname) ? 'product' : '';
-  if (!allowedKey || entries.length !== 1 || entries[0][0] !== allowedKey || !new RegExp(`^${ID}$`).test(entries[0][1])) return HOME_HASH;
+  const allowedKey = pathname.startsWith('/designs/') ? 'type' : ['/stores', '/mockups'].includes(pathname) ? 'product' : '';
+  if (!allowedKey || entries.length !== 1 || entries[0][0] !== allowedKey || !VALID_ID.test(entries[0][1])) return HOME_HASH;
   return `#${pathname}?${allowedKey}=${encodeURIComponent(entries[0][1])}`;
 }
 
