@@ -118,3 +118,9 @@ test('actual text patch preserves locked first image while fitting only its lega
   assert.deepEqual(await readFile((await app.store.assetById(asset.id)).path), png);
   assert.deepEqual(product, before);
 });
+
+test("fitting preserves exact already-printable coordinates and identity", async()=>{
+ const {fitLayerToSurfaces}=await import("../shared/print-layout.mjs");
+ const surface={kind:"flat",widthMm:210,heightMm:297,safeInsetMm:3,handleGapMm:0};
+ for(const x of [.1,.04,.08]) {const original={...layer,x,y:.1,width:.118,height:.039};assert.strictEqual(fitLayerToSurfaces(original,[surface]),original);}
+});

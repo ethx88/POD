@@ -90,8 +90,11 @@ export function fitLayerToSurfaces(layer,surfaces) {
   minX=Math.max(minX,rect.x+ex);maxX=Math.min(maxX,rect.x+rect.width-ex);
   minY=Math.max(minY,rect.y+ey);maxY=Math.min(maxY,rect.y+rect.height-ey);
  }
+ const centerX=layer.x+layer.width/2,centerY=layer.y+layer.height/2;
+ // Preserve exact authored geometry when fitting would only introduce arithmetic drift.
+ if(scale===1&&centerX>=minX-1e-12&&centerX<=maxX+1e-12&&centerY>=minY-1e-12&&centerY<=maxY+1e-12)return layer;
  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
- return {...layer,width,height,x:clamp(layer.x+layer.width/2,minX,maxX)-width/2,y:clamp(layer.y+layer.height/2,minY,maxY)-height/2};
+ return {...layer,width,height,x:clamp(centerX,minX,maxX)-width/2,y:clamp(centerY,minY,maxY)-height/2};
 }
 // The step every stored coordinate lands on.
 const ROUND_STEP=1e-4;
