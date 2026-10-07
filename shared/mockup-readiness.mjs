@@ -1,4 +1,4 @@
-import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection} from './catalog.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection, hasCatalogSnapshot} from './catalog.mjs';
 import {layersForColor, layoutDrawsInk, resolvePrintSurface, visualLayers} from './print-layout.mjs';
 
 export const CURRENT_MOCKUP_RECIPE_REVISION = 'native-alpha-v4';
@@ -13,7 +13,7 @@ export function stableVisualValue(value) {
 
 export function catalogVisualState(product, recipeRevision, view, compositor, projection) {
   const catalog = product.catalog;
-  if (!catalog) return null;
+  if (!hasCatalogSnapshot(product)) return null;
   const snapshot = catalog.typeSnapshot || {};
   const color = (snapshot.colors || []).find(item => item.id === catalog.selectedColorId);
   // The renderer reads the size through the resolved print zone. Sizes that paint the same pixels may share
@@ -95,11 +95,13 @@ export function legacyVisualState(product, recipeRevision, view, projection) {
 }
 
 export function catalogMockupVariants(mockup, product) {
+  if (!hasCatalogSnapshot(product)) throw preflightError(`Product ${product.id} needs explicit catalog repair.`);
   if (mockup.lifestyleRecipe) return catalogLifestyleMockupVariants(mockup, product);
   const recipe = mockup.templateRecipe;
   const renderedProduct = recipe?.product;
   if (!recipe || !renderedProduct) throw preflightError(`Mockup ${mockup.id} is missing its visual snapshot.`);
   if (renderedProduct.catalog) {
+    if (!hasCatalogSnapshot(renderedProduct)) throw preflightError(`Mockup ${mockup.id} has an invalid catalog snapshot.`);
     const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupCompositor(renderedProduct, recipe.compositor, recipe.view), mockupProjection(renderedProduct, recipe.projection));
     const colorId = renderedProduct.catalog.selectedColorId;
     const visualKey = JSON.stringify(rendered);
@@ -148,7 +150,7 @@ export function catalogLifestyleVisualState(product, recipe) {
 function catalogLifestyleMockupVariants(mockup, product) {
   const recipe = mockup.lifestyleRecipe;
   if (recipe.version !== 1 || recipe.projection !== LIFESTYLE_PROJECTION || recipe.compositor !== MOCKUP_COMPOSITOR
-    || !['front', 'back'].includes(recipe.view) || !recipe.product?.catalog || recipe.product.id !== product.id
+    || !['front', 'back'].includes(recipe.view) || !hasCatalogSnapshot(recipe.product) || recipe.product.id !== product.id
     || !validLifestyleComposition(recipe)) {
     throw preflightError(`Mockup ${mockup.id} is missing a current lifestyle visual snapshot.`);
   }
@@ -183,6 +185,7 @@ function preflightError(message) {
 }
 
 export function isCurrentApprovedMockup(mockup, product) {
+  if (product.catalog && !hasCatalogSnapshot(product)) return false;
   if (mockup.productId !== product.id || !mockup.imageUrl) return false;
   if (Array.isArray(product.mockupIds) && !product.mockupIds.includes(mockup.id)) return false;
   if (product.catalog) {
@@ -208,7 +211,9 @@ export function isCurrentApprovedMockup(mockup, product) {
 }
 
 export function mockupDrawsInk(mockup, product) {
+  if (product.catalog && !hasCatalogSnapshot(product)) return false;
   const recipe = mockup.lifestyleRecipe ?? mockup.templateRecipe;
+  if (recipe?.product?.catalog && !hasCatalogSnapshot(recipe.product)) return false;
   if (recipe && product.catalog) {
     const catalog = recipe.product?.catalog ?? product.catalog;
     const surface = resolvePrintSurface(catalog, recipe.view);
@@ -222,6 +227,7 @@ export function mockupDrawsInk(mockup, product) {
 }
 
 export function countCurrentApprovedMockups(product, mockups, approvals) {
+  if (product.catalog && !hasCatalogSnapshot(product)) return 0;
   const approval = approvals?.find(item => item.productId === product.id);
   if (approval) {
     if (approval.productRevision !== (product.revision ?? 0)) return 0;

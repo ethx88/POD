@@ -1,4 +1,4 @@
-import {duplicateCatalogProduct} from '../../shared/catalog.mjs';
+import {duplicateCatalogProduct, hasCatalogSnapshot} from '../../shared/catalog.mjs';
 import {useState} from 'react';
 import {ArrowRight, Plus, RefreshCw, Sparkles, Store as StoreIcon} from 'lucide-react';
 import type {Product, Store} from '../../shared/types';
@@ -23,9 +23,10 @@ export function HomePage() {
   const {state} = studio;
   const [syncStore, setSyncStore] = useState<Store | null>(null);
 
-  const approved = (id: string) => state.mockups.filter((mockup) => mockup.productId === id && (mockup.status === 'approved' || (!state.products.find((product) => product.id === id)?.catalog && mockup.status === 'ready'))).length;
+  const requiresCatalogRepair = (id: string) => {const product = state.products.find((item) => item.id === id); return Boolean(product?.catalog) && !hasCatalogSnapshot(product);};
+  const approved = (id: string) => requiresCatalogRepair(id) ? 0 : state.mockups.filter((mockup) => mockup.productId === id && (mockup.status === 'approved' || (!state.products.find((product) => product.id === id)?.catalog && mockup.status === 'ready'))).length;
   const readyToSync = state.products.filter((product) => (product.status === 'ready' || product.status === 'synced') && approved(product.id) > 0).length;
-  const pendingMockups = state.mockups.filter((mockup) => mockup.status !== 'approved' && (Boolean(state.products.find((product) => product.id === mockup.productId)?.catalog) || mockup.status !== 'ready')).length;
+  const pendingMockups = state.mockups.filter((mockup) => requiresCatalogRepair(mockup.productId) || (mockup.status !== 'approved' && (Boolean(state.products.find((product) => product.id === mockup.productId)?.catalog) || mockup.status !== 'ready'))).length;
   const approvedMockups = state.mockups.length - pendingMockups;
   const unseenOrders = state.orders.filter((order) => order.reviewStatus !== 'reviewed').length;
   const runningJobs = state.jobs.filter((job) => job.status === 'running' || job.status === 'queued').length;

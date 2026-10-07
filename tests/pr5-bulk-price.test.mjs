@@ -2,14 +2,16 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
-import {createCatalogProduct, createProductType, validateCatalogProduct} from '../shared/catalog.mjs';
+import {createCatalogProduct, createProductType, hasCatalogSnapshot, validateCatalogProduct} from '../shared/catalog.mjs';
 
 const text = readFileSync(new URL('../src/pages/Products.tsx', import.meta.url), 'utf8');
 const source = ts.createSourceFile('Products.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const declaration = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'bulkPriceProduct');
 assert.ok(declaration);
 const code = ts.transpileModule(declaration.getText(source), {compilerOptions: {target: ts.ScriptTarget.ES2022}}).outputText;
-const bulkPriceProduct = Function('validateCatalogProduct', `${code}\nreturn bulkPriceProduct;`)(validateCatalogProduct);
+const repairDeclaration = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'needsCatalogRepair');
+const repairCode = ts.transpileModule(repairDeclaration.getText(source), {compilerOptions: {target: ts.ScriptTarget.ES2022}}).outputText;
+const bulkPriceProduct = Function('validateCatalogProduct', 'hasCatalogSnapshot', `${repairCode}\n${code}\nreturn bulkPriceProduct;`)(validateCatalogProduct, hasCatalogSnapshot);
 function product(status = 'draft') {
   const type = createProductType('tshirt', 'bulk-type');
   return {...createCatalogProduct(type, {id: 'design', title: 'Design', imageUrl: '/samples/design.png'}, {id: 'bulk-product'}), status};

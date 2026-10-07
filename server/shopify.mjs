@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { shopifyMappingKey, readShopifyMapping } from './shopify-mapping.mjs';
 export { shopifyMappingKey, shopifyMappingOwnsPair, readShopifyMapping } from './shopify-mapping.mjs';
 import {escapeToHtml, sanitizeRichHtml} from '../shared/html.mjs';
-import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, migrateCatalog, assertCatalogLabelLimits} from '../shared/catalog.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, migrateCatalog, assertCatalogLabelLimits, hasCatalogSnapshot} from '../shared/catalog.mjs';
 import {CURRENT_MOCKUP_RECIPE_REVISION, stableVisualValue, catalogVisualState, catalogMockupVariants, isCurrentApprovedMockup, mockupDrawsInk} from '../shared/mockup-readiness.mjs';
 
 const API_VERSION = '2026-07';
@@ -308,6 +308,14 @@ function stableHandle(productId) {
 
 function normalizedSizes(product) {
   return [...new Set((product.sizes || []).map(String).map(value => value.trim()).filter(Boolean))];
+}
+
+export function validateProductTags(tags) {
+  if (tags === undefined) return;
+  if (!Array.isArray(tags) || tags.length > 100) throw Object.assign(new Error('Invalid product tags'), {status: 400});
+  for (const tag of tags) {
+    if (typeof tag !== 'string' || !tag.trim() || tag.length > 240) throw Object.assign(new Error('Invalid product tag'), {status: 400});
+  }
 }
 
 function catalogPreflight(product, storeId) {
@@ -873,6 +881,7 @@ async function normalizeMockupAsset(asset, mockupId) {
 
 export async function deriveMockupApprovals(product, mockups, storage) {
   const mockupIds = [];
+  if (product.catalog && !hasCatalogSnapshot(product)) return {productId: product.id, productRevision: product.revision ?? 0, mockupIds};
   for (const mockup of mockups) {
     if (mockup.productId !== product.id || !mockup.imageUrl) continue;
     if (Array.isArray(product.mockupIds) && !product.mockupIds.includes(mockup.id)) continue;
@@ -1310,6 +1319,7 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
 }
 
 export async function syncShopifyProduct(storeRecord, product, storage, options = {}) {
+  validateProductTags(product.tags);
   const key = shopifyMappingKey(storeRecord.id, product.id);
   return await withSyncLock(key, () => syncShopifyProductUnlocked(storeRecord, product, storage, options));
 }
@@ -1322,6 +1332,7 @@ async function withSyncLock(key, operation) {
 }
 
 export async function reconcileShopifyProduct(storeRecord, product, storage, { expectedRemoteUpdatedAt, signal } = {}) {
+  validateProductTags(product.tags);
   return await withSyncLock(shopifyMappingKey(storeRecord.id, product.id), async () => {
     const mapping = await readShopifyMapping(storage, storeRecord.id, product.id);
     if (!mapping?.remoteId) {

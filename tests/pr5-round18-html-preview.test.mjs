@@ -11,10 +11,10 @@ import {createProductType, createCatalogProduct} from '../shared/catalog.mjs';
 import {escapeToHtml, htmlToPlainText, sanitizeRichHtml} from '../shared/html.mjs';
 
 const ast = ts.createSourceFile('ProductEditor.tsx', readFileSync(new URL('../src/editor/ProductEditor.tsx', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-let declaration;
-function visit(node) {if (ts.isFunctionDeclaration(node) && node.name?.text === 'ContentTab') declaration = node.getText(ast); ts.forEachChild(node, visit);}
+const declarations = [];
+function visit(node) {if (ts.isFunctionDeclaration(node) && ['ContentTab', 'productTagsInput'].includes(node.name?.text)) declarations.push(node.getText(ast)); ts.forEachChild(node, visit);}
 visit(ast);
-const compiled = ts.transpileModule(`${declaration}; return ContentTab;`, {compilerOptions: {jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022}}).outputText;
+const compiled = ts.transpileModule(`${declarations.join('\n')}; return ContentTab;`, {compilerOptions: {jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022}}).outputText;
 const bindings = {React: {createElement: (type, props, ...children) => ({type, props: {...props, children}})},
   escapeToHtml, htmlToPlainText, sanitizeRichHtml, RichTextEditor: () => {}, ProductStoreSettings: () => {}, splitList: () => []};
 const render = Function(...Object.keys(bindings), compiled)(...Object.values(bindings));

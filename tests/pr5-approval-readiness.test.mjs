@@ -9,7 +9,7 @@ import {createStorage} from '../server/storage.mjs';
 import {startServer} from '../server/index.mjs';
 import {deriveMockupApprovals} from '../server/shopify.mjs';
 import ts from 'typescript';
-import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, createProductType, createCatalogProduct, productHasInk, migrateCatalog} from '../shared/catalog.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, createProductType, createCatalogProduct, productHasInk, hasCatalogSnapshot, migrateCatalog} from '../shared/catalog.mjs';
 import {catalogMockupVariants, countCurrentApprovedMockups, isCurrentApprovedMockup} from '../shared/mockup-readiness.mjs';
 
 const text = readFileSync(new URL('../src/pages/Products.tsx', import.meta.url), 'utf8');
@@ -26,7 +26,9 @@ function callback(name, bindings) {
   const code = ts.transpileModule(`const result = ${expression};`, {compilerOptions: {target: ts.ScriptTarget.ES2022}}).outputText;
   return Function(...Object.keys(bindings), `${code}\nreturn result;`)(...Object.values(bindings));
 }
-const productFacts = callback('productFacts', {productHasInk});
+const readableCatalog = callback('readableCatalog', {hasCatalogSnapshot});
+const needsCatalogRepair = callback('needsCatalogRepair', {hasCatalogSnapshot});
+const productFacts = callback('productFacts', {productHasInk, readableCatalog, needsCatalogRepair});
 function fixture() {
   const type = createProductType('tshirt', 'readiness-type');
   const product = createCatalogProduct(type, {id: 'design', title: 'Design', imageUrl: '/assets/design'}, {
@@ -137,7 +139,7 @@ test('individual and bulk ready callbacks block stale media and retain valid sib
   const saved = [];
   const notices = [];
   const studio = {refresh: async () => {}, notify: (...args) => notices.push(args)};
-  const bindings = {productFacts, approved, studio, saveRecord: async (_collection, value) => {saved.push(value);}, STATUS_LABEL: {ready: 'Sẵn sàng'}, selectedProducts: [product, valid], setBulkBusy: () => {}};
+  const bindings = {productFacts, needsCatalogRepair, approved, studio, saveRecord: async (_collection, value) => {saved.push(value);}, STATUS_LABEL: {ready: 'Sẵn sàng'}, selectedProducts: [product, valid], setBulkBusy: () => {}};
   await callback('changeStatus', bindings)(product, 'ready');
   assert.equal(saved.length, 0);
   assert.match(notices[0][0], /mockup duyệt phù hợp hiện tại/);

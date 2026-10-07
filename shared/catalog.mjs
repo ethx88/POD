@@ -640,7 +640,6 @@ function createCatalogProductSnapshot(type, design, options, allowDraft = false)
       sku: variantSku(options.id, type.id, color.code, size.id),
       enabled: true, cost: hasCostOverride ? combination.cost : size.cost,
       price: hasPriceOverride ? combination.price : size.price,
-      ...(hasPriceOverride ? { priceOverride: true } : {}),
     });
   }
   if (!variants.length) fail('Selected color and size have no enabled combination');
@@ -685,8 +684,37 @@ function createCatalogProductSnapshot(type, design, options, allowDraft = false)
   return product;
 }
 
+// Read compatibility checks shape only, never current readiness or rendering policy.
+// Historical snapshots keep their authored values; malformed unknown legacy fields need explicit repair.
+export function hasCatalogSnapshot(product) {
+  const record = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  const rows = (value, fields) => Array.isArray(value) && value.length > 0
+    && value.every(item => record(item) && fields.every(field => typeof item[field] === 'string'));
+  const placement = value => record(value) && ['x', 'y', 'width', 'height', 'rotation'].every(field => typeof value[field] === 'number');
+  const layer = value => record(value) && (value.type === 'image'
+    ? typeof value.src === 'string'
+    : value.type === 'text' && typeof value.text === 'string'
+      && ['font', 'color', 'align'].every(field => value[field] == null || typeof value[field] === 'string'));
+  const catalog = product?.catalog;
+  if (!record(catalog) || catalog.version !== 1 || !record(catalog.typeSnapshot)) return false;
+  const type = catalog.typeSnapshot;
+  return typeof catalog.typeId === 'string' && typeof catalog.typeRevision === 'number'
+    && typeof type.id === 'string' && typeof type.title === 'string' && typeof type.sizeLabel === 'string'
+    && typeof type.currency === 'string' && /^[A-Z]{3}$/.test(type.currency)
+    && rows(type.colors, ['id', 'name', 'hex']) && rows(type.sizes, ['id', 'name'])
+    && rows(type.combinations, ['colorId', 'sizeId']) && rows(type.surfaces, ['id', 'kind'])
+    && type.surfaces.every(surface => Array.isArray(surface.views) && surface.views.every(view => typeof view === 'string'))
+    && rows(catalog.variants, ['id', 'colorId', 'sizeId'])
+    && catalog.variants.every(variant => typeof variant.enabled === 'boolean' && typeof variant.price === 'number')
+    && Array.isArray(catalog.layouts) && catalog.layouts.every(layout => record(layout)
+      && typeof layout.surfaceId === 'string' && typeof layout.artworkUrl === 'string' && placement(layout.placement)
+      && (layout.layers == null || (Array.isArray(layout.layers) && layout.layers.every(layer))))
+    && typeof catalog.selectedColorId === 'string' && typeof catalog.selectedSizeId === 'string';
+}
+
 export function productHasInk(product) {
   if (!product?.catalog) return Boolean(product?.artworkUrl);
+  if (!hasCatalogSnapshot(product)) return false;
   const { layouts, selectedColorId, typeSnapshot } = product.catalog;
   const authoredInk = layouts.some(layout => {
     const surface = typeSnapshot.surfaces.find(item => item.id === layout.surfaceId);
@@ -964,7 +992,7 @@ function provenSyntheticLegacyBack(type, product, backup, validationSource = pro
 export async function migrateCatalog(store) {
   const products = await store.list('products');
   const designs = await store.list('designs');
-  const legacyProducts = products.filter(product => !product.catalog);
+  const legacyProducts = products.filter(product => !hasCatalogSnapshot(product));
   let existingBackup = await store.get('catalogBackups', 'catalog-v1');
   if (!existingBackup && legacyProducts.length) {
     const [productTypes, mockups, remoteMaps, customizations] = await Promise.all([
@@ -1016,6 +1044,7 @@ export async function migrateCatalog(store) {
     const invalidSourceDesignId = Boolean(product.designId) && (typeof product.designId !== 'string'
       || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(product.designId));
     const invalidSourceRevision = Boolean(product.revision) && (!Number.isSafeInteger(product.revision) || product.revision < 1);
+    const invalidSourceCatalog = Boolean(product.catalog) && !hasCatalogSnapshot(product);
     const validationSource = invalidSourceSizes || invalidSourceTimestamp ? {...product,
       ...(invalidSourceSizes ? {sizes: ['Default']} : {}),
       ...(invalidSourceTimestamp ? {createdAt: undefined} : {}),
@@ -1046,6 +1075,7 @@ export async function migrateCatalog(store) {
     // Do not fabricate a catalog snapshot or bypass the earlier nonprintable-back provenance guard.
     if (type?.legacyProductId === product.id && invalidTypeRenderingContract(type)) {
       // Only these newly restricted fields defer migration; older fatal geometry and identity checks still run.
+      if (invalidSourceCatalog) createLegacyType(validationSource);
       const legacyValidationType = type.status === 'ready' && legacyTypeNeedsDraft(type) ? {...type, status: 'draft'} : type;
       validateProductTypeRecord(legacyValidationType, true);
       continue;
@@ -1055,7 +1085,7 @@ export async function migrateCatalog(store) {
       type = {...type, status: 'draft'};
       repaired = true;
     }
-    if (invalidSourceSizes || invalidSourceTimestamp || invalidSourceDesignId || invalidSourceRevision) {
+    if (invalidSourceSizes || invalidSourceTimestamp || invalidSourceDesignId || invalidSourceRevision || invalidSourceCatalog) {
       // Invalid historical labels, timestamps, explicit design IDs or revisions need explicit repair.
       // Verify the old geometry contract before deferring, without persisting replacement source values.
       createLegacyType(validationSource);

@@ -18,6 +18,7 @@ export function createCatalogProduct(type: ProductType, design: Design, options:
 }): Product;
 export function validateCatalogProduct(product: Product): Product;
 export function productHasInk(product: Product | undefined): boolean;
+export function hasCatalogSnapshot(product: Product | undefined): boolean;
 export function validateStoreOverrides(product: Product, storeIds?: Iterable<string>): Product;
 export function duplicateCatalogProduct(product: Product, options?: { id?: string; now?: string }): Product;
 export function productsInBatchOf(products: Product[], product: Product | null | undefined): Product[];
