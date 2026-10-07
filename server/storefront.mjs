@@ -515,10 +515,12 @@ export async function renderArtwork(store, template, values) {
   for (const view of [target.view, ...(target.view === 'front' ? ['back'] : [])]) {
     const visible = calendar ? (target.surface && view === target.view ? [target.surface] : []) : resolvePrintSurfaces(catalog, view);
     const panels = [];
+    const fallbackSurface = view === target.view ? target.surface : resolvePrintSurface(catalog, view);
     for (const surface of visible) {
       const layout = catalog.layouts.find(item => item.surfaceId === surface.id);
       const selected = surface.id === target.surface?.id;
-      if (!selected && !(layout ? layoutDrawsInk(layout, surface, catalog.selectedColorId) : !!(view === 'back' ? product.backArtworkUrl : product.artworkUrl))) continue;
+      if (!selected && !(layout ? layoutDrawsInk(layout, surface, catalog.selectedColorId)
+        : surface.id === fallbackSurface?.id && !!(view === 'back' ? product.backArtworkUrl : product.artworkUrl))) continue;
       // A wrap is one physical print canvas seen from both angles. Slots belong to it once.
       if (!flatBySurface.has(surface.id)) flatBySurface.set(surface.id, await renderPrintArtworkView(store, template, selected ? values : {}, view, surface.id));
       panels.push({surface, artwork: flatBySurface.get(surface.id)});

@@ -276,7 +276,13 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
         layouts = target.surfaces.map((surface) => {
           const previousSurface=calendarYear&&current.kind==='calendar'?current.surfaces.find(item=>item.pageRole===surface.pageRole&&(surface.pageRole==='cover'||item.month===surface.month)):current.surfaces.find(item=>item.id===surface.id);
           const retained=layouts.find(layout=>layout.surfaceId===previousSurface?.id);
-          if (retained) return {...retained, surfaceId: surface.id};
+          if (retained && (!calendarYear || current.kind === 'calendar')) return {...retained, surfaceId: surface.id};
+          if (retained && calendarYear) {
+            const personalLayers = retained.layers ?? [];
+            const generated = createCalendarLayers(surface, calendarYear, retained.artworkUrl, retained.designId)
+              .filter(layer => layer.type !== 'image' || !personalLayers.some(personal => personal.type === 'image'));
+            return {...retained, surfaceId: surface.id, layers: [...generated, ...personalLayers]};
+          }
           const isInitialSurface = surface.id === targetInitialSurface?.id;
           if (!calendarYear && isInitialSurface && initialLayout) return {...structuredClone(initialLayout), surfaceId: surface.id, ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {})};
           return {surfaceId: surface.id, artworkUrl: calendarYear || isInitialSurface ? product.artworkUrl : '', designId: product.designId, placement: constrainSurfacePlacement({x: .2, y: .2, width: .6, height: .6, rotation: 0},surface), ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {}), ...(calendarYear?{layers:createCalendarLayers(surface,calendarYear,product.artworkUrl,product.designId)}:{})};
