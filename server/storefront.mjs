@@ -7,7 +7,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
 import { validateCatalogProduct } from '../shared/catalog.mjs';
-import { constrainSurfacePlacement, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface } from '../shared/print-layout.mjs';
+import { constrainSurfacePlacement, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface, resolvePrintSurfaces } from '../shared/print-layout.mjs';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/storefront/', import.meta.url));
 const PUBLIC_ROOT = path.dirname(PUBLIC_DIR);
@@ -315,10 +315,10 @@ async function catalogTextLayer(layer, width, height, surface) {
   return sharp({ create: { width: boxWidth, height: boxHeight, channels: 4, background: '#00000000' } }).composite(composites).png().toBuffer();
 }
 
-async function renderArtworkView(store, template, values, view = 'front') {
+async function renderArtworkView(store, template, values, view = 'front', surfaceId) {
   const product = template.product;
   const catalog = product.catalog;
-  const surface = resolvePrintSurface(catalog, view);
+  const surface = resolvePrintSurface(catalog, view, surfaceId);
   const layout = catalog?.layouts.find(item => item.surfaceId === surface?.id);
   const width = Math.max(320, Math.min(2400, Number(product.exportWidth) || 1200));
   const height = Math.max(320, Math.min(2400, Number(product.exportHeight) || 1200));
@@ -331,7 +331,7 @@ async function renderArtworkView(store, template, values, view = 'front') {
     <path d="M ${width * .14} ${height * .2} Q ${width * .5} ${height * .08} ${width * .86} ${height * .2}" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="${Math.max(2, width * .006)}"/>
   </svg>`);
   const composites = [];
-  const stack = layout?.layers?.length ? layersForColor(layout, catalog.selectedColorId) : null;
+  const stack = layout?.layers?.length ? layersForColor(layout, catalog.selectedColorId, color) : null;
   for (const layer of stack || []) {
     if (!layerDrawsInk(layer)) continue;
     let pixels;
@@ -398,16 +398,29 @@ async function renderArtworkView(store, template, values, view = 'front') {
 }
 
 async function renderArtwork(store, template, values) {
-  const front = await renderArtworkView(store, template, values);
   const catalog = template.product.catalog;
-  const backSurface = resolvePrintSurface(catalog, 'back');
-  const frontSurface = resolvePrintSurface(catalog, 'front');
-  const backLayout = catalog?.layouts.find(layout => layout.surfaceId === backSurface?.id);
-  if (!backSurface || backSurface.id === frontSurface?.id || !layoutDrawsInk(backLayout, backSurface, catalog.selectedColorId)) return front;
-  const back = await renderArtworkView(store, template, values, 'back');
-  const { width, height } = await sharp(front).metadata();
-  return sharp({ create: { width: width * 2, height, channels: 4, background: '#f7f4ef' } })
-    .composite([{ input: front, left: 0, top: 0 }, { input: back, left: width, top: 0 }]).png().toBuffer();
+  if (!catalog) return renderArtworkView(store, template, values);
+  const calendar = catalog.typeSnapshot.kind === 'calendar';
+  const frontSurfaces = calendar ? [resolvePrintSurface(catalog, 'front')].filter(Boolean) : resolvePrintSurfaces(catalog, 'front');
+  const panels = [];
+  const renderedIds = new Set();
+  for (const [index, surface] of frontSurfaces.entries()) {
+    const layout = catalog.layouts.find(item => item.surfaceId === surface.id);
+    if (index > 0 && !layoutDrawsInk(layout, surface, catalog.selectedColorId)) continue;
+    panels.push(await renderArtworkView(store, template, index === 0 ? values : {}, 'front', surface.id));
+    renderedIds.add(surface.id);
+  }
+  if (!panels.length) panels.push(await renderArtworkView(store, template, values));
+  for (const surface of resolvePrintSurfaces(catalog, 'back')) {
+    const layout = catalog.layouts.find(item => item.surfaceId === surface.id);
+    if (renderedIds.has(surface.id) || !layoutDrawsInk(layout, surface, catalog.selectedColorId)) continue;
+    panels.push(await renderArtworkView(store, template, {}, 'back', surface.id));
+    renderedIds.add(surface.id);
+  }
+  if (panels.length === 1) return panels[0];
+  const { width, height } = await sharp(panels[0]).metadata();
+  return sharp({ create: { width: width * panels.length, height, channels: 4, background: '#f7f4ef' } })
+    .composite(panels.map((input, index) => ({ input, left: index * width, top: 0 }))).png().toBuffer();
 }
 
 async function resolvePublished(store, token) {

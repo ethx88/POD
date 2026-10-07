@@ -412,6 +412,9 @@ export function validateProductType(type) {
       if (typeof surface[field] !== 'number' || !Number.isFinite(surface[field]) || surface[field] < 0) fail(`Invalid surface ${field}`);
     }
     if (!Array.isArray(surface.views) || !surface.views.length || surface.views.some(view => !['front', 'back'].includes(view))) fail('Invalid surface views');
+    // The editor has an explicit surface selector and the compositor renders all visible panels.
+    // Multiple surfaces may share a view, while a single surface must not repeat its view entries.
+    if (new Set(surface.views).size !== surface.views.length) fail('Surface views must be unique');
     const horizontalInset = surface.safeInsetMm + (surface.kind === 'wrap' ? surface.handleGapMm / 2 : 0);
     if (horizontalInset * 2 >= surface.widthMm || surface.safeInsetMm * 2 >= surface.heightMm) fail('Surface safe area must have positive dimensions');
     if (surface.quad != null && (!Array.isArray(surface.quad) || surface.quad.length !== 4 || surface.quad.some(point =>
@@ -435,7 +438,7 @@ export function validateProductType(type) {
     if (!type.combinations.some(combination => combination.enabled)) fail('Ready type requires an enabled combination');
     for (const combination of type.combinations.filter(item => item.enabled)) {
       const size = type.sizes.find(item => item.id === combination.sizeId);
-      if ((combination.price ?? size.price) <= 0) fail('Ready type requires a positive sale price for every enabled combination');
+      if (Number((combination.price ?? size.price).toFixed(2)) <= 0) fail('Ready type requires a positive sale price for every enabled combination');
     }
   }
   if(type.kind==='calendar') {
@@ -610,6 +613,12 @@ export function validateStoreOverrides(product, storeIds) {
     if (baseCurrency && override.currency !== baseCurrency) {
       const missingPrice = enabledVariantIds.find(variantId => !Object.hasOwn(override.prices, variantId));
       if (missingPrice) fail('Foreign currency override requires a price for every enabled variant');
+    }
+    if (['ready', 'synced'].includes(product.status)) {
+      for (const variantId of enabledVariantIds) {
+        const price = Object.hasOwn(override.prices, variantId) ? override.prices[variantId] : variants.get(variantId).price;
+        if (!Number.isFinite(price) || Number(price.toFixed(2)) <= 0) fail('Ready store override requires a positive effective sale price for every enabled variant');
+      }
     }
   }
   return product;

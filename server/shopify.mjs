@@ -337,9 +337,12 @@ function catalogPreflight(product, storeId) {
     variants = enabled.map(variant => {
       if (!Object.hasOwn(prices, variant.id)) return variant;
       const price = Number(prices[variant.id]);
-      if (!Number.isFinite(price) || price < 0) throw preflightError(`Store override ${storeId} has an invalid price for variant ${variant.id}.`);
+      if (!Number.isFinite(price) || Number(price.toFixed(2)) <= 0) throw preflightError(`Store override ${storeId} needs a positive sale price for variant ${variant.id}.`);
       return {...variant, price, ...(foreignCurrency ? {cost: null} : {})};
     });
+  }
+  for (const variant of variants) {
+    if (Number(variant.price.toFixed(2)) <= 0) throw preflightError(`Catalog variant ${variant.id} needs a positive effective sale price before Shopify sync.`);
   }
   return {
     currency: syncCurrency,

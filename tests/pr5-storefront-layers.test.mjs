@@ -214,3 +214,58 @@ test('prepared Cloudflare container carries the complete storefront module depen
   }
   assert.match(await readFile(path.join(repo, 'deploy/cloudflare/Dockerfile'), 'utf8'), /^COPY container\/shared \.\/shared$/m);
 });
+
+
+test('remote previews preserve additional same-view panels introduced by the explicit surface selector', async t => {
+  const remote=await fixture(t);
+  const local=await fixture(t,{remoteUrl:remote.base,remoteToken:ADMIN_TOKEN});
+  const {product,assets}=await layeredProduct(local.store);
+  const extra={...clone(product.catalog.typeSnapshot.surfaces[0]),id:'second-front',name:'Second front panel'};
+  product.catalog.typeSnapshot.surfaces.splice(1,0,extra);
+  product.catalog.layouts.splice(1,0,{surfaceId:extra.id,artworkUrl:assets.back.url,placement:{x:.2,y:.2,width:.2,height:.2,rotation:0}});
+  const result=await publishAndSnapshot(remote,local,product);
+  assert.equal(result.pixels.info.width,1800);
+  assert.ok(countColor(result.pixels,[255,0,255],[720,120,840,240])>1000,'second front panel design remains visible in its preview');
+  assert.ok(countColor(result.pixels,[255,0,255],[1320,150,1440,270])>1000,'back panel remains visible after adding a front panel');
+});
+
+test('remote text honors opted-in contrast on the selected product color and preserves manual text color', async t => {
+  const remote=await fixture(t);
+  const local=await fixture(t,{remoteUrl:remote.base,remoteToken:ADMIN_TOKEN});
+  const {product}=await layeredProduct(local.store);
+  const colorId=product.catalog.selectedColorId;
+  product.color='#172231';
+  product.catalog.typeSnapshot.colors.find(item=>item.id===colorId).hex=product.color;
+  for (const variant of product.catalog.variants.filter(item=>item.colorId===colorId)) variant.colorHex=product.color;
+  const text=product.catalog.layouts[0].layers.find(item=>item.type==='text');
+  text.autoContrast=true;
+  const contrasted=await publishAndSnapshot(remote,local,product);
+  assert.ok(countColor(contrasted.pixels,[255,255,255],[150,345,450,470])>50);
+  assert.equal(text.color,'#0011ff','contrast must not replace the authored manual color');
+  text.autoContrast=false;
+  const manual=await publishAndSnapshot(remote,local,product);
+  assert.ok(countColor(manual.pixels,[0,17,255],[150,345,450,470])>50);
+  assert.equal(countColor(manual.pixels,[255,255,255],[150,345,450,470]),0);
+});
+
+test('remote calendar preview renders the selected month without overlaying or tiling other pages', async t => {
+  const remote=await fixture(t);
+  const local=await fixture(t,{remoteUrl:remote.base,remoteToken:ADMIN_TOKEN});
+  const green=await local.store.saveAsset({name:'cover.png',dataUrl:await dataUrl('#00ff00')});
+  const magenta=await local.store.saveAsset({name:'march.png',dataUrl:await dataUrl('#ff00ff')});
+  const type=createProductType('calendar','calendar-type','Calendar');type.status='ready';
+  const product=createCatalogProduct(type,{id:'calendar-design',title:'Calendar design',imageUrl:green.url},{id:'calendar-product'});
+  product.exportWidth=600;product.exportHeight=600;
+  product.slots=[{id:'name',label:'Name',type:'text',required:false,x:.1,y:.1,width:.5,height:.1,fontSize:24,color:'#111111',maxLength:20}];
+  product.catalog.selectedSurfaceId='month-03';
+  const march=product.catalog.layouts.find(layout=>layout.surfaceId==='month-03');
+  march.artworkUrl=magenta.url;
+  march.layers=[{id:'march-photo',type:'image',src:magenta.url,x:.2,y:.25,width:.2,height:.2,rotation:0}];
+  let result=await publishAndSnapshot(remote,local,product);
+  assert.equal(result.pixels.info.width,600,'calendar preview is one selected page');
+  assert.ok(countColor(result.pixels,[255,0,255],[120,150,240,270])>1000,'March image is present');
+  assert.equal(countColor(result.pixels,[0,255,0],[120,150,240,270]),0,'cover and other months do not overlay March');
+  product.catalog.selectedSurfaceId='cover';
+  result=await publishAndSnapshot(remote,local,product);
+  assert.ok(countColor(result.pixels,[0,255,0],[120,150,240,270])>1000,'switching to cover changes the preview');
+});

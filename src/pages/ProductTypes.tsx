@@ -349,7 +349,7 @@ function ProductTypeDetail({typeId, onBack, onOpen, onUse}: ProductTypesPageProp
   }, []);
 
   async function save(next = draft) {
-    if (!next) return;
+    if (!next) return false;
     setSaving(true);
     try {
       const saved = await saveRecord<ProductType>('productTypes', {...next, revision: baseRevision});
@@ -359,6 +359,7 @@ function ProductTypeDetail({typeId, onBack, onOpen, onUse}: ProductTypesPageProp
       setConflict(false);
       await studio.refresh();
       studio.notify('Đã lưu mẫu sản phẩm');
+      return true;
     } catch (cause) {
       const message = (cause as Error).message;
       const isConflict = message.toLowerCase().includes('revision') || message.toLowerCase().includes('xung đột');
@@ -366,6 +367,7 @@ function ProductTypeDetail({typeId, onBack, onOpen, onUse}: ProductTypesPageProp
       studio.notify(isConflict
         ? 'Mẫu đã được thay đổi ở nơi khác. Bản nháp của bạn vẫn được giữ để đối chiếu.'
         : message, {error: true});
+      return false;
     } finally {
       setSaving(false);
     }
@@ -401,8 +403,7 @@ function ProductTypeDetail({typeId, onBack, onOpen, onUse}: ProductTypesPageProp
     const next: ProductType = {...draft, status: archived ? 'draft' : 'archived'};
     setDraft(next);
     setDirty(true);
-    await save(next);
-    studio.notify(archived ? 'Đã bỏ lưu trữ mẫu' : 'Đã lưu trữ mẫu');
+    if (await save(next)) studio.notify(archived ? 'Đã bỏ lưu trữ mẫu' : 'Đã lưu trữ mẫu');
   }
 
   return <div className="pt-detail">

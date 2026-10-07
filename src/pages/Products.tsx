@@ -245,7 +245,7 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
       const backSurface=resolvePrintSurface(catalog,'back');
       const frontLayout=layouts.find(layout=>layout.surfaceId===frontSurface?.id);
       const backLayout=backSurface&&backSurface.id!==frontSurface?.id?layouts.find(layout=>layout.surfaceId===backSurface.id):undefined;
-      const next: Product = {...product, kind:snapshot.templateKind, storeOverrides, color: selected.colorHex, price: Math.min(...enabledPrices), sizes: [...new Set(variants.map((variant) => variant.sizeName))], catalog,
+      const next: Product = {...product, kind:snapshot.templateKind, storeOverrides, color: selected.colorHex, price: enabledPrices.length ? Math.min(...enabledPrices) : product.price, sizes: [...new Set(variants.map((variant) => variant.sizeName))], catalog,
         artworkUrl:frontLayout?.artworkUrl??product.artworkUrl,designId:frontLayout?.designId??product.designId,placement:frontLayout?.placement??product.placement,
         backArtworkUrl:backLayout?.artworkUrl,backPlacement:backLayout?.placement,
         ...(frontSurface?{exportWidth:Math.round(frontSurface.widthMm*frontSurface.dpi/25.4),exportHeight:Math.round(frontSurface.heightMm*frontSurface.dpi/25.4)}:{}),
