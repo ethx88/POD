@@ -166,7 +166,14 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
 
   async function remove(collection, id) {
     assertCollection(collection);
-    db.run('DELETE FROM records WHERE collection = ? AND id = ?', [collection, id]);
+    const scope = collection === 'connections' ? 'connection' : collection === 'stores' ? 'store' : null;
+    db.run('BEGIN TRANSACTION');
+    try {
+      db.run('DELETE FROM records WHERE collection = ? AND id = ?', [collection, id]);
+      if (scope) db.run('DELETE FROM secrets WHERE scope = ? AND id = ?', [scope, id]);
+      db.run('COMMIT');
+    } catch (error) {db.run('ROLLBACK'); throw error;}
+    if (scope) sessionSecrets.delete(`${scope}:${id}`);
     await enqueuePersist();
     return true;
   }
@@ -224,7 +231,46 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     return { persisted: true };
   }
 
-  async function getSecret(scope, id) {
+  async function upsertCredential(collection, record, {secret, clearSecret = false, expectedRecord}) {
+    if (!['connections', 'stores'].includes(collection) || !record?.id) throw new Error('Credential record is required');
+    const scope = collection === 'connections' ? 'connection' : 'store';
+    const persistent = typeof encrypt === 'function' && typeof decrypt === 'function';
+    const encrypted = secret && persistent ? normalizeEncrypted(await encrypt(secret)) : null;
+    const statement = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?');
+    statement.bind([collection, record.id]);
+    const current = statement.step() ? statement.getAsObject().data : null;
+    statement.free();
+    if (current !== (expectedRecord == null ? null : JSON.stringify(expectedRecord))) {
+      throw Object.assign(new Error('Credential record changed. Reload before saving.'), {code: 'REVISION_CONFLICT'});
+    }
+    const saved = clone(record);
+    db.run('BEGIN TRANSACTION');
+    try {
+      db.run(`INSERT INTO records(collection,id,data,updated_at) VALUES(?,?,?,?)
+        ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`,
+        [collection, saved.id, JSON.stringify(saved), new Date().toISOString()]);
+      if (clearSecret || (secret && !persistent)) db.run('DELETE FROM secrets WHERE scope = ? AND id = ?', [scope, saved.id]);
+      if (encrypted) db.run(`INSERT INTO secrets(scope,id,encrypted) VALUES(?,?,?)
+        ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted`, [scope, saved.id, encrypted]);
+      db.run('COMMIT');
+    } catch (error) {db.run('ROLLBACK'); throw error;}
+    const key = `${scope}:${saved.id}`;
+    if (clearSecret || encrypted) sessionSecrets.delete(key);
+    if (secret && !persistent) sessionSecrets.set(key, secret);
+    await enqueuePersist();
+    return {record: clone(saved), ...(secret ? {credentialStorage: persistent ? {persisted: true} : {
+      persisted: false, warning: 'Secret is available for this session only because secure storage is unavailable.',
+    }} : {})};
+  }
+
+  async function getSecret(scope, id, expectedProvider) {
+    if (scope === 'connection' && expectedProvider !== undefined) {
+      const record = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?');
+      record.bind(['connections', id]);
+      const provider = record.step() ? JSON.parse(record.getAsObject().data).provider : null;
+      record.free();
+      if (provider !== expectedProvider) return null;
+    }
     const key = `${scope}:${id}`;
     if (sessionSecrets.has(key)) return sessionSecrets.get(key);
     if (typeof decrypt !== 'function') return null;
@@ -254,5 +300,5 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     }
   }
 
-  return { list, get, upsert, upsertRevision, upsertSnapshot, delete: remove, assetById, saveAsset, setSecret, getSecret, hasSecret, close, dataDir: root };
+  return { list, get, upsert, upsertCredential, upsertRevision, upsertSnapshot, delete: remove, assetById, saveAsset, setSecret, getSecret, hasSecret, close, dataDir: root };
 }

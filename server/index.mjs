@@ -387,13 +387,26 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           try { validateStoreOverrides(record, storeIds); } catch (error) { throw new HttpError(400, error.message); }
         }
         if (secret != null && !['stores', 'connections'].includes(collection)) throw new HttpError(400, 'Secrets are not accepted for this collection');
-        let secretResult;
-        if (secret != null) secretResult = await store.setSecret(collection === 'stores' ? 'store' : 'connection', id, secret);
+        if (secret != null && typeof secret !== 'string') throw new HttpError(400, 'Secret must be a string');
+        const replacement = typeof secret === 'string' && secret.trim() ? secret : undefined;
+        if (collection === 'connections' || collection === 'stores') {
+          const providerChanged = collection === 'connections' && existing && existing.provider !== record.provider;
+          const acp = collection === 'connections' && record.provider.endsWith('-acp');
+          if (providerChanged && !acp && !replacement) throw new HttpError(400, 'Đổi API provider cần API key mới. Credential cũ không được dùng cho provider khác.');
+          if (providerChanged) {
+            delete record.connected;
+            delete record.error;
+            delete record.capabilities;
+          }
+          const result = await store.upsertCredential(collection, record, {secret: acp ? undefined : replacement, clearSecret: acp, expectedRecord: existing});
+          return sendJson(res, 200, {...result.record, hasSecret: await store.hasSecret(collection === 'stores' ? 'store' : 'connection', id),
+            ...(result.credentialStorage ? {credentialStorage: result.credentialStorage} : {})}, origin);
+        }
         const isRevisioned = collection === 'productTypes' || (collection === 'products' && record.catalog);
         const saved = isRevisioned
           ? await store.upsertRevision(collection, record, existing ? body.revision : null)
           : await store.upsert(collection, record);
-        return sendJson(res, 200, { ...saved, ...(secretResult ? { hasSecret: true, credentialStorage: secretResult } : {}) }, origin);
+        return sendJson(res, 200, saved, origin);
       }
 
       if (req.method === 'POST' && url.pathname === '/api/catalog/batch') {

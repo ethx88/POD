@@ -33,14 +33,18 @@ export function ConnectionsPage() {
   const connections = state.connections.filter((item) => matches(search, item.name, item.model, PROVIDER_LABEL[item.provider]));
 
   const add = () => { setEdit({id: newId(), name: 'Codex ACP', provider: 'codex-acp', model: ''}); setSecret(''); };
-  const preset = (current: Connection, provider: Connection['provider']) => setEdit({
+  const preset = (current: Connection, provider: Connection['provider']) => {
+    if (current.provider !== provider) setSecret('');
+    setEdit({
     ...current,
     provider,
+    hasSecret: current.provider === provider ? current.hasSecret : false,
     name: PROVIDER_LABEL[provider].replace(' · ACP', ' ACP').replace(' · API', ' API'),
     model: provider === 'openai' ? 'gpt-4.1' : provider === 'anthropic' ? 'claude-sonnet-4-6' : '',
     command: undefined,
     args: undefined,
-  });
+    });
+  };
 
   async function test(connection: Connection) {
     setBusy(true);

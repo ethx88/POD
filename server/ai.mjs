@@ -443,7 +443,7 @@ export function createAIManager(store, { commandWaitMs = COMMAND_WAIT_MS } = {})
     const stream = openStream(job);
     await update(job, { status: 'running' });
     try {
-      const secret = await store.getSecret('connection', connection.id);
+      const secret = await store.getSecret('connection', connection.id, connection.provider);
       if ((connection.provider === 'openai' || connection.provider === 'anthropic') && !secret) throw new Error('Connection secret is missing');
       const history = (await store.list('jobs'))
         .filter(previous => previous.id !== job.id && previous.connectionId === connection.id && previous.kind === 'chat' && previous.status === 'succeeded' && previous.output)
@@ -516,7 +516,7 @@ export function createAIManager(store, { commandWaitMs = COMMAND_WAIT_MS } = {})
 }
 
 export async function testAIConnection(connection, store) {
-  const secret = await store.getSecret('connection', connection.id);
+  const secret = await store.getSecret('connection', connection.id, connection.provider);
   if (connection.provider === 'openai' || connection.provider === 'anthropic') {
     if (!secret) throw new Error('Connection secret is missing');
     const url = connection.provider === 'openai' ? 'https://api.openai.com/v1/models' : 'https://api.anthropic.com/v1/models?limit=1';
