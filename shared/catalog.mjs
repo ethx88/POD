@@ -102,6 +102,20 @@ function assertLayerSource(value, field) {
     return;
   }
   if (source.startsWith('//') || LAYER_SOURCE_SCHEME.test(source)) fail(`${field} must stay on the origin of the app`);
+  if (source !== value || /[\\\x00-\x1f\x7f]/.test(source)) fail(`${field} must use a normalized packaged image path`);
+  try {
+    const rawPath = source.split(/[?#]/, 1)[0];
+    const decodedPath = decodeURIComponent(rawPath);
+    if (/[\\\x00-\x1f\x7f]/.test(decodedPath) || decodedPath.startsWith('//')
+      || /%[0-9a-f]{2}/i.test(decodedPath) || decodedPath.split('/').includes('..')) fail(`${field} must use a traversal-free packaged image path`);
+    const base = new URL('http://pod-static.invalid/');
+    const parsed = new URL(source, base);
+    if (parsed.origin !== base.origin || parsed.username || parsed.password) fail(`${field} must stay on the origin of the app`);
+    const pathname = decodeURIComponent(parsed.pathname);
+    if (/^\/api(?:\/|$)/.test(pathname) || (/^\/assets(?:\/|$)/.test(pathname) && !/^\/assets\/[A-Za-z0-9._-]+$/.test(source))) {
+      fail(`${field} must use a local asset or packaged image path`);
+    }
+  } catch { fail(`${field} must use a normalized traversal-free packaged image path`); }
 }
 
 // The stack the compositor draws, checked field by field before it is stored. Every key here decides pixels, so a
@@ -384,6 +398,7 @@ export function validateProductType(type) {
   assertText(type.updatedAt, 'updatedAt');
   if (typeof type.currency !== 'string' || !/^[A-Z]{3}$/.test(type.currency)) fail('Invalid type currency');
   assertText(type.sizeLabel, 'sizeLabel');
+  if (type.defaultBackground !== undefined && (typeof type.defaultBackground !== 'string' || !HEX_COLOR.test(type.defaultBackground))) fail('Invalid type default background: use a 6-digit hex color');
   if (!Array.isArray(type.colors) || !Array.isArray(type.sizes) || !Array.isArray(type.combinations) || !Array.isArray(type.surfaces)) fail('Invalid type catalog arrays');
   const colorIds = new Set();
   for (const color of type.colors) {
@@ -560,6 +575,7 @@ export function validateCatalogProduct(product) {
   if (!product || typeof product !== 'object' || Array.isArray(product)) fail('Catalog product is required');
   assertId(product.id, 'product id');
   if (!Number.isInteger(product.revision) || product.revision < 1) fail('Invalid product revision');
+  if (product.mockupBackgroundColor !== undefined && (typeof product.mockupBackgroundColor !== 'string' || !HEX_COLOR.test(product.mockupBackgroundColor))) fail('Invalid mockup background: use a 6-digit hex color');
   if (product.artworkUrl != null) assertLayerSource(product.artworkUrl, 'product artwork source');
   if (product.backArtworkUrl != null) assertLayerSource(product.backArtworkUrl, 'product back artwork source');
   const catalog = product.catalog;

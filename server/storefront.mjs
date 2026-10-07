@@ -456,7 +456,7 @@ export async function renderPrintArtworkView(store, template, values, view = 'fr
     const slotHeight = Math.max(1, Math.round(slot.height * height));
     let layer;
     if (slot.type === 'image') {
-      const input = await loadAssetBuffer(store, current.assetId);
+      const input = current.type === 'pending-image' ? parseDataUrl(current.dataUrl).buffer : await loadAssetBuffer(store, current.assetId);
       layer = await sharp(input).resize(slotWidth, slotHeight, { fit: slot.fit || 'contain', position: 'centre', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
     } else {
       const wrapped = wrapText(current.value, slot, width, height);
@@ -726,12 +726,15 @@ export async function remoteJson(remote, pathname, options = {}) {
     if (error.status) throw error;
     throw Object.assign(new Error('Không kết nối được backend customize đã cấu hình.'), { status: 502 });
   }
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.length > REMOTE_RESPONSE_LIMIT) throw Object.assign(new Error('Backend customize trả dữ liệu quá lớn.'), { status: 502 });
+  const failureStatus = response.status >= 400 && response.status < 500 ? response.status : 502;
+  let bytes;
+  try { bytes = Buffer.from(await response.arrayBuffer()); }
+  catch { throw Object.assign(new Error('Không đọc được phản hồi backend customize.'), {status: failureStatus}); }
+  if (bytes.length > REMOTE_RESPONSE_LIMIT) throw Object.assign(new Error('Backend customize trả dữ liệu quá lớn.'), { status: failureStatus });
   let value;
   try { value = JSON.parse(bytes.toString('utf8') || '{}'); }
-  catch { throw Object.assign(new Error('Backend customize trả JSON không hợp lệ.'), { status: 502 }); }
-  if (!response.ok) throw Object.assign(new Error(value.error || 'Backend customize từ chối yêu cầu.'), { status: response.status >= 400 && response.status < 500 ? response.status : 502 });
+  catch { throw Object.assign(new Error('Backend customize trả JSON không hợp lệ.'), { status: failureStatus }); }
+  if (!response.ok) throw Object.assign(new Error(typeof value?.error === 'string' && value.error || 'Backend customize từ chối yêu cầu.'), { status: failureStatus });
   return value;
 }
 
@@ -800,18 +803,23 @@ async function validateValues(store, template, submitted) {
     } else {
       if (!exactKeys(item, ['slotId', 'dataUrl'])) throw Object.assign(new Error(`Ảnh ${slot.label} không hợp lệ.`), { status: 400 });
       const parsed = parseDataUrl(item.dataUrl);
-      try { await sharp(parsed.buffer).metadata(); } catch { throw Object.assign(new Error(`Không đọc được ảnh ${slot.label}.`), { status: 400 }); }
+      try {
+        const metadata = await sharp(parsed.buffer).metadata();
+        if (metadata.format !== parsed.mimeType.split('/')[1]) throw new Error('Image media type does not match its bytes');
+      } catch { throw Object.assign(new Error(`Không đọc được ảnh ${slot.label}.`), { status: 400 }); }
       prepared[slot.id] = { type: 'pending-image', dataUrl: item.dataUrl, mimeType: parsed.mimeType };
     }
   }
+  return prepared;
+}
+
+async function persistSnapshotValues(store, prepared) {
   const values = {};
-  for (const slot of template.slots) {
-    const item = prepared[slot.id];
-    if (!item) continue;
-    if (item.type === 'text') values[slot.id] = item;
+  for (const [slotId, item] of Object.entries(prepared)) {
+    if (item.type === 'text') values[slotId] = item;
     else {
-      const asset = await store.saveAsset({ name: `custom-${slot.id}.${item.mimeType.split('/')[1]}`, dataUrl: item.dataUrl });
-      values[slot.id] = { type: 'image', assetId: asset.id, name: asset.name, mimeType: item.mimeType };
+      const asset = await store.saveAsset({name: `custom-${slotId}.${item.mimeType.split('/')[1]}`, dataUrl: item.dataUrl});
+      values[slotId] = {type: 'image', assetId: asset.id, name: asset.name, mimeType: item.mimeType};
     }
   }
   return values;
@@ -1078,10 +1086,11 @@ export function createStorefrontHandler({
           activeSnapshots += 1;
           try {
             await assertActivePublication(store, published);
-            const values = await validateValues(store, template, body.values);
-            const preview = await renderArtwork(store, template, values);
+            const prepared = await validateValues(store, template, body.values);
+            const preview = await renderArtwork(store, template, prepared);
             return await withPublicationLock(store, bindingKey(published.template.shopifyBinding), async () => {
             await assertActivePublication(store, published);
+            const values = await persistSnapshotValues(store, prepared);
             const previewAsset = await store.saveAsset({ name: 'customization-preview.png', dataUrl: `data:image/png;base64,${preview.toString('base64')}` });
             const id = crypto.randomUUID();
             const customizationToken = randomToken();

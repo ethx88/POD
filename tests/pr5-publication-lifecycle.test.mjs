@@ -20,23 +20,30 @@ async function fixture(t) {
   const app = await startServer({dataDir: path.join(root, 'desktop')});
   const nativeFetch = globalThis.fetch;
   const base = `http://127.0.0.1:${app.port}`, remoteBase = `http://127.0.0.1:${remote.port}`;
-  let failMetafield = false, loseActivation = false, drift = false, legacy = false, metafieldBarrier;
-  const operations = [];
+  let failMetafield = false, loseActivation = 0, failBeforeActivation = 0, drift = false, legacy = false, metafieldBarrier, activationResponse;
+  const operations = [], activationTokens = [], metafieldTokens = [];
   globalThis.fetch = async (url, options) => {
     if (String(url).startsWith('https://publication.example/')) {
+      const isActivation = String(url).endsWith('/activate-publication');
+      if (isActivation) {
+        operations.push('activate'); activationTokens.push(JSON.parse(options.body).token);
+        if (failBeforeActivation > 0) {failBeforeActivation--; throw new Error('Fixture transport failed before activation reached remote');}
+        if (activationResponse) return activationResponse();
+      }
       const response = await nativeFetch(String(url).replace('https://publication.example', remoteBase), options);
       if (String(url).endsWith('/import-publish')) {
         operations.push('publish');
         if (drift) {const mapping = await app.store.get('remoteMaps', 'shop:product'); await app.store.upsert('remoteMaps', {...mapping, remoteId: 'gid://shopify/Product/2'});}
         if (legacy) {const value = await response.json(); delete value.activationRequired; return Response.json(value, {status: response.status});}
       }
-      if (String(url).endsWith('/activate-publication')) {operations.push('activate'); if (loseActivation) {loseActivation = false; throw new Error('Fixture lost activation response');}}
+      if (isActivation && loseActivation > 0) {loseActivation--; throw new Error('Fixture lost activation response');}
       return response;
     }
     if (String(url).startsWith('https://fixture.myshopify.com/')) {
       const {query} = JSON.parse(options.body);
       if (query.includes('PodStudioStorefrontOrigins')) return Response.json({data: {shop: {myshopifyDomain: 'fixture.myshopify.com', primaryDomain: {url: 'https://fixture.example'}}}});
       operations.push('metafield');
+      metafieldTokens.push(JSON.parse(JSON.parse(options.body).variables.metafields[0].value).token);
       if (metafieldBarrier) {const barrier = metafieldBarrier; metafieldBarrier = undefined; await barrier();}
       return Response.json({data: {metafieldsSet: {metafields: failMetafield ? [] : [{id: 'gid://shopify/Metafield/1'}], userErrors: failMetafield ? [{message: 'Fixture rejected metafield'}] : []}}});
     }
@@ -53,12 +60,12 @@ async function fixture(t) {
   await app.store.upsert('products', product);
   await app.store.upsert('remoteMaps', {id: 'shop:product', remoteId: binding.remoteProductId, localProductFingerprint: catalogSyncFingerprint(product), catalogVariantIds: {[product.catalog.variants[0].id]: 'gid://shopify/ProductVariant/1'}});
   const post = (route, body, authorized = true) => fetch(remoteBase + route, {method: 'POST', headers: {'content-type': 'application/json', ...(authorized ? {authorization: `Bearer ${secret}`} : {})}, body: JSON.stringify(body)});
-  return {root, app, remote, product, remoteBase, operations, post,
+  return {root, app, remote, product, remoteBase, operations, activationTokens, metafieldTokens, post,
     async publish() {return publishRemoteTemplate(app.store, product, {origin: 'https://publication.example', token: secret}, {storeId: 'shop'});},
     activate: token => post('/api/customize/admin/activate-publication', {token, shopifyBinding: {...binding}}),
     snapshot: (token, attemptId) => post('/api/customize/snapshots', {token, values: [], variantId: '1', ...(attemptId ? {attemptId} : {})}, false),
     attach: (productId = 'product') => fetch(base + '/api/stores/shop/customize', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({productId})}),
-    setFailure: value => {failMetafield = value;}, loseActivation: () => {loseActivation = true;}, driftMapping: () => {drift = true;}, setLegacy: () => {legacy = true;}, pauseMetafield: barrier => {metafieldBarrier = barrier;}};
+    setFailure: value => {failMetafield = value;}, loseActivation: (count = 1) => {loseActivation = count;}, failBeforeActivation: (count = 1) => {failBeforeActivation = count;}, driftMapping: () => {drift = true;}, setLegacy: () => {legacy = true;}, pauseMetafield: barrier => {metafieldBarrier = barrier;}, setActivationResponse: response => {activationResponse = response;}};
 }
 async function expectJson(response, status) {assert.equal(response.status, status, await response.clone().text()); return response.json();}
 
@@ -117,7 +124,7 @@ test('activation compares captured prior generation, is idempotent only for curr
   await expectJson(unauthorized, 403);
 });
 
-test('metafield failure keeps old active publication; lost activation response retains new active and reports reconcile', async t => {
+test('metafield failure keeps old active publication; retry of a lost activation response recovers idempotently', async t => {
   const f = await fixture(t);
   const first = await expectJson(await f.attach(), 200); first.token = new URL(first.url).pathname.split('/').pop();
   assert.deepEqual(f.operations, ['publish', 'metafield', 'activate']);
@@ -125,10 +132,11 @@ test('metafield failure keeps old active publication; lost activation response r
   assert.equal((await fetch(`${f.remoteBase}/api/customize/template/${first.token}`)).status, 200);
   assert.equal(f.operations.filter(op => op === 'activate').length, 1);
   f.setFailure(false); f.loseActivation();
-  const failure = await expectJson(await f.attach(), 409); assert.match(failure.error, /reconcile/);
+  await expectJson(await f.attach(), 200);
   assert.equal((await fetch(`${f.remoteBase}/api/customize/template/${first.token}`)).status, 409);
   const active = (await f.remote.store.list('customizations')).find(record => record.kind === 'publication');
   assert.equal(active.version, 2);
+  assert.deepEqual(f.activationTokens.slice(-2), [f.metafieldTokens.at(-1), f.metafieldTokens.at(-1)]);
 });
 
 test('mapping drift and missing activation capability fail before Shopify metafield writes', async t => {
@@ -208,5 +216,66 @@ for (const conflicting of [false, true]) {
     if (!conflicting) assert.equal(a.customizationToken, b.customizationToken);
     const snapshots = (await f.remote.store.list('customizations')).filter(record => record.kind === 'snapshot');
     assert.equal(snapshots.length, 1);
+  });
+}
+
+test('one activation transport failure before reaching remote retries the staged token and restores storefront availability', async t => {
+  const f = await fixture(t);
+  const first = await expectJson(await f.attach(), 200);
+  const oldToken = new URL(first.url).pathname.split('/').pop();
+  f.failBeforeActivation();
+  const updated = await expectJson(await f.attach(), 200);
+  const token = new URL(updated.url).pathname.split('/').pop();
+  assert.equal(token, f.metafieldTokens.at(-1));
+  assert.deepEqual(f.activationTokens.slice(-2), [token, token]);
+  assert.deepEqual(f.operations.slice(-4), ['publish', 'metafield', 'activate', 'activate']);
+  assert.equal((await fetch(`${f.remoteBase}/api/customize/template/${token}`)).status, 200);
+  assert.equal((await fetch(`${f.remoteBase}/api/customize/template/${oldToken}`)).status, 409);
+  const active = (await f.remote.store.list('customizations')).find(record => record.kind === 'publication');
+  assert.equal(active.version, 2);
+});
+
+for (const reachedRemote of [false, true]) {
+  test(`persistent ${reachedRemote ? 'lost responses' : 'pre-reaching transport failures'} exhaust bounded activation retries and report reconcile without rollback`, async t => {
+    const f = await fixture(t);
+    const first = await expectJson(await f.attach(), 200);
+    const oldToken = new URL(first.url).pathname.split('/').pop();
+    if (reachedRemote) f.loseActivation(3); else f.failBeforeActivation(3);
+    const failure = await expectJson(await f.attach(), 409);
+    assert.match(failure.error, /Shopify đã nhận customizer.*activation chưa được xác nhận.*reconcile/);
+    const stagedToken = f.metafieldTokens.at(-1);
+    assert.deepEqual(f.activationTokens.slice(1), [stagedToken, stagedToken]);
+    assert.deepEqual(f.operations.slice(-4), ['publish', 'metafield', 'activate', 'activate']);
+    const active = (await f.remote.store.list('customizations')).find(record => record.kind === 'publication');
+    assert.equal(active.version, reachedRemote ? 2 : 1);
+    assert.equal((await fetch(`${f.remoteBase}/api/customize/template/${oldToken}`)).status, reachedRemote ? 409 : 200);
+    assert.equal((await fetch(`${f.remoteBase}/api/customize/template/${stagedToken}`)).status, reachedRemote ? 200 : 409);
+    assert.equal(f.metafieldTokens.length, 2, 'recovery does not write a rollback metafield');
+  });
+}
+
+for (const fixtureResponse of [
+  {label: 'plain-text HTTP 403', response: () => new Response('Forbidden', {status: 403}), attempts: 1},
+  {label: 'JSON HTTP 409', response: () => Response.json({error: 'Publication conflict'}, {status: 409}), attempts: 1},
+  {label: 'JSON null HTTP 400', response: () => Response.json(null, {status: 400}), attempts: 1},
+  {label: 'JSON primitive HTTP 422', response: () => Response.json(true, {status: 422}), attempts: 1},
+  {label: 'oversized HTTP 413', response: () => new Response('x'.repeat(1024 * 1024 + 1), {status: 413}), attempts: 1},
+  {label: 'body read failure HTTP 401', response: () => new Response(new ReadableStream({start(controller) {controller.error(new Error('Fixture body read failure'));}}), {status: 401}), attempts: 1},
+  {label: 'HTTP 500', response: () => Response.json({error: 'Unavailable'}, {status: 500}), attempts: 2},
+  {label: 'invalid activation receipt', response: () => Response.json({ok: false}), attempts: 2},
+]) {
+  test(`activation classifies ${fixtureResponse.label} and makes exactly ${fixtureResponse.attempts} attempt(s)`, async t => {
+    const f = await fixture(t);
+    const first = await expectJson(await f.attach(), 200);
+    const oldToken = new URL(first.url).pathname.split('/').pop();
+    f.setActivationResponse(fixtureResponse.response);
+    await expectJson(await f.attach(), 409);
+    const token = f.metafieldTokens.at(-1);
+    assert.deepEqual(f.activationTokens.slice(1), Array(fixtureResponse.attempts).fill(token));
+    const active = (await f.remote.store.list('customizations')).find(record => record.kind === 'publication');
+    assert.equal(active.version, 1);
+    assert.equal((await fetch(`${f.remoteBase}/api/customize/template/${oldToken}`)).status, 200);
+    assert.equal((await fetch(`${f.remoteBase}/api/customize/template/${token}`)).status, 409);
+    assert.equal(f.metafieldTokens.length, 2, 'response classification does not roll back Shopify metafields');
   });
 }
