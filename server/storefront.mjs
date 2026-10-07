@@ -6,6 +6,7 @@ import { isIP } from 'node:net';
 import path from 'node:path';
 
 import sharp from 'sharp';
+import { readShopifyMapping } from './shopify-mapping.mjs';
 import { renderNativeSnapshotView } from './native-snapshot.mjs';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
 import { validateCatalogProduct } from '../shared/catalog.mjs';
@@ -644,7 +645,7 @@ function normalizeVariantId(value) {
 
 async function listingMetadata(store, product, storeId) {
   if (storeId === undefined) return undefined;
-  const mapping = await store.get('remoteMaps', `${storeId}:${product.id}`);
+  const mapping = await readShopifyMapping(store, storeId, product.id);
   if (!mapping?.remoteId) throw Object.assign(new Error('Cần đồng bộ listing trước khi phát hành tùy chỉnh.'), { status: 409 });
   const variants = {};
   for (const [localId, remoteId] of Object.entries(mapping.catalogVariantIds || {})) {
@@ -680,21 +681,26 @@ function selectSnapshotVariant(template, variantId) {
   template.shopifyVariantId = variantId;
 }
 
-async function publishTemplate(store, product, origin, shopifyVariants, storefrontOrigins = [], shopifyBinding) {
+async function publishTemplate(store, product, origin, shopifyVariants, storefrontOrigins = [], shopifyBinding, ownedWrite = {}) {
   validateTemplateProduct(product);
-  const token = randomToken();
-  const id = crypto.randomUUID();
-  const now = new Date().toISOString();
+  const token = ownedWrite.token || randomToken();
+  const id = ownedWrite.id || crypto.randomUUID();
+  const now = ownedWrite.createdAt || new Date().toISOString();
   const template = { version: `${product.id}:${now}`, product: clone(product), storefrontOrigins: registeredOrigins(storefrontOrigins), slots: clone(product.slots), ...(shopifyVariants ? { shopifyVariants } : {}), ...(shopifyBinding ? {shopifyBinding: clone(shopifyBinding)} : {}) };
-  await withPublicationLock(store, bindingKey(shopifyBinding), async () => {
+  const persistTemplate = async () => {
     const active = await activePublication(store, shopifyBinding);
     const publication = shopifyBinding ? {expectedTemplateId: active?.templateId || null, expectedVersion: active?.version || 0} : undefined;
-    await store.upsert('customizations', { id, kind: 'template', productId: product.id, template, ...(publication ? {publication} : {}), createdAt: now });
-  });
+    await store.upsert('customizations', { id, kind: 'template', productId: product.id, template, ...(publication ? {publication} : {}), createdAt: now }, {writeId: ownedWrite.writeId});
+  };
+  if (ownedWrite.lockHeld) await persistTemplate();
+  else await withPublicationLock(store, bindingKey(shopifyBinding), persistTemplate);
   for (const registeredOrigin of template.storefrontOrigins) {
-    await store.upsert('storefrontOrigins', {id: tokenKey(registeredOrigin), origin: registeredOrigin, createdAt: now});
+    const originId = tokenKey(registeredOrigin);
+    if ((await store.get('storefrontOrigins', originId))?.origin === registeredOrigin) continue;
+    // Origin registration is shared across templates and remains independently admin-authorized.
+    await store.upsert('storefrontOrigins', {id: originId, origin: registeredOrigin, createdAt: now}, {writeId: ownedWrite.writeId});
   }
-  await store.setSecret('storefront-publish', tokenKey(token), id);
+  await store.setSecret('storefront-publish', tokenKey(token), id, {writeId: ownedWrite.writeId});
   return { token, url: `${origin}/customize/${token}`, registeredOrigins: template.storefrontOrigins, ...(shopifyBinding ? {shopifyBinding: clone(shopifyBinding), activationRequired: true} : {}) };
 }
 
@@ -851,7 +857,7 @@ async function recoverSnapshotWrites(store, scopeKey) {
   try { await store.recoverCanceledAssets(scopeKey); }
   catch (cause) { throw snapshotCleanupError(cause); }
   // Recovery runs under the same publication lock as commits. Other bindings remain independent.
-  const journals = (await store.list('customizations')).filter(record => record.kind === 'snapshot-write' && record.scopeKey === scopeKey);
+  const journals = (await store.list('customizations')).filter(record => ['snapshot-write', 'template-import-write'].includes(record.kind) && record.scopeKey === scopeKey);
   for (const journal of journals.slice(0, 16)) {
     if (journal.state === 'committed') {
       try { await store.delete('customizations', journal.id); }
@@ -1051,22 +1057,45 @@ export function createStorefrontHandler({
           catch { return sendError(res, 400, 'Bridge asset không đọc được.'), true; }
           prepared[key] = value;
         }
-        const importedSources = new Map();
-        for (const [owner, key] of sources) {
-          const assetKey = internalAssetId(owner[key]);
-          if (!importedSources.has(assetKey)) importedSources.set(assetKey, (await store.saveAsset(prepared[assetKey])).url);
-          owner[key] = importedSources.get(assetKey);
-        }
-        if (prepared.artwork) {
-          const asset = await store.saveAsset(prepared.artwork);
-          product.artworkUrl = asset.url;
-        } else product.artworkUrl = '';
-        if (prepared.backArtwork) {
-          const asset = await store.saveAsset(prepared.backArtwork);
-          product.backArtworkUrl = asset.url;
-        }
         const origin = baseUrl || `http://${req.headers.host || '127.0.0.1'}`;
-        const published = await publishTemplate(store, product, origin, body.shopifyVariants, origins, body.shopifyBinding);
+        const scopeKey = bindingKey(body.shopifyBinding) || `template-import-${tokenKey(product.id)}`;
+        const published = await withPublicationLock(store, scopeKey, async () => {
+          await recoverSnapshotWrites(store, scopeKey);
+          const id = crypto.randomUUID(), token = randomToken(), createdAt = new Date().toISOString();
+          const requiredKeys = new Set(sources.map(([owner, key]) => internalAssetId(owner[key])));
+          for (const key of ['artwork', 'backArtwork']) if (prepared[key]) requiredKeys.add(key);
+          const assetIds = Object.fromEntries([...requiredKeys].map(key => [key, crypto.randomUUID()]));
+          const journal = {id: `template-import-write-${id}`, kind: 'template-import-write', state: 'pending', scopeKey, snapshotId: id,
+            assets: Object.values(assetIds), secrets: [{scope: 'storefront-publish', id: tokenKey(token)}], createdAt};
+          let rollbackAllowed = true;
+          try {
+            await store.upsert('customizations', journal, {writeId: id});
+            const importedSources = new Map();
+            for (const [owner, key] of sources) {
+              const assetKey = internalAssetId(owner[key]);
+              if (!importedSources.has(assetKey)) {
+                const asset = await store.saveAsset({...prepared[assetKey], id: assetIds[assetKey], writeId: id});
+                importedSources.set(assetKey, asset.url);
+              }
+              owner[key] = importedSources.get(assetKey);
+            }
+            product.artworkUrl = prepared.artwork ? (await store.saveAsset({...prepared.artwork, id: assetIds.artwork, writeId: id})).url : '';
+            if (prepared.backArtwork) product.backArtworkUrl = (await store.saveAsset({...prepared.backArtwork, id: assetIds.backArtwork, writeId: id})).url;
+            const result = await publishTemplate(store, product, origin, body.shopifyVariants, origins, body.shopifyBinding, {id, token, writeId: id, createdAt, lockHeld: true});
+            try { await store.upsert('customizations', {...journal, state: 'committed'}, {writeId: id}); }
+            catch (cause) {
+              // Do not trust an in-memory marker after a failed local disk acknowledgement.
+              try { await store.upsert('customizations', journal, {writeId: id}); }
+              catch (resetError) { rollbackAllowed = false; throw snapshotCleanupError(resetError); }
+              throw cause;
+            }
+            try { await store.delete('customizations', journal.id); } catch {}
+            return result;
+          } catch (cause) {
+            if (rollbackAllowed) await rollbackSnapshotWrites(store, journal);
+            throw cause;
+          }
+        });
         return sendJson(res, 201, { ...published, mode: baseUrl ? 'configured' : 'local-preview' }), true;
       }
 

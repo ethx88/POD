@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import initSqlJs from 'sql.js';
 import sharp from 'sharp';
 import {storeCredentialIdentity} from './shopify.mjs';
+import {shopifyMappingKey, shopifyMappingOwnsPair} from './shopify-mapping.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -252,12 +253,21 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
       ? current?.catalog && current.revision === expectedRecord.revision
       : currentJson === JSON.stringify(expectedRecord);
     if (!matches) throw Object.assign(new Error('Revision conflict'), {code: 'REVISION_CONFLICT'});
-    const mapId = `${storeId}:${record.id}`;
+    const canonicalMapId = shopifyMappingKey(storeId, record.id);
+    const mapId = expectedMapping?.id || canonicalMapId;
+    if (mapId !== canonicalMapId) {
+      const canonical = db.prepare("SELECT 1 FROM records WHERE collection = 'remoteMaps' AND id = ?");
+      canonical.bind([canonicalMapId]);
+      const replaced = canonical.step();
+      canonical.free();
+      if (replaced) throw Object.assign(new Error('Shopify mapping changed before sync completion. Reconcile before retrying.'), {status: 409});
+    }
     const mapStatement = db.prepare("SELECT data FROM records WHERE collection = 'remoteMaps' AND id = ?");
     mapStatement.bind([mapId]);
     const mappingJson = mapStatement.step() ? mapStatement.getAsObject().data : null;
     mapStatement.free();
-    if (!expectedMapping || mappingJson !== JSON.stringify(expectedMapping)) {
+    if (!shopifyMappingOwnsPair(expectedMapping, storeId, record.id) ||
+      ![canonicalMapId, `${storeId}:${record.id}`].includes(mapId) || mappingJson !== JSON.stringify(expectedMapping)) {
       throw Object.assign(new Error('Shopify mapping changed before sync completion. Reconcile before retrying.'), {status: 409});
     }
     const saved = clone(record);

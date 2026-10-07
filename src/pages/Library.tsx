@@ -15,7 +15,8 @@ const sourceLabel = (design: Design) =>
   design.source?.startsWith('sample') ? 'Mẫu studio' : design.source === 'upload' ? 'Đã upload' : 'AI design';
 
 // The meta line already names the source, so a tag repeating it only adds noise to the card.
-const extraTags = (design: Design) => design.tags.filter((tag) => tag !== sourceLabel(design));
+const designTags = (design: Design) => Array.isArray(design.tags) ? design.tags.filter((tag): tag is string => typeof tag === 'string') : [];
+const extraTags = (design: Design) => designTags(design).filter((tag) => tag !== sourceLabel(design));
 
 export function LibraryPage() {
   const studio = useStudio();
@@ -37,7 +38,7 @@ export function LibraryPage() {
       || (filter === 'sample' ? design.source?.startsWith('sample')
         : filter === 'upload' ? design.source === 'upload'
           : !design.source?.startsWith('sample') && design.source !== 'upload'))
-    .filter((design) => matches(search, design.title, design.tags));
+    .filter((design) => matches(search, design.title, designTags(design)));
 
   async function upload(files: FileList | null) {
     if (!files?.length) return;
@@ -97,7 +98,7 @@ export function LibraryPage() {
 
   async function duplicate(design: Design) {
     try {
-      await saveRecord('designs', {...design, id: newId(), title: copyName(design.title), createdAt: now(), source: 'upload'});
+      await saveRecord('designs', {...design, tags: designTags(design), id: newId(), title: copyName(design.title), createdAt: now(), source: 'upload'});
       await studio.refresh();
       studio.notify('Đã nhân bản design');
     } catch (cause) {
@@ -205,7 +206,7 @@ export function LibraryPage() {
                 </button>
               </td>
               <td>{sourceLabel(design)}</td>
-              <td>{design.tags.join(', ') || '-'}</td>
+              <td>{designTags(design).join(', ') || '-'}</td>
               <td>V{design.version ?? 1}</td>
               <td>{dateLabel(design.createdAt)}</td>
               <td className="actions-cell">
@@ -233,7 +234,7 @@ export function LibraryPage() {
 function DesignModal({design, onClose, onUse, onDelete}: {design: Design; onClose: () => void; onUse: () => void; onDelete: () => void}) {
   const studio = useStudio();
   const [title, setTitle] = useState(design.title);
-  const [tags, setTags] = useState(design.tags.join(', '));
+  const [tags, setTags] = useState(designTags(design).join(', '));
   const [busy, setBusy] = useState(false);
 
   return (

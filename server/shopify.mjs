@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import sharp from 'sharp';
+import { shopifyMappingKey, readShopifyMapping } from './shopify-mapping.mjs';
+export { shopifyMappingKey, shopifyMappingOwnsPair, readShopifyMapping } from './shopify-mapping.mjs';
 import {escapeToHtml, sanitizeRichHtml} from '../shared/html.mjs';
 import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, migrateCatalog} from '../shared/catalog.mjs';
 import {CURRENT_MOCKUP_RECIPE_REVISION, stableVisualValue, catalogVisualState, catalogMockupVariants, isCurrentApprovedMockup, mockupDrawsInk} from '../shared/mockup-readiness.mjs';
@@ -1047,8 +1049,8 @@ async function pruneObsoleteOwnedMedia(storeRecord, storage, productId, prepared
 }
 
 async function syncShopifyProductUnlocked(storeRecord, product, storage, { publish = false, signal } = {}) {
-  const mapId = `${storeRecord.id}:${product.id}`;
-  let mapping = await storage.get('remoteMaps', mapId);
+  let mapping = await readShopifyMapping(storage, storeRecord.id, product.id);
+  const mapId = mapping?.id || shopifyMappingKey(storeRecord.id, product.id);
   const catalog = catalogPreflight(product, storeRecord.id);
   const preparedMedia = await prepareMockupMedia(product, storage);
   await assertCatalogStoreCurrency(storeRecord, storage, catalog, signal);
@@ -1209,7 +1211,7 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
 }
 
 export async function syncShopifyProduct(storeRecord, product, storage, options = {}) {
-  const key = `${storeRecord.id}:${product.id}`;
+  const key = shopifyMappingKey(storeRecord.id, product.id);
   return await withSyncLock(key, () => syncShopifyProductUnlocked(storeRecord, product, storage, options));
 }
 
@@ -1221,9 +1223,8 @@ async function withSyncLock(key, operation) {
 }
 
 export async function reconcileShopifyProduct(storeRecord, product, storage, { expectedRemoteUpdatedAt, signal } = {}) {
-  const mapId = `${storeRecord.id}:${product.id}`;
-  return await withSyncLock(mapId, async () => {
-    const mapping = await storage.get('remoteMaps', mapId);
+  return await withSyncLock(shopifyMappingKey(storeRecord.id, product.id), async () => {
+    const mapping = await readShopifyMapping(storage, storeRecord.id, product.id);
     if (!mapping?.remoteId) {
       throw Object.assign(new Error('No Shopify product mapping exists for this product.'), { status: 409 });
     }
@@ -1259,7 +1260,7 @@ export async function reconcileShopifyProduct(storeRecord, product, storage, { e
 }
 
 export async function attachShopifyCustomizer(storeRecord, product, storage, { endpoint, token, expectedRemoteProductId, signal, beforeDispatch } = {}) {
-  const mapping = await storage.get('remoteMaps', `${storeRecord.id}:${product.id}`);
+  const mapping = await readShopifyMapping(storage, storeRecord.id, product.id);
   if (!mapping?.remoteId || !/^gid:\/\/shopify\/Product\/\d+$/.test(mapping.remoteId)) {
     throw Object.assign(new Error('No mapped Shopify product exists for this product.'), { status: 409 });
   }
