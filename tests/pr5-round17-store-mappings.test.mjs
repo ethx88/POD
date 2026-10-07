@@ -126,20 +126,20 @@ test('scoped storage rejects stale mapping and attachment after identity changes
   assert.deepEqual(await f.app.store.get('remoteMaps', mapping.id), currentMapping);
 });
 
-test('sync fingerprint completion cannot touch the new identity mapping after product persistence yields', async t => {
+test('sync fingerprint completion cannot mutate product or mapping after identity replacement before atomic commit', async t => {
   const f = await fixture(t);
   const product = createCatalogProduct(createProductType('tshirt'), {id: 'design', title: 'Design', imageUrl: '/samples/bloom.svg'}, {id: 'product'});
   product.status = 'ready';
   await f.app.store.upsert('products', product);
   const captured = f.app.store.forStoreIdentity(await f.app.store.get('stores', original.id));
   const winnerMapping = {...mapping, remoteId: 'gid://shopify/Product/900', localProductFingerprint: 'winner'};
-  const delayedStore = {...captured, async upsertRevision(...args) {
-    const saved = await captured.upsertRevision(...args);
+  const delayedStore = {...captured, async commitProductSync(...args) {
     await f.api('/api/records/stores', {...original, domain: 'new.myshopify.com', secret: 'fresh'});
     await f.app.store.upsert('remoteMaps', winnerMapping);
-    return saved;
+    return captured.commitProductSync(...args);
   }};
   await assert.rejects(completeProductSync(delayedStore, product, original.id), error => error.status === 409);
+  assert.deepEqual(await f.app.store.get('products', product.id), product);
   assert.deepEqual(await f.app.store.get('remoteMaps', mapping.id), winnerMapping);
 });
 

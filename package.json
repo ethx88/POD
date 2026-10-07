@@ -64,6 +64,7 @@
       "server/**/*",
       "src/lib/product-surfaces.mjs",
       "shared/**/*",
+      "assets/storefront-fonts/**/*",
       "public/samples/**/*",
       "public/storefront/**/*",
       "package.json",
@@ -74,7 +75,8 @@
       "!dist/mockup-templates/v3/**/*"
     ],
     "asarUnpack": [
-      "node_modules/**/*"
+      "node_modules/**/*",
+      "assets/storefront-fonts/**/*"
     ],
     "mac": {
       "identity": "-",

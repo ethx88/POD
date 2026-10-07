@@ -53,13 +53,13 @@ export async function completeProductSync(store, submitted, storeId) {
   if (!unchanged) throw conflict();
   const next = {...current, status: 'synced', ...(revisioned ? {revision: current.revision + 1} : {})};
   try {
-    const saved = revisioned ? await store.upsertRevision('products', next, current.revision)
-      : await store.upsertSnapshot('products', next, current);
-    if (revisioned && storeId) {
+    if (storeId) {
       const mapping = await store.get('remoteMaps', `${storeId}:${submitted.id}`);
-      if (mapping) await store.upsert('remoteMaps', {...mapping, localProductFingerprint: catalogSyncFingerprint(submitted)});
+      return await store.commitProductSync(next, current, {storeId, expectedMapping: mapping,
+        ...(revisioned ? {fingerprint: catalogSyncFingerprint(submitted)} : {})});
     }
-    return saved;
+    return revisioned ? await store.upsertRevision('products', next, current.revision)
+      : await store.upsertSnapshot('products', next, current);
   }
   catch (error) { if (error.code === 'REVISION_CONFLICT') throw conflict(); throw error; }
 }
@@ -262,11 +262,13 @@ async function withCustomizerAttachLock(key, operation) {
   finally { release(); if (customizerAttachLocks.get(key) === tail) customizerAttachLocks.delete(key); }
 }
 
-async function activateAttachedPublication(remote, published) {
+async function activateAttachedPublication(remote, published, assertIdentity) {
   const body = JSON.stringify({token: published.token, shopifyBinding: published.shopifyBinding});
   for (let attempt = 0; attempt < 2; attempt++) {
+    assertIdentity();
     try {
       const activation = await remoteJson(remote, '/api/customize/admin/activate-publication', {method: 'POST', headers: {'content-type': 'application/json'}, body});
+      assertIdentity();
       if (activation.ok !== true || !Number.isInteger(activation.version) || activation.version < 1 ||
         activation.shopifyBinding?.storeId !== published.shopifyBinding.storeId || activation.shopifyBinding?.remoteProductId !== published.shopifyBinding.remoteProductId) throw new Error('Invalid publication activation receipt');
       return activation;
@@ -736,11 +738,13 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const storefrontOrigins = await shopifyStorefrontOrigins(storeRecord, identityStore);
         const published = await publishRemoteTemplate(identityStore, product, remote, {storeId: storeRecord.id, storefrontOrigins, expectedRemoteProductId: mapping.remoteId});
         const attached = await attachShopifyCustomizer(storeRecord, product, identityStore, { endpoint: remote.origin, token: published.token, expectedRemoteProductId: published.shopifyBinding.remoteProductId });
+        identityStore.assertStoreIdentity();
         try {
-          await activateAttachedPublication(remote, published);
+          await activateAttachedPublication(remote, published, identityStore.assertStoreIdentity);
         } catch {
           throw new HttpError(409, 'Shopify đã nhận customizer nhưng activation chưa được xác nhận. Hãy reconcile publication trước khi thử lại.');
         }
+        identityStore.assertStoreIdentity();
         return sendJson(res, 200, { ok: true, ...published, attached }, origin);
         });
       }

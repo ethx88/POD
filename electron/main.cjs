@@ -3,7 +3,9 @@ const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {readRouteState,sanitizeRouteHash,writeRouteState}=require('./route-state.cjs');
 const {childWindowUrl,shellWindowUrl}=require('./window-url.cjs');
+const {initializeStorefrontFonts}=require('./storefront-fonts.cjs');
 let service;
+let storefrontFonts;
 let closing=false;
 let routeWrite=Promise.resolve();
 async function secureOperation(operation) {
@@ -17,6 +19,7 @@ if(process.env.POD_DATA_DIR) app.setPath('userData',path.resolve(process.env.POD
 if(process.env.POD_DEBUG_PORT && /^\d+$/.test(process.env.POD_DEBUG_PORT)) app.commandLine.appendSwitch('remote-debugging-port',process.env.POD_DEBUG_PORT);
 if(!app.requestSingleInstanceLock()) app.quit();
 app.whenReady().then(async()=>{
+  storefrontFonts=await initializeStorefrontFonts({appPath:app.getAppPath()});
   const {startServer}=await import(pathToFileURL(path.join(__dirname,'../server/index.mjs')).href);
   service=await startServer({port:0,host:'127.0.0.1',dataDir:app.getPath('userData'),staticDir:path.join(__dirname,'../dist'),encrypt:s=>secureOperation(async()=>{
     if(!await safeStorage.isAsyncEncryptionAvailable()) throw new Error('Kho bảo mật hệ điều hành chưa sẵn sàng.');
@@ -47,5 +50,5 @@ app.whenReady().then(async()=>{
 }).catch(error=>{console.error('POD Studio startup failed:',error.message);dialog.showErrorBox('Không thể mở POD Studio',error.message);app.quit();});
 app.on('window-all-closed',()=>app.quit());
 app.on('before-quit',event=>{
-  if(service&&!closing){event.preventDefault();closing=true;Promise.all([service.close(),routeWrite]).finally(()=>app.quit());}
+  if((service||storefrontFonts)&&!closing){event.preventDefault();closing=true;Promise.all([service?.close(),routeWrite]).finally(()=>storefrontFonts?.cleanup()).finally(()=>app.quit());}
 });

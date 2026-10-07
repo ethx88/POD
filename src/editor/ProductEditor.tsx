@@ -18,7 +18,7 @@ import {usePollPause} from '../lib/poll-pause';
 import {composeBlob, composeObjectUrl, ensureFontsReady, layersFingerprint, textBlockEmWidth, textPixelSize} from './layer-composite';
 import {constrainPlacement} from './geometry.mjs';
 import {DEFAULT_TEXT_LAYER_HEIGHT, defaultTextLayerSizePt} from './text-layer-defaults.mjs';
-import {escapeToHtml, htmlToPlainText} from '../../shared/html.mjs';
+import {escapeToHtml, htmlToPlainText, sanitizeRichHtml} from '../../shared/html.mjs';
 import {CatalogVariants} from './CatalogVariants';
 import {ProductPreview} from './ProductPreview';
 import {ProductStoreSettings} from './ProductStoreSettings';
@@ -746,7 +746,7 @@ function LegacyVariants({draft, onChange}: {draft: Product; onChange: (product: 
 }
 
 function ContentTab({draft, onChange, onStores, onMockups}: {draft: Product; onChange: (product: Product, withHistory?: boolean) => void; onStores?: () => void; onMockups?: () => void}) {
-  const html = draft.descriptionHtml ?? escapeToHtml(draft.description ?? '');
+  const html = sanitizeRichHtml(draft.descriptionHtml ?? escapeToHtml(draft.description ?? ''));
   return <div className="pod-content-grid">
     <section className="pod-editor-card pod-content-form">
       <div className="pod-section-heading"><div><span className="pod-kicker">Nội dung bán hàng</span><h2>Mô tả sản phẩm</h2></div><p>Nội dung này được gửi thẳng vào trường descriptionHtml của Shopify.</p></div>
