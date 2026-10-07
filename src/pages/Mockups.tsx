@@ -87,17 +87,21 @@ export function MockupsPage() {
   // artwork URL never reaches it. layoutDrawsInk holds every one of those readings, the flat artwork of a layerless
   // layout included, and all of them follow the selected color, the one the export renders, so an artwork the color
   // overrides with a blank counts as blank here too.
+  const calendar = templateProduct?.catalog?.typeSnapshot.templateKind === 'calendar';
+  const selectedTemplateSurfaceId = templateProduct?.catalog?.selectedSurfaceId;
+  const selectedTemplateSurface = templateProduct?.catalog?.typeSnapshot.surfaces.find(surface => surface.id === selectedTemplateSurfaceId);
+  // Keep an explicit invalid selection for strict rendering; another-view selection does not override a view switch.
+  const requestedTemplateSurfaceId = templateSurfaceId ?? (calendar || !selectedTemplateSurface || selectedTemplateSurface.views.includes(templateView) ? selectedTemplateSurfaceId : undefined);
   const templateSurface = (() => {
-    try { return resolvePrintSurface(templateProduct?.catalog, templateView, templateSurfaceId); }
+    try { return resolvePrintSurface(templateProduct?.catalog, templateView, requestedTemplateSurfaceId); }
     catch { return undefined; } // The preview and strict export report an invalid saved selection.
   })();
   const templateColorId = templateProduct?.catalog?.selectedColorId ?? '';
   const templateSurfaces = resolvePrintSurfaces(templateProduct?.catalog, templateView);
-  const calendar = templateProduct?.catalog?.typeSnapshot.templateKind === 'calendar';
   const templateHasInk = templateProduct?.catalog
     ? (calendar ? [templateSurface].filter(Boolean) : templateSurfaces).some((surface) => {
       const layout = templateProduct.catalog!.layouts.find((candidate) => candidate.surfaceId === surface!.id);
-      return layoutDrawsInk(layout, surface, templateColorId);
+      return layout ? layoutDrawsInk(layout, surface, templateColorId) : surface?.id === templateSurface?.id && !!templateArtworkUrl;
     })
     : !!templateArtworkUrl;
 
@@ -252,6 +256,7 @@ export function MockupsPage() {
     setBusy(true);
     try {
       if (calendar && !hasValidCalendarMockupPage({view: templateView, surfaceId: templateSurface?.id, product: templateProduct})) throw new Error('Lịch cần chọn một trang hợp lệ ở mặt trước.');
+      if (templateProduct.catalog && !templateSurface && templateProduct.catalog.typeSnapshot.surfaces.some(surface => surface.views.includes(templateView))) throw new Error('Vùng in đã chọn không tồn tại trên mặt này.');
       const output = await renderProductMockup(templateProduct, {view: templateView, surfaceId: templateSurfaceId ?? templateSurface?.id, maxDimension: 2048, strict: true});
       const blob = await canvasToBlob(output, 'image/webp', .92);
       const stored = state.mockups.find((mockup) => mockup.id === templateEditingId);
@@ -263,7 +268,7 @@ export function MockupsPage() {
         const asset = await api<{url: string}>('/api/assets', {name: file.name, dataUrl: await fileDataUrl(file)});
         const id = stored && !isApproved(stored) ? stored.id : newId();
         const productSnapshot = structuredClone(templateProduct);
-        await saveRecord('mockups', {id, title, productId: templateProduct.id, imageUrl: asset.url, createdAt: id === stored?.id ? stored.createdAt : new Date().toISOString(), source: 'product-template', status: 'draft', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: templateView, ...(calendar ? {surfaceId: templateSurface?.id} : {}), product: productSnapshot}});
+        await saveRecord('mockups', {id, title, productId: templateProduct.id, imageUrl: asset.url, createdAt: id === stored?.id ? stored.createdAt : new Date().toISOString(), source: 'product-template', status: 'draft', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: templateView, ...(templateSurface ? {surfaceId: templateSurface.id} : {}), product: productSnapshot}});
         setTemplateEditingId(id);
         setTemplateSnapshot(productSnapshot);
         setTemplateWarning('');
@@ -319,7 +324,8 @@ export function MockupsPage() {
         && mockupProjection(recipe.product, recipe.projection) === MOCKUP_PROJECTION;
       setProductId(products.some((item) => item.id === recipe.product.id) ? recipe.product.id : products[0]?.id ?? '');
       setTemplateView(recipe.view);
-      setTemplateSurfaceId(recipe.version === 2 ? recipe.surfaceId : undefined);
+      // Recipes without a panel ID rendered the first surface of their frozen snapshot.
+      setTemplateSurfaceId((recipe.version === 2 ? recipe.surfaceId : undefined) ?? resolvePrintSurface(recipe.product.catalog, recipe.view)?.id);
       setTemplateSnapshot(structuredClone(recipe.product));
       setTemplateEditingId(currentRevision ? mockup.id : '');
       setTemplateWarning(currentRevision ? '' : 'Nguồn ảnh mẫu hoặc phép chiếu của mockup này đã thay đổi. Studio đang dùng thiết kế cũ trên mẫu mới để bạn tạo một bản mới; ảnh đã lưu sẽ không bị ghi đè.');
@@ -508,7 +514,7 @@ export function MockupsPage() {
                 artworkUrl={templateArtworkUrl}
                 placement={templatePlacement}
                 view={templateView}
-                surfaceId={templateSurfaceId ?? templateSurface?.id}
+                surfaceId={requestedTemplateSurfaceId ?? templateSurface?.id}
                 exportWidth={templateProduct.exportWidth}
                 exportHeight={templateProduct.exportHeight}
                 height={430}

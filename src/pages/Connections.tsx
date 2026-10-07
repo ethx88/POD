@@ -9,7 +9,7 @@ import {StorefrontConnection} from '../components/StorefrontConnection';
 import {Chips, Empty, IconButton, Modal, PageHeader, StatusPill, Submit, TableWrap, ViewToggle} from '../components/ui';
 import {NumberField} from '../components/fields';
 import {ROTATE_SNAP_OPTIONS, setDisplaySettings, useDisplaySettings} from '../lib/display-settings';
-import {byNewest, matches, useStudio} from '../studio';
+import {matches, useStudio} from '../studio';
 import type {LayoutMode, SidebarMode} from '../studio';
 
 const PROVIDER_LABEL: Record<Connection['provider'], string> = {
@@ -261,6 +261,19 @@ const storeIdentity = (store: Store) => JSON.stringify([
   store.authMode === 'client_credentials' ? (store.clientId ?? '').trim() : '',
 ]);
 
+function normalizeOrderDomain(domain: string) {
+  return domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
+}
+
+function orderStoreScope(order: Order & {remoteStoreDomain?: string}, stores: Store[]) {
+  const domain = typeof order.remoteStoreDomain === 'string' ? normalizeOrderDomain(order.remoteStoreDomain) : '';
+  const current = stores.find(store => store.id === order.storeId);
+  if (domain && current && normalizeOrderDomain(current.domain) === domain) return {id: current.id, label: current.name};
+  return domain
+    ? {id: JSON.stringify(['history', order.storeId, domain]), label: domain}
+    : {id: JSON.stringify(['legacy', order.storeId]), label: `Không rõ cửa hàng (${order.storeId})`};
+}
+
 export function StoresPage() {
   const studio = useStudio();
   const {state, search} = studio;
@@ -299,13 +312,10 @@ export function StoresPage() {
   function remove(store: Store) {
     studio.ask({
       title: 'Gỡ cửa hàng?',
-      description: `“${store.name}” sẽ bị xóa khỏi studio cùng credential và các đơn đã tải về. Dữ liệu trên Shopify không bị ảnh hưởng.`,
+      description: `“${store.name}” sẽ bị xóa khỏi studio cùng credential và các đơn xác định thuộc cửa hàng hiện tại. Lịch sử thuộc cửa hàng cũ hoặc chưa rõ nguồn được giữ lại. Dữ liệu trên Shopify không bị ảnh hưởng.`,
       action: 'Gỡ cửa hàng',
       onConfirm: async () => {
         try {
-          for (const order of state.orders.filter((item) => item.storeId === store.id)) {
-            await deleteRecord('orders', order.id);
-          }
           await deleteRecord('stores', store.id);
           await studio.refresh();
           studio.notify('Đã gỡ cửa hàng');
@@ -316,7 +326,7 @@ export function StoresPage() {
     });
   }
 
-  const readOrders = (id: string) => state.orders.filter((order) => order.storeId === id && order.reviewStatus === 'reviewed').length;
+  const readOrders = (id: string) => state.orders.filter((order) => orderStoreScope(order, state.stores).id === id && order.reviewStatus === 'reviewed').length;
 
   return (
     <>
@@ -534,7 +544,14 @@ export function OrdersPage() {
   const [filter, setFilter] = useState('all');
   const [selected, setSelected] = useState<Order | null>(null);
 
-  const scoped = byNewest(state.orders.filter((order) => !storeFilter || order.storeId === storeFilter));
+  const storeOptions = new Map(state.stores.map(store => [store.id, store.name]));
+  for (const order of state.orders) {
+    const scope = orderStoreScope(order, state.stores);
+    storeOptions.set(scope.id, scope.label);
+  }
+  const orderTimestamp = (order: Order) => typeof order.createdAt === 'string' && Number.isFinite(Date.parse(order.createdAt)) ? order.createdAt : '';
+  const scoped = state.orders.filter((order) => !storeFilter || orderStoreScope(order, state.stores).id === storeFilter)
+    .sort((a, b) => orderTimestamp(b).localeCompare(orderTimestamp(a)));
   const counts = {
     all: scoped.length,
     unseen: scoped.filter((order) => order.reviewStatus !== 'reviewed').length,
@@ -544,7 +561,7 @@ export function OrdersPage() {
     .filter((order) => filter === 'all' || (filter === 'reviewed' ? order.reviewStatus === 'reviewed' : order.reviewStatus !== 'reviewed'))
     .filter((order) => matches(search, order.name, order.financialStatus));
 
-  const storeName = (id: string) => state.stores.find((store) => store.id === id)?.name ?? '-';
+  const storeName = (order: Order) => orderStoreScope(order, state.stores).label;
 
   async function fetchOrders() {
     setBusy(true);
@@ -565,7 +582,7 @@ export function OrdersPage() {
 
   async function setReview(order: Order, reviewed: boolean) {
     try {
-      await saveRecord('orders', {...order, reviewStatus: reviewed ? 'reviewed' : 'new'});
+      await saveRecord('orders', {id: order.id, reviewStatus: reviewed ? 'reviewed' : 'new'});
       await studio.refresh();
       setSelected(null);
       studio.notify(reviewed ? 'Đã đánh dấu kiểm tra nội dung' : 'Đã chuyển đơn về Chưa xem');
@@ -598,7 +615,7 @@ export function OrdersPage() {
         <span className="spacer" />
         <select className="table-select" aria-label="Lọc cửa hàng" value={storeFilter} onChange={(event) => setStoreFilter(event.target.value)}>
           <option value="">Tất cả cửa hàng</option>
-          {state.stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
+          {[...storeOptions].map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </div>
 
@@ -613,7 +630,7 @@ export function OrdersPage() {
           {orders.map((order) => (
             <tr key={order.id} className="clickable" onClick={() => setSelected(order)}>
               <td><strong>{order.name}</strong></td>
-              <td>{storeName(order.storeId)}</td>
+              <td>{storeName(order)}</td>
               <td>{dateTimeLabel(order.createdAt)}</td>
               <td>{order.financialStatus ?? 'Chưa rõ'}</td>
               <td>{order.lineItems?.length ?? 0}{order.lineItemsIncomplete ? ' (chưa đủ)' : ''}</td>
@@ -631,7 +648,7 @@ export function OrdersPage() {
       {selected && (
         <Modal title={`Đơn ${selected.name}`} width={680} onClose={() => setSelected(null)}>
           <dl className="dl-grid">
-            <div><dt>Cửa hàng</dt><dd>{storeName(selected.storeId)}</dd></div>
+            <div><dt>Cửa hàng</dt><dd>{storeName(selected)}</dd></div>
             <div><dt>Tạo lúc</dt><dd>{dateTimeLabel(selected.createdAt)}</dd></div>
             <div><dt>Thanh toán</dt><dd>{selected.financialStatus ?? 'Chưa rõ'}</dd></div>
             <div><dt>Giao hàng</dt><dd>{selected.fulfillmentStatus ?? 'Chưa có'}</dd></div>
