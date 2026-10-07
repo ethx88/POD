@@ -261,7 +261,49 @@ function validateMockupRecipes(record) {
   }
 }
 
-function validateRecord(collection, record) {
+function validateOrderRecord(record, existing) {
+  // Preserve unchanged historical strings without admitting malformed types or oversized new values.
+  function text(value, field, max, previous, allowEmpty = false) {
+    if (typeof value !== 'string' || (!allowEmpty && !value.trim()) || (value.length > max && value !== previous)) throw new HttpError(400, `Invalid ${field}`);
+  }
+  text(record.name, 'name', 240, existing?.name);
+  assertId(record.storeId);
+  text(record.createdAt, 'createdAt', 100, existing?.createdAt);
+  for (const field of ['updatedAt', 'remoteUpdatedAt']) if (record[field] != null) text(record[field], field, 100, existing?.[field], true);
+  for (const field of ['total', 'currency', 'financialStatus', 'fulfillmentStatus']) if (record[field] != null) text(record[field], field, 100, existing?.[field], true);
+  if (record.remoteId != null && (typeof record.remoteId !== 'string' || !/^gid:\/\/shopify\/Order\/[1-9]\d*$/.test(record.remoteId))) throw new HttpError(400, 'Invalid remote order identity');
+  if (record.remoteStoreDomain != null) {
+    try {if (normalizeShopDomain(record.remoteStoreDomain) !== record.remoteStoreDomain && record.remoteStoreDomain !== existing?.remoteStoreDomain) throw new Error('Noncanonical domain');}
+    catch {throw new HttpError(400, 'Invalid remote store domain');}
+  }
+  if (record.reviewStatus !== undefined && !['new', 'reviewed'].includes(record.reviewStatus)) throw new HttpError(400, 'Invalid order review status');
+  if (record.lineItemsIncomplete !== undefined && typeof record.lineItemsIncomplete !== 'boolean') throw new HttpError(400, 'Invalid line-item completeness');
+  if (record.lineItems === undefined) return;
+  if (!Array.isArray(record.lineItems)) throw new HttpError(400, 'Invalid order line items');
+  for (const [lineIndex, line] of record.lineItems.entries()) {
+    assertObject(line);
+    const previous = existing?.lineItems?.[lineIndex];
+    for (const field of ['id', 'title', 'name', 'sku', 'variantTitle', 'customizationSnapshotId', 'customizationReviewReason']) {
+      if (line[field] != null) text(line[field], `order line ${field}`, 5000, previous?.[field], true);
+    }
+    if (line.quantity !== undefined && (!Number.isSafeInteger(line.quantity) || line.quantity < 0)) throw new HttpError(400, 'Invalid order line quantity');
+    for (const [field, kind] of [['product', 'Product'], ['variant', 'ProductVariant']]) {
+      if (line[field] == null) continue;
+      assertObject(line[field]);
+      if (line[field].id != null && (typeof line[field].id !== 'string' || !new RegExp(`^gid://shopify/${kind}/[1-9]\\d*$`).test(line[field].id))) throw new HttpError(400, `Invalid order line ${field}`);
+    }
+    if (line.customAttributes === undefined) continue;
+    if (!Array.isArray(line.customAttributes)) throw new HttpError(400, 'Invalid order custom attributes');
+    for (const [attributeIndex, attribute] of line.customAttributes.entries()) {
+      assertObject(attribute);
+      const previousAttribute = previous?.customAttributes?.[attributeIndex];
+      text(attribute.key, 'order attribute key', 240, previousAttribute?.key);
+      text(attribute.value, 'order attribute value', 50000, previousAttribute?.value, true);
+    }
+  }
+}
+
+function validateRecord(collection, record, existing) {
   assertObject(record);
   if (record.id != null) assertId(record.id);
   if (collection === 'products') {
@@ -318,6 +360,8 @@ function validateRecord(collection, record) {
   } else if (collection === 'templates') {
     assertString(record.title, 'title', { max: 240 });
     assertString(record.prompt, 'prompt', { max: 50000 });
+  } else if (collection === 'orders') {
+    validateOrderRecord(record, existing);
   } else if (collection === 'stores') {
     assertString(record.name, 'name', { max: 240 });
     record.domain = normalizeShopDomain(record.domain);
@@ -598,7 +642,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         for (const field of ['connected', 'error', 'hasSecret', 'lastSync']) {
           if (Object.hasOwn(body, field)) delete record[field];
         }
-        validateRecord(collection, record);
+        validateRecord(collection, record, existing);
         if (collection === 'mockups') {
           return sendJson(res, 200, await mutateMockup(id, record, existing, recordMutationVersion), origin);
         }

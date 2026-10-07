@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import initSqlJs from 'sql.js';
 import sharp from 'sharp';
-import {storeCredentialIdentity} from './shopify.mjs';
+import {storeCredentialIdentity, normalizeShopDomain} from './shopify.mjs';
 import {shopifyMappingKey, shopifyMappingOwnsPair} from './shopify-mapping.mjs';
 
 const require = createRequire(import.meta.url);
@@ -436,11 +436,35 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     for (const id of ownedIds) db.run("DELETE FROM records WHERE collection = 'remoteMaps' AND id = ?", [id]);
   }
 
+  function deleteStoreOrders(storeId) {
+    const owner = db.prepare("SELECT data FROM records WHERE collection = 'stores' AND id = ?");
+    owner.bind([storeId]);
+    const current = owner.step() ? JSON.parse(owner.getAsObject().data) : null;
+    owner.free();
+    if (!current?.domain) return;
+    let domain;
+    try {domain = normalizeShopDomain(current.domain);} catch {return;}
+    const statement = db.prepare("SELECT id, data FROM records WHERE collection = 'orders' AND json_extract(data, '$.storeId') = ?");
+    statement.bind([storeId]);
+    const ownedIds = [];
+    try {
+      while (statement.step()) {
+        const row = statement.getAsObject(), order = JSON.parse(row.data);
+        let capturedDomain;
+        try {capturedDomain = normalizeShopDomain(order.remoteStoreDomain);} catch {continue;}
+        if (capturedDomain === domain && typeof order.remoteId === 'string' && /^gid:\/\/shopify\/Order\/[1-9]\d*$/.test(order.remoteId)) ownedIds.push(row.id);
+      }
+    } finally {statement.free();}
+    // Keep legacy and foreign-domain history whose immutable ownership cannot be proven.
+    for (const orderId of ownedIds) db.run("DELETE FROM records WHERE collection = 'orders' AND id = ?", [orderId]);
+  }
+
   async function remove(collection, id) {
     assertCollection(collection);
     const scope = collection === 'connections' ? 'connection' : collection === 'stores' ? 'store' : null;
     db.run('BEGIN TRANSACTION');
     try {
+      if (collection === 'stores') deleteStoreOrders(id);
       db.run('DELETE FROM records WHERE collection = ? AND id = ?', [collection, id]);
       if (collection === 'stores') db.run("DELETE FROM records WHERE collection = 'orderRefreshes' AND json_extract(data, '$.storeId') = ?", [id]);
       if (collection === 'stores') deleteStoreMappings(id);
