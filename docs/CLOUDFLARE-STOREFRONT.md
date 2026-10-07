@@ -65,8 +65,15 @@ Các truy vấn chỉ hiển thị count và metadata, không đọc bảng `sec
 
 ## Khôi phục và vận hành
 
-Chạy migration trước mỗi phiên bản có schema mới. D1 migration hiện tại chỉ tạo bảng/index, có thể chạy lặp an toàn. R2 object được ghi trước metadata D1; nếu insert metadata thất bại, Worker xóa object vừa ghi để tránh object mồ côi.
+Chạy migration trước mỗi phiên bản có schema mới. Migration `0002_asset_grant_expiry.sql` thêm cột TTL `expires_at` và index `(scope, expires_at, id)`; phải apply bằng migration runner trước khi deploy runtime mới. Lệnh `ALTER TABLE` không được chạy thủ công lặp lại; Wrangler theo dõi migration đã apply. Local SQLite tự thêm cột/index khi mở database. R2 object được ghi trước metadata D1; nếu insert metadata thất bại, Worker xóa object vừa ghi để tránh object mồ côi.
 
 Khi đổi admin token, cập nhật Worker secret và cấu hình desktop bridge cùng lúc. Không xoay `POD_STORAGE_ENCRYPTION_KEY` nếu chưa có migration giải mã rồi mã hóa lại toàn bộ bảng `secrets`; thay trực tiếp sẽ vô hiệu hóa dữ liệu mã hóa cũ. D1 Time Travel và R2 retention/versioning nên được cấu hình theo chính sách backup của account trước khi nhận order thật.
 
 Tài liệu nền tảng: [Workers bindings qua outbound handler](https://developers.cloudflare.com/containers/configuration/workers-connections/), [Container environment variables và secrets](https://developers.cloudflare.com/containers/examples/env-vars-and-secrets/), [D1 prepared statements](https://developers.cloudflare.com/d1/worker-api/prepared-statements/), [R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/).
+
+
+## TTL của asset grant
+
+Mỗi lần tạo preview grant, replay snapshot hoặc đọc snapshot quản trị đều ghi TTL metadata cho scope `storefront-asset-access`. Mỗi lần ghi grant dọn tối đa 64 hàng đã hết hạn bằng truy vấn có index; không giải mã hoặc quét toàn bộ secrets. Session-only storage dùng hàng đợi expiration riêng. Cleanup chạy theo traffic, nên khi không có grant mới thì hàng hết hạn có thể còn lưu tới lần ghi tiếp theo. Publish token, snapshot token, attempt và credential không có TTL cleanup này.
+
+Migration cho riêng grant lịch sử có metadata null thêm grace 30 phút kể từ khi migration chạy, không đọc encrypted JSON và không gia hạn khi restart. Grant cũ còn hiệu lực giữ expiry trong JSON; sau grace, hàng có thể bị dọn. Token opaque cũ trả 410 trước cleanup và có thể trả 404 sau cleanup. Grant mới dùng `g1_<expiresAt>_<random>` để trả 410 từ đúng boundary hết hạn kể cả hàng đã dọn; timestamp không cấp quyền, request còn hiệu lực vẫn phải khớp secret và expiry của JSON. Không tạo tombstone tích lũy.

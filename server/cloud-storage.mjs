@@ -131,11 +131,12 @@ export function createCloudStorage({
     };
   }
 
-  async function setSecret(scope, id, secret) {
+  async function setSecret(scope, id, secret, {expiresAt} = {}) {
+    if (expiresAt !== undefined && (scope !== 'storefront-asset-access' || !Number.isSafeInteger(expiresAt) || expiresAt < 1)) throw new Error('Invalid secret expiration');
     if (!secret || typeof secret !== 'string') throw new Error('Secret is required');
     const response = await storageFetch(url(`/secrets/${encodeURIComponent(scope)}/${encodeURIComponent(id)}`), {
       method: 'PUT',
-      headers: { 'content-type': 'text/plain; charset=utf-8' },
+      headers: { 'content-type': 'text/plain; charset=utf-8', ...(expiresAt === undefined ? {} : {'x-pod-expires-at': String(expiresAt)}) },
       body: secret,
     });
     await responseJson(response);

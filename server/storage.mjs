@@ -68,7 +68,45 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
       PRIMARY KEY (scope, id)
     );
   `);
+  const columns = db.exec('PRAGMA table_info(secrets)')[0].values.map(row => row[1]);
+  if (!columns.includes('expires_at')) db.run('ALTER TABLE secrets ADD COLUMN expires_at INTEGER');
+  db.run("UPDATE secrets SET expires_at = ? WHERE scope = 'storefront-asset-access' AND expires_at IS NULL", [Date.now() + 30 * 60 * 1000]);
+  db.run('CREATE INDEX IF NOT EXISTS secrets_scope_expiry ON secrets(scope,expires_at,id)');
   const sessionSecrets = new Map();
+  const sessionGrantExpirations = new Map();
+  const sessionGrantHeap = [];
+  function pushExpiration(entry) {
+    let i = sessionGrantHeap.length;
+    sessionGrantHeap.push(entry);
+    while (i > 0) {
+      const parent = Math.floor((i - 1) / 2);
+      if (sessionGrantHeap[parent].expiresAt <= entry.expiresAt) break;
+      sessionGrantHeap[i] = sessionGrantHeap[parent]; i = parent;
+    }
+    sessionGrantHeap[i] = entry;
+  }
+  function popExpiration() {
+    const first = sessionGrantHeap[0], last = sessionGrantHeap.pop();
+    if (sessionGrantHeap.length) {
+      let i = 0;
+      while (i * 2 + 1 < sessionGrantHeap.length) {
+        let child = i * 2 + 1;
+        if (child + 1 < sessionGrantHeap.length && sessionGrantHeap[child + 1].expiresAt < sessionGrantHeap[child].expiresAt) child++;
+        if (sessionGrantHeap[child].expiresAt >= last.expiresAt) break;
+        sessionGrantHeap[i] = sessionGrantHeap[child]; i = child;
+      }
+      sessionGrantHeap[i] = last;
+    }
+    return first;
+  }
+  function pruneSessionGrants() {
+    for (let count = 0; count < 64 && sessionGrantHeap[0]?.expiresAt <= Date.now(); count++) {
+      const {key, expiresAt} = popExpiration();
+      if (sessionGrantExpirations.get(key) === expiresAt) {
+        sessionGrantExpirations.delete(key); sessionSecrets.delete(key);
+      }
+    }
+  }
   let closed = false;
   let writeQueue = Promise.resolve();
 
@@ -214,19 +252,26 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     return value;
   }
 
-  async function setSecret(scope, id, secret) {
+  async function setSecret(scope, id, secret, {expiresAt} = {}) {
+    const grant = scope === 'storefront-asset-access';
+    if (expiresAt !== undefined && (!grant || !Number.isSafeInteger(expiresAt) || expiresAt < 1)) throw new Error('Invalid secret expiration');
+    if (grant && expiresAt === undefined) expiresAt = Date.now() + 30 * 60 * 1000;
     if (!secret || typeof secret !== 'string') throw new Error('Secret is required');
     const key = `${scope}:${id}`;
     if (typeof encrypt !== 'function' || typeof decrypt !== 'function') {
       sessionSecrets.set(key, secret);
+      if (grant) {sessionGrantExpirations.set(key, expiresAt); pushExpiration({key, expiresAt}); pruneSessionGrants();}
       return { persisted: false, warning: 'Secret is available for this session only because secure storage is unavailable.' };
     }
     const encrypted = await encrypt(secret);
     db.run(
-      `INSERT INTO secrets(scope,id,encrypted) VALUES(?,?,?)
-       ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted`,
-      [scope, id, normalizeEncrypted(encrypted)]
+      `INSERT INTO secrets(scope,id,encrypted,expires_at) VALUES(?,?,?,?)
+       ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted,expires_at=excluded.expires_at`,
+      [scope, id, normalizeEncrypted(encrypted), grant ? expiresAt : null]
     );
+    if (grant) db.run(`DELETE FROM secrets WHERE scope = 'storefront-asset-access' AND id IN (
+      SELECT id FROM secrets WHERE scope = 'storefront-asset-access' AND expires_at <= ? ORDER BY expires_at,id LIMIT 64
+    )`, [Date.now()]);
     await enqueuePersist();
     return { persisted: true };
   }
