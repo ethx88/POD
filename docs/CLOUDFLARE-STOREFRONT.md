@@ -33,7 +33,7 @@ Deploy đầu tiên tạo Worker/Container binding. Không gửi request vào UR
 
 Sau khi cập nhật widget/server có snapshot theo variant, các token Shopify cũ chưa có mapping variant cần gắn lại cá nhân hóa cho đúng cửa hàng. Đồng bộ listing trước nếu mapping cũ chưa có `catalogVariantIds`, sau đó gắn lại để publish token mới ràng buộc mapping của listing đó. Token cũ nhận variant từ widget sẽ trả `409` kèm hướng dẫn gắn lại, vì server chưa đủ dữ liệu để chọn đúng màu hoặc geometry. Trang preview standalone của token bound có lựa chọn màu/size và gửi variant của listing; token unbound vẫn dùng contract cũ. Kiểm khách chọn nhiều màu/size, đổi variant sau khi duyệt và lưu lại trước khi thêm giỏ khi nghiệm thu triển khai.
 
-Catalog đã sửa được hạ về nháp cho tới khi đồng bộ lại. Mỗi mapping cửa hàng lưu fingerprint của nội dung local đã sync; mapping cũ chưa có fingerprint hoặc nội dung không còn khớp sẽ hiện cần đồng bộ lại và endpoint gắn cá nhân hóa trả `409` trước khi publish. Đồng bộ thành công đúng cửa hàng rồi gắn lại; đồng bộ cửa hàng A không xác nhận mapping cũ của cửa hàng B.
+Catalog có thay đổi nội dung listing được hạ về nháp cho tới khi đồng bộ lại. Lưu không đổi hoặc chỉ sửa slot cá nhân hóa giữ trạng thái synced và revision CAS: slot được publish qua customizer, không được gửi qua sync listing Shopify. Fingerprint listing không tính slot; mapping từ phiên bản cũ còn fingerprint có slot cần sync lại một lần. Mỗi mapping cửa hàng lưu fingerprint của nội dung local đã sync; mapping cũ chưa có fingerprint hoặc nội dung không còn khớp sẽ hiện cần đồng bộ lại và endpoint gắn cá nhân hóa trả `409` trước khi publish. Đồng bộ thành công đúng cửa hàng rồi gắn lại; đồng bộ cửa hàng A không xác nhận mapping cũ của cửa hàng B.
 
 ## Kiểm tra sau deploy
 

@@ -22,7 +22,8 @@ class HttpError extends Error {
 }
 
 export function catalogSyncFingerprint(product) {
-  const {revision, status, createdAt, updatedAt, ...content} = product;
+  // Personalization slots are published through the customizer, never the Shopify listing sync.
+  const {revision, status, createdAt, updatedAt, slots, ...content} = product;
   const canonical = value => Array.isArray(value) ? value.map(canonical)
     : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
   return crypto.createHash('sha256').update(JSON.stringify(canonical(content))).digest('hex');
@@ -365,7 +366,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           if (existing?.catalog) {
             if (!Number.isInteger(body.revision) || body.revision !== existing.revision) throw new HttpError(409, 'Product revision conflict');
             record = { ...record, revision: existing.revision + 1, createdAt: existing.createdAt };
-            if (record.status === 'synced') record.status = 'draft';
+            if (record.status === 'synced' && (existing.status !== 'synced' || catalogSyncFingerprint(record) !== catalogSyncFingerprint(existing))) record.status = 'draft';
           } else {
             record = { ...record, revision: Number.isInteger(record.revision) && record.revision >= 1 ? record.revision : 1 };
             if (record.status === 'synced') record.status = 'draft';
