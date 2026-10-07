@@ -182,11 +182,11 @@ function canonicalJson(value) {
   return JSON.stringify(value);
 }
 
-function snapshotPayloadHash(values) {
+function snapshotPayloadHash(values, variantId) {
   const normalized = Array.isArray(values)
     ? [...values].sort((left, right) => String(left?.slotId || '').localeCompare(String(right?.slotId || '')))
     : values;
-  return tokenKey(canonicalJson(normalized));
+  return tokenKey(canonicalJson(variantId === undefined ? normalized : { values: normalized, variantId }));
 }
 
 function clientAddress(req, trustedHeader) {
@@ -320,8 +320,16 @@ async function renderArtworkView(store, template, values, view = 'front', surfac
   const catalog = product.catalog;
   const surface = resolvePrintSurface(catalog, view, surfaceId);
   const layout = catalog?.layouts.find(item => item.surfaceId === surface?.id);
-  const width = Math.max(320, Math.min(2400, Number(product.exportWidth) || 1200));
-  const height = Math.max(320, Math.min(2400, Number(product.exportHeight) || 1200));
+  let width = Math.max(320, Math.min(2400, Number(product.exportWidth) || 1200));
+  let height = Math.max(320, Math.min(2400, Number(product.exportHeight) || 1200));
+  if (template.shopifyVariantId && surface) {
+    // Keep one proportional pixel scale so physical geometry survives size selection.
+    const physicalWidth = surface.widthMm * surface.dpi / 25.4;
+    const physicalHeight = surface.heightMm * surface.dpi / 25.4;
+    const scale = Math.min(1, Math.max(width, height) / Math.max(physicalWidth, physicalHeight));
+    width = Math.max(1, Math.round(physicalWidth * scale));
+    height = Math.max(1, Math.round(physicalHeight * scale));
+  }
   const selectedColor = catalog?.variants.find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId)?.colorHex || product.color;
   const color = /^#[0-9a-f]{6}$/i.test(selectedColor || '') ? selectedColor : '#eee8df';
   const silhouette = Buffer.from(`<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
@@ -418,9 +426,15 @@ async function renderArtwork(store, template, values) {
     renderedIds.add(surface.id);
   }
   if (panels.length === 1) return panels[0];
-  const { width, height } = await sharp(panels[0]).metadata();
-  return sharp({ create: { width: width * panels.length, height, channels: 4, background: '#f7f4ef' } })
-    .composite(panels.map((input, index) => ({ input, left: index * width, top: 0 }))).png().toBuffer();
+  const sizes = await Promise.all(panels.map(input => sharp(input).metadata()));
+  let left = 0;
+  const composites = panels.map((input, index) => {
+    const item = {input, left, top: 0};
+    left += sizes[index].width;
+    return item;
+  });
+  return sharp({ create: { width: left, height: Math.max(...sizes.map(size => size.height)), channels: 4, background: '#f7f4ef' } })
+    .composite(composites).png().toBuffer();
 }
 
 async function resolvePublished(store, token) {
@@ -541,12 +555,47 @@ function sanitizeRemoteSnapshot(value) {
   };
 }
 
-async function publishTemplate(store, product, origin) {
+function normalizeVariantId(value) {
+  if (typeof value !== 'string') return null;
+  const match = /^(?:gid:\/\/shopify\/ProductVariant\/)?([1-9]\d*)$/.exec(value);
+  return match?.[1] || null;
+}
+
+async function listingVariants(store, product, storeId) {
+  if (storeId === undefined) return undefined;
+  const mapping = await store.get('remoteMaps', `${storeId}:${product.id}`);
+  if (!mapping?.remoteId) throw Object.assign(new Error('Cần đồng bộ listing trước khi phát hành tùy chỉnh.'), { status: 409 });
+  const variants = {};
+  for (const [localId, remoteId] of Object.entries(mapping.catalogVariantIds || {})) {
+    const variant = product.catalog?.variants.find(item => item.id === localId && item.enabled);
+    const id = normalizeVariantId(remoteId);
+    if (id && variant) variants[id] = localId;
+  }
+  if (!Object.keys(variants).length) throw Object.assign(new Error('Listing chưa có variant được ánh xạ. Vui lòng đồng bộ lại sản phẩm rồi gắn lại cá nhân hóa.'), { status: 409 });
+  return variants;
+}
+
+function selectSnapshotVariant(template, variantId) {
+  if (variantId === undefined) {
+    if (template.shopifyVariants) throw Object.assign(new Error('Vui lòng chọn variant Shopify.'), { status: 400 });
+    return;
+  }
+  if (!template.shopifyVariants) throw Object.assign(new Error('Mẫu này chưa được gắn với listing Shopify. Chủ shop cần gắn lại cá nhân hóa cho cửa hàng.'), { status: 409 });
+  const localId = template.shopifyVariants[variantId];
+  const variant = template.product.catalog?.variants.find(item => item.id === localId && item.enabled);
+  if (!variant) throw Object.assign(new Error('Variant không thuộc listing hoặc đã bị tắt.'), { status: 400 });
+  template.product.catalog.selectedColorId = variant.colorId;
+  template.product.catalog.selectedSizeId = variant.sizeId;
+  template.product.color = variant.colorHex;
+  template.shopifyVariantId = variantId;
+}
+
+async function publishTemplate(store, product, origin, shopifyVariants) {
   validateTemplateProduct(product);
   const token = randomToken();
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
-  const template = { version: `${product.id}:${now}`, product: clone(product), slots: clone(product.slots) };
+  const template = { version: `${product.id}:${now}`, product: clone(product), slots: clone(product.slots), ...(shopifyVariants ? { shopifyVariants } : {}) };
   await store.upsert('customizations', { id, kind: 'template', productId: product.id, template, createdAt: now });
   await store.setSecret('storefront-publish', tokenKey(token), id);
   return { token, url: `${origin}/customize/${token}` };
@@ -587,7 +636,7 @@ export async function remoteJson(remote, pathname, options = {}) {
   return value;
 }
 
-export async function publishRemoteTemplate(store, product, remote) {
+export async function publishRemoteTemplate(store, product, remote, { storeId } = {}) {
   validateTemplateProduct(product);
   const assets = {};
   const artwork = await bridgeArtwork(store, product.artworkUrl, 'artwork');
@@ -605,7 +654,8 @@ export async function publishRemoteTemplate(store, product, remote) {
     }
     owner[key] = references.get(source);
   }
-  const payload = JSON.stringify({ product: bridgedProduct, assets });
+  const shopifyVariants = await listingVariants(store, product, storeId);
+  const payload = JSON.stringify({ product: bridgedProduct, assets, ...(shopifyVariants ? { shopifyVariants } : {}) });
   if (Buffer.byteLength(payload) > JSON_LIMIT) throw Object.assign(new Error('Product snapshot vượt giới hạn bridge 18 MB.'), { status: 413 });
   const published = await remoteJson(remote, '/api/customize/admin/import-publish', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: payload,
@@ -761,15 +811,15 @@ export function createStorefrontHandler({
         if (!publishOriginAllowed) return sendError(res, 403, 'Origin quản trị không được phép phát hành.'), true;
         if (!adminAuthorized(req)) return sendError(res, 403, 'Endpoint phát hành chỉ dành cho quản trị viên.'), true;
         const body = await readJson(req);
-        if (!exactKeys(body, ['productId']) || typeof body.productId !== 'string') return sendError(res, 400, 'productId không hợp lệ.'), true;
+        if (!exactKeys(body, ['productId', 'storeId']) || typeof body.productId !== 'string' || (body.storeId !== undefined && typeof body.storeId !== 'string')) return sendError(res, 400, 'productId không hợp lệ.'), true;
         const product = await store.get('products', body.productId);
         if (!product) return sendError(res, 404, 'Không tìm thấy sản phẩm.'), true;
         validateTemplateProduct(product);
         const currentRemote = resolveRemote ? await resolveRemote() : remote;
-        if (currentRemote) return sendJson(res, 201, await publishRemoteTemplate(store, product, currentRemote)), true;
+        if (currentRemote) return sendJson(res, 201, await publishRemoteTemplate(store, product, currentRemote, { storeId: body.storeId })), true;
         const localOrigin = `http://${req.headers.host || '127.0.0.1'}`;
         const origin = baseUrl || localOrigin;
-        const published = await publishTemplate(store, product, origin);
+        const published = await publishTemplate(store, product, origin, await listingVariants(store, product, body.storeId));
         return sendJson(res, 201, {
           ...published,
           mode: baseUrl ? 'configured' : 'local-preview',
@@ -781,7 +831,7 @@ export function createStorefrontHandler({
         assertJsonRequest(req);
         if (!adminAuthorized(req)) return sendError(res, 403, 'Import template chỉ dành cho quản trị viên.'), true;
         const body = await readJson(req);
-        if (!exactKeys(body, ['product', 'assets']) || !body.product || !body.assets || typeof body.assets !== 'object' || Array.isArray(body.assets) ||
+        if (!exactKeys(body, ['product', 'assets', 'shopifyVariants']) || !body.product || !body.assets || typeof body.assets !== 'object' || Array.isArray(body.assets) ||
           Object.keys(body.assets).some(key => !['artwork', 'backArtwork'].includes(key) && !/^catalog-\d+$/.test(key))) {
           return sendError(res, 400, 'Product bridge payload không hợp lệ.'), true;
         }
@@ -789,6 +839,10 @@ export function createStorefrontHandler({
           return sendError(res, 400, 'Product bridge payload không hợp lệ.'), true;
         }
         if (body.product.artworkUrl || body.product.backArtworkUrl) return sendError(res, 400, 'Bridge không chấp nhận artwork URL.'), true;
+        if (body.shopifyVariants !== undefined && (!body.shopifyVariants || typeof body.shopifyVariants !== 'object' || Array.isArray(body.shopifyVariants) ||
+          Object.entries(body.shopifyVariants).some(([id, localId]) => normalizeVariantId(id) !== id || typeof localId !== 'string' || !body.product.catalog?.variants?.some(item => item.id === localId && item.enabled)))) {
+          return sendError(res, 400, 'Ánh xạ variant không hợp lệ.'), true;
+        }
         const product = bridgeProduct(body.product);
         assertBridgeProduct(product);
         const sources = catalogSources(product);
@@ -823,7 +877,7 @@ export function createStorefrontHandler({
           product.backArtworkUrl = asset.url;
         }
         const origin = baseUrl || `http://${req.headers.host || '127.0.0.1'}`;
-        const published = await publishTemplate(store, product, origin);
+        const published = await publishTemplate(store, product, origin, body.shopifyVariants);
         return sendJson(res, 201, { ...published, mode: baseUrl ? 'configured' : 'local-preview' }), true;
       }
 
@@ -837,14 +891,24 @@ export function createStorefrontHandler({
       if (req.method === 'POST' && pathname === '/api/customize/snapshots') {
         assertJsonRequest(req);
         const body = await readJson(req);
-        if (!exactKeys(body, ['token', 'values', 'attemptId']) || typeof body.token !== 'string' ||
+        if (!exactKeys(body, ['token', 'values', 'attemptId', 'variantId']) || typeof body.token !== 'string' ||
           (body.attemptId !== undefined && (typeof body.attemptId !== 'string' || !ATTEMPT_ID_PATTERN.test(body.attemptId)))) {
           return sendError(res, 400, 'Yêu cầu tùy chỉnh không hợp lệ.'), true;
         }
         const published = await resolvePublished(store, body.token);
         if (!published) return sendError(res, 404, 'Template đã phát hành không tồn tại.'), true;
         const template = clone(published.template);
-        const payloadHash = body.attemptId ? snapshotPayloadHash(body.values) : '';
+        const variantId = body.variantId === undefined ? undefined : normalizeVariantId(body.variantId);
+        if (variantId === null) return sendError(res, 400, 'Variant Shopify không hợp lệ.'), true;
+        selectSnapshotVariant(template, variantId);
+        const origin = baseUrl || `http://${req.headers.host || '127.0.0.1'}`;
+        const refreshPreview = async result => {
+          const snapshot = await resolveSnapshot(store, result.customizationToken);
+          if (!snapshot) throw Object.assign(new Error('Không tìm thấy snapshot tùy chỉnh.'), { status: 404 });
+          const grant = await grantAssetAccess(store, { assetId: snapshot.previewAssetId, snapshotId: snapshot.id, origin });
+          return { ...result, previewUrl: grant.url, expiresIn: Math.max(0, Math.floor((grant.expiresAt - Date.now()) / 1000)) };
+        };
+        const payloadHash = body.attemptId ? snapshotPayloadHash(body.values, variantId) : '';
         const attemptKey = body.attemptId ? tokenKey(`${body.token}:${body.attemptId}`) : '';
         if (attemptKey) {
           const completed = await store.getSecret('storefront-attempt', attemptKey);
@@ -852,7 +916,7 @@ export function createStorefrontHandler({
             let replay;
             try { replay = JSON.parse(completed); } catch { throw new Error('Invalid snapshot attempt state'); }
             if (replay.payloadHash !== payloadHash) return sendError(res, 409, 'attemptId đã được dùng với nội dung khác.'), true;
-            return sendJson(res, 201, replay.result), true;
+            return sendJson(res, 201, await refreshPreview(replay.result)), true;
           }
           const inflight = snapshotAttempts.get(attemptKey);
           if (inflight) {

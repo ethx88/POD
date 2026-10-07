@@ -2,3 +2,5 @@ node_modules/
 .wrangler/
 container/server/
 container/public/
+container/shared/
+container/fonts/

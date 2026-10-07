@@ -20,7 +20,6 @@ const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 export async function publishProductTemplate({
   manifestPath,
   reviewed = false,
-  replace = false,
   repoRoot = REPO_ROOT,
   renameFile = fs.rename,
 } = {}) {
@@ -38,8 +37,8 @@ export async function publishProductTemplate({
   const publicManifestBytes = await fs.readFile(publicManifestPath);
   const publicManifest = parseJson(publicManifestBytes, 'public v4 manifest');
   validatePublicManifest(publicManifest);
-  if (publicManifest.products[productManifest.kind] && !replace) {
-    throw new Error(`Product kind already exists in public manifest: ${productManifest.kind}; pass --replace to replace it`);
+  if (publicManifest.products[productManifest.kind]) {
+    throw new Error(`Product kind already exists in public manifest: ${productManifest.kind}; immutable template replacement is not supported. Preserve existing assets and integrate a new template identity before publishing a replacement`);
   }
 
   const verifiedViews = {};
@@ -302,7 +301,6 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
   publishProductTemplate({
     manifestPath: option('manifest'),
     reviewed: process.argv.includes('--reviewed'),
-    replace: process.argv.includes('--replace'),
   }).then(result => console.log(JSON.stringify(result)))
     .catch(error => {
       console.error(error instanceof Error ? error.message : error);

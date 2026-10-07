@@ -72,10 +72,13 @@ async function createHarness(postSnapshot, {twoForms = false} = {}) {
   acceleratedCheckout.className = 'shopify-payment-button';
   const acceleratedButton = createNode('button');
   acceleratedCheckout.querySelectorAll = selector => selector === 'button' ? [acceleratedButton] : [];
+  const variant = createNode('input');
+  variant.value = '123456';
   const productForm = createNode('form');
   productForm.id = 'product-form-template-product';
   addButton.form = productForm;
   productForm.querySelector = selector => {
+    if (selector === '[name="id"]') return variant;
     if (selector === 'input[name="properties[_pod_customization_token]"]') return hidden;
     if (selector.includes('name="add"') || selector.includes('ProductSubmitButton')) return addButton;
     return null;
@@ -130,7 +133,7 @@ async function createHarness(postSnapshot, {twoForms = false} = {}) {
   await waitFor(() => inputs.length === 1 && save.disabled === false);
   return {
     acceleratedButton, acceleratedCheckout, calls, hidden: () => hidden, input: inputs[0], installmentForm,
-    message, preview, previewImage, productForm, root, save,
+    message, preview, previewImage, productForm, root, save, variant,
   };
 }
 
@@ -262,6 +265,7 @@ test('valid snapshot save attaches the exact Shopify private property', async ()
     token: 'public-template-token',
     values: [{slotId: 'name', value: 'An'}],
     attemptId: '00000000-0000-4000-8000-000000000001',
+    variantId: '123456',
   });
   let prevented = false;
   harness.productForm.dispatch('submit', {
@@ -353,4 +357,49 @@ test('standalone preview ignores a stale response after input changes', async ()
   assert.notEqual(currentAttempt, staleAttempt);
   assert.equal(harness.preview.src, 'https://custom.example/c/current');
   assert.equal(harness.preview.hidden, false);
+});
+
+
+test('widget sends selected Shopify variant and resets attempts when variant changes', async () => {
+  const bodies = [];
+  const harness = await createHarness(async (url, init) => {
+    bodies.push(JSON.parse(init.body));
+    return response(false, {error: 'Retry'});
+  });
+  harness.input.value = 'An';
+  await harness.save.dispatch('click');
+  await harness.save.dispatch('click');
+  assert.equal(bodies[0].variantId, '123456');
+  assert.equal(bodies[1].attemptId, bodies[0].attemptId);
+  harness.variant.value = '654321';
+  await harness.save.dispatch('click');
+  assert.equal(bodies[2].variantId, '654321');
+  assert.notEqual(bodies[2].attemptId, bodies[0].attemptId);
+});
+
+test('widget rejects a saved or in-flight customization after programmatic variant change', async () => {
+  const pending = deferred();
+  const harness = await createHarness(() => pending.promise);
+  harness.input.value = 'An';
+  const saving = harness.save.dispatch('click');
+  harness.variant.value = '654321';
+  pending.resolve(response(true, {customizationToken: 'token', previewUrl: 'https://custom.example/preview'}));
+  await saving;
+  assert.equal(harness.hidden().value, '');
+  assert.equal(harness.preview.hidden, true);
+  assert.match(harness.message.textContent, /đã thay đổi/);
+});
+
+
+test('widget submit rejects an approved snapshot after silent variant change', async () => {
+  const harness = await createHarness(() => response(true, {customizationToken: 'approved', previewUrl: 'https://custom.example/preview'}));
+  harness.input.value = 'An';
+  await harness.save.dispatch('click');
+  assert.equal(harness.hidden().value, 'approved');
+  harness.variant.value = '654321';
+  let prevented = false;
+  harness.productForm.dispatch('submit', {preventDefault() {prevented = true;}, stopImmediatePropagation() {}});
+  assert.equal(prevented, true);
+  assert.equal(harness.hidden().value, '');
+  assert.equal(harness.preview.hidden, true);
 });

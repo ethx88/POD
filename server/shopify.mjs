@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import sharp from 'sharp';
 import {escapeToHtml, sanitizeRichHtml} from '../shared/html.mjs';
-import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection} from '../shared/catalog.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection, migrateCatalog} from '../shared/catalog.mjs';
 import {layersForColor, resolvePrintSurface, visualLayers} from '../shared/print-layout.mjs';
 
 const API_VERSION = '2026-07';
@@ -813,6 +813,42 @@ function legacyVisualState(product, recipeRevision, view, projection) {
   });
 }
 
+async function migratedLifestyleMockupVariants(mockup, product, storage) {
+  if (mockup.templateRecipe || !mockup.recipe?.productSnapshot || product.catalog?.typeSnapshot?.legacyProductId !== product.id) return null;
+  const backup = await storage.get('catalogBackups', 'catalog-v1');
+  const original = backup?.products?.find(item => item.id === product.id && !item.catalog);
+  const saved = backup?.mockups?.find(item => item.id === mockup.id && item.productId === product.id);
+  const snapshot = mockup.recipe.productSnapshot;
+  const same = (left, right) => JSON.stringify(stableVisualValue(left)) === JSON.stringify(stableVisualValue(right));
+  if (!original || !saved || saved.imageUrl !== mockup.imageUrl || !same(saved.recipe, mockup.recipe)
+    || !same({artworkUrl: snapshot.artworkUrl, placement: snapshot.placement, exportWidth: snapshot.exportWidth, exportHeight: snapshot.exportHeight},
+      {artworkUrl: original.artworkUrl, placement: original.placement, exportWidth: original.exportWidth ?? 1800, exportHeight: original.exportHeight ?? 2400})) {
+    throw preflightError(`Mockup ${mockup.id} is missing verified legacy lifestyle evidence. Render and approve a current mockup before Shopify sync.`);
+  }
+  // Rebuild the original migration in disposable memory; never rewrite the approved image or saved records.
+  const records = new Map([['products', [structuredClone(original)]]]);
+  await migrateCatalog({
+    async list(collection) { return records.get(collection) || []; },
+    async get(collection, id) { return (records.get(collection) || []).find(item => item.id === id) || null; },
+    async upsert(collection, item) {
+      const rows = records.get(collection) || [];
+      records.set(collection, [...rows.filter(row => row.id !== item.id), item]);
+    },
+  });
+  const baseline = records.get('products')[0];
+  const colorId = baseline.catalog.selectedColorId;
+  const view = 'front';
+  const visualKey = JSON.stringify(catalogVisualState(baseline, CURRENT_MOCKUP_RECIPE_REVISION, view, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION));
+  const enabledColors = new Set(product.catalog.variants.filter(variant => variant.enabled).map(variant => variant.colorId));
+  const variantIds = enabledColors.size === 1 ? product.catalog.variants.filter(variant => {
+    if (!variant.enabled || variant.colorId !== colorId) return false;
+    const candidate = {...product, catalog: {...product.catalog, selectedColorId: colorId, selectedSizeId: variant.sizeId}};
+    return visualKey === JSON.stringify(catalogVisualState(candidate, CURRENT_MOCKUP_RECIPE_REVISION, view, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION));
+  }).map(variant => variant.id) : [];
+  if (!variantIds.length) throw preflightError(`Mockup ${mockup.id} was approved for an older visual layout or no matching enabled size. Render and approve a current mockup before Shopify sync.`);
+  return {colorId, variantIds, visualKey};
+}
+
 function catalogMockupVariants(mockup, product) {
   const recipe = mockup.templateRecipe;
   const renderedProduct = recipe?.product;
@@ -929,7 +965,7 @@ async function prepareMockupMedia(product, storage) {
     const asset = await storage.assetById(assetId);
     if (!asset) throw preflightError(`Không tìm thấy tệp ảnh của mockup ${mockup.id}.`);
     const normalized = await normalizeMockupAsset(asset, mockup.id);
-    const evidence = product.catalog ? catalogMockupVariants(mockup, product) : undefined;
+    const evidence = product.catalog ? (await migratedLifestyleMockupVariants(mockup, product, storage) ?? catalogMockupVariants(mockup, product)) : undefined;
     const colorId = evidence?.colorId;
     if (product.catalog) {
       const validColor = product.catalog.variants?.some(variant => variant.enabled && variant.colorId === colorId);

@@ -558,6 +558,7 @@ export function validateCatalogProduct(product) {
     if (variant.enabled) enabledVariantCount += 1;
     assertMoney(variant.cost, 'variant cost', { nullable: true });
     assertMoney(variant.price, 'variant price');
+    if (variant.enabled && ['ready', 'synced'].includes(product.status) && Number(variant.price.toFixed(2)) <= 0) fail('Ready catalog product requires a positive sale price for every enabled variant');
   }
   const selectedPair = `${catalog.selectedColorId}:${catalog.selectedSizeId}`;
   const selectedVariant = catalog.variants.find(variant => `${variant.colorId}:${variant.sizeId}` === selectedPair);
