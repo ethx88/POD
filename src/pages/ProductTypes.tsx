@@ -99,7 +99,9 @@ function surfaceZone(type: ProductType, surface?: PrintSurface): PrintZone {
 }
 
 function priceRange(type: ProductType) {
-  const prices = type.sizes.map((size) => size.price).filter((price) => Number.isFinite(price) && price > 0);
+  const prices = type.combinations.filter((combination) => combination.enabled)
+    .map((combination) => combination.price ?? type.sizes.find((size) => size.id === combination.sizeId)?.price)
+    .filter((price): price is number => typeof price === 'number' && Number.isFinite(price) && price >= 0);
   if (!prices.length) return 'Chưa đặt giá';
   const low = Math.min(...prices), high = Math.max(...prices);
   return low === high ? money(low, type.currency) : `${money(low, type.currency)} - ${money(high, type.currency)}`;

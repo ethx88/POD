@@ -21,6 +21,7 @@ function execute(node, bindings) {
 }
 const modal = find(ast, node => ts.isFunctionDeclaration(node) && node.name?.text === 'UpdateTypeModal');
 const apply = find(modal, node => ts.isFunctionDeclaration(node) && node.name?.text === 'apply');
+const projectTypeUpdateGroups = execute(find(ast, node => ts.isFunctionDeclaration(node) && node.name?.text === 'projectTypeUpdateGroups'), {});
 const stableSuffix = execute(find(ast, node => ts.isFunctionDeclaration(node) && node.name?.text === 'stableSuffix'), {});
 const variantsForTypeUpdate = execute(find(ast, node => ts.isFunctionDeclaration(node) && node.name?.text === 'variantsForTypeUpdate'), {stableSuffix});
 
@@ -31,7 +32,7 @@ async function update(product, target, options = {}) {
     product, target, current: product.catalog.typeSnapshot,
     palette: true, prices: true, surfaces: true, ...options,
     storePrices: {}, missingForeignPrices: [],
-    variantsForTypeUpdate, createCalendarLayers, normalizeCalendarYear, constrainSurfacePlacement, resolvePrintSurface,
+    projectTypeUpdateGroups, variantsForTypeUpdate, createCalendarLayers, normalizeCalendarYear, constrainSurfacePlacement, resolvePrintSurface,
     validateCatalogProduct, validateStoreOverrides,
     setBusy: value => busy.push(value),
     studio: {state: {stores: []}, notify: (...args) => notifications.push(args)},

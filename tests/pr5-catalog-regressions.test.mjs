@@ -57,7 +57,8 @@ test('partial type update keeps skipped groups reachable and full update advance
   const ast = ts.createSourceFile('Products.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const modal = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'UpdateTypeModal');
   const finalReturn = modal.body.statements.findLast(node => ts.isReturnStatement(node));
-  const text = source.slice(modal.pos, finalReturn.pos) + '\nreturn {apply};\n}';
+  const projection = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'projectTypeUpdateGroups');
+  const text = projection.getText(ast) + '\n' + source.slice(modal.pos, finalReturn.pos) + '\nreturn {apply};\n}';
   const compiled = ts.transpileModule(text, {fileName:'Modal.tsx',compilerOptions:{jsx:ts.JsxEmit.React, target:ts.ScriptTarget.ES2022, module:ts.ModuleKind.CommonJS}}).outputText;
   const type = createProductType('tshirt'); type.status='ready';
   const product = createCatalogProduct(type, {id:'design', title:'Design', imageUrl:'/assets/a11'}, {id:'product'});

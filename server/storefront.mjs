@@ -388,7 +388,9 @@ export async function renderPrintArtworkView(store, template, values, view = 'fr
     }
   }
   const slotTarget = customizationSlotTarget(catalog);
-  const carriesSlots = view === slotTarget.view && (!catalog || surface?.id === slotTarget.surface?.id);
+  // A selected wrap is one physical print canvas shared by both native projections.
+  const carriesSlots = (!catalog || surface?.id === slotTarget.surface?.id)
+    && (surface?.kind === 'wrap' || view === slotTarget.view);
   for (const slot of carriesSlots ? template.slots : []) {
     const current = values[slot.id];
     if (!current) continue;
