@@ -172,7 +172,7 @@ function Readiness({blockers}: {blockers: string[]}) {return blockers.length ? <
 
 function ListingStatus({listings, stores, compact}: {listings: ListingSummary[]; stores: ReturnType<typeof useStudio>['state']['stores']; compact?: boolean}) {
   if (!listings.length) return compact ? null : <span className="pc-no-listing">Chưa có listing</span>;
-  return <div className={`pc-listings ${compact ? 'compact' : ''}`}>{listings.slice(0, compact ? 2 : 3).map((listing) => <span key={listing.storeId} className={listing.status === 'error' || listing.status === 'failed' ? 'error' : ''} title={listing.status}><i />{stores.find((store) => store.id === listing.storeId)?.name ?? listing.storeId}</span>)}{listings.length > (compact ? 2 : 3) && <small>+{listings.length - (compact ? 2 : 3)}</small>}</div>;
+  return <div className={`pc-listings ${compact ? 'compact' : ''}`}>{listings.slice(0, compact ? 2 : 3).map((listing) => <span key={listing.storeId} className={listing.status === 'error' || listing.status === 'failed' || listing.status === 'outdated' ? 'error' : ''} title={listing.status === 'outdated' ? 'Cần đồng bộ lại' : listing.status}><i />{stores.find((store) => store.id === listing.storeId)?.name ?? listing.storeId}</span>)}{listings.length > (compact ? 2 : 3) && <small>+{listings.length - (compact ? 2 : 3)}</small>}</div>;
 }
 
 function bulkPriceProduct(product: Product, transform: (price: number) => number): Product {

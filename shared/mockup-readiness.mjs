@@ -2,6 +2,7 @@ import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection
 import {layersForColor, resolvePrintSurface, visualLayers} from './print-layout.mjs';
 
 export const CURRENT_MOCKUP_RECIPE_REVISION = 'native-alpha-v4';
+export const LIFESTYLE_PROJECTION = 'lifestyle-quad-v1';
 
 export function stableVisualValue(value) {
   if (Array.isArray(value)) return value.map(stableVisualValue);
@@ -94,6 +95,7 @@ export function legacyVisualState(product, recipeRevision, view, projection) {
 }
 
 export function catalogMockupVariants(mockup, product) {
+  if (mockup.lifestyleRecipe) return catalogLifestyleMockupVariants(mockup, product);
   const recipe = mockup.templateRecipe;
   const renderedProduct = recipe?.product;
   if (!recipe || !renderedProduct) throw preflightError(`Mockup ${mockup.id} is missing its visual snapshot.`);
@@ -129,6 +131,53 @@ export function catalogMockupVariants(mockup, product) {
   throw preflightError(`Mockup ${mockup.id} is missing a current catalog visual snapshot.`);
 }
 
+// Lifestyle projects the print stack onto a user photograph, not a native-alpha template.
+// Its identity binds its own photo, mask, mesh and effects to the selected print geometry.
+export function catalogLifestyleVisualState(product, recipe) {
+  const visual = catalogVisualState(product, LIFESTYLE_PROJECTION, recipe.view, MOCKUP_COMPOSITOR, LIFESTYLE_PROJECTION);
+  if (!visual) return null;
+  const {templateRevision, mockupBackgroundColor, ...printed} = visual;
+  if (printed.surface) {
+    const {quad, zone, ...surface} = printed.surface;
+    printed.surface = surface;
+  }
+  return stableVisualValue({printed, backgroundUrl: recipe.backgroundUrl, maskUrl: recipe.maskUrl ?? '',
+    quad: recipe.quad, texture: recipe.texture, shadow: recipe.shadow, opacity: recipe.opacity, displacement: recipe.displacement});
+}
+
+function catalogLifestyleMockupVariants(mockup, product) {
+  const recipe = mockup.lifestyleRecipe;
+  if (recipe.version !== 1 || recipe.projection !== LIFESTYLE_PROJECTION || recipe.compositor !== MOCKUP_COMPOSITOR
+    || !['front', 'back'].includes(recipe.view) || !recipe.product?.catalog || recipe.product.id !== product.id
+    || !validLifestyleComposition(recipe)) {
+    throw preflightError(`Mockup ${mockup.id} is missing a current lifestyle visual snapshot.`);
+  }
+  const colorId = recipe.product.catalog.selectedColorId;
+  const visualKey = JSON.stringify(catalogLifestyleVisualState(recipe.product, recipe));
+  const variantIds = (product.catalog?.variants || []).filter(variant => {
+    if (!variant.enabled || variant.colorId !== colorId) return false;
+    const candidate = {...product, catalog: {...product.catalog, selectedColorId: colorId, selectedSizeId: variant.sizeId}};
+    return visualKey === JSON.stringify(catalogLifestyleVisualState(candidate, recipe));
+  }).map(variant => variant.id);
+  if (!variantIds.length) throw preflightError(`Mockup ${mockup.id} was approved for an older lifestyle layout or no matching enabled size.`);
+  return {colorId, variantIds, visualKey};
+}
+
+function validLifestyleComposition(recipe) {
+  if (typeof recipe.backgroundUrl !== 'string' || !recipe.backgroundUrl
+    || (recipe.maskUrl !== undefined && typeof recipe.maskUrl !== 'string')
+    || !['texture', 'shadow', 'opacity', 'displacement'].every(key => Number.isFinite(recipe[key]) && recipe[key] >= 0 && recipe[key] <= 100)
+    || !Array.isArray(recipe.quad) || recipe.quad.length !== 4
+    || !recipe.quad.every(point => point && Number.isFinite(point.x) && Number.isFinite(point.y) && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1)) return false;
+  let area = 0;
+  const turns = recipe.quad.map((a, index) => {
+    const b = recipe.quad[(index + 1) % 4], c = recipe.quad[(index + 2) % 4];
+    area += a.x * b.y - b.x * a.y;
+    return (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+  });
+  return Math.abs(area) / 2 >= .002 && (turns.every(turn => turn > 1e-6) || turns.every(turn => turn < -1e-6));
+}
+
 function preflightError(message) {
   return Object.assign(new Error(message), {status: 400});
 }
@@ -142,6 +191,7 @@ export function isCurrentApprovedMockup(mockup, product) {
     catch (error) { if (error.status === 400) return false; throw error; }
   }
   if (!['approved', 'ready'].includes(mockup.status)) return false;
+  if (mockup.lifestyleRecipe) return false;
   if (mockup.templateRecipe) {
     const recipe = mockup.templateRecipe;
     return JSON.stringify(legacyVisualState(recipe.product, recipe.templateRevision, recipe.view, mockupProjection(recipe.product, recipe.projection)))

@@ -8,6 +8,9 @@ const emptyPreview = document.querySelector('.empty-preview');
 let template;
 let revision = 0;
 let attemptId = '';
+let variantInput;
+let currentVariantId = '';
+const selectedVariantId = () => variantInput?.value || '';
 
 function fieldFor(slot) {
   const container = document.createElement('div');
@@ -61,13 +64,56 @@ function fileAsDataUrl(file) {
   });
 }
 
-form.addEventListener('input', () => {
+function invalidatePreview() {
   revision += 1;
   attemptId = '';
   preview.hidden = true;
   emptyPreview.hidden = false;
   successBox.hidden = true;
+}
+
+function checkVariant() {
+  const variantId = selectedVariantId();
+  if (variantId !== currentVariantId) {
+    currentVariantId = variantId;
+    invalidatePreview();
+  }
+  return variantId;
+}
+
+form.addEventListener('input', () => {
+  invalidatePreview();
+  currentVariantId = selectedVariantId();
 });
+form.addEventListener('change', checkVariant);
+
+function variantField(data) {
+  if (!data.variants) return null;
+  if (!data.variants.length) throw new Error('Mẫu Shopify chưa có biến thể để xem trước.');
+  const container = document.createElement('div');
+  container.className = 'field';
+  const label = document.createElement('label');
+  label.htmlFor = 'shopify-variant';
+  label.textContent = 'Màu và kích cỡ sản phẩm *';
+  variantInput = document.createElement('select');
+  variantInput.id = 'shopify-variant';
+  variantInput.required = true;
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Chọn biến thể sản phẩm';
+  variantInput.append(placeholder);
+  for (const variant of data.variants) {
+    const option = document.createElement('option');
+    option.value = variant.id;
+    option.textContent = [variant.colorName, variant.sizeName].filter(Boolean).join(' · ') || 'Biến thể sản phẩm';
+    variantInput.append(option);
+  }
+  variantInput.value = data.variants.some(variant => variant.id === data.selectedVariantId) ? data.selectedVariantId : data.variants.length === 1 ? data.variants[0].id : '';
+  currentVariantId = selectedVariantId();
+  variantInput.addEventListener('change', checkVariant);
+  container.append(label, variantInput);
+  return container;
+}
 
 async function loadTemplate() {
   const response = await fetch(`/api/customize/template/${encodeURIComponent(token)}`);
@@ -76,14 +122,21 @@ async function loadTemplate() {
   template = data;
   document.title = `${data.title} | POD Studio`;
   document.querySelector('#product-title').textContent = `Tạo “${data.title}” của riêng bạn`;
-  fields.replaceChildren(...data.slots.map(fieldFor));
+  const selection = variantField(data);
+  fields.replaceChildren(...(selection ? [selection] : []), ...data.slots.map(fieldFor));
 }
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
   errorBox.hidden = true;
   successBox.hidden = true;
+  const submittedVariantId = checkVariant();
   if (!form.reportValidity()) return;
+  if (template?.variants && !template.variants.some(variant => variant.id === submittedVariantId)) {
+    errorBox.textContent = 'Vui lòng chọn biến thể sản phẩm hợp lệ.';
+    errorBox.hidden = false;
+    return;
+  }
   const submittedRevision = revision;
   attemptId ||= crypto.randomUUID();
   const submittedAttemptId = attemptId;
@@ -102,10 +155,11 @@ form.addEventListener('submit', async event => {
       }
     }
     const response = await fetch('/api/customize/snapshots', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, values, attemptId: submittedAttemptId }),
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, values, attemptId: submittedAttemptId, ...(submittedVariantId ? {variantId: submittedVariantId} : {}) }),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Không tạo được bản xem trước.');
+    checkVariant();
     if (submittedRevision !== revision) throw new Error('Nội dung đã thay đổi trong lúc lưu. Vui lòng tạo lại bản xem trước mới.');
     preview.src = result.previewUrl;
     preview.hidden = false;

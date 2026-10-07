@@ -721,7 +721,7 @@ function normalizedMediaKey(assetId) {
 }
 
 async function migratedLifestyleMockupVariants(mockup, product, storage) {
-  if (mockup.templateRecipe || !mockup.recipe?.productSnapshot || product.catalog?.typeSnapshot?.legacyProductId !== product.id) return null;
+  if (mockup.templateRecipe || mockup.lifestyleRecipe || !mockup.recipe?.productSnapshot || product.catalog?.typeSnapshot?.legacyProductId !== product.id) return null;
   const backup = await storage.get('catalogBackups', 'catalog-v1');
   const original = backup?.products?.find(item => item.id === product.id && !item.catalog);
   const saved = backup?.mockups?.find(item => item.id === mockup.id && item.productId === product.id);

@@ -352,7 +352,7 @@ test('catalog API persists seeded types, enforces revisions, and retries batches
   assert.equal(state.products.find(product => product.id === item.productId).title, 'Updated draft');
   assert.deepEqual(state.listingSummaries, [{
     productId: 'batch-product', storeId: 'store-2', remoteProductId: 'gid://shopify/Product/9',
-    status: 'synced', syncedAt: '2026-09-13T03:00:00.000Z',
+    status: 'outdated', // A historical remote ID without current local content evidence requires sync.
   }]);
   assert.equal(JSON.stringify(state.listingSummaries).includes('private-fingerprint'), false);
 });

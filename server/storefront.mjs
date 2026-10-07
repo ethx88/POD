@@ -161,12 +161,21 @@ function validateTemplateProduct(product) {
 }
 
 function publicTemplate(record) {
-  const { product, slots, version } = record.template;
+  const { product, slots, version, shopifyVariants } = record.template;
+  const variants = shopifyVariants ? Object.entries(shopifyVariants).flatMap(([id, localId]) => {
+    const variant = product.catalog?.variants.find(item => item.id === localId && item.enabled);
+    return variant && normalizeVariantId(id) === id ? [{id, colorName: variant.colorName, sizeName: variant.sizeName}] : [];
+  }) : undefined;
+  const selectedVariantId = variants?.find(item => {
+    const variant = product.catalog.variants.find(candidate => candidate.id === shopifyVariants[item.id]);
+    return variant.colorId === product.catalog.selectedColorId && variant.sizeId === product.catalog.selectedSizeId;
+  })?.id;
   return {
     title: product.title,
     product: { title: product.title, kind: product.kind, color: product.color },
     slots: clone(slots),
     version,
+    ...(variants ? {variants, ...(selectedVariantId ? {selectedVariantId} : {})} : {}),
   };
 }
 

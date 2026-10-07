@@ -7,6 +7,8 @@ import {Chips, Empty, IconButton, PageHeader, Segmented, StatusPill, TableWrap, 
 import {ProductPreview} from '../editor/ProductPreview';
 import {drawFlatArtwork} from '../editor/geometry.mjs';
 import {renderProductMockup} from '../lib/product-mockup';
+import {createCatalogLifestyleRecipe, lifestyleSurface, prepareCatalogLifestyleArtwork} from '../lib/lifestyle-catalog';
+import {catalogLifestyleVisualState, LIFESTYLE_PROJECTION} from '../../shared/mockup-readiness.mjs';
 import {canvasToBlob, getMaskCompatibility, isRecipeOutdated, isSafeImageSource, loadMockupImage, normalizeQuad, renderMockup, validateQuad, type Quad} from '../lib/mockup-renderer';
 import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection} from '../../shared/catalog.mjs';
 import {layoutDrawsInk, resolvePrintSurface} from '../../shared/print-layout.mjs';
@@ -24,7 +26,7 @@ type Background = {url: string; name: string; assetId?: string; source: string};
 function assetIdFromUrl(url: string) { return /^\/assets\/([0-9a-f-]+)$/i.exec(url)?.[1]; }
 function fileTitle(name: string) { return name.replace(/\.[^.]+$/, '').slice(0, 90) || 'Mockup'; }
 function isApproved(mockup: Mockup) { return mockup.status === 'approved' || mockup.status === 'ready'; }
-function kindLabel(mockup: Mockup) { return mockup.templateRecipe ? 'Mẫu sản phẩm' : mockup.recipe ? 'Ảnh lifestyle' : 'Ảnh đã lưu'; }
+function kindLabel(mockup: Mockup) { return mockup.templateRecipe ? 'Mẫu sản phẩm' : mockup.recipe || mockup.lifestyleRecipe ? 'Ảnh lifestyle' : 'Ảnh đã lưu'; }
 
 function preparedArtwork(image: HTMLImageElement, version: 1 | 2, placement: MockupRecipe['productSnapshot']['placement'], exportWidth: number, exportHeight: number, maxDimension: number) {
   if (version === 1) return {image, width: image.naturalWidth, height: image.naturalHeight};
@@ -53,6 +55,7 @@ export function MockupsPage() {
   const [showComposite, setShowComposite] = useState(true), [busy, setBusy] = useState(false), [renderError, setRenderError] = useState(''), [dragging, setDragging] = useState<number | null>(null);
   const [snapshot, setSnapshot] = useState<MockupRecipe['productSnapshot'] | null>(null), [editingMockupId, setEditingMockupId] = useState(''), [recipeWarning, setRecipeWarning] = useState('');
   const [recipeVersion, setRecipeVersion] = useState<1 | 2>(2);
+  const [lifestyleView, setLifestyleView] = useState<'front'|'back'>('front'), [lifestyleSnapshot, setLifestyleSnapshot] = useState<Product | null>(null);
   const [templateView, setTemplateView] = useState<'front' | 'back'>('front'), [templateSnapshot, setTemplateSnapshot] = useState<Product | null>(null), [templateEditingId, setTemplateEditingId] = useState(''), [templateWarning, setTemplateWarning] = useState('');
   const [connectionId, setConnectionId] = useState(''), [prompt, setPrompt] = useState('Ảnh lifestyle chân thực của một người mẫu mặc áo trơn, chính diện, ánh sáng mềm, vùng ngực rõ và không có hình in.'), [aiJobId, setAiJobId] = useState('');
   const [savedFilter, setSavedFilter] = useState('all');
@@ -64,6 +67,10 @@ export function MockupsPage() {
   const manualPlacement = snapshot?.placement ?? product?.placement;
   const manualExportWidth = snapshot?.exportWidth ?? product?.exportWidth ?? 1800;
   const manualExportHeight = snapshot?.exportHeight ?? product?.exportHeight ?? 2400;
+  const lifestyleProduct = lifestyleSnapshot ?? product;
+  // Legacy recipes retain their original projection until the user explicitly selects the current product.
+  const catalogLifestyle = !snapshot && !!lifestyleProduct?.catalog;
+  const lifestyleHasInk = catalogLifestyle ? lifestyleSurface(lifestyleProduct!, lifestyleView).hasInk : !!artworkUrl;
   const templateProduct = templateSnapshot ?? product;
   const templateArtworkUrl = templateView === 'back' ? templateProduct?.backArtworkUrl ?? '' : templateProduct?.artworkUrl ?? '';
   const templatePlacement = templateView === 'back' ? templateProduct?.backPlacement ?? templateProduct?.placement : templateProduct?.placement;
@@ -105,11 +112,20 @@ export function MockupsPage() {
   }, [maskUrl, baseImage]);
   useEffect(() => {
     let active = true;
-    if (tab !== 'lifestyle' || !baseImage || !artworkUrl || !manualPlacement || quadError) return;
-    loadMockupImage(artworkUrl).then((artwork) => {
+    if (tab !== 'lifestyle' || !baseImage || !manualPlacement || quadError) return;
+    if (!lifestyleHasInk) {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const scale = Math.min(1, 640 / Math.max(baseImage.width, baseImage.height));
+        canvas.width = Math.max(1, Math.round(baseImage.width * scale)); canvas.height = Math.max(1, Math.round(baseImage.height * scale));
+        canvas.getContext('2d')?.drawImage(baseImage.image, 0, 0, canvas.width, canvas.height);
+      }
+      setRenderError('');
+      return;
+    }
+    prepareLifestyleArtwork(1200).then((prepared) => {
       if (!active) return;
       try {
-        const prepared = preparedArtwork(artwork, recipeVersion, manualPlacement, manualExportWidth, manualExportHeight, 1200);
         const output = renderMockup({background: baseImage.image, backgroundWidth: baseImage.width, backgroundHeight: baseImage.height, artwork: prepared.image, artworkWidth: prepared.width, artworkHeight: prepared.height, quad, texture, shadow, displacement, opacity, occlusionMask: maskImage?.image, occlusionWidth: maskImage?.width, occlusionHeight: maskImage?.height, guides: true, maxDimension: 640});
         const canvas = canvasRef.current;
         if (canvas) { canvas.width = output.width; canvas.height = output.height; canvas.getContext('2d')?.drawImage(output, 0, 0); }
@@ -117,12 +133,13 @@ export function MockupsPage() {
       } catch (error) { setRenderError((error as Error).message); }
     }).catch((error) => active && setRenderError((error as Error).message));
     return () => { active = false; };
-  }, [artworkUrl, baseImage, displacement, manualExportHeight, manualExportWidth, manualPlacement, maskImage, opacity, quad, quadError, recipeVersion, shadow, showComposite, tab, texture]);
+  }, [artworkUrl, baseImage, displacement, manualExportHeight, manualExportWidth, manualPlacement, maskImage, opacity, quad, quadError, recipeVersion, shadow, showComposite, tab, texture, catalogLifestyle, lifestyleProduct, lifestyleView, lifestyleHasInk]);
 
   function resetComposer() {
     setQuad(INITIAL_QUAD);
     setRecipeVersion(2);
     setSnapshot(null);
+    setLifestyleSnapshot(null);
     setEditingMockupId('');
     setRecipeWarning('');
   }
@@ -166,10 +183,16 @@ export function MockupsPage() {
     }
   }
 
+  async function prepareLifestyleArtwork(maxDimension: number) {
+    if (catalogLifestyle && lifestyleProduct) return prepareCatalogLifestyleArtwork(lifestyleProduct, lifestyleView);
+    const artwork = await loadMockupImage(artworkUrl);
+    return preparedArtwork(artwork, recipeVersion, manualPlacement!, manualExportWidth, manualExportHeight, maxDimension);
+  }
+
   async function finalCanvas(maxDimension: number) {
     if (!baseImage || !product || !manualPlacement || quadError) throw new Error(quadError || 'Chưa đủ ảnh để kết xuất.');
-    const artwork = await loadMockupImage(artworkUrl);
-    const prepared = preparedArtwork(artwork, recipeVersion, manualPlacement, manualExportWidth, manualExportHeight, 2400);
+    if (maskUrl && !maskImage) throw new Error('Ảnh vùng che chưa tải được. Hãy chờ hoặc chọn lại ảnh trước khi kết xuất.');
+    const prepared = await prepareLifestyleArtwork(2400);
     return renderMockup({background: baseImage.image, backgroundWidth: baseImage.width, backgroundHeight: baseImage.height, artwork: prepared.image, artworkWidth: prepared.width, artworkHeight: prepared.height, quad, texture, shadow, displacement, opacity, occlusionMask: maskImage?.image, occlusionWidth: maskImage?.width, occlusionHeight: maskImage?.height, maxDimension});
   }
 
@@ -182,10 +205,13 @@ export function MockupsPage() {
         const file = new File([blob], `${title}.webp`, {type: 'image/webp'});
         const asset = await api<{url: string}>('/api/assets', {name: file.name, dataUrl: await fileDataUrl(file)});
         const id = editingMockupId || newId();
-        const recipe: MockupRecipe = {version: recipeVersion, backgroundUrl: background!.url, backgroundName: background!.name, maskUrl: maskUrl || undefined, quad: quad.map((point) => ({...point})) as Quad, texture, shadow, opacity, displacement, productSnapshot: {title: snapshot?.title ?? product!.title, artworkUrl, placement: {...manualPlacement!}, exportWidth: manualExportWidth, exportHeight: manualExportHeight}};
-        await saveRecord('mockups', {id, title, productId: product!.id, imageUrl: asset.url, createdAt: stored?.createdAt ?? new Date().toISOString(), source: stored?.source ?? background!.source, status: 'draft', recipe});
+        const composition = {backgroundUrl: background!.url, backgroundName: background!.name, maskUrl: maskUrl || undefined, quad: quad.map((point) => ({...point})) as Quad, texture, shadow, opacity, displacement};
+        const lifestyleRecipe = catalogLifestyle ? createCatalogLifestyleRecipe(lifestyleProduct!, lifestyleView, composition) : undefined;
+        const recipe: MockupRecipe | undefined = lifestyleRecipe ? undefined : {version: recipeVersion, ...composition, productSnapshot: {title: snapshot?.title ?? product!.title, artworkUrl, placement: {...manualPlacement!}, exportWidth: manualExportWidth, exportHeight: manualExportHeight}};
+        await saveRecord('mockups', {id, title, productId: product!.id, imageUrl: asset.url, createdAt: stored?.createdAt ?? new Date().toISOString(), source: stored?.source ?? background!.source, status: 'draft', ...(lifestyleRecipe ? {lifestyleRecipe} : {recipe})});
         setEditingMockupId(id);
-        setSnapshot(recipe.productSnapshot);
+        setSnapshot(recipe?.productSnapshot ?? null);
+        setLifestyleSnapshot(lifestyleRecipe?.product ?? null);
         setRecipeWarning('');
         await studio.refresh();
         studio.notify('Đã lưu recipe và ảnh WebP; mockup trở lại bản nháp cần duyệt');
@@ -277,6 +303,21 @@ export function MockupsPage() {
       return;
     }
     const current = products.find((item) => item.id === mockup.productId);
+    if (mockup.lifestyleRecipe) {
+      const recipe = mockup.lifestyleRecipe;
+      if (recipe.version !== 1 || recipe.projection !== LIFESTYLE_PROJECTION || recipe.compositor !== MOCKUP_COMPOSITOR || !recipe.product?.catalog || !Array.isArray(recipe.quad) || recipe.quad.length !== 4 || validateQuad(recipe.quad)) { studio.notify('Recipe lifestyle chưa được hỗ trợ.', {error: true}); return; }
+      if (!current) { studio.notify('Sản phẩm gốc không còn tồn tại.', {error: true}); return; }
+      setProductId(current.id);
+      setBackground({url: recipe.backgroundUrl, name: recipe.backgroundName ?? 'Ảnh nền đã lưu', assetId: assetIdFromUrl(recipe.backgroundUrl), source: mockup.source ?? 'recipe'});
+      setMaskUrl(recipe.maskUrl ?? ''); setQuad(normalizeQuad(recipe.quad));
+      setTexture(recipe.texture); setShadow(recipe.shadow); setOpacity(recipe.opacity); setDisplacement(recipe.displacement);
+      setSnapshot(null); setLifestyleSnapshot(structuredClone(recipe.product)); setLifestyleView(recipe.view);
+      setEditingMockupId(mockup.id); setShowComposite(true); setTab('lifestyle');
+      const outdated = JSON.stringify(catalogLifestyleVisualState(recipe.product, recipe)) !== JSON.stringify(catalogLifestyleVisualState(current, recipe));
+      setRecipeWarning(outdated ? 'Mockup giữ các lớp, màu và bề mặt đã lưu. Sản phẩm hiện tại đã thay đổi; tạo bản mới để dùng thiết kế hiện tại.' : '');
+      window.scrollTo({top: 0, behavior: 'smooth'});
+      return;
+    }
     if (!mockup.recipe) { studio.notify('Mockup cũ chỉ có ảnh đã kết xuất, không có recipe để sửa.', {error: true}); return; }
     if (!current) { studio.notify('Sản phẩm gốc không còn tồn tại hoặc không còn artwork.', {error: true}); return; }
     const recipe = mockup.recipe;
@@ -289,7 +330,8 @@ export function MockupsPage() {
     setShadow(recipe.shadow);
     setOpacity(recipe.opacity);
     setDisplacement(recipe.displacement);
-    setSnapshot(recipe.productSnapshot);
+    setSnapshot(structuredClone(recipe.productSnapshot));
+    setLifestyleSnapshot(null);
     setRecipeVersion(recipe.version);
     setEditingMockupId(mockup.id);
     setShowComposite(true);
@@ -427,23 +469,24 @@ export function MockupsPage() {
                 {products.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
               </select>
             </label>
-            {artworkUrl ? (
+            {catalogLifestyle && <Segmented<'front'|'back'> value={lifestyleView} onChange={setLifestyleView} options={[{id:'front',label:'Mặt trước'},{id:'back',label:'Mặt sau'}]} />}
+            {lifestyleHasInk ? (
               <div className="mk-artwork-chip">
-                <img src={artworkUrl} alt="Artwork đang dùng" />
+                {catalogLifestyle ? <ImageIcon size={24} /> : <img src={artworkUrl} alt="Artwork đang dùng" />}
                 <span>
-                  <strong>{snapshot?.title ?? product?.title}</strong>
-                  <small>Artwork gốc được giữ nguyên khi ghép lên bề mặt.</small>
+                  <strong>{snapshot?.title ?? lifestyleProduct?.title}</strong>
+                  <small>{catalogLifestyle ? 'Ghép toàn bộ lớp của màu và vùng in đã chọn. Ảnh nền giữ màu sản phẩm trong ảnh; hãy chọn ảnh phù hợp.' : 'Artwork gốc được giữ nguyên khi ghép lên bề mặt.'}</small>
                 </span>
               </div>
             ) : (
-              <p className="warn-card">Sản phẩm chưa có artwork để ghép ảnh lifestyle.</p>
+              <p className="warn-card">Bề mặt đã chọn chưa có lớp thiết kế để ghép ảnh lifestyle.</p>
             )}
             <span className="spacer" />
             {background && (
               <>
                 {editingMockupId && <button type="button" className="button" onClick={resetComposer}><Plus size={15} />Tạo bản mới</button>}
-                <button type="button" className="button" disabled={busy || Boolean(quadError) || !artworkUrl} onClick={() => exportWebp(false)}><Download size={16} />Xuất WebP</button>
-                <button type="button" className="button primary" disabled={busy || Boolean(quadError) || !artworkUrl} onClick={() => exportWebp(true)}>
+                <button type="button" className="button" disabled={busy || Boolean(quadError) || !lifestyleHasInk} onClick={() => exportWebp(false)}><Download size={16} />Xuất WebP</button>
+                <button type="button" className="button primary" disabled={busy || Boolean(quadError) || !lifestyleHasInk} onClick={() => exportWebp(true)}>
                   {busy ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />}Lưu bản nháp
                 </button>
               </>
@@ -453,7 +496,7 @@ export function MockupsPage() {
           {recipeWarning && (
             <div className="mk-snapshot wide">
               <span>{recipeWarning}</span>
-              <button type="button" className="text-button" onClick={() => { setSnapshot(null); setRecipeVersion(2); setRecipeWarning(''); studio.notify('Đã chuyển sang artwork, vị trí và kích thước hiện tại. Lưu lại để cập nhật mockup.'); }}>Dùng sản phẩm hiện tại</button>
+              <button type="button" className="text-button" onClick={() => { setSnapshot(null); setLifestyleSnapshot(null); setEditingMockupId(''); setRecipeVersion(2); setRecipeWarning(''); studio.notify('Đã dùng thiết kế hiện tại. Lưu thành bản mới để giữ ảnh đã duyệt.'); }}>Dùng sản phẩm hiện tại</button>
             </div>
           )}
 
