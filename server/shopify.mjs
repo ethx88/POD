@@ -142,9 +142,10 @@ async function accessToken(storeRecord, storage, signal) {
   return value.access_token;
 }
 
-async function graphql(storeRecord, storage, query, variables = {}, signal) {
+async function graphql(storeRecord, storage, query, variables = {}, signal, beforeDispatch) {
   const domain = normalizeShopDomain(storeRecord.domain);
   const token = await accessToken(storeRecord, storage, signal);
+  if (beforeDispatch) beforeDispatch();
   const retryable = !/^\s*mutation\b/.test(query);
   const value = await jsonRequest(`https://${domain}/admin/api/${API_VERSION}/graphql.json`, {
     method: 'POST', signal,
@@ -288,8 +289,9 @@ async function waitForMediaStatus(storeRecord, storage, mediaId, initialStatus, 
 }
 
 function stableHandle(productId) {
-  const normalized = String(productId).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '').slice(0, 220);
-  return `pod-studio-${normalized || crypto.createHash('sha256').update(String(productId)).digest('hex').slice(0, 20)}`;
+  const normalized = String(productId).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '').slice(0, 160);
+  const identity = crypto.createHash('sha256').update(String(productId)).digest('hex');
+  return `pod-studio-${normalized || 'product'}-${identity}`;
 }
 
 function normalizedSizes(product) {
@@ -1081,6 +1083,8 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
       && (!mapping.remoteFingerprint || remoteProductFingerprint(current, Boolean(catalog)) !== mapping.remoteFingerprint)) {
       throw Object.assign(new Error('The Shopify product changed remotely. Review it before syncing again.'), { status: 409 });
     }
+    // Existing mappings are trusted ownership evidence; preserve their established storefront handle.
+    input.handle = current.handle || mapping.handle || handle;
     await storage.upsert('remoteMaps', { ...mapping, syncInProgress: true, needsReconcile: false, lastError: undefined });
     syncAttemptStarted = true;
     const data = await graphql(storeRecord, storage, `
@@ -1254,7 +1258,7 @@ export async function reconcileShopifyProduct(storeRecord, product, storage, { e
   });
 }
 
-export async function attachShopifyCustomizer(storeRecord, product, storage, { endpoint, token, expectedRemoteProductId, signal } = {}) {
+export async function attachShopifyCustomizer(storeRecord, product, storage, { endpoint, token, expectedRemoteProductId, signal, beforeDispatch } = {}) {
   const mapping = await storage.get('remoteMaps', `${storeRecord.id}:${product.id}`);
   if (!mapping?.remoteId || !/^gid:\/\/shopify\/Product\/\d+$/.test(mapping.remoteId)) {
     throw Object.assign(new Error('No mapped Shopify product exists for this product.'), { status: 409 });
@@ -1278,7 +1282,7 @@ export async function attachShopifyCustomizer(storeRecord, product, storage, { e
       key: 'customizer',
       type: 'json',
       value: JSON.stringify({ endpoint: endpointUrl.toString(), token })
-    }] }, signal);
+    }] }, signal, beforeDispatch);
   const payload = assertNoUserErrors(data.metafieldsSet, 'metafieldsSet');
   const metafieldId = payload.metafields?.[0]?.id;
   if (!metafieldId) throw new Error('Shopify returned no customizer metafield ID');

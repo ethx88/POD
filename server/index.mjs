@@ -123,6 +123,14 @@ function safeAssetUrl(value, field) {
   }
 }
 
+function validateRasterArtworkSource(value, field) {
+  if (value == null || value === '' || /^\/assets\/[0-9a-f-]+$/i.test(value) || /^data:image\/(png|jpeg|webp);base64,/.test(value)) return;
+  let pathname;
+  try { pathname = decodeURIComponent(new URL(value, 'http://pod-static.invalid/').pathname); } catch { throw new HttpError(400, `Invalid ${field}`); }
+  // Static artwork shares the backend raster decoder contract. Missing draft files are checked when rendered.
+  if (!/\.(png|jpe?g|webp)$/i.test(pathname)) throw new HttpError(400, `Invalid ${field}: use PNG, JPEG or WebP artwork`);
+}
+
 function validateRecord(collection, record) {
   assertObject(record);
   if (record.id != null) assertId(record.id);
@@ -143,6 +151,8 @@ function validateRecord(collection, record) {
     validateSlots(record.slots);
     safeAssetUrl(record.artworkUrl, 'artworkUrl');
     safeAssetUrl(record.backArtworkUrl, 'backArtworkUrl');
+    validateRasterArtworkSource(record.artworkUrl, 'artworkUrl');
+    validateRasterArtworkSource(record.backArtworkUrl, 'backArtworkUrl');
     if (!['draft', 'ready', 'synced'].includes(record.status)) throw new HttpError(400, 'Invalid product status');
     if (record.catalog) {
       try { validateCatalogProduct(record); } catch (error) { throw new HttpError(400, error.message); }
@@ -150,6 +160,8 @@ function validateRecord(collection, record) {
         safeAssetUrl(layout.artworkUrl, 'catalog artworkUrl');
         safeAssetUrl(layout.secondaryArtworkUrl, 'catalog secondaryArtworkUrl');
         for (const artworkUrl of Object.values(layout.colorArtworks || {})) safeAssetUrl(artworkUrl, 'catalog color artworkUrl');
+        for (const artworkUrl of [layout.artworkUrl, layout.secondaryArtworkUrl, ...Object.values(layout.colorArtworks || {})]) validateRasterArtworkSource(artworkUrl, 'catalog artwork source');
+        for (const layer of layout.layers || []) if (layer.type === 'image') validateRasterArtworkSource(layer.src, 'catalog layer source');
       }
     }
     if (!record.catalog) {
@@ -262,13 +274,14 @@ async function withCustomizerAttachLock(key, operation) {
   finally { release(); if (customizerAttachLocks.get(key) === tail) customizerAttachLocks.delete(key); }
 }
 
-async function activateAttachedPublication(remote, published, assertIdentity) {
+async function activateAttachedPublication(remote, published, assertIdentity, beforeDispatch) {
   const body = JSON.stringify({token: published.token, shopifyBinding: published.shopifyBinding});
   for (let attempt = 0; attempt < 2; attempt++) {
-    assertIdentity();
+    await assertIdentity();
     try {
+      beforeDispatch();
       const activation = await remoteJson(remote, '/api/customize/admin/activate-publication', {method: 'POST', headers: {'content-type': 'application/json'}, body});
-      assertIdentity();
+      await assertIdentity();
       if (activation.ok !== true || !Number.isInteger(activation.version) || activation.version < 1 ||
         activation.shopifyBinding?.storeId !== published.shopifyBinding.storeId || activation.shopifyBinding?.remoteProductId !== published.shopifyBinding.remoteProductId) throw new Error('Invalid publication activation receipt');
       return activation;
@@ -563,6 +576,10 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const id = decodeURIComponent(match[2]);
         if (!PUBLIC_COLLECTIONS.has(collection)) throw new HttpError(404, 'Unknown collection');
         assertId(id);
+        if (collection === 'jobs') {
+          const job = await store.get('jobs', id);
+          if (ai.isActive(id) || ['queued', 'running'].includes(job?.status)) throw new HttpError(409, 'Hãy hủy và chờ tác vụ kết thúc trước khi xóa.');
+        }
         if (collection === 'productTypes') {
           if (PRODUCT_KINDS.some(kind => id === `generic-${kind}`)) {
             throw new HttpError(409, 'Mẫu mặc định chỉ có thể lưu trữ, không thể xóa.');
@@ -733,18 +750,52 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         if (product.catalog && (product.status !== 'synced' || mapping.syncInProgress || mapping.needsReconcile || mapping.lastError || ['failed', 'error'].includes(mapping.status) || mapping.localProductFingerprint !== catalogSyncFingerprint(product))) {
           throw new HttpError(409, 'Sản phẩm đã thay đổi hoặc chưa có bằng chứng đồng bộ hiện tại cho cửa hàng này. Hãy đồng bộ lại trước khi gắn cá nhân hóa.');
         }
+        const approval = await deriveMockupApprovals(product, await store.list('mockups'), store);
+        if (!approval.mockupIds.length) throw new HttpError(409, 'Cần mockup đã duyệt có thiết kế hiện tại trước khi gắn cá nhân hóa.');
         const identityStore = store.forStoreIdentity(storeRecord);
+        const expectedFingerprint = catalogSyncFingerprint(product);
+        let attachmentVersion;
+        function assertAttachmentDispatch() {
+          identityStore.assertStoreIdentity();
+          if (attachmentVersion === undefined || identityStore.mutationVersion() !== attachmentVersion) {
+            throw new HttpError(409, 'Dữ liệu sản phẩm hoặc mockup đã đổi trước khi gửi cá nhân hóa. Hãy thử lại với dữ liệu hiện tại.');
+          }
+        }
+        async function assertCurrentAttachment() {
+          identityStore.assertStoreIdentity();
+          const version = identityStore.mutationVersion();
+          const [currentProduct, currentMapping] = await Promise.all([
+            identityStore.get('products', product.id),
+            identityStore.get('remoteMaps', `${storeRecord.id}:${product.id}`),
+          ]);
+          if (!currentProduct || currentProduct.revision !== product.revision || currentProduct.status !== product.status
+            || catalogSyncFingerprint(currentProduct) !== expectedFingerprint
+            || JSON.stringify(currentProduct.slots) !== JSON.stringify(product.slots)
+            || currentMapping?.remoteId !== mapping.remoteId
+            || currentMapping.localProductFingerprint !== mapping.localProductFingerprint
+            || JSON.stringify(currentMapping.catalogVariantIds) !== JSON.stringify(mapping.catalogVariantIds)
+            || currentMapping.syncInProgress || currentMapping.needsReconcile || currentMapping.lastError || ['failed', 'error'].includes(currentMapping.status)) {
+            throw new HttpError(409, 'Sản phẩm hoặc Shopify listing đã đổi trong lúc gắn cá nhân hóa. Hãy reconcile trước khi thử lại.');
+          }
+          const currentApproval = await deriveMockupApprovals(currentProduct, await identityStore.list('mockups'), identityStore);
+          if (!currentApproval.mockupIds.length) throw new HttpError(409, 'Mockup duyệt hiện tại đã bị thu hồi trong lúc gắn cá nhân hóa. Hãy duyệt lại trước khi thử lại.');
+          attachmentVersion = version;
+          assertAttachmentDispatch();
+          identityStore.assertStoreIdentity();
+        }
         const { attachShopifyCustomizer, shopifyStorefrontOrigins } = await import('./shopify.mjs');
         const storefrontOrigins = await shopifyStorefrontOrigins(storeRecord, identityStore);
-        const published = await publishRemoteTemplate(identityStore, product, remote, {storeId: storeRecord.id, storefrontOrigins, expectedRemoteProductId: mapping.remoteId});
-        const attached = await attachShopifyCustomizer(storeRecord, product, identityStore, { endpoint: remote.origin, token: published.token, expectedRemoteProductId: published.shopifyBinding.remoteProductId });
-        identityStore.assertStoreIdentity();
+        await assertCurrentAttachment();
+        const published = await publishRemoteTemplate(identityStore, product, remote, {storeId: storeRecord.id, storefrontOrigins, expectedRemoteProductId: mapping.remoteId, beforeDispatch: assertAttachmentDispatch});
+        await assertCurrentAttachment();
+        const attached = await attachShopifyCustomizer(storeRecord, product, identityStore, { endpoint: remote.origin, token: published.token, expectedRemoteProductId: published.shopifyBinding.remoteProductId, beforeDispatch: assertAttachmentDispatch });
+        await assertCurrentAttachment();
         try {
-          await activateAttachedPublication(remote, published, identityStore.assertStoreIdentity);
+          await activateAttachedPublication(remote, published, assertCurrentAttachment, assertAttachmentDispatch);
         } catch {
           throw new HttpError(409, 'Shopify đã nhận customizer nhưng activation chưa được xác nhận. Hãy reconcile publication trước khi thử lại.');
         }
-        identityStore.assertStoreIdentity();
+        await assertCurrentAttachment();
         return sendJson(res, 200, { ok: true, ...published, attached }, origin);
         });
       }

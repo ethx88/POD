@@ -62,6 +62,13 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
       file_name TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS snapshot_write_cancellations (
+      write_id TEXT PRIMARY KEY,
+      canceled_at TEXT NOT NULL,
+      scope_key TEXT NOT NULL,
+      asset_ids TEXT NOT NULL,
+      last_checked_at INTEGER NOT NULL DEFAULT 0
+    );
     CREATE TABLE IF NOT EXISTS secrets (
       scope TEXT NOT NULL,
       id TEXT NOT NULL,
@@ -69,6 +76,7 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
       PRIMARY KEY (scope, id)
     );
   `);
+  db.run('CREATE INDEX IF NOT EXISTS snapshot_write_cancellations_scope_check ON snapshot_write_cancellations(scope_key,last_checked_at,write_id)');
   const columns = db.exec('PRAGMA table_info(secrets)')[0].values.map(row => row[1]);
   if (!columns.includes('expires_at')) db.run('ALTER TABLE secrets ADD COLUMN expires_at INTEGER');
   db.run("UPDATE secrets SET expires_at = ? WHERE scope = 'storefront-asset-access' AND expires_at IS NULL", [Date.now() + 30 * 60 * 1000]);
@@ -109,6 +117,10 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
       }
     }
   }
+  let proofMutationVersion = 0;
+  const proofCollections = new Set(['products', 'mockups', 'remoteMaps']);
+  const mutationVersion = () => proofMutationVersion;
+  function markMutation(collection) {if (proofCollections.has(collection)) proofMutationVersion++;}
   let closed = false;
   let writeQueue = Promise.resolve();
 
@@ -121,7 +133,7 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
   }
 
   function enqueuePersist() {
-    writeQueue = writeQueue.then(persist);
+    writeQueue = writeQueue.then(persist, persist);
     return writeQueue;
   }
 
@@ -144,7 +156,50 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     return clone(value);
   }
 
-  async function upsert(collection, record) {
+  function assertWriteActive(writeId) {
+    if (writeId === undefined) return;
+    if (typeof writeId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(writeId)) throw new Error('Invalid snapshot write id');
+    const statement = db.prepare('SELECT 1 FROM snapshot_write_cancellations WHERE write_id = ?');
+    statement.bind([writeId]);
+    const canceled = statement.step();
+    statement.free();
+    if (canceled) throw new Error('Snapshot write was canceled');
+  }
+
+  async function cancelWrite(writeId, {scopeKey = '', assetIds = []} = {}) {
+    if (typeof writeId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(writeId)) throw new Error('Invalid snapshot write id');
+    if (typeof scopeKey !== 'string' || !Array.isArray(assetIds) || assetIds.some(id => typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) throw new Error('Invalid snapshot cancellation metadata');
+    db.run('INSERT OR IGNORE INTO snapshot_write_cancellations(write_id,canceled_at,scope_key,asset_ids) VALUES(?,?,?,?)', [writeId, new Date().toISOString(), scopeKey, JSON.stringify(assetIds)]);
+    await enqueuePersist();
+    return true;
+  }
+
+  async function recoverCanceledAssets(scopeKey) {
+    const statement = db.prepare('SELECT write_id,asset_ids FROM snapshot_write_cancellations WHERE scope_key = ? ORDER BY last_checked_at,write_id LIMIT 16');
+    statement.bind([scopeKey]);
+    const rows = [];
+    while (statement.step()) rows.push(statement.getAsObject());
+    statement.free();
+    // A previous cancelWrite may have changed memory while its disk write failed.
+    // Acknowledge that fence durably before removing any bytes during recovery.
+    if (rows.length) await enqueuePersist();
+    const failures = [];
+    for (const row of rows) {
+      try {
+        for (const id of JSON.parse(row.asset_ids)) {
+          try { await deleteAsset(id); } catch (cause) { failures.push(cause); }
+        }
+      } catch (cause) { failures.push(cause); }
+      // Fair rotation probes new cancellations before previously checked owners, even on cleanup failure.
+      db.run('UPDATE snapshot_write_cancellations SET last_checked_at = (SELECT COALESCE(MAX(last_checked_at),0)+1 FROM snapshot_write_cancellations WHERE scope_key = ?) WHERE write_id = ?', [scopeKey, row.write_id]);
+    }
+    if (rows.length) await enqueuePersist();
+    if (failures.length) throw new AggregateError(failures, 'Canceled asset recovery incomplete');
+    return true;
+  }
+
+  async function upsert(collection, record, {writeId} = {}) {
+    assertWriteActive(writeId);
     assertCollection(collection);
     if (!record || typeof record !== 'object' || Array.isArray(record) || !record.id) {
       throw new Error('Record id is required');
@@ -156,6 +211,7 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
        ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`,
       [collection, saved.id, JSON.stringify(saved), now]
     );
+    markMutation(collection);
     await enqueuePersist();
     return clone(saved);
   }
@@ -180,6 +236,7 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
        ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`,
       [collection, saved.id, JSON.stringify(saved), now]
     );
+    markMutation(collection);
     await enqueuePersist();
     return clone(saved);
   }
@@ -213,6 +270,7 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
       db.run("UPDATE records SET data = ?, updated_at = ? WHERE collection = 'remoteMaps' AND id = ?", [JSON.stringify(mapping), now, mapId]);
       db.run('COMMIT');
     } catch (error) {db.run('ROLLBACK'); throw error;}
+    markMutation('products');
     await enqueuePersist();
     return clone(saved);
   }
@@ -233,6 +291,7 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     const saved = clone(record);
     db.run('UPDATE records SET data = ?, updated_at = ? WHERE collection = ? AND id = ?',
       [JSON.stringify(saved), new Date().toISOString(), collection, saved.id]);
+    markMutation(collection);
     await enqueuePersist();
     return clone(saved);
   }
@@ -243,16 +302,20 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     db.run('BEGIN TRANSACTION');
     try {
       db.run('DELETE FROM records WHERE collection = ? AND id = ?', [collection, id]);
+      if (collection === 'stores') db.run("DELETE FROM records WHERE collection = 'remoteMaps' AND json_extract(data, '$.storeId') = ?", [id]);
       if (scope) db.run('DELETE FROM secrets WHERE scope = ? AND id = ?', [scope, id]);
       db.run('COMMIT');
     } catch (error) {db.run('ROLLBACK'); throw error;}
+    markMutation(collection === 'stores' ? 'remoteMaps' : collection);
     if (scope) sessionSecrets.delete(`${scope}:${id}`);
     if (collection === 'stores') storeIdentityEpochs.set(id, (storeIdentityEpochs.get(id) || 0) + 1);
     await enqueuePersist();
     return true;
   }
 
-  async function saveAsset({ name, dataUrl }) {
+  async function saveAsset({ name, dataUrl, id = crypto.randomUUID(), writeId }) {
+    assertWriteActive(writeId);
+    if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error('Invalid asset id');
     if (typeof name !== 'string' || !name.trim() || name.length > 240) throw new Error('Invalid asset name');
     if (typeof dataUrl !== 'string') throw new Error('dataUrl is required');
     const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
@@ -264,9 +327,11 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     const expectedFormat = { 'image/png': 'png', 'image/jpeg': 'jpeg', 'image/webp': 'webp' }[match[1]];
     if (metadata.format !== expectedFormat) throw new Error('Asset media type does not match its image data');
     const extensions = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
-    const id = crypto.randomUUID();
     const fileName = `${id}.${extensions[match[1]]}`;
+    assertWriteActive(writeId);
     await fs.writeFile(path.join(assetDir, fileName), bytes, { flag: 'wx', mode: 0o600 });
+    try { assertWriteActive(writeId); }
+    catch (cause) { await fs.rm(path.join(assetDir, fileName), {force: true}); throw cause; }
     db.run('INSERT INTO assets(id,name,mime_type,file_name,created_at) VALUES(?,?,?,?,?)', [
       id, path.basename(name), match[1], fileName, new Date().toISOString()
     ]);
@@ -288,7 +353,28 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     return value;
   }
 
-  async function setSecret(scope, id, secret, {expiresAt} = {}) {
+  async function deleteAsset(id) {
+    if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error('Invalid asset id');
+    const asset = await assetById(id);
+    // Also remove bytes written before the metadata insert or its acknowledgement failed.
+    const files = asset ? [asset.path] : ['png', 'jpg', 'webp'].map(extension => path.join(assetDir, `${id}.${extension}`));
+    await Promise.all(files.map(file => fs.rm(file, {force: true})));
+    db.run('DELETE FROM assets WHERE id = ?', [id]);
+    await enqueuePersist();
+    return true;
+  }
+
+  async function clearSecret(scope, id) {
+    const key = `${scope}:${id}`;
+    sessionSecrets.delete(key);
+    sessionGrantExpirations.delete(key);
+    db.run('DELETE FROM secrets WHERE scope = ? AND id = ?', [scope, id]);
+    await enqueuePersist();
+    return true;
+  }
+
+  async function setSecret(scope, id, secret, {expiresAt, writeId} = {}) {
+    assertWriteActive(writeId);
     const grant = scope === 'storefront-asset-access';
     if (expiresAt !== undefined && (!grant || !Number.isSafeInteger(expiresAt) || expiresAt < 1)) throw new Error('Invalid secret expiration');
     if (grant && expiresAt === undefined) expiresAt = Date.now() + 30 * 60 * 1000;
@@ -300,6 +386,7 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
       return { persisted: false, warning: 'Secret is available for this session only because secure storage is unavailable.' };
     }
     const encrypted = await encrypt(secret);
+    assertWriteActive(writeId);
     db.run(
       `INSERT INTO secrets(scope,id,encrypted,expires_at) VALUES(?,?,?,?)
        ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted,expires_at=excluded.expires_at`,
@@ -351,6 +438,7 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
         ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted`, [scope, saved.id, encrypted]);
       db.run('COMMIT');
     } catch (error) {db.run('ROLLBACK'); throw error;}
+    if (identityChanged) markMutation('remoteMaps');
     if (identityChanged) storeIdentityEpochs.set(saved.id, (storeIdentityEpochs.get(saved.id) || 0) + 1);
     const key = `${scope}:${saved.id}`;
     if (clearSecret || encrypted) sessionSecrets.delete(key);
@@ -419,6 +507,6 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     return scoped;
   }
 
-  const storage = { list, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductSync, delete: remove, assetById, saveAsset, setSecret, getSecret, hasSecret, close, forStoreIdentity, dataDir: root };
+  const storage = { list, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductSync, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
   return storage;
 }

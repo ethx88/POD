@@ -7,7 +7,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import {startServer, catalogSyncFingerprint} from '../server/index.mjs';
 import {startStorefrontServer} from '../server/storefront-cli.mjs';
-import {createCatalogProduct, createProductType} from '../shared/catalog.mjs';
+import {createCatalogProduct, createProductType, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION} from '../shared/catalog.mjs';
 import {publishRemoteTemplate} from '../server/storefront.mjs';
 import {attachShopifyCustomizer} from '../server/shopify.mjs';
 
@@ -57,7 +57,10 @@ async function fixture(t) {
   const asset = await app.store.saveAsset({name: 'art.png', dataUrl: `data:image/png;base64,${png.toString('base64')}`});
   const product = createCatalogProduct(createProductType('tshirt', 'publication-type'), {id: 'design', title: 'Fixture', imageUrl: asset.url}, {id: 'product'});
   Object.assign(product, {status: 'synced', exportWidth: 600, exportHeight: 600, slots: [{id: 'name', label: 'Name', type: 'text', required: false, x: .2, y: .3, width: .5, height: .12, fontSize: 24, color: '#111111', maxLength: 12}]});
+  product.mockupIds = ['approved'];
   await app.store.upsert('products', product);
+  await app.store.upsert('mockups', {id: 'approved', productId: product.id, imageUrl: asset.url, status: 'approved',
+    templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: 'front', product: structuredClone(product)}});
   await app.store.upsert('remoteMaps', {id: 'shop:product', remoteId: binding.remoteProductId, localProductFingerprint: catalogSyncFingerprint(product), catalogVariantIds: {[product.catalog.variants[0].id]: 'gid://shopify/ProductVariant/1'}});
   const post = (route, body, authorized = true) => fetch(remoteBase + route, {method: 'POST', headers: {'content-type': 'application/json', ...(authorized ? {authorization: `Bearer ${secret}`} : {})}, body: JSON.stringify(body)});
   return {root, app, remote, product, remoteBase, operations, activationTokens, metafieldTokens, post,
@@ -188,7 +191,8 @@ for (const conflicting of [false, true]) {
   test(`overlapping active-publication reads ${conflicting ? 'reject conflicting payloads' : 'share the same snapshot'} for one attempt`, async t => {
     const f = await fixture(t), published = await f.publish();
     await expectJson(await f.activate(published.token), 200);
-    const originalGet = f.remote.store.get, originalSecret = f.remote.store.getSecret;
+    const templateId = await f.remote.store.getSecret('storefront-publish', hash(published.token));
+    const originalGet = f.remote.store.get;
     let entered, release, secondAttemptRead;
     const paused = new Promise(resolve => {entered = resolve;});
     const gate = new Promise(resolve => {release = resolve;});
@@ -196,12 +200,8 @@ for (const conflicting of [false, true]) {
     let pause = true, reads = 0;
     f.remote.store.get = async (collection, id) => {
       const value = await originalGet(collection, id);
+      if (collection === 'customizations' && id === templateId && ++reads === 2) secondAttemptRead();
       if (collection === 'customizations' && id.startsWith('publication-') && pause) {pause = false; entered(); await gate;}
-      return value;
-    };
-    f.remote.store.getSecret = async (scope, id) => {
-      const value = await originalSecret(scope, id);
-      if (scope === 'storefront-attempt' && ++reads === 2) secondAttemptRead();
       return value;
     };
     const attemptId = '00000000-0000-4000-8000-000000000003';

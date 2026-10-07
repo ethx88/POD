@@ -12,15 +12,17 @@ import {deriveMockupApprovals,syncShopifyProduct} from '../server/shopify.mjs';
 async function fixture(t) {
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pod-inked-ready-')),app=await startServer({dataDir:dir});
  t.after(async()=>{await app.close();await fs.rm(dir,{recursive:true,force:true});});
- const product=createCatalogProduct(createProductType('tshirt'),{id:'design',title:'Design',imageUrl:'/samples/bloom.svg'},{id:'product'});
- await app.store.upsert('products',product);
  const bytes=await sharp({create:{width:8,height:8,channels:4,background:'#ffffff'}}).png().toBuffer();
  const frontAsset=await app.store.saveAsset({name:'front.png',dataUrl:'data:image/png;base64,'+bytes.toString('base64')});
  const backAsset=await app.store.saveAsset({name:'back.png',dataUrl:'data:image/png;base64,'+bytes.toString('base64')});
+ const changedBytes=await sharp({create:{width:8,height:8,channels:4,background:'#123456'}}).png().toBuffer();
+ const changedAsset=await app.store.saveAsset({name:'changed.png',dataUrl:'data:image/png;base64,'+changedBytes.toString('base64')});
+ const product=createCatalogProduct(createProductType('tshirt'),{id:'design',title:'Design',imageUrl:frontAsset.url},{id:'product'});
+ await app.store.upsert('products',product);
  const create=(view,asset)=>({id:view,productId:product.id,imageUrl:asset.url,status:'approved',templateRecipe:{version:2,templateRevision:'native-alpha-v4',view,compositor:MOCKUP_COMPOSITOR,projection:MOCKUP_PROJECTION,product:structuredClone(product)}});
  const front=create('front',frontAsset),back=create('back',backAsset);
  const post=body=>fetch(`http://127.0.0.1:${app.port}/api/records/products`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
- return {app,product,front,back,post};
+ return {app,product,front,back,post,changedArtwork:changedAsset.url};
 }
 
 test('blank approved backs stay current supplementary media but cannot unlock readiness',async t=>{
@@ -41,13 +43,13 @@ test('blank approved backs stay current supplementary media but cannot unlock re
 });
 
 test('generic catalog editor save rejects ready without current inked approval and keeps draft intact',async t=>{
- const {app,product,front,back,post}=await fixture(t);
+ const {app,product,front,back,post,changedArtwork}=await fixture(t);
  await app.store.upsert('mockups',back);
  let response=await post({...product,status:'ready'});assert.equal(response.status,400);assert.match((await response.json()).error,/mockup có thiết kế/);
  assert.equal((await app.store.get('products',product.id)).status,'draft');
  await app.store.upsert('mockups',front);
  response=await post({...product,status:'ready'});assert.equal(response.status,200);const saved=await response.json();assert.equal(saved.status,'ready');
- const changed=structuredClone(saved);changed.catalog.layouts[0].artworkUrl='/samples/changed.svg';
+ const changed=structuredClone(saved);changed.catalog.layouts[0].artworkUrl=changedArtwork;
  response=await post(changed);assert.equal(response.status,400,'stale approved artwork cannot be saved ready');
  assert.deepEqual(await app.store.get('products',product.id),saved);
  response=await post({...changed,status:'draft'});assert.equal(response.status,200,'the editor can still save an unapproved draft');
@@ -59,7 +61,7 @@ test('ink approval follows the rendered color snapshot regardless of editor sele
  const white=colors[0].id,black=colors[1].id;
  const size=product.catalog.selectedSizeId;
  product.catalog.variants.push({...product.catalog.variants[0],id:'black-size',colorId:black,colorHex:colors[1].hex,sizeId:size,enabled:true});
- product.catalog.layouts[0].colorArtworks={[white]:'',[black]:'/samples/bloom.svg'};
+ product.catalog.layouts[0].colorArtworks={[white]:'',[black]:product.artworkUrl};
  product.catalog.selectedColorId=white;
  const blank={...front,id:'blank-white',templateRecipe:{...front.templateRecipe,product:structuredClone(product)}};
  product.catalog.selectedColorId=black;
@@ -76,9 +78,9 @@ test('ink approval follows the rendered color snapshot regardless of editor sele
 });
 
 test('unsupported back with retained historical artwork cannot count as ink',async t=>{
- const {app,post}=await fixture(t);
- const product=createCatalogProduct(createProductType('mousepad'),{id:'design',title:'Design',imageUrl:'/samples/bloom.svg'},{id:'no-back'});
- product.backArtworkUrl='/samples/historical-back.svg';
+ const {app,post,product:authored,back}=await fixture(t);
+ const product=createCatalogProduct(createProductType('mousepad'),{id:'design',title:'Design',imageUrl:authored.artworkUrl},{id:'no-back'});
+ product.backArtworkUrl=back.imageUrl;
  const asset=await app.store.saveAsset({name:'blank-back.png',dataUrl:'data:image/png;base64,'+(await sharp({create:{width:8,height:8,channels:4,background:'#ffffff'}}).png().toBuffer()).toString('base64')});
  const blank={id:'unsupported-back',productId:product.id,imageUrl:asset.url,status:'approved',templateRecipe:{version:2,templateRevision:'native-alpha-v4',view:'back',compositor:MOCKUP_COMPOSITOR,projection:MOCKUP_PROJECTION,product:structuredClone(product)}};
  await app.store.upsert('products',product);await app.store.upsert('mockups',blank);

@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
+import sharp from 'sharp';
 import {createProductType, createCatalogProduct, validateCatalogProduct, validateStoreOverrides} from '../shared/catalog.mjs';
 import {fitLayerToSurfaces, constrainSurfacePlacement, resolvePrintSurface} from '../shared/print-layout.mjs';
 import {startServer} from '../server/index.mjs';
@@ -33,10 +34,10 @@ const apply = find(modal, node => ts.isFunctionDeclaration(node) && node.name?.t
 const shopify = source('../server/shopify.mjs');
 const catalogVariantInput = execute(find(shopify, node => ts.isFunctionDeclaration(node) && node.name?.text === 'catalogVariantInput'), shopify);
 
-function fixture() {
+function fixture(artworkUrl = '/samples/bloom.svg') {
   const type = createProductType('tshirt', 'type-cost');
   type.sizes.forEach(size => {size.cost = 7; size.price = 20;});
-  const product = createCatalogProduct(type, {id: 'design', title: 'Design', imageUrl: '/samples/bloom.svg'}, {id: 'product-cost'});
+  const product = createCatalogProduct(type, {id: 'design', title: 'Design', imageUrl: artworkUrl}, {id: 'product-cost'});
   const target = structuredClone(type);
   target.revision++;
   target.sizes.forEach(size => {size.cost = 24; size.price = 30;});
@@ -114,7 +115,9 @@ test('callback API save and SQLite readback preserve updated cost for Shopify in
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-type-cost-'));
   const app = await startServer({dataDir});
   t.after(async () => {await app.close(); await fs.rm(dataDir, {recursive: true, force: true});});
-  const {product, target} = fixture();
+  const bytes = await sharp({create: {width: 8, height: 8, channels: 4, background: '#123456'}}).png().toBuffer();
+  const asset = await app.store.saveAsset({name: 'design.png', dataUrl: `data:image/png;base64,${bytes.toString('base64')}`});
+  const {product, target} = fixture(asset.url);
   product.catalog.variants[0].priceOverride = true;
   product.catalog.variants[0].price = 19;
   const saved = await update(product, target, {}, async value => {

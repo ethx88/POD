@@ -239,9 +239,9 @@ async function runACP({ connection, job, store, signal, registerCancel, onProgre
   let sessionId;
   const client = {
     async requestPermission(params) {
-      const safeImageTool = job.kind !== 'chat' && /(?:image|generate|render)/i.test(params.toolCall?.title || '');
-      const allow = safeImageTool && params.options.find(option => option.kind === 'allow_once');
-      if (allow) return { outcome: { outcome: 'selected', optionId: allow.optionId } };
+      // ACP tool titles, kinds and raw inputs are adapter-supplied display data, not authenticated tool identities.
+      // Until a trusted permission contract exists, image generation must return artifacts without elevation.
+      onProgress('Agent permission was denied: privileged tools are not enabled');
       const reject = params.options.find(option => option.kind === 'reject_once' || option.kind === 'reject_always');
       return reject ? { outcome: { outcome: 'selected', optionId: reject.optionId } } : { outcome: { outcome: 'cancelled' } };
     },
@@ -512,7 +512,9 @@ export function createAIManager(store, { commandWaitMs = COMMAND_WAIT_MS } = {})
     await Promise.allSettled([...executions.values()]);
   }
 
-  return { run, cancel, subscribe, commands, interruptStale, close };
+  // Persisted status can be stale; deletion must also respect the execution that owns the record.
+  const isActive = id => active.has(id) || executions.has(id);
+  return { run, cancel, subscribe, commands, interruptStale, close, isActive };
 }
 
 export async function testAIConnection(connection, store) {

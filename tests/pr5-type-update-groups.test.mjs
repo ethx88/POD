@@ -37,10 +37,10 @@ const variantsForTypeUpdate = execute(named('variantsForTypeUpdate'), ast, {stab
 const modal = named('UpdateTypeModal');
 const apply = find(modal, node => ts.isFunctionDeclaration(node) && node.name?.text === 'apply');
 
-function fixture() {
+function fixture(artworkUrl = '/samples/bloom.svg') {
   const type = createProductType('tshirt', 'type-cost');
   type.sizes.forEach(size => {size.cost = 7; size.price = 20;});
-  const product = createCatalogProduct(type, {id: 'design', title: 'Design', imageUrl: '/samples/bloom.svg'}, {id: 'product-cost'});
+  const product = createCatalogProduct(type, {id: 'design', title: 'Design', imageUrl: artworkUrl}, {id: 'product-cost'});
   const target = structuredClone(type);
   target.revision++;
   target.sizes.forEach(size => {size.cost = 24; size.price = 30;});
@@ -65,8 +65,8 @@ async function update(product, target, options = {}, persist) {
 }
 
 
-function groupedFixture() {
-  const {product, target} = fixture();
+function groupedFixture(artworkUrl) {
+  const {product, target} = fixture(artworkUrl);
   target.currency = 'CAD';
   product.catalog.typeSnapshot.sizes[0].surfaceOverrides = {front: {widthMm: 280, heightMm: 350}};
   product.catalog.typeSnapshot.combinations[0].cost = 0;
@@ -177,7 +177,9 @@ test('palette-only API persistence keeps unchecked snapshot prices and geometry'
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-type-groups-'));
   const app = await startServer({dataDir});
   t.after(async () => {await app.close(); await fs.rm(dataDir, {recursive: true, force: true});});
-  const {product, target} = groupedFixture();
+  const bytes = await sharp({create: {width: 8, height: 8, channels: 4, background: '#123456'}}).png().toBuffer();
+  const asset = await app.store.saveAsset({name: 'design.png', dataUrl: `data:image/png;base64,${bytes.toString('base64')}`});
+  const {product, target} = groupedFixture(asset.url);
   const result = await update(product, target, {prices: false, surfaces: false}, async value => {
     const response = await fetch(`http://127.0.0.1:${app.port}/api/records/products`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(value)});
     assert.equal(response.status, 200, await response.clone().text()); return response.json();
@@ -220,7 +222,7 @@ test('palette removal API save preserves surviving bindings, personal layers, ar
   t.after(async () => {await app.close(); await fs.rm(dataDir, {recursive: true, force: true});});
   const bytes = await sharp({create: {width: 8, height: 8, channels: 4, background: '#123456'}}).png().toBuffer();
   const asset = await app.store.saveAsset({name: 'personal-photo.png', dataUrl: `data:image/png;base64,${bytes.toString('base64')}`});
-  const {product, target} = groupedFixture();
+  const {product, target} = groupedFixture(asset.url);
   const surviving = target.colors[0].id, removed = target.colors.at(-1).id;
   const layer = {id: 'personal-photo', type: 'image', name: 'Personal photo', src: asset.url, visible: true, locked: false, x: .2, y: .2, width: .4, height: .4, rotation: 0};
   product.catalog.layouts[0].layers = [layer];
@@ -256,10 +258,10 @@ async function readyApiFixture(t) {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-type-ready-'));
   const app = await startServer({dataDir});
   t.after(async () => {await app.close(); await fs.rm(dataDir, {recursive: true, force: true});});
-  const {product, target} = fixture();
-  product.status = 'ready';
   const bytes = await sharp({create: {width: 8, height: 8, channels: 4, background: '#123456'}}).png().toBuffer();
   const asset = await app.store.saveAsset({name: 'current-front.png', dataUrl: `data:image/png;base64,${bytes.toString('base64')}`});
+  const {product, target} = fixture(asset.url);
+  product.status = 'ready';
   const approval = {id: 'ready-proof', productId: product.id, imageUrl: asset.url, status: 'approved', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', view: 'front', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, product: structuredClone(product)}};
   await app.store.upsert('mockups', approval);
   const persist = async value => {
@@ -334,7 +336,7 @@ test('backup-proven migrated lifestyle keeps ready during nonvisual type update 
   t.after(async () => {if (app) await app.close(); else await storage.close(); await fs.rm(dataDir, {recursive: true, force: true});});
   const bytes = await sharp({create: {width: 8, height: 8, channels: 4, background: '#123456'}}).png().toBuffer();
   const asset = await storage.saveAsset({name: 'historical-proof.png', dataUrl: `data:image/png;base64,${bytes.toString('base64')}`});
-  const {product: original} = fixture();
+  const {product: original} = fixture(asset.url);
   const legacy = {...original, status: 'ready', revision: 1, sizes: ['S'], exportWidth: 1800, exportHeight: 2400, mockupIds: ['historical-lifestyle']};
   delete legacy.catalog;
   const mockup = {id: 'historical-lifestyle', productId: legacy.id, imageUrl: asset.url, status: 'approved', recipe: {version: 2, backgroundUrl: '/assets/photo', quad: [{x: 0, y: 0}, {x: 1, y: 0}, {x: 1, y: 1}, {x: 0, y: 1}], productSnapshot: {title: legacy.title, artworkUrl: legacy.artworkUrl, placement: structuredClone(legacy.placement), exportWidth: 1800, exportHeight: 2400}}};

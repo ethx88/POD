@@ -1,8 +1,9 @@
+import {createSnapshotMemoryStore} from './helpers/snapshot-memory-store.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import sharp from 'sharp';
 import http from 'node:http';
-import {mkdtemp, writeFile, readFile, rm} from 'node:fs/promises';
+import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {createProductType, createCatalogProduct} from '../shared/catalog.mjs';
@@ -25,20 +26,7 @@ const makeProduct = kind => {
 };
 async function fixture(t) {
   const directory=await mkdtemp(path.join(os.tmpdir(),'wrap-slots-'));t.after(()=>rm(directory,{recursive:true,force:true}));
-  const records=new Map(),secrets=new Map(),assets=new Map();let sequence=0;
-  return {
-    get:async(collection,id)=>structuredClone(records.get(`${collection}:${id}`)),
-    list:async collection=>[...records.entries()].filter(([key])=>key.startsWith(`${collection}:`)).map(([,record])=>structuredClone(record)),
-    upsert:async(collection,record)=>{records.set(`${collection}:${record.id}`,structuredClone(record));return record;},
-    getSecret:async(collection,id)=>secrets.get(`${collection}:${id}`),
-    setSecret:async(collection,id,value)=>secrets.set(`${collection}:${id}`,value),
-    assetById:async id=>assets.get(id),
-    saveAsset:async({name,dataUrl})=>{
-      const id=`asset-${++sequence}`,file=path.join(directory,`${id}.png`);
-      await writeFile(file,Buffer.from(dataUrl.split(',')[1],'base64'));
-      const asset={id,name,path:file,url:`/assets/${id}`};assets.set(id,asset);return asset;
-    },
-  };
+  return createSnapshotMemoryStore({root:directory});
 }
 
 for(const type of ['text','image'])for(const position of ['straddling','right']) {
@@ -111,4 +99,30 @@ test('creating corrected wrap snapshots never overwrites already saved preview b
   assert.deepEqual(Buffer.from(await fetch(snapshot.previewUrl).then(response=>response.arrayBuffer())),bytes,'old grant still resolves the original image');
   const oldRecord=(await store.list('customizations')).find(saved=>saved.id===record.id);
   assert.equal(oldRecord.values.name.value,'ORIGINAL NAME');assert.equal(oldRecord.template.slots[0].x,.2);
+});
+
+test('snapshot fixture preserves permanent cancellation and bounded scoped owner recovery',async t=>{
+  const store=await fixture(t),dataUrl=`data:image/png;base64,${(await transparent()).toString('base64')}`;
+  const historical=await store.saveAsset({name:'history.png',dataUrl});
+  const owners=[];
+  for(let index=0;index<17;index++) {
+    const asset=await store.saveAsset({name:`pending-${index}.png`,dataUrl});
+    const writeId=asset.id;owners.push({writeId,asset});
+    await store.cancelWrite(writeId,{scopeKey:'publication-a',assetIds:[asset.id]});
+  }
+  const unrelated=await store.saveAsset({name:'publication-b.png',dataUrl});
+  await store.cancelWrite(unrelated.id,{scopeKey:'publication-b',assetIds:[unrelated.id]});
+  await store.recoverCanceledAssets('publication-a');
+  assert.equal(store.assetCount(),3,'one fair recovery pass removes at most 16 owned assets');
+  await store.recoverCanceledAssets('publication-a');
+  assert.equal(store.assetCount(),2);
+  assert.ok(await store.assetById(unrelated.id),'another publication remains independently recoverable');
+  assert.deepEqual(await readFile(historical.path),Buffer.from(dataUrl.split(',')[1],'base64'),'historical unowned bytes survive recovery');
+  const {writeId,asset}=owners[0];
+  await assert.rejects(store.saveAsset({id:asset.id,name:'late.png',dataUrl,writeId}),/canceled/);
+  await assert.rejects(store.upsert('customizations',{id:'late',kind:'snapshot'},{writeId}),/canceled/);
+  await assert.rejects(store.setSecret('storefront-snapshot','late','late',{writeId}),/canceled/);
+  assert.equal(await store.get('customizations','late'),undefined);
+  assert.equal(await store.getSecret('storefront-snapshot','late'),undefined);
+  await store.recoverCanceledAssets('publication-b');assert.equal(store.assetCount(),1);
 });

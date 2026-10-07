@@ -5,6 +5,7 @@ import {mkdtemp, rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
+import sharp from 'sharp';
 import {createProductType, createCatalogProduct, validateCatalogProduct} from '../shared/catalog.mjs';
 import {resolvePrintSurface} from '../shared/print-layout.mjs';
 import {catalogSyncFingerprint, completeProductSync, startServer} from '../server/index.mjs';
@@ -24,10 +25,10 @@ function editorFunction(name, bindings = {}) {
 }
 const project = editorFunction('syncCatalogProduct', {resolvePrintSurface,
   getSurfaceLayout: editorFunction('getSurfaceLayout'), surfaceExportSize: editorFunction('surfaceExportSize')});
-function productFixture() {
+function productFixture(artworkUrl = '/samples/bloom.svg') {
   const type = createProductType('tshirt', 'selection-type');
   type.sizes[1].surfaceOverrides = {front: {widthMm: 240, heightMm: 280}};
-  const product = createCatalogProduct(type, {id: 'design', title: 'Design', imageUrl: '/samples/bloom.svg'},
+  const product = createCatalogProduct(type, {id: 'design', title: 'Design', imageUrl: artworkUrl},
     {id: 'selection-product', colorIds: type.colors.slice(0, 2).map(c => c.id), sizeIds: type.sizes.slice(0, 2).map(s => s.id)});
   product.catalog.variants.forEach((v, i) => {v.price = 10 + i;});
   return project(product, product.catalog);
@@ -59,7 +60,9 @@ test('saving only preview selection retains synced status and both store mapping
   const dataDir = await mkdtemp(path.join(os.tmpdir(), 'pod-selection-sync-'));
   const app = await startServer({dataDir});
   t.after(async () => {await app.close(); await rm(dataDir, {recursive: true, force: true});});
-  const product = productFixture(); await app.store.upsert('products', product);
+  const bytes = await sharp({create: {width: 8, height: 8, channels: 4, background: '#123456'}}).png().toBuffer();
+  const asset = await app.store.saveAsset({name: 'design.png', dataUrl: `data:image/png;base64,${bytes.toString('base64')}`});
+  const product = productFixture(asset.url); await app.store.upsert('products', product);
   for (const id of ['one', 'two']) {
     await app.store.upsert('stores', {id, name: id, kind: 'shopify', domain: `${id}.myshopify.com`});
     await app.store.upsert('remoteMaps', {id: `${id}:${product.id}`, productId: product.id, storeId: id, remoteId: 'gid://shopify/Product/123', status: 'synced'});

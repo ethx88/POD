@@ -4,7 +4,8 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import test from 'node:test';
-import {createCatalogProduct, createProductType} from '../shared/catalog.mjs';
+import sharp from 'sharp';
+import {createCatalogProduct, createProductType, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION} from '../shared/catalog.mjs';
 import {startServer, catalogSyncFingerprint} from '../server/index.mjs';
 import {startStorefrontServer} from '../server/storefront-cli.mjs';
 
@@ -36,9 +37,14 @@ async function fixture(t) {
   };
   t.after(() => {globalThis.fetch = nativeFetch;});
   await app.store.setSecret('settings', 'storefront', JSON.stringify({url: 'https://custom.example', secret}));
-  const catalogProduct = createCatalogProduct(createProductType('tshirt', 'origins-type'), {id: 'design', title: 'Fixture', imageUrl: ''}, {id: product.id});
+  const image = await sharp({create:{width:8,height:8,channels:4,background:'#19c8e5'}}).png().toBuffer();
+  const artwork = await app.store.saveAsset({name:'origins-design.png',dataUrl:'data:image/png;base64,'+image.toString('base64')});
+  const catalogProduct = createCatalogProduct(createProductType('tshirt', 'origins-type'), {id: 'design', title: 'Fixture', imageUrl: artwork.url}, {id: product.id});
   Object.assign(catalogProduct, {slots: product.slots, status: 'synced', exportWidth: 320, exportHeight: 320});
+  catalogProduct.mockupIds = ['origins-approved'];
   await app.store.upsert('products', catalogProduct);
+  await app.store.upsert('mockups', {id:'origins-approved',productId:catalogProduct.id,status:'approved',imageUrl:artwork.url,
+    templateRecipe:{version:2,templateRevision:'native-alpha-v4',compositor:MOCKUP_COMPOSITOR,projection:MOCKUP_PROJECTION,view:'front',product:structuredClone(catalogProduct)}});
   for (const id of [1, 2]) {
     await app.store.upsert('stores', {id: `shop${id}`, name: 'Fixture', domain: `shop${id}.myshopify.com`, authMode: 'token'});
     await app.store.setSecret('store', `shop${id}`, 'fixture-shop-key');
@@ -57,7 +63,7 @@ test('verified attached shops and custom domains pass preflight and widget reque
   assert.ok(templateId);
   assert.equal((await f.remote.store.get('customizations', templateId)).kind, 'template');
   await f.restartRemote();
-  let listCalls = 0;
+  let listCalls = 0, snapshotRecoveryLists = 0;
   const originalList = f.remote.store.list;
   f.remote.store.list = async (...args) => {listCalls++; return originalList(...args);};
   for (const origin of ['https://shop1.myshopify.com', 'https://shop1.example', 'https://shop2.myshopify.com', 'https://shop2.example']) {
@@ -65,14 +71,18 @@ test('verified attached shops and custom domains pass preflight and widget reque
     assert.equal(preflight.status, 204); assert.equal(preflight.headers.get('access-control-allow-origin'), origin);
     const template = await fetch(`${f.remoteBase}/api/customize/template/${attached[0].token}`, {headers: {origin}});
     assert.equal(template.status, 200); assert.equal(template.headers.get('access-control-allow-origin'), origin);
+    assert.equal(listCalls, 0, 'CORS and template receipt lookup do not scan records');
     const snapshot = await fetch(`${f.remoteBase}/api/customize/snapshots`, {method: 'POST', headers: {origin, 'content-type': 'application/json'}, body: JSON.stringify({token: attached[0].token, values: [], variantId: '1'})});
     assert.equal(snapshot.status, 201);
+    snapshotRecoveryLists += listCalls;
+    listCalls = 0;
   }
   for (const origin of ['https://unknown.example', 'http://shop1.example', 'https://user@shop1.example', 'https://shop1.example/path']) {
     assert.equal((await fetch(`${f.remoteBase}/api/customize/snapshots`, {method: 'OPTIONS', headers: {origin}})).status, 403);
     assert.equal((await fetch(`${f.remoteBase}/api/customize/template/${attached[0].token}`, {headers: {origin}})).status, 403);
   }
   assert.equal(listCalls, 0, 'CORS uses an origin receipt lookup without scanning records');
+  assert.equal(snapshotRecoveryLists, 4, 'each snapshot independently checks its owned write journals for recovery');
   const templates = await f.remote.store.list('customizations');
   assert.deepEqual(templates.filter(r => r.kind === 'template').map(r => r.template.storefrontOrigins).sort((a, b) => a[0].localeCompare(b[0])), [['https://shop1.example', 'https://shop1.myshopify.com'], ['https://shop2.example', 'https://shop2.myshopify.com']]);
 });
