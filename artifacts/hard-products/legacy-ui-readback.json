@@ -1,0 +1,8 @@
+{
+  "pass": true,
+  "oldRecordPreserved": true,
+  "oldAssetSha256": "5417fcca49c809e161509b4318b6868de8a8c05824a6beae5b111f915059f88d",
+  "newRecordId": "471f3f56-5a5c-49b4-9a4b-52da311dad75",
+  "newAssetUrl": "/assets/8badcf4a-2a03-4bfd-9061-394f93d4dd7b",
+  "method": "Native UI openRecipe warning and save, local API readback of disposable metadata fixture"
+}

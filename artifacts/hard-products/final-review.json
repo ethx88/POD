@@ -1,0 +1,679 @@
+{
+  "version": 2,
+  "reviewedAt": "2026-10-02T04:49:22.266Z",
+  "reviewer": "independent-review-agent",
+  "verdict": "pass-within-goal-scope",
+  "openMaterialFindings": [],
+  "scope": {
+    "kinds": [
+      "backpack",
+      "socks",
+      "calendar",
+      "bucket-hat",
+      "pet-bowl"
+    ],
+    "actualRendererHarnessRecords": 133,
+    "rendererFullSizeWebpsInspected": 32,
+    "all133OutputsIndividuallyInspected": false,
+    "sourceApprovalEvidence": [
+      "artifacts/hard-products/source-review-interim.json",
+      "artifacts/hard-products/bowl-source-review.json"
+    ],
+    "codeDelta": [
+      "socks print calibration inside native coverage",
+      "opt-in generated calendar automatic contrast",
+      "calendar manual styles preserved across year updates",
+      "legacy recipe layers-v6 compatibility"
+    ],
+    "codeMutation": false,
+    "assetMutation": false,
+    "nativeUiFullSizeWebpsInspected": 24
+  },
+  "inspectedWebps": [
+    {
+      "path": "artifacts/hard-products/render/backpack-front-all-panels-f7f4ee-bg-ffffff.webp",
+      "sha256": "8bb41eff1ac6eaa33d18154e9c24b99d2c51ceb037ebb5e8c2a2c500d0d7386a",
+      "status": "pass",
+      "kind": "backpack",
+      "view": "front",
+      "surfaceId": null,
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/backpack-front-all-panels-f7f4ee-bg-172231.webp",
+      "sha256": "4549e9ac7a6fd588306d8b5953e0008ea2a4d87fab376e28328a9f756611bc0c",
+      "status": "pass",
+      "kind": "backpack",
+      "view": "front",
+      "surfaceId": null,
+      "color": "#f7f4ee",
+      "background": "#172231"
+    },
+    {
+      "path": "artifacts/hard-products/render/backpack-front-all-panels-172231-bg-d83b42.webp",
+      "sha256": "eda8998db879fe3303bbe32f701cc3c424c0517c105340a73c21b1c6d0f20eea",
+      "status": "pass",
+      "kind": "backpack",
+      "view": "front",
+      "surfaceId": null,
+      "color": "#172231",
+      "background": "#d83b42"
+    },
+    {
+      "path": "artifacts/hard-products/render/backpack-back-172231-bg-ffffff.webp",
+      "sha256": "4771f0fdf7eade4ab7ea41b04519a9a2a2d75f68c6cd119b1aada9f305ad46aa",
+      "status": "pass",
+      "kind": "backpack",
+      "view": "back",
+      "surfaceId": null,
+      "color": "#172231",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/socks-front-all-panels-f7f4ee-bg-ffffff.webp",
+      "sha256": "d0cd26213d032a9ed1e39ac2b47fac81c1e680602d9de353051f904cdb0f25f4",
+      "status": "pass",
+      "kind": "socks",
+      "view": "front",
+      "surfaceId": null,
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/socks-front-all-panels-f7f4ee-bg-172231.webp",
+      "sha256": "1d2fbd1daed76b29d127b6b3f8efdee62ca9b4f411a2b2ed0b73d7bcdc08c013",
+      "status": "pass",
+      "kind": "socks",
+      "view": "front",
+      "surfaceId": null,
+      "color": "#f7f4ee",
+      "background": "#172231"
+    },
+    {
+      "path": "artifacts/hard-products/render/socks-front-all-panels-172231-bg-d83b42.webp",
+      "sha256": "7e8545954b5909d38e8d978602bca4ea6a1e7aabc395612c06f928623c691820",
+      "status": "pass",
+      "kind": "socks",
+      "view": "front",
+      "surfaceId": null,
+      "color": "#172231",
+      "background": "#d83b42"
+    },
+    {
+      "path": "artifacts/hard-products/render/socks-back-172231-bg-ffffff.webp",
+      "sha256": "f71c53787bd2725e8993913419bf7842e5eb7a8095dab88db3a892bf3a576bdf",
+      "status": "pass",
+      "kind": "socks",
+      "view": "back",
+      "surfaceId": null,
+      "color": "#172231",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/bucket-hat-front-all-panels-f7f4ee-bg-ffffff.webp",
+      "sha256": "2651c644194d69760caa121ee84e82ba68ac39c18a05ed1faa3363ba93b2479f",
+      "status": "pass",
+      "kind": "bucket-hat",
+      "view": "front",
+      "surfaceId": null,
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/bucket-hat-front-all-panels-f7f4ee-bg-172231.webp",
+      "sha256": "1b060d2b255b4750297c4aabf24c9c23d4e9603e611f01f10ab65a061c5eee33",
+      "status": "pass",
+      "kind": "bucket-hat",
+      "view": "front",
+      "surfaceId": null,
+      "color": "#f7f4ee",
+      "background": "#172231"
+    },
+    {
+      "path": "artifacts/hard-products/render/bucket-hat-front-all-panels-172231-bg-d83b42.webp",
+      "sha256": "912308854f656bbae5fb4a2098431bb2937d2dea41fcdab9905e01d508d75c7b",
+      "status": "pass",
+      "kind": "bucket-hat",
+      "view": "front",
+      "surfaceId": null,
+      "color": "#172231",
+      "background": "#d83b42"
+    },
+    {
+      "path": "artifacts/hard-products/render/bucket-hat-back-172231-bg-ffffff.webp",
+      "sha256": "33dd3214743e719c0c077d7fcc747db00ebee8a88c47d08849c5845e91488596",
+      "status": "pass",
+      "kind": "bucket-hat",
+      "view": "back",
+      "surfaceId": null,
+      "color": "#172231",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/pet-bowl-front-all-panels-f7f4ee-bg-ffffff.webp",
+      "sha256": "335878bf729bd40cfe0ef806160136a41d6ca2e5d8cc0e7877e408a61a15165f",
+      "status": "pass",
+      "kind": "pet-bowl",
+      "view": "front",
+      "surfaceId": null,
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/pet-bowl-front-all-panels-f7f4ee-bg-172231.webp",
+      "sha256": "5116317402d2f332918c1e07c3335dc7750788745d422cf04f52d90e2804f073",
+      "status": "pass",
+      "kind": "pet-bowl",
+      "view": "front",
+      "surfaceId": null,
+      "color": "#f7f4ee",
+      "background": "#172231"
+    },
+    {
+      "path": "artifacts/hard-products/render/pet-bowl-front-all-panels-172231-bg-d83b42.webp",
+      "sha256": "31107ac8e5f4767fd0c932d63e2ccb481fecf5154ba6724a963a695093d97ee6",
+      "status": "pass",
+      "kind": "pet-bowl",
+      "view": "front",
+      "surfaceId": null,
+      "color": "#172231",
+      "background": "#d83b42"
+    },
+    {
+      "path": "artifacts/hard-products/render/pet-bowl-back-172231-bg-ffffff.webp",
+      "sha256": "0e5a4e61b502e2fa1525386da3d2d0a0bd6682fb99b941b0c8850c7e502a21c9",
+      "status": "pass",
+      "kind": "pet-bowl",
+      "view": "back",
+      "surfaceId": null,
+      "color": "#172231",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/calendar-front-cover-f7f4ee-bg-ffffff.webp",
+      "sha256": "383a499255d0be36b2dd48df862ea2fbee6a8f5a3410bc8b03d03c40af1124f9",
+      "status": "pass",
+      "kind": "calendar",
+      "view": "front",
+      "surfaceId": "cover",
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/calendar-front-month-01-f7f4ee-bg-ffffff.webp",
+      "sha256": "94267e40acc210855d29bf0c6f1994da9d2df6e414b7a53b1f59d53d413b2156",
+      "status": "pass",
+      "kind": "calendar",
+      "view": "front",
+      "surfaceId": "month-01",
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/calendar-front-month-02-f7f4ee-bg-ffffff.webp",
+      "sha256": "81528f24e88c922440c8ac67fb2fe3d767037988e8267642e8d16c1f7cbda67d",
+      "status": "pass",
+      "kind": "calendar",
+      "view": "front",
+      "surfaceId": "month-02",
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/calendar-front-month-03-f7f4ee-bg-ffffff.webp",
+      "sha256": "41a307023e4c2cc15c47121ccbf9b8134453b1e2857e9fed04177bf46e74f505",
+      "status": "pass",
+      "kind": "calendar",
+      "view": "front",
+      "surfaceId": "month-03",
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/calendar-front-month-04-f7f4ee-bg-ffffff.webp",
+      "sha256": "6c8b8143570f4ebdc98fdb08609bce1088d8421e9344a4f4013370337a15d7cb",
+      "status": "pass",
+      "kind": "calendar",
+      "view": "front",
+      "surfaceId": "month-04",
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/calendar-front-month-05-f7f4ee-bg-ffffff.webp",
+      "sha256": "ce9b4fbdb7a0b757fc4b2b8c1c1c6f4958306294dc7dbcdaeb7d54e2a49e3027",
+      "status": "pass",
+      "kind": "calendar",
+      "view": "front",
+      "surfaceId": "month-05",
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/calendar-front-month-06-f7f4ee-bg-ffffff.webp",
+      "sha256": "aa61d89d6b41dc06b5b6ad07a1af2b9794a50127653129e88e2ab5dcc00600d9",
+      "status": "pass",
+      "kind": "calendar",
+      "view": "front",
+      "surfaceId": "month-06",
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/calendar-front-month-07-f7f4ee-bg-ffffff.webp",
+      "sha256": "23bb73d173eed91bfd59fefbb7df9911fecb3b6049589f44d863c60bd70ea0d8",
+      "status": "pass",
+      "kind": "calendar",
+      "view": "front",
+      "surfaceId": "month-07",
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/calendar-front-month-08-f7f4ee-bg-ffffff.webp",
+      "sha256": "aa87ea2ffaf569a4670cea3dd522c5e9cc961826b09920205188c87e23694bfc",
+      "status": "pass",
+      "kind": "calendar",
+      "view": "front",
+      "surfaceId": "month-08",
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/calendar-front-month-09-f7f4ee-bg-ffffff.webp",
+      "sha256": "52b525a39b05974511c288152f86b920ca65e454ad4abd38161dc8580ef22377",
+      "status": "pass",
+      "kind": "calendar",
+      "view": "front",
+      "surfaceId": "month-09",
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/calendar-front-month-10-f7f4ee-bg-ffffff.webp",
+      "sha256": "a986014e638bdb73902ebfce08bdbbaffcce06d29847bdf038984b04b84e7adb",
+      "status": "pass",
+      "kind": "calendar",
+      "view": "front",
+      "surfaceId": "month-10",
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/calendar-front-month-11-f7f4ee-bg-ffffff.webp",
+      "sha256": "788a12ef523a09e99478de7a622750347536c96273fdf81d8ae2d8825f1db613",
+      "status": "pass",
+      "kind": "calendar",
+      "view": "front",
+      "surfaceId": "month-11",
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/calendar-front-month-12-f7f4ee-bg-ffffff.webp",
+      "sha256": "eb5a34780f0f69dbb749f08b988ea8af13366e22aa9569a7659de050da085359",
+      "status": "pass",
+      "kind": "calendar",
+      "view": "front",
+      "surfaceId": "month-12",
+      "color": "#f7f4ee",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/calendar-front-month-02-172231-bg-ffffff.webp",
+      "sha256": "99c5532b5fb6bbfcac6369eaf520540f26980ed0b9d408f5bde1e15f29e077a6",
+      "status": "pass",
+      "kind": "calendar",
+      "view": "front",
+      "surfaceId": "month-02",
+      "color": "#172231",
+      "background": "#ffffff"
+    },
+    {
+      "path": "artifacts/hard-products/render/calendar-front-month-12-172231-bg-d83b42.webp",
+      "sha256": "19af1fc70bd4436b09ee07836b8abe54656b6faec24f3cfbcec3b955ad6802b5",
+      "status": "pass",
+      "kind": "calendar",
+      "view": "front",
+      "surfaceId": "month-12",
+      "color": "#172231",
+      "background": "#d83b42"
+    },
+    {
+      "path": "artifacts/hard-products/render/calendar-front-cover-f7f4ee-bg-172231.webp",
+      "sha256": "acb4d2fc8b43df423cd2dcd986346794ad8f73f1ad4cc9d0f1d5be27d0fdfc27",
+      "status": "pass",
+      "kind": "calendar",
+      "view": "front",
+      "surfaceId": "cover",
+      "color": "#f7f4ee",
+      "background": "#172231"
+    }
+  ],
+  "calendarAudit": {
+    "year": 2028,
+    "cover": "pass",
+    "months": [
+      {
+        "month": 1,
+        "days": 31,
+        "mondayStartColumn": 5,
+        "visualGrid": "pass"
+      },
+      {
+        "month": 2,
+        "days": 29,
+        "mondayStartColumn": 1,
+        "visualGrid": "pass"
+      },
+      {
+        "month": 3,
+        "days": 31,
+        "mondayStartColumn": 2,
+        "visualGrid": "pass"
+      },
+      {
+        "month": 4,
+        "days": 30,
+        "mondayStartColumn": 5,
+        "visualGrid": "pass"
+      },
+      {
+        "month": 5,
+        "days": 31,
+        "mondayStartColumn": 0,
+        "visualGrid": "pass"
+      },
+      {
+        "month": 6,
+        "days": 30,
+        "mondayStartColumn": 3,
+        "visualGrid": "pass"
+      },
+      {
+        "month": 7,
+        "days": 31,
+        "mondayStartColumn": 5,
+        "visualGrid": "pass"
+      },
+      {
+        "month": 8,
+        "days": 31,
+        "mondayStartColumn": 1,
+        "visualGrid": "pass"
+      },
+      {
+        "month": 9,
+        "days": 30,
+        "mondayStartColumn": 4,
+        "visualGrid": "pass"
+      },
+      {
+        "month": 10,
+        "days": 31,
+        "mondayStartColumn": 6,
+        "visualGrid": "pass"
+      },
+      {
+        "month": 11,
+        "days": 30,
+        "mondayStartColumn": 2,
+        "visualGrid": "pass"
+      },
+      {
+        "month": 12,
+        "days": 31,
+        "mondayStartColumn": 4,
+        "visualGrid": "pass"
+      }
+    ],
+    "darkFebruary": "pass-white-generated-ink-and-29-days",
+    "darkDecember": "pass-white-generated-ink-and-31-days"
+  },
+  "observations": [
+    "Backpack main/pocket remain independent physical panels with clean native outline and open handle hole. Blank back view is intentional per catalog surfaces.",
+    "Socks corrected print bounds stay inside calf silhouette with visible margins. Knit texture under artwork is retained.",
+    "Hat artwork is on crown panel above brim; seam interaction remains plausible.",
+    "Bowl continuous-wrap fixture splits MAIN 123 across front/back as authored wrap halves; this is not source truncation. Source pair height variation remains the previously accepted warning.",
+    "All inspected native contours remain clean on white, navy and red backgrounds.",
+    "Calendar months have readable generated text, no clipped dates, and weekday/daycount grids match UTC dates for 2028.",
+    "All24 actual UI WebPs reviewed at original size: non-calendar native outlines and print placement are clean; calendar cover and all12 white months plus black February retain correct 2028 grids and individually authored page labels.",
+    "Fixture custom labels intentionally overlap sample illustrations or retain manually chosen low-contrast colors; generated calendar headings, weekdays and dates are readable on black. Bowl PET BOWL label splits across wrap viewports as authored. These are not compositor failures."
+  ],
+  "codeChecks": {
+    "command": "node --test tests/calendar.test.mjs tests/hard-product-render-contracts.test.mjs tests/hard-product-catalog.test.mjs",
+    "tests": 24,
+    "pass": 24,
+    "fail": 0,
+    "autoContrast": "Explicit opt-in only. Manual color picker clears autoContrast; legacy absent flag stays absent during year update. Stage, ZIP and renderer call shared layersForColor/resolveLayerTextColor.",
+    "socksCoverage": "Calibration-only change. Dense native-alpha sample gate minimum 252 remains above threshold240; source before/after SHA equal per socks-calibration-review.json."
+  },
+  "uiEvidenceReadback": {
+    "method": "Root performed actual native UI open/edit/save/reopen/reload/export. Reviewer independently inspected all24 downloaded UI WebPs at original size and reviewed saved-state/artifact verification; reviewer did not replay native UI.",
+    "legacyRecipe": {
+      "evidence": "artifacts/hard-products/legacy-ui-readback.json",
+      "pass": true,
+      "oldRecordPreserved": true,
+      "oldAssetSha256": "5417fcca49c809e161509b4318b6868de8a8c05824a6beae5b111f915059f88d",
+      "newRecordId": "471f3f56-5a5c-49b4-9a4b-52da311dad75"
+    },
+    "pngAndCalendarZip": {
+      "evidence": "artifacts/hard-products/ui-artifact-verification.json",
+      "status": "pass",
+      "pngCount": 5,
+      "zipCount": 2,
+      "zips": [
+        {
+          "file": "bloom-in-your-own-time-l-ch-nh-13-trang-2028.zip",
+          "entryCount": 14,
+          "pages": 13,
+          "allCrcValid": true,
+          "distinctPageHashes": true,
+          "year": 2028,
+          "februaryDateLayers": 29
+        },
+        {
+          "file": "weekend-explorer-l-ch-nh-13-trang-2028.zip",
+          "entryCount": 14,
+          "pages": 13,
+          "allCrcValid": true,
+          "distinctPageHashes": true,
+          "year": 2028,
+          "februaryDateLayers": 29
+        }
+      ],
+      "calendarRecipeCount": 15,
+      "whitePageCount": 13,
+      "blackFebruaryRecipeCount": 1
+    },
+    "webpUiExports": {
+      "fileCount": 31,
+      "webpCount": 24,
+      "pngCount": 5,
+      "zipCount": 2,
+      "kinds": [
+        "backpack",
+        "socks",
+        "calendar",
+        "bucket-hat",
+        "pet-bowl"
+      ],
+      "calendarWhitePages": 13,
+      "calendarBlackFebruary": 1,
+      "nonCalendarWebps": 10,
+      "pendingAtReview": [],
+      "independentVisualApprovalOfTheseUiDownloads": true
+    },
+    "savedState": {
+      "path": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/hard-products/app-state-final.json",
+      "sha256": "2370d2b872b3ad44f804103f4354827fb95dedc391d5fa03c1f777a26c159c15",
+      "products": 6,
+      "calendarYear": 2028,
+      "februaryDateLayers": 29,
+      "customTextPersistence": true,
+      "separateBackpackLabels": true
+    }
+  },
+  "acceptance": {
+    "sourceAndCompiler": "approved-with-recorded-warnings",
+    "actualRenderer": "passed-133-contract-records-and-reviewed-32-representative-webps",
+    "nativeUi": "root-actual-ui-evidence-and-independent-full-size-review-of-all24-ui-webps-pass",
+    "goalScopeAcceptance": "pass",
+    "acceptanceGaps": [],
+    "supplierPhysical": "outside-goal-scope-not-verified",
+    "liveShopify": "outside-goal-scope-not-verified",
+    "overallDone": true
+  },
+  "limits": [
+    "Representative full-size renderer WebP review does not claim individual visual inspection of all133 renderer outputs.",
+    "Actual UI interactions were performed by root; this reviewer inspected downloaded WebPs and provided readback artifacts without independently replaying UI.",
+    "Photographic templates and visual approval do not certify supplier-specific geometry or physical production. Physical samples, live Shopify and installed distribution are outside this goal scope and were not verified."
+  ],
+  "inspectedUiWebps": [
+    {
+      "path": "artifacts/hard-products/app-exports/Bloom in your own time - Lịch ảnh 13 trang · Trắng · Bìa.webp",
+      "sha256": "125be63b2d60f34b00a95aa1a52dadb5e01ecc489667325cb108dd8d53c764b1",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Bloom in your own time - Lịch ảnh 13 trang · Trắng · Tháng 1.webp",
+      "sha256": "2bcde1ff9e3bdda00326a4538b84c5adfc89f344bdad60ed7224e0af276c8ee5",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Bloom in your own time - Lịch ảnh 13 trang · Trắng · Tháng 10.webp",
+      "sha256": "3883824dfde18a4a5e197bd5eb0edccad636aef601f11eaf41f90989270e4d05",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Bloom in your own time - Lịch ảnh 13 trang · Trắng · Tháng 11.webp",
+      "sha256": "ba9fa2a1016fc66d571233173aa6c25b2b97ee6dafe2c38d5a5547d0a49320b4",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Bloom in your own time - Lịch ảnh 13 trang · Trắng · Tháng 12.webp",
+      "sha256": "df405f2a39c323e5bb331e18a8e1a65e1c715cac021261daf8576896ff7d0d4b",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Bloom in your own time - Lịch ảnh 13 trang · Trắng · Tháng 2.webp",
+      "sha256": "6f1b8e883a8a00a2c4e905d4e3013d9444d87ff00980fbbf92bb92ca77b5327c",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Bloom in your own time - Lịch ảnh 13 trang · Trắng · Tháng 3.webp",
+      "sha256": "6b9ceddb38a455359856ed82ef2743e7dfc7372822b62271e29442ce08f02954",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Bloom in your own time - Lịch ảnh 13 trang · Trắng · Tháng 4.webp",
+      "sha256": "4f43c9cf0cc531ee9e7224bf0057c98c4b9209e6d3a1cab50936f311affe47f4",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Bloom in your own time - Lịch ảnh 13 trang · Trắng · Tháng 5.webp",
+      "sha256": "782f64d37b19a8445f2202a526972cdb0f210c4890707f4ba0d43adc68b94f5d",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Bloom in your own time - Lịch ảnh 13 trang · Trắng · Tháng 6.webp",
+      "sha256": "7366c1aef97bf0dffd7aecb01c096a90b48b5485c9e3b9de107465f5c3fae1a4",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Bloom in your own time - Lịch ảnh 13 trang · Trắng · Tháng 7.webp",
+      "sha256": "2a688f9ced363c9288a0e7bd970d4cbc3e268aa62a6f7800e980dcc2d51d5bf1",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Bloom in your own time - Lịch ảnh 13 trang · Trắng · Tháng 8.webp",
+      "sha256": "f1bb36445637199264392c26daa977ea1d3aff41c16e8d477d4367c8e5e52a77",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Bloom in your own time - Lịch ảnh 13 trang · Trắng · Tháng 9.webp",
+      "sha256": "3eb32ee833d65fd87cf9a72f0d7db52cf19d15faa2faf3f45a3eca16f9320453",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Bloom in your own time - Lịch ảnh 13 trang · Đen · Tháng 2.webp",
+      "sha256": "2c1933fc815c651cf23d9e9d1e6cd587a684a2cbe7ecbbe9e5c49d2f021ab1b4",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Weekend Explorer - Balo · Trắng · mặt trước.webp",
+      "sha256": "7b1e2ad105775298eb15bfae780a669d5d76e2e6e4c8efd945d14bbaad12f387",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Weekend Explorer - Balo · Đen · mặt trước.webp",
+      "sha256": "5417fcca49c809e161509b4318b6868de8a8c05824a6beae5b111f915059f88d",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Weekend Explorer - Bát ăn thú cưng · Trắng · mặt trước.webp",
+      "sha256": "3273449a1d5dc1a91e877973346e070b6fedd450fb828691440ddc3851d35217",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Weekend Explorer - Bát ăn thú cưng · Đen · mặt sau.webp",
+      "sha256": "787dd61849532bc33c1a662835778e4a76979f3f05cd0dd1a872486268b463d8",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Weekend Explorer - Bát ăn thú cưng · Đen · mặt trước.webp",
+      "sha256": "de1b8cc274fa1cf3421ce2b38f285a196c92a6727060709620618aae0473fd5c",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Weekend Explorer - Mũ bucket · Trắng · mặt trước.webp",
+      "sha256": "e849dd47f38ab841334146069961f4b56072e131832814345735cee7547edb17",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Weekend Explorer - Mũ bucket · Đen · mặt trước.webp",
+      "sha256": "54af2542d59355a798dbf3f53a822af72572ba8391efd7d67c348a6cc6fb4b8f",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Weekend Explorer - Tất cổ cao · Trắng · mặt trước.webp",
+      "sha256": "adddd60c29266838dd604c987c3670c03c991bae199719637e9e11be7d9e936e",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Weekend Explorer - Tất cổ cao · Đen · mặt sau.webp",
+      "sha256": "36f3f7a98b9ccb00ad52288ec374b838c10c095651e67f7119995c0999a322e2",
+      "status": "pass",
+      "inspection": "full-size-original"
+    },
+    {
+      "path": "artifacts/hard-products/app-exports/Weekend Explorer - Tất cổ cao · Đen · mặt trước.webp",
+      "sha256": "81ed23fdff3588b2d4215822343e1fdb7d24c1798d15341312a5278f44f21d01",
+      "status": "pass",
+      "inspection": "full-size-original"
+    }
+  ]
+}
