@@ -101,6 +101,8 @@ for (const kind of ['mousepad', 'doormat', 'canvas']) {
     assert.equal(productHasInk(product), true);
     const alternate = createProductType('tshirt', `alternate-${kind}`);
     alternate.templateKind = kind;
+    assert.throws(() => validateProductType(alternate), /Product kind must match its template kind/);
+    alternate.kind = kind;
     assert.throws(() => validateProductType(alternate), /Back print surfaces are unsupported/);
     alternate.surfaces = alternate.surfaces.filter(surface => surface.views.includes('front'));
     assert.equal(validateProductType(alternate), alternate);

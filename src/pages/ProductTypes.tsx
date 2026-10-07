@@ -156,6 +156,10 @@ export function ProductTypesPage({typeId, onOpen, onBack, onUse}: ProductTypesPa
   return <ProductTypeCatalog onOpen={onOpen} />;
 }
 
+function metadataText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
 function ProductTypeCatalog({onOpen}: {onOpen: (id: string) => void}) {
   const studio = useStudio();
   const [filter, setFilter] = useState<CatalogFilter>('active');
@@ -165,7 +169,7 @@ function ProductTypeCatalog({onOpen}: {onOpen: (id: string) => void}) {
 
   const types = studio.state.productTypes
     .filter((type) => filter === 'active' ? type.status !== 'archived' : type.status === filter)
-    .filter((type) => matches(studio.search, type.title, type.description, type.material, PRODUCT_LABELS[type.kind]))
+    .filter((type) => matches(studio.search, type.title, metadataText(type.description), metadataText(type.material), PRODUCT_LABELS[type.kind]))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const counts = studio.state.productTypes.reduce((result, type) => ({...result, [type.status]: result[type.status] + 1}), {draft: 0, ready: 0, archived: 0});
   const usageOf = (typeId: string) => studio.state.products.filter((product) => product.catalog?.typeId === typeId).length;
@@ -502,11 +506,11 @@ function InfoTab({draft, issues, update, notify}: {draft: ProductType; issues: s
       <label className="field pt-span-2">Tên mẫu<input value={draft.title} onChange={(event) => update((type) => ({...type, title: event.target.value}))} placeholder="Ví dụ: Áo thun cotton regular 220gsm" /></label>
       <label className="field">Nhóm<select value={draft.kind} onChange={(event) => setKind(event.target.value as ProductKind)}>{KINDS.map((kind) => <option key={kind} value={kind}>{PRODUCT_LABELS[kind]}</option>)}</select></label>
       <label className="field">Trạng thái<select value={draft.status} onChange={(event) => setStatus(event.target.value as ProductType['status'])}><option value="draft">Nháp</option><option value="ready">Sẵn sàng</option><option value="archived">Đã lưu trữ</option></select></label>
-      <label className="field">Chất liệu<input value={draft.material} onChange={(event) => update((type) => ({...type, material: event.target.value}))} placeholder="Nhập theo nguồn mẫu thực tế" /></label>
+      <label className="field">Chất liệu<input value={metadataText(draft.material)} onChange={(event) => update((type) => ({...type, material: event.target.value}))} placeholder="Nhập theo nguồn mẫu thực tế" /></label>
       <label className="field">Nhãn option<input value={draft.sizeLabel} onChange={(event) => update((type) => ({...type, sizeLabel: event.target.value}))} placeholder="Kích cỡ, Dung tích..." /></label>
       <ColorField label="Nền preview" value={draft.defaultBackground} onChange={(defaultBackground) => update((type) => ({...type, defaultBackground}))} />
       <label className="field">Template revision<input value={draft.templateRevision} readOnly title="Revision được khóa theo asset registry hiện có" /><small className="pt-field-note">Được quản lý bởi asset registry.</small></label>
-      <label className="field pt-span-2">Mô tả<textarea rows={4} value={draft.description} onChange={(event) => update((type) => ({...type, description: event.target.value}))} placeholder="Form, độ dày, cảm giác bề mặt và lưu ý sản xuất..." /></label>
+      <label className="field pt-span-2">Mô tả<textarea rows={4} value={metadataText(draft.description)} onChange={(event) => update((type) => ({...type, description: event.target.value}))} placeholder="Form, độ dày, cảm giác bề mặt và lưu ý sản xuất..." /></label>
     </div>
   </section>;
 }

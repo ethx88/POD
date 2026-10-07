@@ -10,7 +10,7 @@ import {PRODUCT_SURFACES} from '../src/lib/product-surfaces.mjs';
 const text = readFileSync(new URL('../src/pages/ProductTypes.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('ProductTypes.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function renderers() {
-  const names = ['surfaceView', 'surfaceZone', 'InfoTab', 'SurfacesTab'], declarations = [], components = new Set();
+  const names = ['metadataText', 'surfaceView', 'surfaceZone', 'InfoTab', 'SurfacesTab'], declarations = [], components = new Set();
   function visit(node) {
     if (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) declarations.push(node.getText(ast));
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {const name = node.tagName.getText(ast); if (/^[A-Z]\w*$/.test(name)) components.add(name);}
