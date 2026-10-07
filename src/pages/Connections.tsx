@@ -265,10 +265,11 @@ function normalizeOrderDomain(domain: string) {
   return domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
 }
 
-function orderStoreScope(order: Order & {remoteStoreDomain?: string}, stores: Store[]) {
+function orderStoreScope(order: Order & {remoteStoreDomain?: string; remoteId?: unknown}, stores: Store[]) {
   const domain = typeof order.remoteStoreDomain === 'string' ? normalizeOrderDomain(order.remoteStoreDomain) : '';
   const current = stores.find(store => store.id === order.storeId);
-  if (domain && current && normalizeOrderDomain(current.domain) === domain) return {id: current.id, label: current.name};
+  const provenOrder = typeof order.remoteId === 'string' && /^gid:\/\/shopify\/Order\/[1-9]\d*$/.test(order.remoteId);
+  if (domain && current && provenOrder && normalizeOrderDomain(current.domain) === domain) return {id: current.id, label: current.name};
   return domain
     ? {id: JSON.stringify(['history', order.storeId, domain]), label: domain}
     : {id: JSON.stringify(['legacy', order.storeId]), label: `Không rõ cửa hàng (${order.storeId})`};

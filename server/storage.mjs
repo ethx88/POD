@@ -310,6 +310,24 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return clone(saved);
   }
 
+  async function commitOrderRecord(record, expectedRecord) {
+    if (!record || typeof record !== 'object' || Array.isArray(record) || !record.id) throw new Error('Order id is required');
+    const statement = db.prepare("SELECT data FROM records WHERE collection = 'orders' AND id = ?");
+    statement.bind([record.id]);
+    const current = statement.step() ? statement.getAsObject().data : null;
+    statement.free();
+    if (current !== (expectedRecord == null ? null : JSON.stringify(expectedRecord))) {
+      throw Object.assign(new Error('Order changed during the operation. Retry with the current record.'), {code: 'REVISION_CONFLICT'});
+    }
+    const saved = clone(record);
+    // Compare and write synchronously; neither an import nor store deletion can slip between them.
+    db.run(`INSERT INTO records(collection,id,data,updated_at) VALUES('orders',?,?,?)
+      ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`,
+      [saved.id, JSON.stringify(saved), new Date().toISOString()]);
+    await enqueuePersist();
+    return clone(saved);
+  }
+
   async function commitOrderRefresh(checkpoint, expectedCheckpoint, order, expectedOrder) {
     function matches(collection, id, expected) {
       const statement = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?');
@@ -666,13 +684,13 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     }
     // Guards and synchronous SQL reads/writes run without yielding. Epochs also reject an A -> B -> A replacement.
     const scoped = {...storage, assertStoreIdentity: assertIdentity};
-    for (const method of ['get', 'list', 'readOrderRefreshBatch', 'upsert', 'upsertRevision', 'upsertSnapshot', 'commitProductSync', 'commitOrderRefresh', 'updateCredentialStatus', 'getSecret']) {
+    for (const method of ['get', 'list', 'readOrderRefreshBatch', 'upsert', 'upsertRevision', 'upsertSnapshot', 'commitProductSync', 'commitOrderRecord', 'commitOrderRefresh', 'updateCredentialStatus', 'getSecret']) {
       scoped[method] = (...args) => {assertIdentity(); return storage[method](...args);};
     }
     assertIdentity();
     return scoped;
   }
 
-  const storage = { list, readOrderRefreshBatch, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductSync, commitMockupMutation, commitOrderRefresh, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
+  const storage = { list, readOrderRefreshBatch, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductSync, commitMockupMutation, commitOrderRecord, commitOrderRefresh, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
   return storage;
 }

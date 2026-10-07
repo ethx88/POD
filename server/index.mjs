@@ -262,6 +262,11 @@ function validateMockupRecipes(record) {
 }
 
 function validateOrderRecord(record, existing) {
+  let imported = false;
+  if (typeof existing?.storeId === 'string' && ID_PATTERN.test(existing.storeId) &&
+    typeof existing.remoteId === 'string' && /^gid:\/\/shopify\/Order\/[1-9]\d*$/.test(existing.remoteId)) {
+    try {normalizeShopDomain(existing.remoteStoreDomain); imported = true;} catch {}
+  }
   // Preserve unchanged historical strings without admitting malformed types or oversized new values.
   function text(value, field, max, previous, allowEmpty = false) {
     if (typeof value !== 'string' || (!allowEmpty && !value.trim()) || (value.length > max && value !== previous)) throw new HttpError(400, `Invalid ${field}`);
@@ -275,6 +280,9 @@ function validateOrderRecord(record, existing) {
   if (record.remoteStoreDomain != null) {
     try {if (normalizeShopDomain(record.remoteStoreDomain) !== record.remoteStoreDomain && record.remoteStoreDomain !== existing?.remoteStoreDomain) throw new Error('Noncanonical domain');}
     catch {throw new HttpError(400, 'Invalid remote store domain');}
+  }
+  if (imported && ['storeId', 'remoteId', 'remoteStoreDomain'].some(field => record[field] !== existing[field])) {
+    throw new HttpError(409, 'Imported order ownership cannot be changed');
   }
   if (record.reviewStatus !== undefined && !['new', 'reviewed'].includes(record.reviewStatus)) throw new HttpError(400, 'Invalid order review status');
   if (record.lineItemsIncomplete !== undefined && typeof record.lineItemsIncomplete !== 'boolean') throw new HttpError(400, 'Invalid line-item completeness');
@@ -616,7 +624,21 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const id = body.id || crypto.randomUUID();
         assertId(id);
         const recordMutationVersion = store.mutationVersion();
+        let orderWriter = store;
+        if (collection === 'orders' && typeof body.storeId === 'string' && typeof body.remoteId === 'string' &&
+          /^gid:\/\/shopify\/Order\/[1-9]\d*$/.test(body.remoteId)) {
+          const owner = await store.get('stores', body.storeId);
+          let currentOwner = false;
+          try {currentOwner = owner && normalizeShopDomain(body.remoteStoreDomain) === normalizeShopDomain(owner.domain);} catch {}
+          if (currentOwner) orderWriter = store.forStoreIdentity(owner);
+        }
         const existing = await store.get(collection, id);
+        const reviewOnlyOrder = collection === 'orders' && existing && Object.keys(body).length === 2 &&
+          Object.hasOwn(body, 'id') && Object.hasOwn(body, 'reviewStatus');
+        if (reviewOnlyOrder) {
+          if (!['new', 'reviewed'].includes(body.reviewStatus)) throw new HttpError(400, 'Invalid order review status');
+          return sendJson(res, 200, await orderWriter.commitOrderRecord({...existing, reviewStatus: body.reviewStatus}, existing), origin);
+        }
         let record = { ...existing, ...body, id };
         // An explicit catalog edit replaces the legacy-only revision with its captured snapshot revision.
         if (collection === 'products' && existing?.kind === 'pet-bowl' && existing.templateAssetRevision === 'pet-bowl-r2'
@@ -684,7 +706,9 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
             ...(result.credentialStorage ? {credentialStorage: result.credentialStorage} : {})}, origin);
         }
         const isRevisioned = collection === 'productTypes' || (collection === 'products' && record.catalog);
-        const saved = isRevisioned
+        const saved = collection === 'orders'
+          ? await orderWriter.commitOrderRecord(record, existing)
+          : isRevisioned
           ? await store.upsertRevision(collection, record, existing ? body.revision : null,
             collection === 'products' && record.status === 'ready' ? {expectedMutationVersion: recordMutationVersion} : {})
           : await store.upsert(collection, record);

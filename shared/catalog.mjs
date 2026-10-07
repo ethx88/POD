@@ -1068,6 +1068,9 @@ export async function migrateCatalog(store) {
     let type = existingTypes.get(typeId);
     const invalidSourceSizes = Array.isArray(product.sizes) && product.sizes.some(name => typeof name !== 'string');
     const invalidSourceTimestamp = Boolean(product.createdAt) && (typeof product.createdAt !== 'string' || !product.createdAt.trim());
+    const invalidSourceDesignId = Boolean(product.designId) && (typeof product.designId !== 'string'
+      || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(product.designId));
+    const invalidSourceRevision = Boolean(product.revision) && (!Number.isSafeInteger(product.revision) || product.revision < 1);
     const validationSource = invalidSourceSizes || invalidSourceTimestamp ? {...product,
       ...(invalidSourceSizes ? {sizes: ['Default']} : {}),
       ...(invalidSourceTimestamp ? {createdAt: undefined} : {}),
@@ -1107,9 +1110,9 @@ export async function migrateCatalog(store) {
       type = {...type, status: 'draft'};
       repaired = true;
     }
-    if (invalidSourceSizes || invalidSourceTimestamp) {
-      // Invalid historical labels or timestamps need explicit repair. Ephemeral values
-      // verify the old geometry contract without persisting replacements.
+    if (invalidSourceSizes || invalidSourceTimestamp || invalidSourceDesignId || invalidSourceRevision) {
+      // Invalid historical labels, timestamps, explicit design IDs or revisions need explicit repair.
+      // Verify the old geometry contract before deferring, without persisting replacement source values.
       createLegacyType(validationSource);
       if (type) validateProductType(type);
       if (repaired) {
