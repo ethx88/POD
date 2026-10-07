@@ -170,14 +170,16 @@ export function ProductsPage() {
   }
 
   async function markSelectedReady() {
-    const eligible = selectedProducts.filter((product) => !productFacts(product, approved(product.id)).blockers.length);
+    const drafts = selectedProducts.filter((product) => product.status === 'draft');
+    if (!drafts.length) {studio.notify('Các sản phẩm đã chọn đã sẵn sàng hoặc đã đồng bộ.'); return;}
+    const eligible = drafts.filter((product) => !productFacts(product, approved(product.id)).blockers.length);
     if (!eligible.length) {studio.notify('Các sản phẩm đã chọn chưa đủ artwork, giá và mockup duyệt.', {error: true}); return;}
     setBulkBusy(true);
     const results = await Promise.allSettled(eligible.map((product) => saveRecord('products', {...product, status: 'ready'})));
-    const failures = selectedProducts.filter((product) => !eligible.includes(product)).map((product) => `${product.title}: ${productFacts(product, approved(product.id)).blockers.join(', ')}`);
+    const failures = drafts.filter((product) => !eligible.includes(product)).map((product) => `${product.title}: ${productFacts(product, approved(product.id)).blockers.join(', ')}`);
     results.forEach((result, index) => {if (result.status === 'rejected') failures.push(`${eligible[index].title}: ${result.reason instanceof Error ? result.reason.message : 'Lưu thất bại'}`);});
     await studio.refresh(); setBulkBusy(false);
-    studio.notify(failures.length ? `Đã cập nhật ${results.filter((result) => result.status === 'fulfilled').length}/${selectedProducts.length}. Lỗi: ${failures.join('; ')}` : `Đã chuyển ${eligible.length} sản phẩm sang Sẵn sàng.`, failures.length ? {error: true} : undefined);
+    studio.notify(failures.length ? `Đã cập nhật ${results.filter((result) => result.status === 'fulfilled').length}/${drafts.length}. Lỗi: ${failures.join('; ')}` : `Đã chuyển ${eligible.length} sản phẩm sang Sẵn sàng.`, failures.length ? {error: true} : undefined);
   }
 
   return <>
