@@ -28,7 +28,7 @@ export function catalogSyncFingerprint(product, storeId) {
   const {revision, status, createdAt, updatedAt, slots, storeOverrides, ...content} = product;
   if (product.catalog) {
     // Catalog listings read the complete variant/layout set, not the editor's preview selection.
-    const {selectedColorId, selectedSizeId, ...catalog} = product.catalog;
+    const {selectedColorId, selectedSizeId, selectedSurfaceId, ...catalog} = product.catalog;
     content.catalog = catalog;
     for (const key of ['color', 'price', 'sizes']) delete content[key];
     const surfaces = catalog.typeSnapshot?.surfaces || [];

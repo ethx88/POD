@@ -4,7 +4,8 @@ import test from 'node:test';
 import ts from 'typescript';
 import {createCatalogProduct, createProductType, validateProductType} from '../shared/catalog.mjs';
 import {PRODUCT_LABELS} from '../shared/types.ts';
-import {defaultPrintZone, resolveSurfaceZone} from '../shared/print-layout.mjs';
+import {defaultPrintZone, fitLayerToSurfaces, resolveSurfaceZone} from '../shared/print-layout.mjs';
+import {createCalendarLayers} from '../shared/calendar.mjs';
 import {PRODUCT_SURFACES} from '../src/lib/product-surfaces.mjs';
 
 const text = readFileSync(new URL('../src/pages/ProductTypes.tsx', import.meta.url), 'utf8');
@@ -20,7 +21,7 @@ function renderers() {
   visit(ast); assert.equal(declarations.length, names.length);
   const bindings = {SAMPLE_PLACEMENT,
     ...Object.fromEntries([...components].map(name => [name, name])),
-    PRODUCT_SURFACES, PRODUCT_LABELS, KINDS: Object.keys(PRODUCT_LABELS), clone: structuredClone, createProductType, defaultPrintZone, resolveSurfaceZone,
+    PRODUCT_SURFACES, PRODUCT_LABELS, KINDS: Object.keys(PRODUCT_LABELS), clone: structuredClone, createProductType, createCalendarLayers, defaultPrintZone, fitLayerToSurfaces, resolveSurfaceZone,
     React: {createElement(type, props, ...children) {return {type: typeof type === 'function' ? type.name : type, props: {...props, children}};}},
     useState: initial => [initial, () => {}], useMemo: recipe => recipe(), useCallback: callback => callback,
     uid: () => 'new-surface',

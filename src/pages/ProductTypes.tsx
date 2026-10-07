@@ -26,7 +26,8 @@ import type {CatalogColor, CatalogCombination, CatalogSize, PrintSurface, Produc
 import type {PrintZone, ProductKind, ProductCatalog} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
 import {createProductType} from '../../shared/catalog.mjs';
-import {defaultPrintZone, resolveSurfaceZone} from '../../shared/print-layout.mjs';
+import {createCalendarLayers} from '../../shared/calendar.mjs';
+import {defaultPrintZone, fitLayerToSurfaces, resolveSurfaceZone} from '../../shared/print-layout.mjs';
 import {deleteRecord, saveRecord} from '../lib/api';
 import {useDisplaySettings} from '../lib/display-settings';
 import {Chips, Empty, Modal, PageHeader, StatusPill, TableWrap, ViewToggle} from '../components/ui';
@@ -109,7 +110,11 @@ function typePreviewCatalog(type: ProductType, surface = type.surfaces[0], color
     selectedColorId: colorId, selectedSizeId: sizeId, selectedSurfaceId: surface?.id,
     variants: [{id: 'preview-variant', colorId, sizeId, colorName: colorOption?.name ?? '', colorHex: color,
       sizeName: size?.name ?? '', sku: '', enabled: true, cost: null, price: 0}],
-    layouts: type.surfaces.map(panel => ({surfaceId: panel.id, artworkUrl: panel.id === surface?.id ? artworkUrl : '', placement: SAMPLE_PLACEMENT})),
+    layouts: type.surfaces.map(panel => {
+      const panelArtwork = panel.id === surface?.id ? artworkUrl : '';
+      return {surfaceId: panel.id, artworkUrl: panelArtwork, placement: SAMPLE_PLACEMENT,
+        ...(type.kind === 'calendar' ? {layers: createCalendarLayers(panel, type.calendarYear, panelArtwork).map(layer => fitLayerToSurfaces(layer, [{...panel, ...size?.surfaceOverrides?.[panel.id]}]))} : {})};
+    }),
   };
 }
 

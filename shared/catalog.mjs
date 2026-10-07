@@ -1,5 +1,6 @@
 import { colorChangesInk, constrainSurfacePlacement, fitLayerToSurfaces, getPrintableRect, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface, resolvePrintSurfaces } from './print-layout.mjs';
 import { isAllowedFont, normalizeWeight } from './fonts.mjs';
+import { assertCatalogTextRasterBudget } from './text-raster-budget.mjs';
 import { NEW_PRODUCT_PROFILES, PRODUCT_KINDS, WRAP_PRODUCT_KINDS } from './product-kinds.mjs';
 import {createCalendarSurfaces, createCalendarLayers} from './calendar.mjs';
 
@@ -729,11 +730,18 @@ function createCatalogProductSnapshot(type, design, options, allowDraft = false)
 export function productHasInk(product) {
   if (!product?.catalog) return Boolean(product?.artworkUrl);
   const { layouts, selectedColorId, typeSnapshot } = product.catalog;
-  return layouts.some(layout => layoutDrawsInk(
-    layout,
-    typeSnapshot.surfaces.find(surface => surface.id === layout.surfaceId),
-    selectedColorId,
-  ));
+  const authoredInk = layouts.some(layout => {
+    const surface = typeSnapshot.surfaces.find(item => item.id === layout.surfaceId);
+    return surface && layoutDrawsInk(layout, surface, selectedColorId);
+  });
+  if (authoredInk) return true;
+  return ['front', 'back'].some(view => {
+    const selectedId = typeSnapshot.surfaces.find(surface => surface.id === product.catalog.selectedSurfaceId && surface.views.includes(view))?.id;
+    const surface = resolvePrintSurface(product.catalog, view, selectedId);
+    if (!surface || layouts.some(layout => layout.surfaceId === surface.id)) return false;
+    // Only an absent authoritative layout uses the renderer's per-view flat fallback.
+    return Boolean(view === 'back' ? product.backArtworkUrl : product.artworkUrl);
+  });
 }
 
 export function validateCatalogProduct(product) {
@@ -815,6 +823,7 @@ export function validateCatalogProduct(product) {
   if(catalog.selectedSurfaceId!=null&&!surfaces.has(catalog.selectedSurfaceId))fail('Invalid selected print surface');
   if(catalog.typeSnapshot.kind==='calendar'&&layoutSurfaces.size!==13)fail('Calendar requires a layout for every page');
   validateStoreOverrides(product);
+  assertCatalogTextRasterBudget(product);
   return product;
 }
 

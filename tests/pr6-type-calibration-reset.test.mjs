@@ -3,7 +3,8 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
 import {createProductType, validateProductType} from '../shared/catalog.mjs';
-import {defaultPrintZone, resolveSurfaceZone, zoneToQuad} from '../shared/print-layout.mjs';
+import {defaultPrintZone, fitLayerToSurfaces, resolveSurfaceZone, zoneToQuad} from '../shared/print-layout.mjs';
+import {createCalendarLayers} from '../shared/calendar.mjs';
 import {PRODUCT_SURFACES, mapArtworkPoint} from '../src/lib/product-surfaces.mjs';
 
 const text = readFileSync(new URL('../src/pages/ProductTypes.tsx', import.meta.url), 'utf8');
@@ -17,7 +18,7 @@ function harness(source, selectedId = source.surfaces[0].id) {
     ts.forEachChild(node, visit);
   }
   visit(ast); assert.equal(functions.length, names.length);
-  const bindings = {SAMPLE_PLACEMENT, ...Object.fromEntries([...components].map(name => [name, name])), createProductType, defaultPrintZone, resolveSurfaceZone, PRODUCT_SURFACES,
+  const bindings = {SAMPLE_PLACEMENT, createCalendarLayers, fitLayerToSurfaces, ...Object.fromEntries([...components].map(name => [name, name])), createProductType, defaultPrintZone, resolveSurfaceZone, PRODUCT_SURFACES,
     React: {createElement(type, props, ...children) {return {type: typeof type === 'function' ? type.name : type, props: {...props, children}};}},
     useState: initial => [initial, () => {}], useMemo: recipe => recipe(), useCallback: callback => callback,
   };
