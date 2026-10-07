@@ -20,7 +20,7 @@ export type SurfaceConfig = {
 
 export const PRODUCT_SURFACES: Readonly<Record<string, Readonly<Record<ProductView, SurfaceConfig>>>>;
 export function normalizeView(view: unknown): ProductView;
-export function getSurfaceConfig(kind: string, view?: ProductView): SurfaceConfig;
+export function getSurfaceConfig(kind: string, view?: ProductView, templateAssetRevision?: string): SurfaceConfig;
 export function mapArtworkPoint(quad: readonly SurfacePoint[], u: number, v: number): SurfacePoint;
 export function inverseBilinear(quad: readonly SurfacePoint[], x: number, y: number): { u: number; v: number } | null;
 export function edgeOpacity(u: number, v: number, feather?: number): number;

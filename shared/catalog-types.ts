@@ -14,7 +14,7 @@ export interface ProductType {
   status:'draft'|'ready'|'archived'; revision:number; createdAt:string; updatedAt:string;
   currency:string; sizeLabel:string; colors:CatalogColor[]; sizes:CatalogSize[];
   combinations:CatalogCombination[]; surfaces:PrintSurface[];
-  templateKind:ProductKind; templateRevision:string; defaultBackground:string;
+  templateKind:ProductKind; templateRevision:string; templateAssetRevision?:'pet-bowl-r2'; defaultBackground:string;
   legacyProductId?:string;
   calendarYear?:number;
 }

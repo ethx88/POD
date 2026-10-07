@@ -1,4 +1,5 @@
 const ASSET_ID_PATTERN = /^[0-9a-f-]{36}$/i;
+const SNAPSHOT_WRITE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const ASSET_LIMIT = 25 * 1024 * 1024;
 
@@ -52,6 +53,8 @@ function encodeName(name: string) {
 export async function handleAssetRequest(request: Request, bindings: AssetBindings, id: string) {
   if (!ASSET_ID_PATTERN.test(id)) return error(400, 'Invalid asset id');
   if (request.method === 'PUT') {
+    const writeId = request.headers.get('x-pod-write-id');
+    if (writeId !== null && !SNAPSHOT_WRITE_ID.test(writeId)) return error(400, 'Invalid snapshot write id');
     const existing = await bindings.DB.prepare('SELECT 1 FROM assets WHERE id = ?').bind(id).first();
     if (existing) return error(409, 'Asset already exists');
 
@@ -73,12 +76,28 @@ export async function handleAssetRequest(request: Request, bindings: AssetBindin
     });
     if (!stored) return error(409, 'Asset already exists');
     try {
-      await bindings.DB.prepare('INSERT INTO assets(id,name,mime_type,object_key,created_at) VALUES(?,?,?,?,?)').bind(id, name, mimeType, objectKey, createdAt).run();
+      // R2.put may finish after rollback DELETE. Atomically fence metadata after that await,
+      // then remove the late body when its owning snapshot write has been canceled.
+      const values = writeId === null ? 'VALUES(?,?,?,?,?)' : 'SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM snapshot_write_cancellations WHERE write_id = ?)';
+      const args = writeId === null ? [id, name, mimeType, objectKey, createdAt] : [id, name, mimeType, objectKey, createdAt, writeId];
+      const inserted = await bindings.DB.prepare(`INSERT INTO assets(id,name,mime_type,object_key,created_at) ${values}`).bind(...args).run();
+      if (writeId !== null && inserted.meta.changes !== 1) {
+        await bindings.ASSETS.delete(objectKey);
+        return error(409, 'Snapshot write was canceled');
+      }
     } catch (cause) {
       await bindings.ASSETS.delete(objectKey);
       throw cause;
     }
     return json({ stored: true }, 201);
+  }
+
+  if (request.method === 'DELETE') {
+    // Delete the predictable key even when PUT lost its response before metadata existed.
+    const row = await bindings.DB.prepare('SELECT object_key FROM assets WHERE id = ?').bind(id).first<{ object_key: string }>();
+    await bindings.ASSETS.delete(row?.object_key || `assets/${id}`);
+    await bindings.DB.prepare('DELETE FROM assets WHERE id = ?').bind(id).run();
+    return json({ deleted: true });
   }
 
   if (request.method === 'GET') {

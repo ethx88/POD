@@ -9,6 +9,25 @@ import { publishProductTemplate } from '../scripts/product-templates/publish.mjs
 
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 
+test('publisher creates an immutable asset revision without replacing legacy files', async t => {
+  const fixture = await createRepositoryFixture();
+  t.after(() => fs.rm(fixture.repoRoot, {recursive:true, force:true}));
+  const oldManifest = await fs.readFile(fixture.publicManifestPath);
+  const oldSentinel = await fs.readFile(fixture.sentinelPath);
+  const args = {manifestPath:fixture.productManifestRelative, reviewed:true, repoRoot:fixture.repoRoot, assetRevision:'fixture-r2'};
+  const result = await publishProductTemplate(args);
+  assert.equal(result.assetRevision, 'fixture-r2');
+  assert.deepEqual(await fs.readFile(fixture.publicManifestPath), oldManifest);
+  assert.deepEqual(await fs.readFile(fixture.sentinelPath), oldSentinel);
+  const revisionRoot = path.join(fixture.publicRoot, 'revisions/fixture-r2');
+  const manifest = await readJson(path.join(revisionRoot, 'manifest.json'));
+  for (const file of Object.values(manifest.products['fixture-product'].files)) assert.equal(sha256(await fs.readFile(path.join(revisionRoot, file.file))), file.sha256);
+  const before = await snapshotTree(revisionRoot);
+  await assert.rejects(publishProductTemplate(args), /Immutable asset revision already exists/);
+  assert.deepEqual(await snapshotTree(revisionRoot), before);
+  await assert.rejects(publishProductTemplate({...args,assetRevision:'../escape'}), /Invalid immutable asset revision/);
+});
+
 test('publisher merges one reviewed kind and preserves existing products', async t => {
   const fixture = await createRepositoryFixture();
   t.after(() => fs.rm(fixture.repoRoot, { recursive: true, force: true }));

@@ -1,3 +1,4 @@
+import {createSnapshotMemoryStore as memoryStore} from './helpers/snapshot-memory-store.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import http from 'node:http';
@@ -8,19 +9,7 @@ import {createStorefrontHandler, renderPrintArtworkView} from '../server/storefr
 const ADMIN_TOKEN='slot-surface-fixture-admin-token-12345';
 const clone=value=>value == null ? value : structuredClone(value);
 const imageData='data:image/png;base64,'+(await sharp({create:{width:4,height:4,channels:4,background:'#00ffff'}}).png().toBuffer()).toString('base64');
-function memoryStore() {
-  const records=new Map(),secrets=new Map(),assets=new Map();
-  return {
-    async upsert(collection,record) {if(!records.has(collection))records.set(collection,new Map());records.get(collection).set(record.id,clone(record));},
-    async get(collection,id) {return clone(records.get(collection)?.get(id));},
-    async list(collection) {return clone([...records.get(collection)?.values()||[]]);},
-    async getSecret(scope,id) {return secrets.get(`${scope}:${id}`);},
-    async setSecret(scope,id,value) {secrets.set(`${scope}:${id}`,value);},
-    async saveAsset({name,dataUrl}) {const id=`asset-${assets.size+1}`,asset={id,url:`/assets/${id}`,name,dataUrl,mimeType:'image/png'};assets.set(id,asset);return clone(asset);},
-    async assetById(id) {return clone(assets.get(id));},
-    assetCount() {return assets.size;},
-  };
-}
+
 async function fixture(t,product,{publish=true}={}) {
   const store=memoryStore();await store.upsert('products',product);
   if(product.catalog) {

@@ -23,28 +23,64 @@ function createMemoryStore(root) {
   const collections = new Map();
   const secrets = new Map();
   const assets = new Map();
+  const canceledWrites = new Set();
+  const canceledOwners = new Map();
+  let recoveryOrder = 0;
+  function assertWriteActive(writeId) {
+    if (writeId && canceledWrites.has(writeId)) throw Object.assign(new Error('Snapshot write canceled'), {status: 409});
+  }
+  async function deleteAsset(id) {
+    const asset = assets.get(id);
+    await import('node:fs/promises').then(({rm}) => rm(asset?.path || path.join(root, `${id}.png`), {force: true}));
+    return assets.delete(id);
+  }
   return {
     async list(name) { return clone([...collections.get(name)?.values() || []]); },
     async get(name, id) { return clone(collections.get(name)?.get(id)); },
-    async upsert(name, record) {
+    async upsert(name, record, {writeId} = {}) {
+      assertWriteActive(writeId);
       if (!collections.has(name)) collections.set(name, new Map());
       collections.get(name).set(record.id, clone(record));
       return clone(record);
     },
     async delete(name, id) { return Boolean(collections.get(name)?.delete(id)); },
-    async saveAsset({ name, dataUrl }) {
-      const id = `asset-${assets.size + 1}`;
+    async saveAsset({ id = crypto.randomUUID(), name, dataUrl, writeId }) {
+      assertWriteActive(writeId);
       const buffer = Buffer.from(dataUrl.split(',')[1], 'base64');
       const filePath = path.join(root, `${id}.png`);
       await import('node:fs/promises').then(({ writeFile }) => writeFile(filePath, buffer));
+      if (writeId && canceledWrites.has(writeId)) {
+        await import('node:fs/promises').then(({rm}) => rm(filePath, {force: true}));
+        assertWriteActive(writeId);
+      }
       const asset = { id, url: `/assets/${id}`, name, mimeType: 'image/png', path: filePath };
       assets.set(id, asset);
       return clone(asset);
     },
     async assetById(id) { return clone(assets.get(id)); },
+    deleteAsset,
     assetCount() { return assets.size; },
     async getSecret(scope, id) { return secrets.get(`${scope}:${id}`); },
-    async setSecret(scope, id, value) { secrets.set(`${scope}:${id}`, value); },
+    async setSecret(scope, id, value, {writeId} = {}) { assertWriteActive(writeId); secrets.set(`${scope}:${id}`, value); },
+    async clearSecret(scope, id) { return secrets.delete(`${scope}:${id}`); },
+    async cancelWrite(writeId, {scopeKey = '', assetIds = []} = {}) {
+      canceledWrites.add(writeId);
+      if (!canceledOwners.has(writeId)) canceledOwners.set(writeId, {scopeKey, assetIds: [...assetIds], lastChecked: 0});
+      return true;
+    },
+    async recoverCanceledAssets(scopeKey) {
+      const owners = [...canceledOwners.values()].filter(owner => owner.scopeKey === scopeKey)
+        .sort((a, b) => a.lastChecked - b.lastChecked).slice(0, 16);
+      const failures = [];
+      for (const owner of owners) {
+        for (const id of owner.assetIds) {
+          try { await deleteAsset(id); } catch (cause) { failures.push(cause); }
+        }
+        owner.lastChecked = ++recoveryOrder;
+      }
+      if (failures.length) throw new AggregateError(failures, 'Canceled asset recovery incomplete');
+      return true;
+    },
     async close() {},
   };
 }
@@ -148,7 +184,10 @@ test('snapshot enforces text overflow and owns uploaded image in immutable recor
   const snapshot = records.find(record => record.kind === 'snapshot');
   assert.equal(snapshot.template.product.id, 'product-1');
   assert.equal(snapshot.values.photo.type, 'image');
-  assert.match(snapshot.values.photo.assetId, /^asset-/);
+  assert.match(snapshot.values.photo.assetId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+  const photoAsset = await fixture.store.assetById(snapshot.values.photo.assetId);
+  assert.ok(photoAsset);
+  assert.deepEqual(await readFile(photoAsset.path), Buffer.from(pixel.split(',')[1], 'base64'));
   assert.equal('dataUrl' in snapshot.values.photo, false);
   assert.deepEqual(snapshot.template.slots[0], (records.find(record => record.kind === 'template')).template.slots[0]);
 

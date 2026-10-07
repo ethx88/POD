@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "kind": "pet-bowl",
+  "materialType": "ceramic",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/pet-bowl-r2.json",
+    "sha256": "717282acb0ab1ffa8209b270613f1aab3dd923e543c3d438512a0e318f47d453"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "foot"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "ceramic",
+      "shadowType": "foot",
+      "original": {
+        "path": "assets/product-sources/hard-products/pet-bowl-front-v5.png",
+        "sha256": "2c31e8d2975177228a32a4431a6c5045d44dcf02d8df56ed447a8502aa7770e1",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/hard-products/pet-bowl-front-v5.png",
+        "sha256": "2c31e8d2975177228a32a4431a6c5045d44dcf02d8df56ed447a8502aa7770e1"
+      },
+      "outputDir": "artifacts/product-templates/pet-bowl-r2-review/front",
+      "printQuad": {
+        "left": 0.18,
+        "top": 0.4,
+        "right": 0.82,
+        "bottom": 0.63
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.8004575786463298,
+        "sourceCrop": {
+          "left": 71,
+          "top": 411,
+          "width": 1113,
+          "height": 471,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 27,
+          "discardedAlpha": {
+            "nonZeroPixels": 361,
+            "alphaSum": 361,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 67,
+          "top": 323,
+          "width": 891,
+          "height": 377
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 347,
+          "right": 931,
+          "bottom": 676,
+          "width": 840,
+          "height": 330
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 366422,
+          "sha256": "03b91c97019b4874a952766d9698b858cfc2ff89bd91b8f643367987c124b302"
+        },
+        "shadow": {
+          "bytes": 6571,
+          "sha256": "b27a2a1deecedf0019c957f09420711683e57c8d2b36e76a154b294d18161b24"
+        },
+        "optical": {
+          "bytes": 216627,
+          "sha256": "b26d216e301d9ea3b981dfea7cc6b667dd7701599a2a6f688826d20298a94725"
+        }
+      }
+    },
+    "back": {
+      "materialType": "ceramic",
+      "shadowType": "foot",
+      "original": {
+        "path": "assets/product-sources/hard-products/pet-bowl-back-v3.png",
+        "sha256": "74d6458fc4bf79f0f3d7f8b433854e599b3ac24dac8946002af473c735f7bcc4",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/hard-products/pet-bowl-back-v3.png",
+        "sha256": "74d6458fc4bf79f0f3d7f8b433854e599b3ac24dac8946002af473c735f7bcc4"
+      },
+      "outputDir": "artifacts/product-templates/pet-bowl-r2-review/back",
+      "printQuad": {
+        "left": 0.18,
+        "top": 0.4,
+        "right": 0.82,
+        "bottom": 0.63
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.799695238095238,
+        "sourceCrop": {
+          "left": 70,
+          "top": 411,
+          "width": 1114,
+          "height": 472,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 27,
+          "discardedAlpha": {
+            "nonZeroPixels": 59,
+            "alphaSum": 59,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 67,
+          "top": 323,
+          "width": 891,
+          "height": 377
+        },
+        "productBounds": {
+          "left": 93,
+          "top": 347,
+          "right": 932,
+          "bottom": 675,
+          "width": 840,
+          "height": 329
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 359424,
+          "sha256": "d2867e65fe3c6dc78e5bfcecea5feb0ecef2712f3bd56433b6701f3810d87a9d"
+        },
+        "shadow": {
+          "bytes": 6659,
+          "sha256": "28673877b60631720eed0a9322dab1d2de50a7f852aa588bb9175d56ded30775"
+        },
+        "optical": {
+          "bytes": 226397,
+          "sha256": "2b304f8018d1b7204e36d9996688797efcb34c12727d93bf79a52bb650fd62cf"
+        }
+      }
+    }
+  }
+}

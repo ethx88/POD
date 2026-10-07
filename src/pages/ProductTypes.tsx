@@ -484,7 +484,7 @@ function InfoTab({draft, issues, update, notify}: {draft: ProductType; issues: s
     update((type) => {
       const defaults = createProductType(kind, type.id, type.title);
       return {
-        ...type, kind, templateKind: kind, status: 'draft', templateRevision: defaults.templateRevision, calendarYear: defaults.calendarYear,
+        ...type, kind, templateKind: kind, status: 'draft', templateRevision: defaults.templateRevision, templateAssetRevision: defaults.templateAssetRevision, calendarYear: defaults.calendarYear,
         surfaces: clone(defaults.surfaces),
         sizes: type.sizes.map((size) => {const next = {...size}; delete next.surfaceOverrides; return next;}),
       };
@@ -506,6 +506,7 @@ function InfoTab({draft, issues, update, notify}: {draft: ProductType; issues: s
       <label className="field">Nhãn option<input value={draft.sizeLabel} onChange={(event) => update((type) => ({...type, sizeLabel: event.target.value}))} placeholder="Kích cỡ, Dung tích..." /></label>
       <ColorField label="Nền preview" value={draft.defaultBackground} onChange={(defaultBackground) => update((type) => ({...type, defaultBackground}))} />
       <label className="field">Template revision<input value={draft.templateRevision} readOnly title="Revision được khóa theo asset registry hiện có" /><small className="pt-field-note">Được quản lý bởi asset registry.</small></label>
+      {draft.templateKind === 'pet-bowl' && <div className="field pt-span-2"><span>Mẫu ảnh: {draft.templateAssetRevision ?? 'Bản gốc'}</span>{!draft.templateAssetRevision && <button type="button" className="button secondary" onClick={() => {update(type => ({...type, templateAssetRevision: 'pet-bowl-r2', status: 'draft'})); notify('Đã chọn mẫu ảnh pet-bowl-r2. Lưu mẫu rồi cập nhật vùng in của sản phẩm để áp dụng; ảnh đã duyệt được giữ nguyên.');}}>Chọn mẫu ảnh r2</button>}</div>}
       <label className="field pt-span-2">Mô tả<textarea rows={4} value={draft.description} onChange={(event) => update((type) => ({...type, description: event.target.value}))} placeholder="Form, độ dày, cảm giác bề mặt và lưu ý sản xuất..." /></label>
     </div>
   </section>;

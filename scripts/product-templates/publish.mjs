@@ -20,6 +20,7 @@ const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 export async function publishProductTemplate({
   manifestPath,
   reviewed = false,
+  assetRevision,
   repoRoot = REPO_ROOT,
   renameFile = fs.rename,
 } = {}) {
@@ -32,9 +33,15 @@ export async function publishProductTemplate({
   const productManifest = parseJson(productManifestBytes, 'product manifest');
   validateProductManifest(productManifest);
 
-  const destination = path.join(absoluteRepoRoot, 'public/mockup-templates/v4');
+  if (assetRevision !== undefined && (typeof assetRevision !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(assetRevision))) throw new Error('Invalid immutable asset revision');
+  const destination = path.join(absoluteRepoRoot, 'public/mockup-templates/v4', ...(assetRevision ? ['revisions', assetRevision] : []));
   const publicManifestPath = path.join(destination, 'manifest.json');
-  const publicManifestBytes = await fs.readFile(publicManifestPath);
+  let publicManifestBytes;
+  if (assetRevision) {
+    try {await fs.access(destination); throw new Error('Immutable asset revision already exists');}
+    catch (error) {if (error.code !== 'ENOENT') throw error;}
+    publicManifestBytes = Buffer.from(JSON.stringify({version:4, assetRevision, products:{}}));
+  } else publicManifestBytes = await fs.readFile(publicManifestPath);
   const publicManifest = parseJson(publicManifestBytes, 'public v4 manifest');
   validatePublicManifest(publicManifest);
   if (publicManifest.products[productManifest.kind]) {
@@ -108,6 +115,7 @@ export async function publishProductTemplate({
 
   return {
     kind: productManifest.kind,
+    ...(assetRevision ? {assetRevision} : {}),
     replaced: Boolean(publicManifest.products[productManifest.kind]),
     manifestPath: relativePath(absoluteRepoRoot, publicManifestPath),
     files,
@@ -301,6 +309,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
   publishProductTemplate({
     manifestPath: option('manifest'),
     reviewed: process.argv.includes('--reviewed'),
+    assetRevision: option('asset-revision'),
   }).then(result => console.log(JSON.stringify(result)))
     .catch(error => {
       console.error(error instanceof Error ? error.message : error);

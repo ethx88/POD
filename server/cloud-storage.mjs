@@ -59,6 +59,25 @@ export function createCloudStorage({
     }
   }
 
+  function writeHeaders(writeId) {
+    if (writeId === undefined) return {};
+    if (typeof writeId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(writeId)) throw new Error('Invalid snapshot write id');
+    return {'x-pod-write-id': writeId};
+  }
+
+  async function cancelWrite(writeId, {scopeKey = '', assetIds = []} = {}) {
+    writeHeaders(writeId);
+    const response = await storageFetch(url(`/snapshot-write-cancellations/${encodeURIComponent(writeId)}`), {method: 'PUT', headers: {'content-type': 'application/json'}, body: JSON.stringify({scopeKey, assetIds})});
+    await responseJson(response);
+    return true;
+  }
+
+  async function recoverCanceledAssets(scopeKey) {
+    const response = await storageFetch(url(`/snapshot-write-cancellations?scopeKey=${encodeURIComponent(scopeKey)}`), {method: 'POST'});
+    await responseJson(response);
+    return true;
+  }
+
   async function list(collection) {
     assertCollection(collection);
     const response = await storageFetch(url(`/records/${encodeURIComponent(collection)}`));
@@ -72,12 +91,12 @@ export function createCloudStorage({
     return clone((await responseJson(response)).record);
   }
 
-  async function upsert(collection, record) {
+  async function upsert(collection, record, {writeId} = {}) {
     assertCollection(collection);
     if (!record || typeof record !== 'object' || Array.isArray(record) || !record.id) throw new Error('Record id is required');
     const response = await storageFetch(url(`/records/${encodeURIComponent(collection)}/${encodeURIComponent(record.id)}`), {
       method: 'PUT',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...writeHeaders(writeId) },
       body: JSON.stringify(record),
     });
     return clone((await responseJson(response)).record);
@@ -90,7 +109,8 @@ export function createCloudStorage({
     return true;
   }
 
-  async function saveAsset({ name, dataUrl }) {
+  async function saveAsset({ name, dataUrl, id = crypto.randomUUID(), writeId }) {
+    if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error('Invalid asset id');
     if (typeof name !== 'string' || !name.trim() || name.length > 240) throw new Error('Invalid asset name');
     if (typeof dataUrl !== 'string') throw new Error('dataUrl is required');
     const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
@@ -101,12 +121,12 @@ export function createCloudStorage({
     try { metadata = await sharp(bytes).metadata(); } catch { throw new Error('Asset image data is invalid'); }
     if (metadata.format !== IMAGE_TYPES.get(match[1])) throw new Error('Asset media type does not match its image data');
 
-    const id = crypto.randomUUID();
     const safeName = path.basename(name);
     const response = await storageFetch(url(`/assets/${id}`), {
       method: 'PUT',
       headers: {
         'content-type': match[1],
+        ...writeHeaders(writeId),
         'content-length': String(bytes.length),
         'x-asset-name': Buffer.from(safeName).toString('base64url'),
       },
@@ -114,6 +134,18 @@ export function createCloudStorage({
     });
     await responseJson(response);
     return { id, url: `/assets/${id}`, name: safeName, mimeType: match[1] };
+  }
+
+  async function deleteAsset(id) {
+    const response = await storageFetch(url(`/assets/${encodeURIComponent(id)}`), { method: 'DELETE' });
+    await responseJson(response);
+    return true;
+  }
+
+  async function clearSecret(scope, id) {
+    const response = await storageFetch(url(`/secrets/${encodeURIComponent(scope)}/${encodeURIComponent(id)}`), { method: 'DELETE' });
+    await responseJson(response);
+    return true;
   }
 
   async function assetById(id) {
@@ -131,12 +163,12 @@ export function createCloudStorage({
     };
   }
 
-  async function setSecret(scope, id, secret, {expiresAt} = {}) {
+  async function setSecret(scope, id, secret, {expiresAt, writeId} = {}) {
     if (expiresAt !== undefined && (scope !== 'storefront-asset-access' || !Number.isSafeInteger(expiresAt) || expiresAt < 1)) throw new Error('Invalid secret expiration');
     if (!secret || typeof secret !== 'string') throw new Error('Secret is required');
     const response = await storageFetch(url(`/secrets/${encodeURIComponent(scope)}/${encodeURIComponent(id)}`), {
       method: 'PUT',
-      headers: { 'content-type': 'text/plain; charset=utf-8', ...(expiresAt === undefined ? {} : {'x-pod-expires-at': String(expiresAt)}) },
+      headers: { 'content-type': 'text/plain; charset=utf-8', ...writeHeaders(writeId), ...(expiresAt === undefined ? {} : {'x-pod-expires-at': String(expiresAt)}) },
       body: secret,
     });
     await responseJson(response);
@@ -159,5 +191,5 @@ export function createCloudStorage({
 
   async function close() {}
 
-  return { list, get, upsert, delete: remove, saveAsset, assetById, setSecret, getSecret, hasSecret, close };
+  return { list, get, upsert, delete: remove, saveAsset, assetById, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close };
 }

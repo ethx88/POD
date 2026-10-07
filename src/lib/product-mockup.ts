@@ -53,7 +53,7 @@ export async function renderProductMockup(product: Product, options: ProductMock
   const layerArtwork = Array.isArray(layout?.layers) && layout.layers.length && printSurface && !options.compositedArtwork ? layersForColor(layout, catalog!.selectedColorId, product.color) : undefined;
   if (product.kind === 'poster') return renderPoster(product, view, maxDimension, layerArtwork ? await composeSurfaceLayers(layerArtwork, printSurface!, options.strict) : undefined);
 
-  const baseSurface = getSurfaceConfig(product.kind, view);
+  const baseSurface = getSurfaceConfig(product.kind, view, catalog ? catalog.typeSnapshot.templateAssetRevision : product.templateAssetRevision);
   const surface = baseSurface;
   const [template, materialImage, coverageImage, shadowImage] = await Promise.all([
     loadImage(surface.templateUrl),

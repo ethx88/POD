@@ -375,7 +375,7 @@ export function createProductType(kind, id, title) {
     colors, sizes,
     combinations: colors.flatMap(color => sizes.map(size => ({ colorId: color.id, sizeId: size.id, enabled: true }))),
     surfaces: defaultSurfaces(kind, defaults), templateKind: kind,
-    templateRevision: 'native-alpha-v4', defaultBackground: '#e8e6e2',
+    templateRevision: 'native-alpha-v4', ...(kind === 'pet-bowl' ? {templateAssetRevision: 'pet-bowl-r2'} : {}), defaultBackground: '#e8e6e2',
     ...(kind==='calendar'?{calendarYear:upcomingCalendarYear(now)}:{}),
   };
 }
@@ -418,6 +418,7 @@ export function validateProductType(type) {
   assertText(type.title, 'type title');
   if (!PRODUCT_KIND_SET.has(type.kind) || !PRODUCT_KIND_SET.has(type.templateKind)) fail('Invalid product kind');
   if (type.templateRevision !== 'native-alpha-v4' && !(type.kind === 'poster' && type.templateRevision === 'canvas-v1')) fail('Unsupported template revision');
+  if (type.templateAssetRevision !== undefined && !(type.templateKind === 'pet-bowl' && type.templateAssetRevision === 'pet-bowl-r2')) fail('Unsupported template asset revision');
   if (!STATUS_VALUES.has(type.status)) fail('Invalid type status');
   if (!Number.isInteger(type.revision) || type.revision < 1) fail('Invalid type revision');
   assertText(type.createdAt, 'createdAt');
@@ -818,6 +819,9 @@ function legacyTypeId(productId) {
 
 function createLegacyType(product) {
   const type = createProductType(product.kind, legacyTypeId(product.id), `${product.title} (legacy)`);
+  // Migration preserves the asset identity of the saved legacy product.
+  if (product.templateAssetRevision === undefined) delete type.templateAssetRevision;
+  else type.templateAssetRevision = product.templateAssetRevision;
   const sizeNames = Array.isArray(product.sizes) && product.sizes.length ? product.sizes : ['Default'];
   const colorHex = typeof product.color === 'string' && HEX_COLOR.test(product.color) ? product.color : '#ffffff';
   type.legacyProductId = product.id;

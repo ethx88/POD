@@ -139,7 +139,10 @@ export function AIPage() {
     }
   }
 
-  const removeJob = (job: Job) => studio.removeWithUndo('jobs', job, 'Đã xóa tác vụ khỏi lịch sử');
+  const removeJob = (job: Job) => {
+    if (job.status === 'queued' || job.status === 'running') return;
+    return studio.removeWithUndo('jobs', job, 'Đã xóa tác vụ khỏi lịch sử');
+  };
 
   // The list follows the stream only while the reader sits at the bottom; scrolling up to read holds it still.
   const messagesRef = useRef<HTMLDivElement>(null);
@@ -331,7 +334,7 @@ function ChatAnswer({job: record, name, onRemove, onCancel, onSave, onSettled, o
           <strong>{name}</strong>
           <StatusPill tone={STATUS_TONE[job.status]}>{STATUS_LABEL[job.status]}</StatusPill>
           <span className="spacer" />
-          <IconButton label="Xóa tác vụ" danger onClick={() => onRemove(record)}><Trash2 size={14} /></IconButton>
+          <IconButton label="Xóa tác vụ" danger disabled={job.status === 'queued' || job.status === 'running'} onClick={() => onRemove(job)}><Trash2 size={14} /></IconButton>
         </div>
         {blocks.map((block, index) => block.type === 'thinking'
           ? <ThinkingBlock key={index} block={block} active={streaming && index === blocks.length - 1} onToggle={onGrow} />

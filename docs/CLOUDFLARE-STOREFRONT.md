@@ -71,6 +71,10 @@ Chạy migration trước mỗi phiên bản có schema mới. Migration `0002_a
 
 Khi đổi admin token, cập nhật Worker secret và cấu hình desktop bridge cùng lúc. Không xoay `POD_STORAGE_ENCRYPTION_KEY` nếu chưa có migration giải mã rồi mã hóa lại toàn bộ bảng `secrets`; thay trực tiếp sẽ vô hiệu hóa dữ liệu mã hóa cũ. D1 Time Travel và R2 retention/versioning nên được cấu hình theo chính sách backup của account trước khi nhận order thật.
 
+Migration `0003_snapshot_write_cancellations.sql` phải được apply trước runtime có rollback snapshot. Mỗi attempt ghi snapshot có UUID riêng và journal ghi trước các asset, record và secret thuộc attempt đó. Khi commit thất bại, backend ghi cancellation fence bền vững trước cleanup; các ghi muộn của attempt đã hủy không được tạo lại metadata hoặc token. Retry dùng UUID mới, còn snapshot/replay đã commit giữ nguyên. Cancellation metadata không hết hạn vì chưa có giới hạn đáng tin cậy cho thời gian một remote write có thể hoàn tất muộn; dung lượng metadata tăng theo số attempt thất bại.
+
+Cleanup D1/R2 gồm nhiều thao tác nối tiếp, không phải transaction nguyên tử xuyên hai dịch vụ. Lỗi cleanup giữ thông tin phục hồi; các request snapshot tiếp theo trong cùng scope xử lý tối đa 16 journal và 16 canceled owner mỗi lượt. Danh sách asset thuộc owner đã hủy được giữ cùng fence; truy vấn có index theo scope và luân phiên lượt kiểm tra để các owner mới không bị bỏ đói. Chưa có recovery lúc startup hoặc timer nền. Không coi response lỗi hoặc journal đã xóa là bằng chứng mọi R2 body đã biến mất ngay lập tức. Chạy kiểm tra retry, lỗi ghi muộn và restart trên deployment thật trước khi nhận order; các regression local với D1/R2 adapter không thay thế gate này.
+
 Tài liệu nền tảng: [Workers bindings qua outbound handler](https://developers.cloudflare.com/containers/configuration/workers-connections/), [Container environment variables và secrets](https://developers.cloudflare.com/containers/examples/env-vars-and-secrets/), [D1 prepared statements](https://developers.cloudflare.com/d1/worker-api/prepared-statements/), [R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/).
 
 

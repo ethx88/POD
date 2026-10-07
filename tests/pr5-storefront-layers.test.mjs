@@ -1,3 +1,4 @@
+import {createSnapshotMemoryStore as memoryStore} from './helpers/snapshot-memory-store.mjs';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { mkdtemp, mkdir, readFile, writeFile, cp, rm, symlink } from 'node:fs/promises';
@@ -15,27 +16,6 @@ const ADMIN_TOKEN = 'catalog-bridge-test-admin-secret-123456';
 const clone = value => value == null ? value : structuredClone(value);
 const dataUrl = async color => `data:image/png;base64,${(await sharp({ create: { width: 12, height: 8, channels: 4, background: color } }).png().toBuffer()).toString('base64')}`;
 
-function memoryStore() {
-  const records = new Map(), secrets = new Map(), assets = new Map();
-  return {
-    async upsert(collection, record) {
-      if (!records.has(collection)) records.set(collection, new Map());
-      records.get(collection).set(record.id, clone(record));
-    },
-    async get(collection, id) { return clone(records.get(collection)?.get(id)); },
-    async list(collection) { return clone([...records.get(collection)?.values() || []]); },
-    async getSecret(scope, id) { return secrets.get(`${scope}:${id}`); },
-    async setSecret(scope, id, value) { secrets.set(`${scope}:${id}`, value); },
-    async saveAsset({ name, dataUrl }) {
-      const id = `asset-${assets.size + 1}`;
-      const asset = { id, url: `/assets/${id}`, name, dataUrl, mimeType: 'image/png' };
-      assets.set(id, asset);
-      return clone(asset);
-    },
-    async assetById(id) { return clone(assets.get(id)); },
-    assetCount() { return assets.size; },
-  };
-}
 
 async function fixture(t, options = {}) {
   const store = memoryStore();

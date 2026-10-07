@@ -8,7 +8,7 @@ import {ProductPreview} from '../editor/ProductPreview';
 import {drawFlatArtwork} from '../editor/geometry.mjs';
 import {renderProductMockup} from '../lib/product-mockup';
 import {createCatalogLifestyleRecipe, lifestyleSurface, prepareCatalogLifestyleArtwork} from '../lib/lifestyle-catalog';
-import {catalogLifestyleVisualState, hasValidCalendarMockupPage, LIFESTYLE_PROJECTION} from '../../shared/mockup-readiness.mjs';
+import {catalogLifestyleVisualState, countCurrentApprovedMockups, hasValidCalendarMockupPage, LIFESTYLE_PROJECTION} from '../../shared/mockup-readiness.mjs';
 import {canvasToBlob, getMaskCompatibility, isRecipeOutdated, isSafeImageSource, loadMockupImage, normalizeQuad, renderMockup, validateQuad, type Quad} from '../lib/mockup-renderer';
 import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection} from '../../shared/catalog.mjs';
 import {layoutDrawsInk, resolvePrintSurface, resolvePrintSurfaces} from '../../shared/print-layout.mjs';
@@ -373,7 +373,18 @@ export function MockupsPage() {
     const approved = isApproved(mockup);
     setBusy(true);
     try {
-      await saveRecord('mockups', {...mockup, status: approved ? 'draft' : 'approved'});
+      const updatedMockup: Mockup = {...mockup, status: approved ? 'draft' : 'approved'};
+      await saveRecord('mockups', updatedMockup);
+      if (approved) {
+        const nextMockups = state.mockups.map(item => item.id === mockup.id ? updatedMockup : item);
+        for (const product of products) {
+          if (product.id !== mockup.productId || !['ready', 'synced'].includes(product.status)) continue;
+          if (countCurrentApprovedMockups(product, state.mockups, state.mockupApprovals) > 0
+            && countCurrentApprovedMockups(product, nextMockups, state.mockupApprovals) === 0) {
+            await saveRecord('products', {...product, status: 'draft'});
+          }
+        }
+      }
       await studio.refresh();
       studio.notify(approved ? 'Đã chuyển mockup về bản nháp' : 'Đã duyệt mockup để dùng cho listing');
     } catch (error) {

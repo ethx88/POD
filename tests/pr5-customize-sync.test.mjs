@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import {startServer, completeProductSync, catalogSyncFingerprint} from '../server/index.mjs';
-import {createProductType, createCatalogProduct} from '../shared/catalog.mjs';
+import {createProductType, createCatalogProduct, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION} from '../shared/catalog.mjs';
 
 async function fixture(t) {
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pod-customize-sync-'));
@@ -15,7 +15,10 @@ async function fixture(t) {
   const artwork=await app.store.saveAsset({name:'design.png',dataUrl:'data:image/png;base64,'+bytes.toString('base64')});
   const product=createCatalogProduct(createProductType('tshirt'),{id:'design',title:'Design',imageUrl:artwork.url},{id:'product'});
   product.slots=[{id:'name',label:'Name',type:'text',required:false,maxLength:30,fontSize:20,x:.1,y:.1,width:.3,height:.1}];
+  product.mockupIds=['approved'];
   await app.store.upsert('products',product);
+  await app.store.upsert('mockups',{id:'approved',productId:product.id,status:'approved',imageUrl:artwork.url,
+    templateRecipe:{version:2,templateRevision:'native-alpha-v4',compositor:MOCKUP_COMPOSITOR,projection:MOCKUP_PROJECTION,view:'front',product:structuredClone(product)}});
   for(const id of ['a','b']) {
     await app.store.upsert('stores',{id,name:id,kind:'shopify',domain:`${id}.myshopify.com`});
     await app.store.setSecret('store',id,'disposable-shopify-test-token');
@@ -82,4 +85,138 @@ test('Customize slots cannot preserve sync when any listing content changes or s
   assert.equal((await post('/api/stores/a/customize',{productId:saved.id})).status,409);assert.equal(calls.length,0);
   const forged=await (await post('/api/records/products',{...saved,status:'synced'})).json();assert.equal(forged.status,'draft');
   assert.equal((await app.store.get('products',saved.id)).status,'draft');
+});
+
+for (const phase of ['origins', 'publish', 'attach', 'activate']) {
+  test(`customizer attachment fails closed when the last proof is revoked during ${phase}`, async t => {
+    const {app, synced, post, calls} = await fixture(t);
+    const transport = globalThis.fetch;
+    let revoked = false;
+    globalThis.fetch = async (input, options) => {
+      const url = new URL(String(input));
+      const body = options?.body ? JSON.parse(options.body) : {};
+      const currentPhase = url.hostname === 'storefront.example'
+        ? (url.pathname.includes('activate-publication') ? 'activate' : 'publish')
+        : url.hostname.endsWith('.myshopify.com') ? (body.query?.includes('PodStudioStorefrontOrigins') ? 'origins' : 'attach') : '';
+      if (!revoked && currentPhase === phase) {
+        revoked = true;
+        const mockup = await app.store.get('mockups', 'approved');
+        const response = await post('/api/records/mockups', {...mockup, status: 'draft'});
+        assert.equal(response.status, 200);
+      }
+      return transport(input, options);
+    };
+    const response = await post('/api/stores/a/customize', {productId: synced.id});
+    assert.equal(response.status, 409, await response.clone().text());
+    assert.equal(revoked, true);
+    assert.equal((await app.store.get('mockups', 'approved')).status, 'draft');
+    const expected = ['origins', 'publish', 'attach', 'activate'].slice(0, ['origins', 'publish', 'attach', 'activate'].indexOf(phase) + 1);
+    assert.deepEqual(calls.map(call => call.kind), expected, 'no subsequent remote operation or retry may claim success after losing proof');
+    assert.equal((await app.store.get('products', synced.id)).revision, synced.revision, 'proof revocation does not need a product revision change to stop the operation');
+  });
+}
+
+for (const change of ['product-slots', 'mapping-product', 'mapping-variants']) {
+  test(`customizer attachment rechecks ${change} after awaited origins without publishing a stale snapshot`, async t => {
+    const {app, synced, post, calls} = await fixture(t);
+    const transport = globalThis.fetch;
+    let changed = false;
+    globalThis.fetch = async (input, options) => {
+      const url = new URL(String(input));
+      const body = options?.body ? JSON.parse(options.body) : {};
+      if (!changed && url.hostname === 'a.myshopify.com' && body.query?.includes('PodStudioStorefrontOrigins')) {
+        changed = true;
+        if (change === 'product-slots') {
+          const response = await post('/api/records/products', {...synced, slots: [{...synced.slots[0], label: 'Newer slot'}]});
+          assert.equal(response.status, 200);
+          assert.equal((await response.json()).status, 'synced', 'a slots-only edit preserves listing sync but supersedes the captured publication');
+        } else {
+          const mapping = await app.store.get('remoteMaps', 'a:product');
+          if (change === 'mapping-product') mapping.remoteId = 'gid://shopify/Product/456';
+          else mapping.catalogVariantIds = {...mapping.catalogVariantIds, [synced.catalog.variants[0].id]: 'gid://shopify/ProductVariant/999'};
+          await app.store.upsert('remoteMaps', mapping);
+        }
+      }
+      return transport(input, options);
+    };
+    const response = await post('/api/stores/a/customize', {productId: synced.id});
+    assert.equal(response.status, 409, await response.clone().text());
+    assert.equal(changed, true);
+    assert.deepEqual(calls.map(call => call.kind), ['origins']);
+  });
+}
+
+test('internal approval await rechecks proof captured before revocation and never dispatches activation', async t => {
+  const {app, synced, post, calls} = await fixture(t);
+  const list = app.store.list.bind(app.store);
+  let revoked = false, postAttachReads = 0;
+  app.store.list = async collection => {
+    const captured = await list(collection);
+    if (!revoked && collection === 'mockups' && calls.at(-1)?.kind === 'attach' && ++postAttachReads === 2) {
+      revoked = true;
+      const proof = await app.store.get('mockups', 'approved');
+      await app.store.upsert('mockups', {...proof, status: 'draft'});
+    }
+    return captured;
+  };
+  const response = await post('/api/stores/a/customize', {productId: synced.id});
+  assert.equal(response.status, 409);
+  assert.equal(revoked, true);
+  assert.deepEqual(calls.map(call => call.kind), ['origins', 'publish', 'attach']);
+});
+
+test('internal approval asset await rechecks product revision before publishing captured slots', async t => {
+  const {app, synced, post, calls} = await fixture(t);
+  const assetById = app.store.assetById.bind(app.store);
+  let changed = false;
+  app.store.assetById = async id => {
+    if (!changed && calls.at(-1)?.kind === 'origins') {
+      changed = true;
+      const response = await post('/api/records/products', {...synced, slots: [{...synced.slots[0], label: 'Changed during approval guard'}]});
+      assert.equal(response.status, 200);
+    }
+    return assetById(id);
+  };
+  const response = await post('/api/stores/a/customize', {productId: synced.id});
+  assert.equal(response.status, 409);
+  assert.equal(changed, true);
+  assert.deepEqual(calls.map(call => call.kind), ['origins']);
+});
+
+test('publication dispatch checks proof mutation after its internal artwork bridge await', async t => {
+  const {app, synced, post, calls} = await fixture(t);
+  const assetById = app.store.assetById.bind(app.store);
+  let reads = 0, revoked = false;
+  app.store.assetById = async id => {
+    const asset = await assetById(id);
+    if (++reads === 3) {
+      const proof = await app.store.get('mockups', 'approved');
+      await app.store.upsert('mockups', {...proof, status: 'draft'});
+      revoked = true;
+    }
+    return asset;
+  };
+  const response = await post('/api/stores/a/customize', {productId: synced.id});
+  assert.equal(response.status, 409);
+  assert.equal(revoked, true);
+  assert.deepEqual(calls.map(call => call.kind), ['origins']);
+});
+
+test('Shopify dispatch checks proof mutation after its internal credential await', async t => {
+  const {app, synced, post, calls} = await fixture(t);
+  const getSecret = app.store.getSecret.bind(app.store);
+  let revoked = false;
+  app.store.getSecret = async (scope, id) => {
+    const secret = await getSecret(scope, id);
+    if (!revoked && scope === 'store' && id === 'a' && calls.at(-1)?.kind === 'publish') {
+      const proof = await app.store.get('mockups', 'approved');
+      await app.store.upsert('mockups', {...proof, status: 'draft'});
+      revoked = true;
+    }
+    return secret;
+  };
+  const response = await post('/api/stores/a/customize', {productId: synced.id});
+  assert.equal(response.status, 409);
+  assert.equal(revoked, true);
+  assert.deepEqual(calls.map(call => call.kind), ['origins', 'publish']);
 });

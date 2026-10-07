@@ -11,11 +11,11 @@ async function fixture(t) {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-sync-invalidation-'));
   const app = await startServer({dataDir});
   t.after(async () => {await app.close(); await fs.rm(dataDir, {recursive: true, force: true});});
-  const product = createCatalogProduct(createProductType('tshirt'), {id: 'design', title: 'Design', imageUrl: '/samples/bloom.svg'}, {id: 'product'});
-  product.status = 'ready';
-  await app.store.upsert('products', product);
   const bytes = await sharp({create: {width: 8, height: 8, channels: 4, background: '#ffffff'}}).png().toBuffer();
   const asset = await app.store.saveAsset({name: 'approved.png', dataUrl: 'data:image/png;base64,' + bytes.toString('base64')});
+  const product = createCatalogProduct(createProductType('tshirt'), {id: 'design', title: 'Design', imageUrl: asset.url}, {id: 'product'});
+  product.status = 'ready';
+  await app.store.upsert('products', product);
   await app.store.upsert('mockups', {id: 'approved', productId: product.id, status: 'approved', imageUrl: asset.url,
     templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: 'front', product: structuredClone(product)}});
   for (const id of ['a', 'b']) {

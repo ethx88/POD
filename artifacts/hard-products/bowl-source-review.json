@@ -3,8 +3,10 @@
   "reviewedAt": "2026-10-02T04:23:23.335Z",
   "reviewer": "independent-review-agent",
   "kind": "pet-bowl",
-  "verdict": "approved-source-and-compiled-review",
-  "publicationBlockersInReviewedScope": [],
+  "verdict": "historical-source-pair-rejected-for-geometry-mismatch",
+  "publicationBlockersInReviewedScope": [
+    "front/back body height and rim camera mismatch"
+  ],
   "scope": {
     "sourceFilesInspected": 2,
     "sourceBackgroundCompositesInspected": 4,
@@ -154,7 +156,7 @@
     }
   ],
   "pairAssessment": {
-    "status": "pass-with-warning",
+    "status": "rejected",
     "warning": "minor-view-height-variation",
     "frontBounds": {
       "left": 92,
@@ -174,7 +176,7 @@
     },
     "heightDeltaPixels": 28,
     "heightDeltaRatioOfFront": 0.08484848484848485,
-    "adjudication": "Hai view không trùng geometry tuyệt đối: mặt sau thấp hơn khoảng 8.5% ở cùng chiều rộng 840px. Qua pair và full-size, vẫn cùng dạng bowl trụ thấp, rim oval, cạnh gần thẳng và đáy bo; không thấy đổi kiểu sản phẩm hoặc khuyết hình. Chấp nhận variation này cho mockup source/compiler và giữ warning rõ. Không suy ra đây chỉ là khác ánh sáng hoặc camera từ bằng chứng hiện có."
+    "adjudication": "Historical acceptance was incorrect: 330/302 px body height at equal width does not meet paired-source geometry/camera contract. Original measurements and sources are retained. New immutable pet-bowl-r2 uses regenerated back-v3 with front-v5; old public assets and saved recipes stay unchanged."
   },
   "summary": {
     "sourcesPassed": 2,
@@ -190,5 +192,12 @@
   "limits": [
     "Compiler đã xem bốn màu trên nền sáng trung tính; source đã xem nền tối, ấm, xanh pair và raw. Chưa đủ toàn bộ ma trận runtime bốn màu nhân bốn nền.",
     "Nghiệm thu này chỉ source/compiler. Root cần WebP thực xuất từ app, artwork placement, save/reload và preservation runtime trước Done."
-  ]
+  ],
+  "replacementReview": {
+    "assetRevision": "pet-bowl-r2",
+    "provenance": "assets/product-sources/hard-products/pet-bowl-r2-provenance.json",
+    "manifest": "public/mockup-templates/v4/revisions/pet-bowl-r2/manifest.json",
+    "rendererEvidence": "artifacts/hard-products/round19-bowl/evidence.json",
+    "scope": "native source/compiler and actual app renderer WebP; full-wrap seam, installed/live/physical unverified"
+  }
 }

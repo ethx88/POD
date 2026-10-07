@@ -49,7 +49,7 @@ export async function renderNativeSnapshotView(product, view, flatArtwork) {
     const border = await sharp(artwork).extend({ top: frame, bottom: frame, left: frame, right: frame, background: '#493e31' }).png().toBuffer();
     return sharp({ create: { width: size, height: size, channels: 4, background } }).composite([{ input: border, left: Math.floor((size - width) / 2) - frame, top: Math.floor((size - height) / 2) - frame }]).png().toBuffer();
   }
-  const base = getSurfaceConfig(kind, view);
+  const base = getSurfaceConfig(kind, view, catalog ? catalog.typeSnapshot.templateAssetRevision : product.templateAssetRevision);
   if (base.kind !== kind) throw new Error(`Unsupported native snapshot template: ${kind}`);
   const nativeMetadata = await sharp(await asset(base.templateUrl)).metadata();
   size = Math.min(size, Math.round(nativeMetadata.width * base.templateView.width), Math.round(nativeMetadata.height * base.templateView.height));

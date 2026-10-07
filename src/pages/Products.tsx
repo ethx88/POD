@@ -269,7 +269,7 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
       if (surfaces) {
         if (current.kind === 'calendar' && target.kind !== 'calendar') layouts = layouts.map(layout => ({...layout, ...(layout.layers ? {layers: layout.layers.filter(layer => layer.type !== 'text' || !/^calendar-(?:date-(?:[1-9]|[12]\d|3[01])|weekday-[0-6]|month-title|cover-title)$/.test(layer.id))} : {})}));
         const calendarYear=target.kind==='calendar'?normalizeCalendarYear(current.kind==='calendar'?current.calendarYear:target.calendarYear):undefined;
-        snapshot = {...snapshot, kind:target.kind, calendarYear, surfaces: structuredClone(target.surfaces), templateKind: target.templateKind, templateRevision: target.templateRevision, defaultBackground: target.defaultBackground};
+        snapshot = {...snapshot, kind:target.kind, calendarYear, surfaces: structuredClone(target.surfaces), templateKind: target.templateKind, templateRevision: target.templateRevision, templateAssetRevision: target.templateAssetRevision, defaultBackground: target.defaultBackground};
         const initialSurface = current.surfaces.find(surface => surface.kind === 'wrap' || surface.views.includes('front')) ?? current.surfaces[0];
         const initialLayout = layouts.find(layout => layout.surfaceId === initialSurface?.id);
         const targetInitialSurface = target.surfaces.find(surface => surface.kind === 'wrap' || surface.views.includes('front')) ?? (target.surfaces.length === 1 ? target.surfaces[0] : undefined);

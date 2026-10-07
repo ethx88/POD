@@ -573,10 +573,8 @@ async function resolveSnapshot(store, token) {
   return record?.kind === 'snapshot' ? record : null;
 }
 
-async function grantAssetAccess(store, { assetId, snapshotId, mimeType = 'image/png', origin }) {
-  const expiresAt = Date.now() + ACCESS_TTL_MS;
-  const accessToken = `g1_${expiresAt}_${randomToken()}`;
-  await store.setSecret('storefront-asset-access', tokenKey(accessToken), JSON.stringify({ assetId, snapshotId, mimeType, expiresAt }), {expiresAt});
+async function grantAssetAccess(store, { assetId, snapshotId, mimeType = 'image/png', origin, writeId, expiresAt = Date.now() + ACCESS_TTL_MS, accessToken = `g1_${expiresAt}_${randomToken()}` }) {
+  await store.setSecret('storefront-asset-access', tokenKey(accessToken), JSON.stringify({ assetId, snapshotId, mimeType, expiresAt }), {expiresAt, writeId});
   return { url: `${origin}/api/customize/assets/${accessToken}`, expiresAt };
 }
 
@@ -775,7 +773,7 @@ export async function remoteJson(remote, pathname, options = {}) {
   return value;
 }
 
-export async function publishRemoteTemplate(store, product, remote, { storeId, storefrontOrigins = [], expectedRemoteProductId } = {}) {
+export async function publishRemoteTemplate(store, product, remote, { storeId, storefrontOrigins = [], expectedRemoteProductId, beforeDispatch } = {}) {
   validateTemplateProduct(product);
   const origins = registeredOrigins(storefrontOrigins);
   const assets = {};
@@ -798,6 +796,7 @@ export async function publishRemoteTemplate(store, product, remote, { storeId, s
   if (expectedRemoteProductId !== undefined && shopifyBinding?.remoteProductId !== expectedRemoteProductId) throw Object.assign(new Error('Shopify listing mapping changed before publication. Reconcile before retrying.'), {status: 409});
   const payload = JSON.stringify({ product: bridgedProduct, assets, storefrontOrigins: origins, ...(shopifyBinding ? {shopifyBinding} : {}), ...(shopifyVariants ? { shopifyVariants } : {}) });
   if (Buffer.byteLength(payload) > JSON_LIMIT) throw Object.assign(new Error('Product snapshot vượt giới hạn bridge 18 MB.'), { status: 413 });
+  beforeDispatch?.();
   const published = await remoteJson(remote, '/api/customize/admin/import-publish', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: payload,
   });
@@ -841,7 +840,9 @@ async function validateValues(store, template, submitted) {
       if (!exactKeys(item, ['slotId', 'dataUrl'])) throw Object.assign(new Error(`Ảnh ${slot.label} không hợp lệ.`), { status: 400 });
       const parsed = parseDataUrl(item.dataUrl);
       try {
-        const metadata = await sharp(parsed.buffer).metadata();
+        const metadata = await sharp(parsed.buffer, {limitInputPixels: 40_000_000}).metadata();
+        if (!Number.isSafeInteger(metadata.width) || !Number.isSafeInteger(metadata.height) || metadata.width < 1 || metadata.height < 1
+          || metadata.width * metadata.height > 40_000_000) throw new Error('Image exceeds the 40 million pixel limit');
         if (metadata.format !== parsed.mimeType.split('/')[1]) throw new Error('Image media type does not match its bytes');
       } catch { throw Object.assign(new Error(`Không đọc được ảnh ${slot.label}.`), { status: 400 }); }
       prepared[slot.id] = { type: 'pending-image', dataUrl: item.dataUrl, mimeType: parsed.mimeType };
@@ -850,16 +851,53 @@ async function validateValues(store, template, submitted) {
   return prepared;
 }
 
-async function persistSnapshotValues(store, prepared) {
+async function persistSnapshotValues(store, prepared, assetIds, writeId) {
   const values = {};
   for (const [slotId, item] of Object.entries(prepared)) {
     if (item.type === 'text') values[slotId] = item;
     else {
-      const asset = await store.saveAsset({name: `custom-${slotId}.${item.mimeType.split('/')[1]}`, dataUrl: item.dataUrl});
+      const asset = await store.saveAsset({id: assetIds[slotId], writeId, name: `custom-${slotId}.${item.mimeType.split('/')[1]}`, dataUrl: item.dataUrl});
       values[slotId] = {type: 'image', assetId: asset.id, name: asset.name, mimeType: item.mimeType};
     }
   }
   return values;
+}
+
+function snapshotCleanupError(cause) {
+  return Object.assign(new Error('Chưa dọn xong dữ liệu của bản xem trước bị lỗi. Vui lòng thử lại.', {cause}), {status: 503});
+}
+
+async function rollbackSnapshotWrites(store, journal) {
+  // The backend fence must be acknowledged before deleting anything: a timed-out PUT may still be running.
+  try { await store.cancelWrite(journal.snapshotId, {scopeKey: journal.scopeKey, assetIds: journal.assets}); }
+  catch (cause) { throw snapshotCleanupError(cause); }
+  // Every key was durably journaled before its write, including writes with lost acknowledgements.
+  const operations = [
+    ...journal.secrets.map(({scope, id}) => () => store.clearSecret(scope, id)),
+    () => store.delete('customizations', journal.snapshotId),
+    ...journal.assets.map(id => () => store.deleteAsset(id)),
+  ];
+  const outcomes = await Promise.allSettled(operations.map(operation => Promise.resolve().then(operation)));
+  const failures = outcomes.filter(outcome => outcome.status === 'rejected').map(outcome => outcome.reason);
+  if (failures.length) throw snapshotCleanupError(new AggregateError(failures, 'Snapshot rollback incomplete'));
+  try { await store.delete('customizations', journal.id); }
+  catch (cause) { throw snapshotCleanupError(cause); }
+}
+
+async function recoverSnapshotWrites(store, scopeKey) {
+  try { await store.recoverCanceledAssets(scopeKey); }
+  catch (cause) { throw snapshotCleanupError(cause); }
+  // Recovery runs under the same publication lock as commits. Other bindings remain independent.
+  const journals = (await store.list('customizations')).filter(record => record.kind === 'snapshot-write' && record.scopeKey === scopeKey);
+  for (const journal of journals.slice(0, 16)) {
+    if (journal.state === 'committed') {
+      try { await store.delete('customizations', journal.id); }
+      catch (cause) { throw snapshotCleanupError(cause); }
+    } else {
+      await rollbackSnapshotWrites(store, journal);
+    }
+  }
+  if (journals.length > 16) throw snapshotCleanupError(new Error('Snapshot recovery batch limit reached'));
 }
 
 function configureCors(req, res, allowedOrigins) {
@@ -1097,15 +1135,25 @@ export function createStorefrontHandler({
           const grant = await grantAssetAccess(store, { assetId: snapshot.previewAssetId, snapshotId: snapshot.id, origin });
           return { ...result, previewUrl: grant.url, expiresIn: Math.max(0, Math.floor((grant.expiresAt - Date.now()) / 1000)) };
         };
+        const scopeKey = bindingKey(published.template.shopifyBinding) || `snapshot-template-${published.id}`;
         const payloadHash = body.attemptId ? snapshotPayloadHash(body.values, variantId) : '';
         const attemptKey = body.attemptId ? tokenKey(`${body.token}:${body.attemptId}`) : '';
         if (attemptKey) {
-          const completed = await store.getSecret('storefront-attempt', attemptKey);
+          const priorInflight = snapshotAttempts.get(attemptKey);
+          if (priorInflight) {
+            if (priorInflight.payloadHash !== payloadHash) return sendError(res, 409, 'attemptId đã được dùng với nội dung khác.'), true;
+            return sendJson(res, 201, await priorInflight.promise), true;
+          }
+          let completed = await store.getSecret('storefront-attempt', attemptKey);
           if (completed) {
-            let replay;
-            try { replay = JSON.parse(completed); } catch { throw new Error('Invalid snapshot attempt state'); }
-            if (replay.payloadHash !== payloadHash) return sendError(res, 409, 'attemptId đã được dùng với nội dung khác.'), true;
-            return sendJson(res, 201, await refreshPreview(replay.result)), true;
+            await withPublicationLock(store, scopeKey, () => recoverSnapshotWrites(store, scopeKey));
+            completed = await store.getSecret('storefront-attempt', attemptKey);
+            if (completed) {
+              let replay;
+              try { replay = JSON.parse(completed); } catch { throw new Error('Invalid snapshot attempt state'); }
+              if (replay.payloadHash !== payloadHash) return sendError(res, 409, 'attemptId đã được dùng với nội dung khác.'), true;
+              return sendJson(res, 201, await refreshPreview(replay.result)), true;
+            }
           }
           const inflight = snapshotAttempts.get(attemptKey);
           if (inflight) {
@@ -1125,20 +1173,46 @@ export function createStorefrontHandler({
             await assertActivePublication(store, published);
             const prepared = await validateValues(store, template, body.values);
             const preview = await renderArtwork(store, template, prepared);
-            return await withPublicationLock(store, bindingKey(published.template.shopifyBinding), async () => {
-            await assertActivePublication(store, published);
-            const values = await persistSnapshotValues(store, prepared);
-            const previewAsset = await store.saveAsset({ name: 'customization-preview.png', dataUrl: `data:image/png;base64,${preview.toString('base64')}` });
-            const id = crypto.randomUUID();
-            const customizationToken = randomToken();
-            const createdAt = new Date().toISOString();
-            await store.upsert('customizations', { id, kind: 'snapshot', productId: template.product.id, templateId: published.id, template, values, previewAssetId: previewAsset.id, createdAt });
-            await store.setSecret('storefront-snapshot', tokenKey(customizationToken), id);
-            const origin = baseUrl || `http://${req.headers.host || '127.0.0.1'}`;
-            const previewGrant = await grantAssetAccess(store, { assetId: previewAsset.id, snapshotId: id, origin });
-            const result = { customizationToken, previewUrl: previewGrant.url, expiresIn: ACCESS_TTL_MS / 1000 };
-            if (attemptKey) await store.setSecret('storefront-attempt', attemptKey, JSON.stringify({ payloadHash, result }));
-            return result;
+            return await withPublicationLock(store, scopeKey, async () => {
+              await recoverSnapshotWrites(store, scopeKey);
+              await assertActivePublication(store, published);
+              const id = crypto.randomUUID();
+              const customizationToken = randomToken();
+              const createdAt = new Date().toISOString();
+              const assetIds = Object.fromEntries(Object.entries(prepared).filter(([, item]) => item.type === 'pending-image').map(([slotId]) => [slotId, crypto.randomUUID()]));
+              const previewAssetId = crypto.randomUUID();
+              const expiresAt = Date.now() + ACCESS_TTL_MS;
+              const accessToken = `g1_${expiresAt}_${randomToken()}`;
+              const journal = {id: `snapshot-write-${id}`, kind: 'snapshot-write', state: 'pending', scopeKey, snapshotId: id,
+                assets: [...Object.values(assetIds), previewAssetId], createdAt,
+                secrets: [{scope: 'storefront-snapshot', id: tokenKey(customizationToken)}, {scope: 'storefront-asset-access', id: tokenKey(accessToken)},
+                  ...(attemptKey ? [{scope: 'storefront-attempt', id: attemptKey}] : [])]};
+              let rollbackAllowed = true;
+              try {
+                await store.upsert('customizations', journal, {writeId: id});
+                const values = await persistSnapshotValues(store, prepared, assetIds, id);
+                const previewAsset = await store.saveAsset({ id: previewAssetId, writeId: id, name: 'customization-preview.png', dataUrl: `data:image/png;base64,${preview.toString('base64')}` });
+                await store.upsert('customizations', { id, kind: 'snapshot', productId: template.product.id, templateId: published.id, template, values, previewAssetId: previewAsset.id, createdAt }, {writeId: id});
+                await store.setSecret('storefront-snapshot', tokenKey(customizationToken), id, {writeId: id});
+                const previewGrant = await grantAssetAccess(store, { assetId: previewAsset.id, snapshotId: id, origin, expiresAt, accessToken, writeId: id });
+                const result = { customizationToken, previewUrl: previewGrant.url, expiresIn: ACCESS_TTL_MS / 1000 };
+                if (attemptKey) await store.setSecret('storefront-attempt', attemptKey, JSON.stringify({ payloadHash, result }), {writeId: id});
+                // This durable marker is the commit point, after assets, record, token, grant and replay state.
+                try { await store.upsert('customizations', {...journal, state: 'committed'}, {writeId: id}); }
+                catch (cause) {
+                  // Reassert pending durably before deleting anything: local get() may expose
+                  // an in-memory committed marker whose disk persistence actually failed.
+                  try { await store.upsert('customizations', journal, {writeId: id}); }
+                  catch (resetError) { rollbackAllowed = false; throw snapshotCleanupError(resetError); }
+                  throw cause;
+                }
+                // A failed journal removal must preserve the completed immutable snapshot for recovery/replay.
+                try { await store.delete('customizations', journal.id); } catch {}
+                return result;
+              } catch (cause) {
+                if (rollbackAllowed) await rollbackSnapshotWrites(store, journal);
+                throw cause;
+              }
             });
           } finally {
             activeSnapshots -= 1;

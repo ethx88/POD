@@ -76,6 +76,7 @@ export function catalogVisualState(product, recipeRevision, view, compositor, pr
     view,
     kind: snapshot.templateKind || product.kind,
     templateRevision: snapshot.templateRevision,
+    ...(snapshot.templateAssetRevision === undefined ? {} : {templateAssetRevision: snapshot.templateAssetRevision}),
     selectedColorId: catalog.selectedColorId,
     color: color && {id: color.id, hex: color.hex},
     variant: variant && {colorId: variant.colorId, colorHex: variant.colorHex},
@@ -87,11 +88,14 @@ export function catalogVisualState(product, recipeRevision, view, compositor, pr
 }
 
 export function legacyVisualState(product, recipeRevision, view, projection) {
+  // A migrated legacy product renders the asset identity frozen in its catalog snapshot.
+  const templateAssetRevision = product.catalog ? product.catalog.typeSnapshot.templateAssetRevision : product.templateAssetRevision;
   return stableVisualValue({
     recipeRevision,
     projection,
     view,
     kind: product.kind,
+    ...(templateAssetRevision === undefined ? {} : {templateAssetRevision}),
     color: product.color,
     mockupBackgroundColor: product.mockupBackgroundColor,
     artworkUrl: product.artworkUrl,
@@ -174,7 +178,7 @@ export function catalogLifestyleVisualState(product, recipe) {
     layouts: catalog.layouts.filter(item => item.surfaceId === surface.id).map(layout => ({...layout,
       ...(layout.layers?.length ? {layers: layersForColor(layout, catalog.selectedColorId, color)} : {})}))}};
   const visual = catalogVisualState(scoped, LIFESTYLE_PROJECTION, recipe.view, MOCKUP_COMPOSITOR, LIFESTYLE_PROJECTION, surface.id);
-  const {templateRevision, mockupBackgroundColor, ...printed} = visual;
+  const {templateRevision, templateAssetRevision, mockupBackgroundColor, ...printed} = visual;
   const {quad, zone, ...physicalSurface} = printed.surface;
   printed.surface = physicalSurface;
   return stableVisualValue({printed, surfaceId: surface.id,
