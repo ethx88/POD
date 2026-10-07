@@ -74,6 +74,7 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
   db.run("UPDATE secrets SET expires_at = ? WHERE scope = 'storefront-asset-access' AND expires_at IS NULL", [Date.now() + 30 * 60 * 1000]);
   db.run('CREATE INDEX IF NOT EXISTS secrets_scope_expiry ON secrets(scope,expires_at,id)');
   const sessionSecrets = new Map();
+  const storeIdentityEpochs = new Map();
   const sessionGrantExpirations = new Map();
   const sessionGrantHeap = [];
   function pushExpiration(entry) {
@@ -213,6 +214,7 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
       db.run('COMMIT');
     } catch (error) {db.run('ROLLBACK'); throw error;}
     if (scope) sessionSecrets.delete(`${scope}:${id}`);
+    if (collection === 'stores') storeIdentityEpochs.set(id, (storeIdentityEpochs.get(id) || 0) + 1);
     await enqueuePersist();
     return true;
   }
@@ -302,8 +304,12 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
       throw Object.assign(new Error('Credential record changed. Reload before saving.'), {code: 'REVISION_CONFLICT'});
     }
     const saved = clone(record);
+    const identityChanged = collection === 'stores' && current !== null &&
+      storeCredentialIdentity(JSON.parse(current)) !== storeCredentialIdentity(saved);
     db.run('BEGIN TRANSACTION');
     try {
+      // Read current mappings only after encryption and credential CAS have succeeded.
+      if (identityChanged) db.run("DELETE FROM records WHERE collection = 'remoteMaps' AND json_extract(data, '$.storeId') = ?", [saved.id]);
       db.run(`INSERT INTO records(collection,id,data,updated_at) VALUES(?,?,?,?)
         ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`,
         [collection, saved.id, JSON.stringify(saved), new Date().toISOString()]);
@@ -312,6 +318,7 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
         ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted`, [scope, saved.id, encrypted]);
       db.run('COMMIT');
     } catch (error) {db.run('ROLLBACK'); throw error;}
+    if (identityChanged) storeIdentityEpochs.set(saved.id, (storeIdentityEpochs.get(saved.id) || 0) + 1);
     const key = `${scope}:${saved.id}`;
     if (clearSecret || encrypted) sessionSecrets.delete(key);
     if (secret && !persistent) sessionSecrets.set(key, secret);
@@ -358,5 +365,27 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     }
   }
 
-  return { list, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, delete: remove, assetById, saveAsset, setSecret, getSecret, hasSecret, close, dataDir: root };
+  function forStoreIdentity(storeRecord) {
+    const identity = storeCredentialIdentity(storeRecord);
+    const epoch = storeIdentityEpochs.get(storeRecord.id) || 0;
+    function assertIdentity() {
+      const statement = db.prepare("SELECT data FROM records WHERE collection = 'stores' AND id = ?");
+      statement.bind([storeRecord.id]);
+      const current = statement.step() ? JSON.parse(statement.getAsObject().data) : null;
+      statement.free();
+      if (!current || storeCredentialIdentity(current) !== identity || (storeIdentityEpochs.get(storeRecord.id) || 0) !== epoch) {
+        throw Object.assign(new Error('Store identity changed during the operation. Retry with the current store.'), {status: 409});
+      }
+    }
+    // Guards and synchronous SQL reads/writes run without yielding. Epochs also reject an A -> B -> A replacement.
+    const scoped = {...storage};
+    for (const method of ['get', 'list', 'upsert', 'upsertRevision', 'upsertSnapshot', 'updateCredentialStatus', 'getSecret']) {
+      scoped[method] = (...args) => {assertIdentity(); return storage[method](...args);};
+    }
+    assertIdentity();
+    return scoped;
+  }
+
+  const storage = { list, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, delete: remove, assetById, saveAsset, setSecret, getSecret, hasSecret, close, forStoreIdentity, dataDir: root };
+  return storage;
 }

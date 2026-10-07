@@ -244,3 +244,21 @@ for (const replacement of ['missing-file', 'directory']) {
     assert.deepEqual(await storage.get('mockups', mockup.id), history);
   });
 }
+
+
+test('bulk readiness updates only drafts and leaves ready/synced revisions and listing state untouched', async () => {
+  const {product} = fixture();
+  const products = ['draft', 'ready', 'synced'].map(status => ({...structuredClone(product), id: status, status, revision: 7}));
+  const before = structuredClone(products);
+  const saved = [], notices = [];
+  const bindings = {selectedProducts: products, productFacts, approved: () => 1,
+    saveRecord: async (_collection, value) => saved.push(structuredClone(value)),
+    studio: {refresh: async () => {}, notify: (...args) => notices.push(args)}, setBulkBusy: () => {}};
+  await callback('markSelectedReady', bindings)();
+  assert.deepEqual(saved.map(value => [value.id, value.status]), [['draft', 'ready']]);
+  assert.deepEqual(products, before);
+  saved.length = 0; notices.length = 0; bindings.selectedProducts = products.slice(1);
+  await callback('markSelectedReady', bindings)();
+  assert.equal(saved.length, 0);
+  assert.notEqual(notices[0]?.[1]?.error, true);
+});

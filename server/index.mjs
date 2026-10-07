@@ -442,6 +442,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           const acp = collection === 'connections' && record.provider.endsWith('-acp');
           if (providerChanged && !acp && !replacement) throw new HttpError(400, 'Đổi API provider cần API key mới. Credential cũ không được dùng cho provider khác.');
           if (providerChanged || identityChanged) {
+            if (identityChanged) delete record.lastSync;
             delete record.connected;
             delete record.error;
             delete record.capabilities;
@@ -700,10 +701,11 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const product = await store.get('products', body.productId);
         if (!storeRecord) throw new HttpError(404, 'Store not found');
         if (!product) throw new HttpError(404, 'Product not found');
-        const result = await syncShopifyProduct(storeRecord, product, store, { publish: body.publish === true });
+        const identityStore = store.forStoreIdentity(storeRecord);
+        const result = await syncShopifyProduct(storeRecord, product, identityStore, { publish: body.publish === true });
         const now = new Date().toISOString();
-        if (!await store.updateCredentialStatus('stores', storeRecord.id, storeCredentialIdentity(storeRecord), {connected: true, error: undefined, lastSync: now})) throw new HttpError(409, 'Store identity changed while syncing. Reconcile before retrying.');
-        await completeProductSync(store, product, storeRecord.id);
+        if (!await identityStore.updateCredentialStatus('stores', storeRecord.id, storeCredentialIdentity(storeRecord), {connected: true, error: undefined, lastSync: now})) throw new HttpError(409, 'Store identity changed while syncing. Reconcile before retrying.');
+        await completeProductSync(identityStore, product, storeRecord.id);
         return sendJson(res, 200, { ok: true, publish: body.publish === true, product: result }, origin);
       }
 
@@ -729,10 +731,11 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         if (product.catalog && (product.status !== 'synced' || mapping.syncInProgress || mapping.needsReconcile || mapping.lastError || ['failed', 'error'].includes(mapping.status) || mapping.localProductFingerprint !== catalogSyncFingerprint(product))) {
           throw new HttpError(409, 'Sản phẩm đã thay đổi hoặc chưa có bằng chứng đồng bộ hiện tại cho cửa hàng này. Hãy đồng bộ lại trước khi gắn cá nhân hóa.');
         }
+        const identityStore = store.forStoreIdentity(storeRecord);
         const { attachShopifyCustomizer, shopifyStorefrontOrigins } = await import('./shopify.mjs');
-        const storefrontOrigins = await shopifyStorefrontOrigins(storeRecord, store);
-        const published = await publishRemoteTemplate(store, product, remote, {storeId: storeRecord.id, storefrontOrigins, expectedRemoteProductId: mapping.remoteId});
-        const attached = await attachShopifyCustomizer(storeRecord, product, store, { endpoint: remote.origin, token: published.token, expectedRemoteProductId: published.shopifyBinding.remoteProductId });
+        const storefrontOrigins = await shopifyStorefrontOrigins(storeRecord, identityStore);
+        const published = await publishRemoteTemplate(identityStore, product, remote, {storeId: storeRecord.id, storefrontOrigins, expectedRemoteProductId: mapping.remoteId});
+        const attached = await attachShopifyCustomizer(storeRecord, product, identityStore, { endpoint: remote.origin, token: published.token, expectedRemoteProductId: published.shopifyBinding.remoteProductId });
         try {
           await activateAttachedPublication(remote, published);
         } catch {
@@ -752,7 +755,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const product = await store.get('products', body.productId);
         if (!storeRecord) throw new HttpError(404, 'Store not found');
         if (!product) throw new HttpError(404, 'Product not found');
-        const result = await reconcileShopifyProduct(storeRecord, product, store, { expectedRemoteUpdatedAt: body.expectedRemoteUpdatedAt });
+        const result = await reconcileShopifyProduct(storeRecord, product, store.forStoreIdentity(storeRecord), { expectedRemoteUpdatedAt: body.expectedRemoteUpdatedAt });
         return sendJson(res, 200, result, origin);
       }
 
