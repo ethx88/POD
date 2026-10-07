@@ -331,6 +331,10 @@ function ProductTypeDetail({typeId, onBack, onOpen, onUse}: ProductTypesPageProp
   const [baseRevision, setBaseRevision] = useState(source?.revision ?? 0);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const generationRef = useRef(0);
+  const activeTypeRef = useRef(typeId);
+  activeTypeRef.current = typeId;
   const [conflict, setConflict] = useState(false);
   const [tab, setTab] = useState<DetailTab>('info');
   const [paletteId, setPaletteId] = useState(PALETTES[0].id);
@@ -338,13 +342,14 @@ function ProductTypeDetail({typeId, onBack, onOpen, onUse}: ProductTypesPageProp
   const [previewSurfaceId, setPreviewSurfaceId] = useState('');
 
   useEffect(() => {
-    if (!source || dirty) return;
+    if (!source || dirty || savingRef.current) return;
     setDraft(clone(source));
     setBaseRevision(source.revision);
-  }, [source, dirty]);
+  }, [source, dirty, saving]);
 
   useEffect(() => {
     if (source?.id === draft?.id) return;
+    generationRef.current++;
     setDraft(source ? clone(source) : null);
     setBaseRevision(source?.revision ?? 0);
     setDirty(false);
@@ -352,22 +357,31 @@ function ProductTypeDetail({typeId, onBack, onOpen, onUse}: ProductTypesPageProp
   }, [typeId]);
 
   const update = useCallback((recipe: (current: ProductType) => ProductType) => {
+    generationRef.current++;
     setDraft((current) => current ? recipe(current) : current);
     setDirty(true);
   }, []);
 
   async function save(next = draft) {
-    if (!next) return false;
+    if (!next || savingRef.current) return false;
+    savingRef.current = true;
+    const submittedGeneration = generationRef.current;
+    const submittedId = next.id;
     setSaving(true);
     try {
       const saved = await saveRecord<ProductType>('productTypes', {...next, revision: baseRevision});
-      setDraft(clone(saved));
+      if (activeTypeRef.current !== submittedId) return false;
+      const editedWhileSaving = generationRef.current !== submittedGeneration;
+      setDraft(current => editedWhileSaving && current?.id === submittedId ? {...current, revision: saved.revision} : clone(saved));
       setBaseRevision(saved.revision);
-      setDirty(false);
+      setDirty(true);
       setConflict(false);
       await studio.refresh();
-      studio.notify('Đã lưu mẫu sản phẩm');
-      return true;
+      if (activeTypeRef.current !== submittedId) return false;
+      const stillCurrent = generationRef.current === submittedGeneration;
+      setDirty(!stillCurrent);
+      studio.notify(stillCurrent ? 'Đã lưu mẫu sản phẩm' : 'Đã lưu bản trước. Thay đổi mới vẫn chưa được lưu.');
+      return stillCurrent;
     } catch (cause) {
       const message = (cause as Error).message;
       const isConflict = message.toLowerCase().includes('revision') || message.toLowerCase().includes('xung đột');
@@ -377,12 +391,14 @@ function ProductTypeDetail({typeId, onBack, onOpen, onUse}: ProductTypesPageProp
         : message, {error: true});
       return false;
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
 
   async function useTemplate() {
-    if (!draft || !onUse || draft.status !== 'ready' || saving) return;
+    if (!draft || !onUse || draft.status !== 'ready' || savingRef.current) return;
+    if (!dirty) {onUse(draft.id); return;}
     if (await save()) onUse(draft.id);
   }
 
@@ -411,7 +427,8 @@ function ProductTypeDetail({typeId, onBack, onOpen, onUse}: ProductTypesPageProp
   }
 
   async function archive() {
-    if (!draft) return;
+    if (!draft || savingRef.current) return;
+    generationRef.current++;
     const archived = draft.status === 'archived';
     const next: ProductType = {...draft, status: archived ? 'draft' : 'archived'};
     setDraft(next);
@@ -420,7 +437,7 @@ function ProductTypeDetail({typeId, onBack, onOpen, onUse}: ProductTypesPageProp
   }
 
   return <div className="pt-detail">
-    {conflict && <div className="pt-conflict" role="alert"><AlertTriangle size={17} /><div><strong>Dữ liệu trên server đã thay đổi</strong><p>Bản nháp hiện tại vẫn được giữ. Tải bản server để bỏ thay đổi cục bộ, hoặc giữ bản nháp để đối chiếu trước khi lưu lại.</p></div><button type="button" className="button small" onClick={() => setConflict(false)}>Giữ bản nháp</button><button type="button" className="button small danger-outline" onClick={() => {if (source) {setDraft(clone(source)); setBaseRevision(source.revision); setDirty(false);} setConflict(false);}}>Tải bản server</button></div>}
+    {conflict && <div className="pt-conflict" role="alert"><AlertTriangle size={17} /><div><strong>Dữ liệu trên server đã thay đổi</strong><p>Bản nháp hiện tại vẫn được giữ. Tải bản server để bỏ thay đổi cục bộ, hoặc giữ bản nháp để đối chiếu trước khi lưu lại.</p></div><button type="button" className="button small" onClick={() => setConflict(false)}>Giữ bản nháp</button><button type="button" className="button small danger-outline" onClick={() => {if (source) {generationRef.current++; setDraft(clone(source)); setBaseRevision(source.revision); setDirty(false);} setConflict(false);}}>Tải bản server</button></div>}
     <div className="pt-detail-top">
       <button type="button" className="pt-back" onClick={onBack}><ArrowLeft size={17} />Loại sản phẩm</button>
       <input className="pt-title-input" value={draft.title} aria-label="Tên mẫu" placeholder="Mẫu chưa đặt tên" onChange={(event) => update((type) => ({...type, title: event.target.value}))} />

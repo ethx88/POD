@@ -186,7 +186,7 @@ export function CustomizePage() {
               </select>
             </label>
             <label className="field" style={{marginBottom: 0}}>Cửa hàng
-              <select value={storeId} disabled={!state.stores.length} onChange={(event) => setStoreId(event.target.value)}>
+              <select value={storeId} disabled={busy || !state.stores.length} onChange={(event) => {if (busyRef.current) return; setStoreId(event.target.value);}}>
                 {!state.stores.length && <option value="">Chưa có cửa hàng</option>}
                 {state.stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
               </select>

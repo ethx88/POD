@@ -224,18 +224,18 @@ export function MockupsPage() {
       if (save) {
         const file = new File([blob], `${title}.webp`, {type: 'image/webp'});
         const asset = await api<{url: string}>('/api/assets', {name: file.name, dataUrl: await fileDataUrl(file)});
-        const id = editingMockupId || newId();
+        const id = stored && !isApproved(stored) ? stored.id : newId();
         const composition = {backgroundUrl: background!.url, backgroundName: background!.name, maskUrl: maskUrl || undefined, quad: quad.map((point) => ({...point})) as Quad, texture, shadow, opacity, displacement};
         const lifestyleRecipe = catalogLifestyle ? createCatalogLifestyleRecipe(lifestyleProduct!, lifestyleView, composition, lifestyleSelection?.surface?.id) : undefined;
         const recipe: MockupRecipe | undefined = lifestyleRecipe ? undefined : {version: recipeVersion, ...composition, productSnapshot: {title: snapshot?.title ?? product!.title, artworkUrl, placement: {...manualPlacement!}, exportWidth: manualExportWidth, exportHeight: manualExportHeight}};
-        await saveRecord('mockups', {id, title, productId: product!.id, imageUrl: asset.url, createdAt: stored?.createdAt ?? new Date().toISOString(), source: stored?.source ?? background!.source, status: 'draft', ...(lifestyleRecipe ? {lifestyleRecipe} : {recipe})});
+        await saveRecord('mockups', {id, title, productId: product!.id, imageUrl: asset.url, createdAt: id === stored?.id ? stored.createdAt : new Date().toISOString(), source: stored?.source ?? background!.source, status: 'draft', ...(lifestyleRecipe ? {lifestyleRecipe} : {recipe})});
         setEditingMockupId(id);
         setSnapshot(recipe?.productSnapshot ?? null);
         setLifestyleSnapshot(lifestyleRecipe?.product ?? null);
         setLifestyleSurfaceId(lifestyleRecipe?.surfaceId);
         setRecipeWarning('');
         await studio.refresh();
-        studio.notify('Đã lưu recipe và ảnh WebP; mockup trở lại bản nháp cần duyệt');
+        studio.notify(stored && isApproved(stored) ? 'Đã lưu bản nháp mới; giữ nguyên mockup đã duyệt' : 'Đã lưu recipe và ảnh WebP; mockup trở lại bản nháp cần duyệt');
       } else {
         downloadBlob(blob, `${title}.webp`);
         studio.notify(`Đã xuất WebP ${output.width} × ${output.height}`);
@@ -261,14 +261,14 @@ export function MockupsPage() {
       if (save) {
         const file = new File([blob], `${title}.webp`, {type: 'image/webp'});
         const asset = await api<{url: string}>('/api/assets', {name: file.name, dataUrl: await fileDataUrl(file)});
-        const id = templateEditingId || newId();
+        const id = stored && !isApproved(stored) ? stored.id : newId();
         const productSnapshot = structuredClone(templateProduct);
-        await saveRecord('mockups', {id, title, productId: templateProduct.id, imageUrl: asset.url, createdAt: stored?.createdAt ?? new Date().toISOString(), source: 'product-template', status: 'draft', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: templateView, ...(calendar ? {surfaceId: templateSurface?.id} : {}), product: productSnapshot}});
+        await saveRecord('mockups', {id, title, productId: templateProduct.id, imageUrl: asset.url, createdAt: id === stored?.id ? stored.createdAt : new Date().toISOString(), source: 'product-template', status: 'draft', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: templateView, ...(calendar ? {surfaceId: templateSurface?.id} : {}), product: productSnapshot}});
         setTemplateEditingId(id);
         setTemplateSnapshot(productSnapshot);
         setTemplateWarning('');
         await studio.refresh();
-        studio.notify('Đã lưu mockup WebP. Duyệt ảnh trước khi đồng bộ Shopify.');
+        studio.notify(stored && isApproved(stored) ? 'Đã lưu bản nháp mới; giữ nguyên mockup đã duyệt' : 'Đã lưu mockup WebP. Duyệt ảnh trước khi đồng bộ Shopify.');
       } else {
         downloadBlob(blob, `${title}.webp`);
         studio.notify(`Đã xuất WebP ${output.width} × ${output.height}`);

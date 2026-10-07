@@ -9,7 +9,7 @@ import sharp from 'sharp';
 import { renderNativeSnapshotView } from './native-snapshot.mjs';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
 import { validateCatalogProduct } from '../shared/catalog.mjs';
-import { constrainSurfacePlacement, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface, resolvePrintSurfaces } from '../shared/print-layout.mjs';
+import { constrainSurfacePlacement, getPrintableRect, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface, resolvePrintSurfaces } from '../shared/print-layout.mjs';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/storefront/', import.meta.url));
 const PUBLIC_ROOT = path.dirname(PUBLIC_DIR);
@@ -132,15 +132,21 @@ function isNormalizedSlot(slot) {
     (slot.type === 'text' || slot.type === 'image') &&
     ['x', 'y', 'width', 'height'].every(key => Number.isFinite(slot[key]) && slot[key] >= 0 && slot[key] <= 1) &&
     slot.width > 0 && slot.height > 0 && slot.x + slot.width <= 1 && slot.y + slot.height <= 1)) return false;
-  const rotation = slot.rotation || 0;
-  if (!Number.isFinite(rotation) || Math.abs(rotation) > 3600) return false;
-  const radians = rotation * Math.PI / 180;
-  const boundWidth = Math.abs(slot.width * Math.cos(radians)) + Math.abs(slot.height * Math.sin(radians));
-  const boundHeight = Math.abs(slot.width * Math.sin(radians)) + Math.abs(slot.height * Math.cos(radians));
-  const centerX = slot.x + slot.width / 2;
-  const centerY = slot.y + slot.height / 2;
-  return centerX - boundWidth / 2 >= -1e-9 && centerY - boundHeight / 2 >= -1e-9 &&
-    centerX + boundWidth / 2 <= 1 + 1e-9 && centerY + boundHeight / 2 <= 1 + 1e-9;
+  const rotation = slot.rotation ?? 0;
+  return Number.isFinite(rotation) && Math.abs(rotation) <= 3600;
+}
+
+function assertSlotPrintable(slot, surface) {
+  const rect = getPrintableRect(surface);
+  const radians = (slot.rotation || 0) * Math.PI / 180;
+  const aspect = surface.widthMm / surface.heightMm;
+  const boundWidth = Math.abs(slot.width * Math.cos(radians)) + Math.abs(slot.height * Math.sin(radians)) / aspect;
+  const boundHeight = Math.abs(slot.width * Math.sin(radians)) * aspect + Math.abs(slot.height * Math.cos(radians));
+  const centerX = slot.x + slot.width / 2, centerY = slot.y + slot.height / 2;
+  if (centerX - boundWidth / 2 < rect.x - 2e-6 || centerY - boundHeight / 2 < rect.y - 2e-6
+    || centerX + boundWidth / 2 > rect.x + rect.width + 2e-6 || centerY + boundHeight / 2 > rect.y + rect.height + 2e-6) {
+    throw Object.assign(new Error(`Slot ${slot.label} phải nằm trong vùng in an toàn của mọi kích cỡ đang bật.`), {status: 400});
+  }
 }
 
 function validateTemplateProduct(product) {
@@ -155,12 +161,22 @@ function validateTemplateProduct(product) {
     try { validateCatalogProduct(product); }
     catch (error) { throw Object.assign(new Error(error.message), { status: 400 }); }
   }
+  const catalog = product.catalog;
+  const slotTarget = customizationSlotTarget(catalog);
+  const slotView = slotTarget.view;
+  const enabledSizeIds = catalog ? [...new Set(catalog.variants.filter(variant => variant.enabled).map(variant => variant.sizeId))] : [];
+  const legacyDimensions = catalog ? null : printArtworkDimensions(product, slotView);
+  const slotSurfaces = catalog ? (enabledSizeIds.length ? enabledSizeIds : [catalog.selectedSizeId])
+    .map(sizeId => resolvePrintSurface({...catalog, selectedSizeId: sizeId}, slotView, slotTarget.surface?.id))
+    : [{kind: 'flat', widthMm: legacyDimensions.width, heightMm: legacyDimensions.height, safeInsetMm: 0}];
+  if (slotSurfaces.some(surface => !surface)) throw Object.assign(new Error('Slot chưa có vùng in hợp lệ.'), {status: 400});
   const ids = new Set();
   for (const slot of product.slots) {
     if (!isNormalizedSlot(slot) || ids.has(slot.id)) {
       throw Object.assign(new Error(`Slot ${slot?.label || slot?.id || ''} không hợp lệ.`), { status: 400 });
     }
     ids.add(slot.id);
+    for (const surface of slotSurfaces) assertSlotPrintable(slot, surface);
     if (slot.type === 'text') {
       if (!Number.isInteger(slot.maxLength) || slot.maxLength < 1 || slot.maxLength > 500 ||
         !Number.isFinite(slot.fontSize) || slot.fontSize < 6 || slot.fontSize > 240) {
@@ -364,11 +380,8 @@ async function catalogTextLayer(layer, width, height, surface) {
   return sharp({ create: { width: boxWidth, height: boxHeight, channels: 4, background: '#00000000' } }).composite(composites).png().toBuffer();
 }
 
-export async function renderPrintArtworkView(store, template, values, view = 'front', surfaceId) {
-  const product = template.product;
-  const catalog = product.catalog;
-  const surface = resolvePrintSurface(catalog, view, surfaceId);
-  const layout = catalog?.layouts.find(item => item.surfaceId === surface?.id);
+function printArtworkDimensions(product, view = 'front', surfaceId) {
+  const surface = resolvePrintSurface(product.catalog, view, surfaceId);
   let width = Math.max(320, Math.min(2400, Number(product.exportWidth) || 1200));
   let height = Math.max(320, Math.min(2400, Number(product.exportHeight) || 1200));
   if (surface) {
@@ -379,6 +392,14 @@ export async function renderPrintArtworkView(store, template, values, view = 'fr
     width = Math.max(1, Math.round(physicalWidth * scale));
     height = Math.max(1, Math.round(physicalHeight * scale));
   }
+  return {surface, width, height};
+}
+
+export async function renderPrintArtworkView(store, template, values, view = 'front', surfaceId) {
+  const product = template.product;
+  const catalog = product.catalog;
+  const {surface, width, height} = printArtworkDimensions(product, view, surfaceId);
+  const layout = catalog?.layouts.find(item => item.surfaceId === surface?.id);
   const selectedColor = catalog?.variants.find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId)?.colorHex || product.color;
   const color = /^#[0-9a-f]{6}$/i.test(selectedColor || '') ? selectedColor : '#e8e4db';
   const composites = [];
@@ -500,6 +521,40 @@ async function concatenateNativeViews(views) {
     return {input, left, top: 0};
   });
   return sharp({ create: { width, height: Math.max(...sizes.map(size => size.height)), channels: 4, background: '#e8e6e2' } }).composite(composites).png().toBuffer();
+}
+
+// Activation and snapshot commits share a binding lock in the single storefront process.
+const publicationLocks = new WeakMap();
+function bindingKey(binding) {
+  return binding ? `publication-${tokenKey(JSON.stringify([binding.storeId, binding.remoteProductId]))}` : '';
+}
+function sameBinding(left, right) {
+  return left?.storeId === right?.storeId && left?.remoteProductId === right?.remoteProductId;
+}
+async function withPublicationLock(store, key, operation) {
+  if (!key) return operation();
+  let locks = publicationLocks.get(store);
+  if (!locks) publicationLocks.set(store, locks = new Map());
+  const previous = locks.get(key) || Promise.resolve();
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const tail = previous.then(() => gate);
+  locks.set(key, tail);
+  await previous;
+  try { return await operation(); }
+  finally { release(); if (locks.get(key) === tail) locks.delete(key); }
+}
+async function activePublication(store, binding) {
+  return binding ? await store.get('customizations', bindingKey(binding)) : null;
+}
+async function assertActivePublication(store, published) {
+  const binding = published.template.shopifyBinding;
+  if (!binding) return;
+  const active = await activePublication(store, binding);
+  if (active?.templateId === published.id) return;
+  // Standalone previews remain usable until the listing's first successful attachment.
+  if (!active) return;
+  throw Object.assign(new Error('Template chưa được kích hoạt hoặc đã được thay thế. Hãy tải lại trang sản phẩm.'), {status: 409});
 }
 
 async function resolvePublished(store, token) {
@@ -670,12 +725,16 @@ async function publishTemplate(store, product, origin, shopifyVariants, storefro
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const template = { version: `${product.id}:${now}`, product: clone(product), storefrontOrigins: registeredOrigins(storefrontOrigins), slots: clone(product.slots), ...(shopifyVariants ? { shopifyVariants } : {}), ...(shopifyBinding ? {shopifyBinding: clone(shopifyBinding)} : {}) };
-  await store.upsert('customizations', { id, kind: 'template', productId: product.id, template, createdAt: now });
+  await withPublicationLock(store, bindingKey(shopifyBinding), async () => {
+    const active = await activePublication(store, shopifyBinding);
+    const publication = shopifyBinding ? {expectedTemplateId: active?.templateId || null, expectedVersion: active?.version || 0} : undefined;
+    await store.upsert('customizations', { id, kind: 'template', productId: product.id, template, ...(publication ? {publication} : {}), createdAt: now });
+  });
   for (const registeredOrigin of template.storefrontOrigins) {
     await store.upsert('storefrontOrigins', {id: tokenKey(registeredOrigin), origin: registeredOrigin, createdAt: now});
   }
   await store.setSecret('storefront-publish', tokenKey(token), id);
-  return { token, url: `${origin}/customize/${token}`, registeredOrigins: template.storefrontOrigins };
+  return { token, url: `${origin}/customize/${token}`, registeredOrigins: template.storefrontOrigins, ...(shopifyBinding ? {shopifyBinding: clone(shopifyBinding), activationRequired: true} : {}) };
 }
 
 export function normalizeRemote(remoteUrl, remoteToken) {
@@ -713,7 +772,7 @@ export async function remoteJson(remote, pathname, options = {}) {
   return value;
 }
 
-export async function publishRemoteTemplate(store, product, remote, { storeId, storefrontOrigins = [] } = {}) {
+export async function publishRemoteTemplate(store, product, remote, { storeId, storefrontOrigins = [], expectedRemoteProductId } = {}) {
   validateTemplateProduct(product);
   const origins = registeredOrigins(storefrontOrigins);
   const assets = {};
@@ -733,6 +792,7 @@ export async function publishRemoteTemplate(store, product, remote, { storeId, s
     owner[key] = references.get(source);
   }
   const {shopifyVariants, shopifyBinding} = await listingMetadata(store, product, storeId) || {};
+  if (expectedRemoteProductId !== undefined && shopifyBinding?.remoteProductId !== expectedRemoteProductId) throw Object.assign(new Error('Shopify listing mapping changed before publication. Reconcile before retrying.'), {status: 409});
   const payload = JSON.stringify({ product: bridgedProduct, assets, storefrontOrigins: origins, ...(shopifyBinding ? {shopifyBinding} : {}), ...(shopifyVariants ? { shopifyVariants } : {}) });
   if (Buffer.byteLength(payload) > JSON_LIMIT) throw Object.assign(new Error('Product snapshot vượt giới hạn bridge 18 MB.'), { status: 413 });
   const published = await remoteJson(remote, '/api/customize/admin/import-publish', {
@@ -744,10 +804,13 @@ export async function publishRemoteTemplate(store, product, remote, { storeId, s
   if (origins.length && JSON.stringify(registeredOrigins(published.registeredOrigins)) !== JSON.stringify(origins)) {
     throw Object.assign(new Error('Backend customize chưa xác nhận origin cửa hàng. Hãy nâng cấp backend rồi gắn cá nhân hóa lại.'), {status: 502});
   }
-  return { registeredOrigins: origins, token: published.token, url: published.url, mode: 'remote', notice: 'Template đã được sao chép tới backend customize luôn bật.' };
+  if (shopifyBinding && (published.activationRequired !== true || !sameBinding(published.shopifyBinding, shopifyBinding))) throw Object.assign(new Error('Backend customize chưa hỗ trợ activation cho listing. Hãy nâng cấp backend.'), {status: 502});
+  return { ...(shopifyBinding ? {shopifyBinding, activationRequired: true} : {}), registeredOrigins: origins, token: published.token, url: published.url, mode: 'remote', notice: 'Template đã được sao chép tới backend customize luôn bật.' };
 }
 
 async function validateValues(store, template, submitted) {
+  const slotTarget = customizationSlotTarget(template.product.catalog);
+  const {width, height} = printArtworkDimensions(template.product, slotTarget.view, slotTarget.surface?.id);
   if (!Array.isArray(submitted)) throw Object.assign(new Error('Dữ liệu slot không hợp lệ.'), { status: 400 });
   const byId = new Map();
   for (const item of submitted) {
@@ -769,7 +832,7 @@ async function validateValues(store, template, submitted) {
       if (!exactKeys(item, ['slotId', 'value']) || typeof item.value !== 'string') throw Object.assign(new Error(`Nội dung ${slot.label} không hợp lệ.`), { status: 400 });
       const value = item.value.trim();
       if (value.length > slot.maxLength) throw Object.assign(new Error(`${slot.label} tối đa ${slot.maxLength} ký tự.`), { status: 400 });
-      wrapText(value, slot, Number(template.product.exportWidth) || 1200, Number(template.product.exportHeight) || 1200);
+      wrapText(value, slot, width, height);
       prepared[slot.id] = { type: 'text', value };
     } else {
       if (!exactKeys(item, ['slotId', 'dataUrl'])) throw Object.assign(new Error(`Ảnh ${slot.label} không hợp lệ.`), { status: 400 });
@@ -868,7 +931,7 @@ export function createStorefrontHandler({
   };
   return async function storefrontHandler(req, res, url) {
     const pathname = url.pathname;
-    const relevant = pathname === '/api/customize/admin/status' || pathname === '/api/customize/publish' || pathname === '/api/customize/admin/import-publish' || pathname === '/api/customize/snapshots' || pathname.startsWith('/api/customize/snapshots/') ||
+    const relevant = pathname === '/api/customize/admin/activate-publication' || pathname === '/api/customize/admin/status' || pathname === '/api/customize/publish' || pathname === '/api/customize/admin/import-publish' || pathname === '/api/customize/snapshots' || pathname.startsWith('/api/customize/snapshots/') ||
       pathname.startsWith('/api/customize/admin/snapshot-binding/') || pathname.startsWith('/api/customize/template/') || pathname.startsWith('/api/customize/assets/') ||
       pathname.startsWith('/customize/') || pathname.startsWith('/storefront/');
     if (!relevant) return false;
@@ -886,6 +949,25 @@ export function createStorefrontHandler({
       if (req.method === 'GET' && pathname === '/api/customize/admin/status') {
         if (!adminAuthorized(req)) return sendError(res, 403, 'Trạng thái kết nối chỉ dành cho quản trị viên.'), true;
         return sendJson(res, 200, { ok: true, service: 'pod-studio-storefront' }), true;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/customize/admin/activate-publication') {
+        assertJsonRequest(req);
+        if (!adminAuthorized(req)) return sendError(res, 403, 'Activation chỉ dành cho quản trị viên.'), true;
+        const body = await readJson(req);
+        if (!exactKeys(body, ['token', 'shopifyBinding']) || typeof body.token !== 'string') return sendError(res, 400, 'Activation không hợp lệ.'), true;
+        validateShopifyBinding(body.shopifyBinding);
+        const published = await resolvePublished(store, body.token);
+        if (!published || !published.publication || !sameBinding(published.template.shopifyBinding, body.shopifyBinding)) return sendError(res, 409, 'Publication binding không khớp.'), true;
+        const result = await withPublicationLock(store, bindingKey(body.shopifyBinding), async () => {
+          const active = await activePublication(store, body.shopifyBinding);
+          if (active?.templateId === published.id) return active;
+          if ((active?.templateId || null) !== published.publication.expectedTemplateId || (active?.version || 0) !== published.publication.expectedVersion) {
+            throw Object.assign(new Error('Publication đã thay đổi. Hãy reconcile Shopify trước khi phát hành lại.'), {status: 409});
+          }
+          return store.upsert('customizations', {id: bindingKey(body.shopifyBinding), kind: 'publication', shopifyBinding: body.shopifyBinding, templateId: published.id, version: (active?.version || 0) + 1, activatedAt: new Date().toISOString()});
+        });
+        return sendJson(res, 200, {ok: true, templateId: result.templateId, version: result.version, shopifyBinding: result.shopifyBinding}), true;
       }
 
       if (req.method === 'GET' && pathname.startsWith('/api/customize/admin/snapshot-binding/')) {
@@ -983,6 +1065,7 @@ export function createStorefrontHandler({
         const token = decodeURIComponent(pathname.slice('/api/customize/template/'.length));
         const record = await resolvePublished(store, token);
         if (!record) return sendError(res, 404, 'Liên kết tùy chỉnh không tồn tại.'), true;
+        await assertActivePublication(store, record);
         return sendJson(res, 200, publicTemplate(record)), true;
       }
 
@@ -1031,8 +1114,11 @@ export function createStorefrontHandler({
           if (retryAfter) throw Object.assign(new Error('Bạn đã tạo quá nhiều bản xem trước. Vui lòng thử lại sau.'), { status: 429, retryAfter });
           activeSnapshots += 1;
           try {
+            await assertActivePublication(store, published);
             const values = await validateValues(store, template, body.values);
             const preview = await renderArtwork(store, template, values);
+            return await withPublicationLock(store, bindingKey(published.template.shopifyBinding), async () => {
+            await assertActivePublication(store, published);
             const previewAsset = await store.saveAsset({ name: 'customization-preview.png', dataUrl: `data:image/png;base64,${preview.toString('base64')}` });
             const id = crypto.randomUUID();
             const customizationToken = randomToken();
@@ -1044,6 +1130,7 @@ export function createStorefrontHandler({
             const result = { customizationToken, previewUrl: previewGrant.url, expiresIn: ACCESS_TTL_MS / 1000 };
             if (attemptKey) await store.setSecret('storefront-attempt', attemptKey, JSON.stringify({ payloadHash, result }));
             return result;
+            });
           } finally {
             activeSnapshots -= 1;
           }
@@ -1119,6 +1206,7 @@ export function createStorefrontHandler({
         const token = decodeURIComponent(pathname.slice('/customize/'.length));
         const record = await resolvePublished(store, token);
         if (!record) return sendError(res, 404, 'Liên kết tùy chỉnh không tồn tại.'), true;
+        await assertActivePublication(store, record);
         const html = (await readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8')).replaceAll('{{PUBLIC_TOKEN}}', escapeXml(token));
         setSecurityHeaders(res);
         res.statusCode = 200;

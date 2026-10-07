@@ -27,8 +27,15 @@ async function fixture(t) {
   globalThis.fetch=async(input,options)=>{
     const u=new URL(String(input));
     if(u.hostname==='storefront.example') {
-      calls.push({kind:'publish',body:JSON.parse(options.body)});
-      const token='a'.repeat(40);return Response.json({token,url:`https://storefront.example/customize/${token}`,registeredOrigins:JSON.parse(options.body).storefrontOrigins});
+      const body=JSON.parse(options.body);
+      if(u.pathname==='/api/customize/admin/activate-publication') {
+        calls.push({kind:'activate',body});
+        assert.equal(body.token,'a'.repeat(40));
+        assert.equal(body.shopifyBinding.remoteProductId,'gid://shopify/Product/123');
+        return Response.json({ok:true,version:1,shopifyBinding:body.shopifyBinding});
+      }
+      calls.push({kind:'publish',body});
+      const token='a'.repeat(40);return Response.json({token,url:`https://storefront.example/customize/${token}`,registeredOrigins:body.storefrontOrigins,activationRequired:true,shopifyBinding:body.shopifyBinding});
     }
     if(u.hostname.endsWith('.myshopify.com')) {
       const body=JSON.parse(options.body);
@@ -61,8 +68,9 @@ test('unchanged and slot-only Customize saves retain synced listing proof and at
   assert.equal(calls.filter(c=>c.kind==='publish').length,4);
   assert.equal(calls.filter(c=>c.kind==='origins').length,4);
   assert.equal(calls.filter(c=>c.kind==='attach').length,4);
-  assert.deepEqual(calls.map(c=>c.kind),Array(4).fill(['origins','publish','attach']).flat());
-  assert.deepEqual(calls.at(-2).body.product.slots,product.slots);
+  assert.equal(calls.filter(c=>c.kind==='activate').length,4);
+  assert.deepEqual(calls.map(c=>c.kind),Array(4).fill(['origins','publish','attach','activate']).flat());
+  assert.deepEqual(calls.findLast(c=>c.kind==='publish').body.product.slots,product.slots);
   const mapping=await app.store.get('remoteMaps','a:product');assert.equal(mapping.localProductFingerprint,catalogSyncFingerprint(product));
   const stale=await post('/api/records/products',synced);assert.equal(stale.status,409,'slot saves still use revision CAS');
 });

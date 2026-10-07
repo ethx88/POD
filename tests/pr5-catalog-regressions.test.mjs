@@ -122,11 +122,12 @@ test('archive does not mask a failed save with a success notification', async ()
   const compiled=ts.transpileModule(functions.join('\n'),{fileName:'archive.tsx',compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
   for(const error of [new Error('revision conflict'),new Error('validation rejected'),null]) {
     const notices=[]; let context;
-    context=vm.createContext({draft:createProductType('tshirt'),baseRevision:1,clone:structuredClone,
-      setSaving:()=>{},setDraft:value=>{context.draft=value;},setBaseRevision:()=>{},setDirty:()=>{},setConflict:()=>{},
+    context=vm.createContext({draft:createProductType('tshirt'),baseRevision:1,savingRef:{current:false},generationRef:{current:0},activeTypeRef:{current:null},clone:structuredClone,
+      setSaving:()=>{},setDraft:value=>{context.draft=typeof value==='function'?value(context.draft):value;},setBaseRevision:()=>{},setDirty:()=>{},setConflict:()=>{},
       saveRecord:async (_,record)=>{if(error)throw error;return {...record,revision:2};},
       studio:{refresh:async()=>{},notify:(message,options)=>notices.push({message,error:options?.error===true})},
     });
+    context.activeTypeRef.current=context.draft.id;
     vm.runInContext(compiled,context);
     await vm.runInContext('archive()',context);
     assert.equal(notices.some(item=>item.message==='Đã lưu trữ mẫu'),!error);

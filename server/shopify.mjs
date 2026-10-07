@@ -1254,11 +1254,12 @@ export async function reconcileShopifyProduct(storeRecord, product, storage, { e
   });
 }
 
-export async function attachShopifyCustomizer(storeRecord, product, storage, { endpoint, token, signal } = {}) {
+export async function attachShopifyCustomizer(storeRecord, product, storage, { endpoint, token, expectedRemoteProductId, signal } = {}) {
   const mapping = await storage.get('remoteMaps', `${storeRecord.id}:${product.id}`);
   if (!mapping?.remoteId || !/^gid:\/\/shopify\/Product\/\d+$/.test(mapping.remoteId)) {
     throw Object.assign(new Error('No mapped Shopify product exists for this product.'), { status: 409 });
   }
+  if (expectedRemoteProductId !== undefined && mapping.remoteId !== expectedRemoteProductId) throw Object.assign(new Error('Shopify listing mapping changed before customizer attachment. Reconcile before retrying.'), {status: 409});
   let endpointUrl;
   try { endpointUrl = new URL(endpoint); } catch { throw preflightError('Customizer endpoint must be a valid HTTPS URL.'); }
   if (endpointUrl.protocol !== 'https:') throw preflightError('Customizer endpoint must be a valid HTTPS URL.');
