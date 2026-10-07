@@ -35,7 +35,7 @@ test('blank approved backs stay current supplementary media but cannot unlock re
  t.after(()=>{globalThis.fetch=original;});
  await assert.rejects(syncShopifyProduct({id:'store',domain:'fixture.myshopify.com'},{...product,status:'ready'},app.store),/mockup có thiết kế/);
  assert.equal(calls,0);
- await app.store.upsert('mockups',front);await app.store.setSecret('store','store','disposable-test-token');
+ await app.store.upsert('mockups',front);await app.store.upsert('stores',{id:'store',domain:'fixture.myshopify.com'});await app.store.setSecret('store','store','disposable-test-token');
  await assert.rejects(syncShopifyProduct({id:'store',domain:'fixture.myshopify.com'},{...product,status:'ready'},app.store),/transport reached/);
  assert.ok(calls>0,'an inked front permits transport with a blank back supplement');
 });

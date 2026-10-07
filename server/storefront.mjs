@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { constants as fsConstants } from 'node:fs';
+import { readFile, realpath, open } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { isIP } from 'node:net';
 import path from 'node:path';
@@ -259,16 +260,43 @@ async function loadAssetBuffer(store, assetId) {
   throw Object.assign(new Error('Không đọc được ảnh đã lưu.'), { status: 500 });
 }
 
+// Static artwork is read only from packaged public files, never fetched from a URL.
+export async function loadStaticArtwork(source, publicRoot = PUBLIC_ROOT) {
+  if (typeof source !== 'string' || !source || source.trim() !== source || /[\\\x00-\x1f\x7f]/.test(source)
+    || /^[a-z][a-z0-9+.-]*:/i.test(source) || source.startsWith('//')) return null;
+  try {
+    const rawPath = source.split(/[?#]/, 1)[0];
+    const decodedPath = decodeURIComponent(rawPath);
+    if (/[\\\x00-\x1f\x7f]/.test(decodedPath) || decodedPath.startsWith('//')
+      || /%[0-9a-f]{2}/i.test(decodedPath) || decodedPath.split('/').includes('..')) return null;
+    const base = new URL('http://pod-static.invalid/');
+    const parsed = new URL(source, base);
+    if (parsed.origin !== base.origin || parsed.username || parsed.password) return null;
+    const pathname = decodeURIComponent(parsed.pathname);
+    if (/^\/(?:api|assets)(?:\/|$)/.test(pathname)) return null;
+    const root = await realpath(publicRoot);
+    const candidate = await realpath(path.resolve(root, `.${pathname}`));
+    const relative = path.relative(root, candidate);
+    if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return null;
+    const file = await open(candidate, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK | fsConstants.O_NOFOLLOW);
+    try {
+      const info = await file.stat();
+      if (!info.isFile() || !info.size || info.size > IMAGE_LIMIT) return null;
+      const buffer = await file.readFile();
+      if (!buffer.length || buffer.length > IMAGE_LIMIT) return null;
+      const metadata = await sharp(buffer, {limitInputPixels: 40_000_000}).metadata();
+      if (!['png', 'jpeg', 'webp'].includes(metadata.format) || !metadata.width || !metadata.height
+        || metadata.width * metadata.height > 40_000_000) return null;
+      return buffer;
+    } finally { await file.close(); }
+  } catch { return null; }
+}
+
 async function loadProductArtwork(store, url) {
   if (typeof url === 'string' && url.startsWith('data:')) return parseDataUrl(url).buffer;
   const assetId = internalAssetId(url);
   if (assetId) return loadAssetBuffer(store, assetId);
-  const sample = typeof url === 'string' ? /^\/samples\/([A-Za-z0-9._/-]+)$/.exec(url)?.[1] : null;
-  if (!sample || sample.includes('..')) return null;
-  const candidate = path.resolve(PUBLIC_ROOT, 'samples', sample);
-  const root = path.resolve(PUBLIC_ROOT, 'samples');
-  if (!candidate.startsWith(`${root}${path.sep}`)) return null;
-  try { return await readFile(candidate); } catch { return null; }
+  return loadStaticArtwork(url);
 }
 
 async function bridgeArtwork(store, url, name) {
@@ -368,6 +396,7 @@ export async function renderPrintArtworkView(store, template, values, view = 'fr
   }
   const artworkUrl = catalog ? (stack ? '' : resolveLayoutArtwork(layout, catalog.selectedColorId)) : view === 'back' ? product.backArtworkUrl : product.artworkUrl;
   const artwork = await loadProductArtwork(store, artworkUrl);
+  if (artworkUrl && !artwork) throw Object.assign(new Error('Không đọc được ảnh của vùng in.'), {status: 400});
   if (artwork) {
     const placement = layout?.placement || (view === 'back' ? product.backPlacement : product.placement) || { x: .2, y: .2, width: .6, height: .6, rotation: 0 };
     const layer = await sharp(artwork)

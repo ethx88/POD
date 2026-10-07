@@ -622,12 +622,12 @@ test('catalog validation refuses a layer stack the compositor cannot draw', asyn
 
   // A source of its own scheme, or one that names another host while looking like a path, makes the renderer fetch
   // off the machine the moment a saved layout is drawn.
-  for (const src of ['https://attacker.example/art.png', 'javascript:alert(1)', '//attacker.example/art.png', ' javascript:alert(1)']) {
+  for (const src of ['https://attacker.example/art.png', 'javascript:alert(1)', '//attacker.example/art.png', ' javascript:alert(1)', 'blob:http://localhost/id']) {
     assert.throws(() => validateCatalogProduct(withLayers([{ ...image, src }])), /origin/i, `a layer source of ${src} is refused`);
   }
   assert.throws(() => validateCatalogProduct(withLayers([{ ...image, src: 42 }])), /source/i);
-  // What the studio itself stores keeps working: an uploaded asset, a data URL, a blob and a relative path.
-  for (const src of ['', '/assets/a11', 'dark-ink.png', 'data:image/png;base64,AA==', 'blob:http://localhost/id']) {
+  // What the studio itself stores keeps working: an uploaded asset, a supported data URL and a relative path.
+  for (const src of ['', '/assets/a11', 'dark-ink.png', 'data:image/png;base64,AA==']) {
     assert.equal(validateCatalogProduct(withLayers([{ ...image, src }])).catalog.layouts[0].layers[0].src, src);
   }
 

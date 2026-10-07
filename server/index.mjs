@@ -8,7 +8,7 @@ import { migrateCatalog } from './catalog.mjs';
 import { createStorage } from './storage.mjs';
 import { createCatalogProduct, validateCatalogProduct, validateProductType, validateStoreOverrides } from '../shared/catalog.mjs';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
-import { normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore, deriveMockupApprovals } from './shopify.mjs';
+import { storeCredentialIdentity, normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore, deriveMockupApprovals } from './shopify.mjs';
 import { createStorefrontHandler, normalizeRemote, remoteJson, publishRemoteTemplate } from './storefront.mjs';
 
 const PUBLIC_COLLECTIONS = new Set(['productTypes', 'designs', 'products', 'templates', 'stores', 'connections', 'orders', 'jobs', 'mockups']);
@@ -166,7 +166,10 @@ function validateRecord(collection, record) {
     assertString(record.name, 'name', { max: 240 });
     record.domain = normalizeShopDomain(record.domain);
     if (record.authMode != null && !['token', 'client_credentials'].includes(record.authMode)) throw new HttpError(400, 'Invalid store auth mode');
-    if (record.authMode === 'client_credentials') assertString(record.clientId, 'clientId', { max: 240 });
+    if (record.authMode === 'client_credentials') {
+      assertString(record.clientId, 'clientId', { max: 240 });
+      record.clientId = record.clientId.trim();
+    }
   } else if (collection === 'connections') {
     assertString(record.name, 'name', { max: 240 });
     if (!['openai', 'anthropic', 'codex-acp', 'claude-acp'].includes(record.provider)) throw new HttpError(400, 'Invalid connection provider');
@@ -405,9 +408,11 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const replacement = typeof secret === 'string' && secret.trim() ? secret : undefined;
         if (collection === 'connections' || collection === 'stores') {
           const providerChanged = collection === 'connections' && existing && existing.provider !== record.provider;
+          const identityChanged = collection === 'stores' && existing && storeCredentialIdentity(existing) !== storeCredentialIdentity(record);
+          if (identityChanged && !replacement) throw new HttpError(400, 'Đổi Shopify domain hoặc phương thức xác thực cần credential mới. Credential cũ không được dùng cho identity khác.');
           const acp = collection === 'connections' && record.provider.endsWith('-acp');
           if (providerChanged && !acp && !replacement) throw new HttpError(400, 'Đổi API provider cần API key mới. Credential cũ không được dùng cho provider khác.');
-          if (providerChanged) {
+          if (providerChanged || identityChanged) {
             delete record.connected;
             delete record.error;
             delete record.capabilities;
@@ -633,10 +638,10 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         if (!connection) throw new HttpError(404, 'Connection not found');
         try {
           const result = await testAIConnection(connection, store);
-          await store.upsert('connections', { ...connection, connected: true, capabilities: result.capabilities, error: undefined });
+          if (!await store.updateCredentialStatus('connections', id, connection.provider, {connected: true, capabilities: result.capabilities, error: undefined})) throw new HttpError(409, 'Connection identity changed while testing. Retry with the current connection.');
           return sendJson(res, 200, { ok: true, ...result }, origin);
         } catch (error) {
-          await store.upsert('connections', { ...connection, connected: false, error: error.message.slice(0, 1000) });
+          if (!await store.updateCredentialStatus('connections', id, connection.provider, {connected: false, error: error.message.slice(0, 1000)})) throw new HttpError(409, 'Connection identity changed while testing. Retry with the current connection.');
           throw new HttpError(502, error.message);
         }
       }
@@ -648,10 +653,10 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         if (!storeRecord) throw new HttpError(404, 'Store not found');
         try {
           const result = await testShopifyStore(storeRecord, store);
-          await store.upsert('stores', { ...storeRecord, connected: true, error: undefined });
+          if (!await store.updateCredentialStatus('stores', id, storeCredentialIdentity(storeRecord), {connected: true, error: undefined})) throw new HttpError(409, 'Store identity changed while testing. Retry with the current store.');
           return sendJson(res, 200, { ok: true, shop: result }, origin);
         } catch (error) {
-          await store.upsert('stores', { ...storeRecord, connected: false, error: error.message.slice(0, 1000) });
+          if (!await store.updateCredentialStatus('stores', id, storeCredentialIdentity(storeRecord), {connected: false, error: error.message.slice(0, 1000)})) throw new HttpError(409, 'Store identity changed while testing. Retry with the current store.');
           throw new HttpError(502, error.message);
         }
       }
@@ -668,8 +673,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         if (!product) throw new HttpError(404, 'Product not found');
         const result = await syncShopifyProduct(storeRecord, product, store, { publish: body.publish === true });
         const now = new Date().toISOString();
-        const currentStore = await store.get('stores', storeRecord.id);
-        if (currentStore) await store.upsert('stores', { ...currentStore, connected: true, error: undefined, lastSync: now });
+        if (!await store.updateCredentialStatus('stores', storeRecord.id, storeCredentialIdentity(storeRecord), {connected: true, error: undefined, lastSync: now})) throw new HttpError(409, 'Store identity changed while syncing. Reconcile before retrying.');
         await completeProductSync(store, product, storeRecord.id);
         return sendJson(res, 200, { ok: true, publish: body.publish === true, product: result }, origin);
       }
