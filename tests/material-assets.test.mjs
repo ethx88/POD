@@ -297,7 +297,7 @@ test('native coverage preserves handle openings without old source-coordinate pr
 });
 
 test('active v4 runtime references only separate raster layers', () => {
-  assert.equal(kinds.length, 20);
+  assert.equal(kinds.length, 25);
   for (const kind of kinds) {
     for (const view of views) {
       const surface = getSurfaceConfig(kind, view);

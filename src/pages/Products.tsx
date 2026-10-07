@@ -4,7 +4,8 @@ import type {CatalogVariant, ProductType} from '../../shared/catalog-types';
 import type {Product} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
 import {duplicateCatalogProduct, productHasInk, validateCatalogProduct, validateStoreOverrides} from '../../shared/catalog.mjs';
-import {constrainSurfacePlacement} from '../../shared/print-layout.mjs';
+import {constrainSurfacePlacement, resolvePrintSurface} from '../../shared/print-layout.mjs';
+import {createCalendarLayers, normalizeCalendarYear} from '../../shared/calendar.mjs';
 import {copyName, dateLabel, deleteRecord, newId, saveRecord} from '../lib/api';
 import {Chips, Empty, IconButton, Modal, PageHeader, StatusPill, TableWrap, ViewToggle} from '../components/ui';
 import type {StatusTone} from '../components/ui';
@@ -198,9 +199,17 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
       let snapshot = structuredClone(current); let variants = product.catalog!.variants.map((variant) => ({...variant})); let layouts = product.catalog!.layouts.map((layout) => structuredClone(layout));
       if (palette) {snapshot = {...snapshot, colors: structuredClone(target.colors), sizes: structuredClone(target.sizes), combinations: structuredClone(target.combinations), sizeLabel: target.sizeLabel}; variants = variantsForTypeUpdate(product, target); if (!variants.length) throw new Error('Palette mới không có tổ hợp nào được bật.');}
       if (prices) {snapshot = {...snapshot, currency: target.currency, sizes: palette ? snapshot.sizes : snapshot.sizes.map((size) => {const source = target.sizes.find((item) => item.id === size.id); return source ? {...size, cost: source.cost, price: source.price} : size;}), combinations: palette ? snapshot.combinations : snapshot.combinations.map((combination) => {const source = target.combinations.find((item) => item.colorId === combination.colorId && item.sizeId === combination.sizeId); if (!source) return combination; const next = {...combination}; if (Object.hasOwn(source, 'cost')) next.cost = source.cost; else delete next.cost; if (Object.hasOwn(source, 'price')) next.price = source.price; else delete next.price; return next;})}; variants = variants.map((variant) => {if (variant.priceOverride) return variant; const size = target.sizes.find((item) => item.id === variant.sizeId); const combination = target.combinations.find((item) => item.colorId === variant.colorId && item.sizeId === variant.sizeId); return size ? {...variant, price: combination?.price ?? size.price} : variant;});}
-      if (surfaces) {snapshot = {...snapshot, surfaces: structuredClone(target.surfaces), sizes: snapshot.sizes.map((size) => ({...size, surfaceOverrides: target.sizes.find((item) => item.id === size.id)?.surfaceOverrides ? structuredClone(target.sizes.find((item) => item.id === size.id)!.surfaceOverrides) : undefined})), templateKind: target.templateKind, templateRevision: target.templateRevision, defaultBackground: target.defaultBackground}; layouts = target.surfaces.map((surface) => layouts.find((layout) => layout.surfaceId === surface.id) ?? {surfaceId: surface.id, artworkUrl: product.artworkUrl, designId: product.designId, placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {})});}
       if (surfaces) {
-        const sizeIds = [...new Set(variants.filter((variant) => variant.enabled).map((variant) => variant.sizeId))];
+        const calendarYear=target.kind==='calendar'?normalizeCalendarYear(current.kind==='calendar'?current.calendarYear:target.calendarYear):undefined;
+        snapshot = {...snapshot, kind:target.kind, calendarYear, surfaces: structuredClone(target.surfaces), sizes: snapshot.sizes.map((size) => ({...size, surfaceOverrides: target.sizes.find((item) => item.id === size.id)?.surfaceOverrides ? structuredClone(target.sizes.find((item) => item.id === size.id)!.surfaceOverrides) : undefined})), templateKind: target.templateKind, templateRevision: target.templateRevision, defaultBackground: target.defaultBackground};
+        layouts = target.surfaces.map((surface) => {
+          const previousSurface=calendarYear&&current.kind==='calendar'?current.surfaces.find(item=>item.pageRole===surface.pageRole&&(surface.pageRole==='cover'||item.month===surface.month)):current.surfaces.find(item=>item.id===surface.id);
+          const retained=layouts.find(layout=>layout.surfaceId===previousSurface?.id);
+          return retained?{...retained,surfaceId:surface.id}:{surfaceId: surface.id, artworkUrl: product.artworkUrl, designId: product.designId, placement: constrainSurfacePlacement({x: .2, y: .2, width: .6, height: .6, rotation: 0},surface), ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {}), ...(calendarYear?{layers:createCalendarLayers(surface,calendarYear,product.artworkUrl,product.designId)}:{})};
+        });
+      }
+      if (surfaces) {
+        const sizeIds = [...new Set(variants.map((variant) => variant.sizeId))];
         layouts = layouts.map((layout) => {
           const surface = snapshot.surfaces.find((item) => item.id === layout.surfaceId);
           if (!surface) return layout;
@@ -229,7 +238,17 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
           throw new Error(`Bổ sung giá ${missingStore[1].currency} cho mọi biến thể của ${storeName} trong Nội dung & cửa hàng trước khi cập nhật mẫu.`);
         }
       }
-      const next: Product = {...product, storeOverrides, color: selected.colorHex, price: Math.min(...enabledPrices), sizes: [...new Set(variants.map((variant) => variant.sizeName))], catalog: {...product.catalog!, typeRevision: target.revision, typeSnapshot: snapshot, variants, layouts, selectedColorId: selected.colorId, selectedSizeId: selected.sizeId}};
+      const selectedSurfaceId=snapshot.surfaces.some(surface=>surface.id===product.catalog!.selectedSurfaceId)?product.catalog!.selectedSurfaceId:snapshot.surfaces[0]?.id;
+      const catalog={...product.catalog!, typeRevision: target.revision, typeSnapshot: snapshot, variants, layouts, selectedSurfaceId, selectedColorId: selected.colorId, selectedSizeId: selected.sizeId};
+      const frontSurface=resolvePrintSurface(catalog,'front')??snapshot.surfaces[0];
+      const backSurface=resolvePrintSurface(catalog,'back');
+      const frontLayout=layouts.find(layout=>layout.surfaceId===frontSurface?.id);
+      const backLayout=backSurface&&backSurface.id!==frontSurface?.id?layouts.find(layout=>layout.surfaceId===backSurface.id):undefined;
+      const next: Product = {...product, kind:snapshot.templateKind, storeOverrides, color: selected.colorHex, price: Math.min(...enabledPrices), sizes: [...new Set(variants.map((variant) => variant.sizeName))], catalog,
+        artworkUrl:frontLayout?.artworkUrl??product.artworkUrl,designId:frontLayout?.designId??product.designId,placement:frontLayout?.placement??product.placement,
+        backArtworkUrl:backLayout?.artworkUrl,backPlacement:backLayout?.placement,
+        ...(frontSurface?{exportWidth:Math.round(frontSurface.widthMm*frontSurface.dpi/25.4),exportHeight:Math.round(frontSurface.heightMm*frontSurface.dpi/25.4)}:{}),
+      };
       validateCatalogProduct(next);
       validateStoreOverrides(next, studio.state.stores.map((store) => store.id));
       await saveRecord('products', next); studio.notify(`Đã cập nhật “${product.title}” lên revision ${target.revision}${adjustedLayouts ? ` và căn lại ${adjustedLayouts} layout theo vùng an toàn` : ''}.`); onSaved();

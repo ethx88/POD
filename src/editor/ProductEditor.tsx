@@ -1,3 +1,5 @@
+import {calendarPageOrder, createCalendarLayers, normalizeCalendarYear, updateCalendarYear} from '../../shared/calendar.mjs';
+import {createZip, type ZipEntry} from '../lib/zip-archive';
 import {duplicateCatalogProduct} from '../../shared/catalog.mjs';
 import {memo, startTransition, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
@@ -7,7 +9,7 @@ import {
 } from 'lucide-react';
 import type {Design, ImageLayer, Layer, Placement, PrintSurface, Product, ProductCatalog, ProductKind, SurfaceLayout, TextLayer} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
-import {fitLayer, fitResizedLayer, layersForColor, layersFromLayout, layoutWithLayers, resizeLayer, resolvePrintSurface, resolveSurfaceZone} from '../../shared/print-layout.mjs';
+import {constrainSurfacePlacement, fitLayer, fitResizedLayer, layersForColor, layersFromLayout, layoutWithLayers, resizeLayer, resolvePrintSurface, resolveSurfaceZone} from '../../shared/print-layout.mjs';
 import {DEFAULT_TEXT_FONT, TEXT_FONTS, fontStack, normalizeFont, normalizeWeight} from '../../shared/fonts.mjs';
 import {Segmented} from '../components/ui';
 import {ColorField, NumberField, RangeField} from '../components/fields';
@@ -118,18 +120,20 @@ export function ProductEditor(props: ProductEditorProps) {
     const views = (['front', 'back'] as PrintSide[]).filter((view) => surfaces.some((item) => item.views.includes(view)));
     return views.length ? views : draft.kind === 'poster' ? ['front'] : ['front', 'back'];
   }, [surfaces, draft.kind]);
-  const currentSide = availableViews.includes(side) ? side : availableViews[0] ?? 'front';
+  const selectedSurface = surfaces.find((item) => item.id === catalog?.selectedSurfaceId);
+  const currentSide = selectedSurface ? (selectedSurface.views.includes(side) ? side : selectedSurface.views[0] ?? 'front') : (availableViews.includes(side) ? side : availableViews[0] ?? 'front');
   const surface = useMemo(() => {
     if (!catalog) return undefined;
-    const resolved = resolvePrintSurface(catalog, currentSide);
+    const resolved = resolvePrintSurface(catalog, currentSide, catalog.selectedSurfaceId);
     return resolved ?? catalog.typeSnapshot.surfaces[0];
   }, [catalog, currentSide]);
   const layout = useMemo(() => catalog && surface ? getSurfaceLayout(catalog, surface.id, draft) : undefined, [catalog, surface, draft]);
   const layers = useMemo(() => catalog && layout ? layersFromLayout(layout) : legacyLayers(draft, currentSide), [catalog, layout, draft, currentSide]);
   // The mockup of a color renders the artwork that color overrides, so the stage and the live preview show the same
   // source. Edits keep running on the stored layers, which leaves the artwork of the other colors untouched.
-  const shownLayers = useMemo(() => catalog && layout ? layersForColor({...layout, layers}, catalog.selectedColorId) : layers, [catalog, layout, layers]);
+  const shownLayers = useMemo(() => catalog && layout ? layersForColor({...layout, layers}, catalog.selectedColorId, catalog.typeSnapshot.colors.find(color=>color.id===catalog.selectedColorId)?.hex ?? draft.color) : layers, [catalog, layout, layers, draft.color]);
   const selected = layers.find((layer) => layer.id === selectedId);
+  const shownSelected = shownLayers.find((layer) => layer.id === selectedId);
   const exportSize = surface ? surfaceExportSize(surface) : {width: draft.exportWidth ?? 1800, height: draft.exportHeight ?? 2400};
   const zoneWidthMm = surface?.widthMm ?? Math.round(exportSize.width / 300 * 25.4);
   const zoneHeightMm = surface?.heightMm ?? Math.round(exportSize.height / 300 * 25.4);
@@ -381,7 +385,7 @@ export function ProductEditor(props: ProductEditorProps) {
     setMessage('Đang tạo PNG…');
     try {
       // The PNG carries the print of the color on screen, so it composes the same resolved stack as the preview.
-      await ensureFontsReady(shownLayers);
+      await requireExportFonts(shownLayers);
       const blob = await composeBlob(shownLayers, {width: exportSize.width, height: exportSize.height, zoneHeightMm, strict: true});
       await onExport(blob, `${safeFileName(draft.title)}-${surface?.id ?? currentSide}.png`);
       setMessage(`Đã xuất PNG ${exportSize.width} × ${exportSize.height}px.`);
@@ -391,6 +395,35 @@ export function ProductEditor(props: ProductEditorProps) {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleCalendarExport() {
+    if (!catalog) return;
+    setBusy(true);
+    setMessage('Đang tạo bộ lịch 13 trang…');
+    try {
+      const pages = calendarPageOrder(surfaces);
+      if (pages.length !== 13 || pages[0]?.pageRole !== 'cover' || pages.slice(1).some((page, index) => page.pageRole !== 'month' || page.month !== index + 1)) throw new Error('Bộ lịch phải có bìa và đủ 12 tháng.');
+      const entries: ZipEntry[] = [];
+      const manifestPages = [];
+      for (const [index, page] of pages.entries()) {
+        const resolved = resolvePrintSurface(catalog, page.views[0] ?? 'front', page.id) ?? page;
+        const pageLayout = getSurfaceLayout(catalog, page.id, draft);
+        const pageLayers = layersForColor({...pageLayout, layers: layersFromLayout(pageLayout)}, catalog.selectedColorId, selectedColor?.hex ?? draft.color);
+        await requireExportFonts(pageLayers);
+        const size = surfaceExportSize(resolved);
+        const blob = await composeBlob(pageLayers, {...size, zoneHeightMm: resolved.heightMm, strict: true});
+        const name = `${String(index).padStart(2, '0')}-${page.pageRole === 'cover' ? 'cover' : `month-${String(page.month).padStart(2, '0')}`}.png`;
+        entries.push({name, data: new Uint8Array(await blob.arrayBuffer())});
+        manifestPages.push({order: index, surfaceId: page.id, pageRole: page.pageRole, month: page.month, file: name, ...size, widthMm: resolved.widthMm, heightMm: resolved.heightMm, dpi: resolved.dpi});
+      }
+      entries.push({name: 'manifest.json', data: new TextEncoder().encode(JSON.stringify({version: 1, year: normalizeCalendarYear(catalog.typeSnapshot.calendarYear), pages: manifestPages}, null, 2))});
+      await onExport(createZip(entries), `${safeFileName(draft.title)}-${normalizeCalendarYear(catalog.typeSnapshot.calendarYear)}.zip`);
+      setMessage('Đã xuất đủ 13 trang PNG và manifest trong ZIP.');
+    } catch (error) {
+      setMessage('');
+      onNotify(error instanceof Error ? error.message : 'Không thể xuất bộ lịch.', {error: true});
+    } finally { setBusy(false); }
   }
 
   async function handleSave() {
@@ -441,6 +474,7 @@ export function ProductEditor(props: ProductEditorProps) {
         <SaveIndicator state={saveState} dirty={dirty} />
         <div className="pod-history"><button type="button" onClick={undo} disabled={!past.length} title="Hoàn tác (⌘Z)" aria-label="Hoàn tác"><Undo2 size={15} /></button><button type="button" onClick={redo} disabled={!future.length} title="Làm lại (⇧⌘Z)" aria-label="Làm lại"><Redo2 size={15} /></button></div>
         <button type="button" className="button" disabled={busy} onClick={handleExport}><Download size={15} />Xuất PNG</button>
+        {draft.kind === 'calendar' && <button type="button" className="button" disabled={busy} onClick={handleCalendarExport}><Download size={15} />Xuất bộ lịch ZIP</button>}
         <button type="button" className="button primary" disabled={busy || !dirty} onClick={handleSave}>{saveState === 'saving' ? <LoaderCircle size={15} className="spin" /> : <Save size={15} />}Lưu sản phẩm</button>
       </header>
 
@@ -451,13 +485,15 @@ export function ProductEditor(props: ProductEditorProps) {
       {relatedProducts && relatedProducts.length > 1 && <div className="pod-related-products" aria-label="Các sản phẩm trong cùng đợt tạo"><span>Đang cấu hình</span><div>{relatedProducts.map((item) => <button type="button" key={item.id} className={item.id === draft.id ? 'active' : ''} disabled={busy || item.id === draft.id || !onSwitchProduct} onClick={async () => { if (!onSwitchProduct) return; setBusy(true); try { await onSwitchProduct(draft, item); } catch (error) { onNotify(error instanceof Error ? error.message : 'Không thể chuyển sản phẩm.', {error: true}); } finally { setBusy(false); } }}><i style={{background: item.catalog?.typeSnapshot.colors.find((color) => color.id === item.catalog?.selectedColorId)?.hex ?? item.color}} /><span><strong>{item.catalog?.typeSnapshot.title ?? PRODUCT_LABELS[item.kind]}</strong><small>{item.catalog?.variants.filter((variant) => variant.enabled).length ?? item.sizes?.length ?? 0} biến thể</small></span></button>)}</div></div>}
 
       {tab === 'design' && <div className="pod-design-workspace">
-        <LayersPanel layers={layers} selectedId={selectedId} zoneHeightMm={zoneHeightMm} designs={designs} canAddText={Boolean(catalog)} undoDelete={undoDelete}
+        <LayersPanel layers={shownLayers} selectedId={selectedId} zoneHeightMm={zoneHeightMm} designs={designs} canAddText={Boolean(catalog)} undoDelete={undoDelete}
           onSelect={setSelectedId} onAddText={addTextLayer} onAddImage={addImageLayer} onToggle={(id, patch) => patchLayer(id, patch)}
           onMove={moveLayer} onRemove={removeLayer} onRestore={restoreLayer} onUpload={uploadArtwork} />
 
         <main className="pod-editor-canvas-column">
           <div className="pod-canvas-toolbar">
-            {availableViews.length > 1 && <Segmented<PrintSide> ariaLabel="Góc xem sản phẩm" value={currentSide} onChange={(next) => { setSide(next); setSelectedId(''); }} options={availableViews.map((view) => ({id: view, label: view === 'front' ? 'Mặt trước' : 'Mặt sau'}))} />}
+            {availableViews.length > 1 && <Segmented<PrintSide> ariaLabel="Góc xem sản phẩm" value={currentSide} onChange={(next) => { setSide(next); setSelectedId(''); if (catalog) updateCatalog({...catalog, selectedSurfaceId: surfaces.find((item) => item.views.includes(next))?.id}, false); }} options={availableViews.map((view) => ({id: view, label: view === 'front' ? 'Mặt trước' : 'Mặt sau'}))} />}
+            {surfaces.length > 1 && <label className="pod-surface-selector">Vùng in<select aria-label="Chọn trang hoặc vùng in" value={surface?.id ?? ''} onChange={(event) => { const next = surfaces.find((item) => item.id === event.target.value); if (next) setSide(next.views.includes(currentSide) ? currentSide : next.views[0] ?? 'front'); if (catalog) updateCatalog({...catalog, selectedSurfaceId: event.target.value}, false); setSelectedId(''); }}>{surfaces.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+            {draft.kind === 'calendar' && catalog && <div className="pod-calendar-year"><NumberField label="Năm lịch" value={normalizeCalendarYear(catalog.typeSnapshot.calendarYear)} min={1900} max={9999} disabled={busy} onChange={(year) => updateCatalog(updateCalendarYear(catalog, year, draft.artworkUrl, draft.designId))} /></div>}
             <span className="spacer" />
             <label className="pod-toggle"><input type="checkbox" checked={snapEnabled} onChange={(event) => setSnapEnabled(event.target.checked)} />Bám tâm & cạnh</label>
             <label className="pod-toggle"><input type="checkbox" checked={previewOn} onChange={(event) => setPreviewOn(event.target.checked)} />Preview 2D</label>
@@ -476,13 +512,13 @@ export function ProductEditor(props: ProductEditorProps) {
                 {!layers.length && <div className="pod-stage-empty"><Upload size={24} /><span>Thêm lớp ảnh hoặc lớp chữ để bắt đầu</span></div>}
               </div>
             </div>
-            {previewOn && <LivePreview layers={shownLayers} zoneHeightMm={zoneHeightMm} exportSize={exportSize} fps={display.previewFps} kind={draft.kind} zone={zone} catalog={catalog}
+            {previewOn && <LivePreview layers={shownLayers} zoneHeightMm={zoneHeightMm} exportSize={exportSize} fps={display.previewFps} kind={draft.kind} zone={zone} catalog={catalog} surfaceId={surface?.id}
               color={selectedColor?.hex ?? draft.color} background={draft.mockupBackgroundColor} view={currentSide} caption={`${selectedColor?.name ?? draft.color}${selectedSize ? ` · ${selectedSize.name}` : ''}`} />}
           </div>
           <div className="pod-canvas-foot"><span>{exportSize.width} × {exportSize.height}px · {surface?.dpi ?? 300} DPI</span><span>{message || (selected ? `${selected.name} · ${Math.round(selected.width * zoneWidthMm)} × ${Math.round(selected.height * zoneHeightMm)} mm` : 'Bấm nền để bỏ chọn lớp.')}</span><span className="pod-canvas-hint">Giữ Shift khi kéo góc để khóa tỉ lệ gốc</span></div>
         </main>
 
-        <PropertiesPanel layer={selected} draft={draft} catalog={catalog} surface={surface} zoneWidthMm={zoneWidthMm} zoneHeightMm={zoneHeightMm} printAspect={printAspect} exportSize={exportSize}
+        <PropertiesPanel layer={shownSelected} draft={draft} catalog={catalog} surface={surface} zoneWidthMm={zoneWidthMm} zoneHeightMm={zoneHeightMm} printAspect={printAspect} exportSize={exportSize}
           busy={busy} message={message} saveState={saveState}
           onPatch={(patch, withHistory) => selected && patchLayer(selected.id, patch, withHistory)} onDuplicate={() => selected && duplicateLayer(selected.id)} onRemove={() => selected && removeLayer(selected.id)}
           onDraft={(next) => applyDraft(next, true)} onChooseVariant={chooseVariant} onDuplicateProduct={handleDuplicate} onDelete={() => onDelete(product)} onMockups={onMockups ? () => onMockups(draft) : undefined} />
@@ -558,9 +594,9 @@ const LayerBox = memo(function LayerBox({layer, index, selected, zoneHeightMm, r
 });
 
 // Recomposites the layer stack at most once per preview frame and hands the result to the mockup renderer.
-function LivePreview({layers, zoneHeightMm, exportSize, fps, kind, zone, catalog, color, background, view, caption}: {
+function LivePreview({layers, zoneHeightMm, exportSize, fps, kind, zone, catalog, surfaceId, color, background, view, caption}: {
   layers: Layer[]; zoneHeightMm: number; exportSize: {width: number; height: number}; fps: number; kind: ProductKind;
-  zone: [number, number, number, number]; catalog?: ProductCatalog; color: string; background?: string; view: PrintSide; caption: string;
+  zone: [number, number, number, number]; catalog?: ProductCatalog; surfaceId?: string; color: string; background?: string; view: PrintSide; caption: string;
 }) {
   const [url, setUrl] = useState('');
   const generation = useRef(0);
@@ -595,7 +631,7 @@ function LivePreview({layers, zoneHeightMm, exportSize, fps, kind, zone, catalog
 
   return <div className="pod-preview-scene">
     <div className="pod-scene-label"><span>Preview 2D</span><small>{caption}</small></div>
-    <ProductPreview kind={kind} color={color} mockupBackgroundColor={background} artworkUrl={url} placement={FULL_PLACEMENT} view={view} zone={zone} exportWidth={exportSize.width} exportHeight={exportSize.height} width={430} height={500} catalog={catalog} compositedArtwork />
+    <ProductPreview kind={kind} color={color} mockupBackgroundColor={background} artworkUrl={url} placement={FULL_PLACEMENT} view={view} zone={zone} exportWidth={exportSize.width} exportHeight={exportSize.height} width={430} height={500} catalog={catalog} surfaceId={surfaceId} compositedArtwork />
   </div>;
 }
 
@@ -657,7 +693,7 @@ function TextProperties({layer, onPatch}: {layer: TextLayer; onPatch: (patch: Pa
       <label className="pod-field">Độ đậm<select value={normalizeWeight(font.id, layer.weight)} onChange={(event) => onPatch({weight: Number(event.target.value) as TextLayer['weight']})}>{font.weights.map((weight) => <option key={weight} value={weight}>{weight === 400 ? 'Thường' : weight === 600 ? 'Đậm vừa' : 'Đậm'}</option>)}</select></label>
       <NumberField label="Cỡ chữ (pt in)" value={layer.sizePt} min={1} max={400} step={1} suffix="pt" onChange={(value) => onPatch({sizePt: value})} />
     </div>
-    <ColorField label="Màu chữ" value={normalizeHex(layer.color)} onChange={(value) => onPatch({color: value})} />
+    <ColorField label="Màu chữ" value={normalizeHex(layer.color)} onChange={(value) => onPatch({color: value, autoContrast: false})} />
     <div className="pod-selector-block"><span className="pod-field-label">Căn dòng</span><div className="pod-align-row">
       {([['left', AlignLeft, 'Căn trái'], ['center', AlignCenter, 'Căn giữa'], ['right', AlignRight, 'Căn phải']] as const).map(([value, Icon, label]) => <button type="button" key={value} className={layer.align === value ? 'active' : ''} aria-label={label} title={label} onClick={() => onPatch({align: value})}><Icon size={14} /></button>)}
     </div></div>
@@ -725,7 +761,7 @@ function legacyLayers(product: Product, side: PrintSide): Layer[] {
 
 function round1(value: number) { return Math.round(value * 10) / 10; }
 function sanitizeProduct(product: Product): Product { const aspect = (product.exportWidth ?? 1800) / (product.exportHeight ?? 2400); return {...product, mockupBackgroundColor: normalizeHex(product.mockupBackgroundColor ?? '#e8e6e2'), placement: constrainPlacement(product.placement, aspect), backPlacement: product.backPlacement ? constrainPlacement(product.backPlacement, aspect) : undefined}; }
-function getSurfaceLayout(catalog: ProductCatalog, surfaceId: string, product: Product): SurfaceLayout { const existing = catalog.layouts.find((item) => item.surfaceId === surfaceId); if (existing) return existing; const index = catalog.typeSnapshot.surfaces.findIndex((item) => item.id === surfaceId); const useBack = index > 0; return {surfaceId, artworkUrl: useBack ? product.backArtworkUrl ?? '' : product.artworkUrl, designId: useBack ? undefined : product.designId, placement: useBack ? product.backPlacement ?? product.placement : product.placement, mode: catalog.typeSnapshot.surfaces[index]?.kind === 'wrap' ? 'single' : undefined}; }
+function getSurfaceLayout(catalog: ProductCatalog, surfaceId: string, product: Product): SurfaceLayout { const existing = catalog.layouts.find((item) => item.surfaceId === surfaceId); const index = catalog.typeSnapshot.surfaces.findIndex((item) => item.id === surfaceId); const page = catalog.typeSnapshot.surfaces[index]; if (catalog.typeSnapshot.kind === 'calendar' && page && !Array.isArray(existing?.layers)) return {...existing, surfaceId, artworkUrl: existing?.artworkUrl ?? product.artworkUrl, designId: existing?.designId ?? product.designId, placement: constrainSurfacePlacement(existing?.placement ?? {...FULL_PLACEMENT}, page), layers: createCalendarLayers(page, catalog.typeSnapshot.calendarYear, existing?.artworkUrl ?? product.artworkUrl, existing?.designId ?? product.designId)}; if (existing) return existing; const useBack = index > 0; return {surfaceId, artworkUrl: useBack ? product.backArtworkUrl ?? '' : product.artworkUrl, designId: useBack ? undefined : product.designId, placement: useBack ? product.backPlacement ?? product.placement : product.placement, mode: catalog.typeSnapshot.surfaces[index]?.kind === 'wrap' ? 'single' : undefined}; }
 function syncCatalogProduct(product: Product, catalog: ProductCatalog): Product { const selectedColor = catalog.typeSnapshot.colors.find((item) => item.id === catalog.selectedColorId) ?? catalog.typeSnapshot.colors[0]; const selectedVariant = catalog.variants.find((item) => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId && item.enabled) ?? catalog.variants.find((item) => item.enabled); const enabledSizes = new Set(catalog.variants.filter((item) => item.enabled).map((item) => item.sizeName)); const frontSurface = resolvePrintSurface(catalog, 'front') ?? catalog.typeSnapshot.surfaces[0]; const backSurface = resolvePrintSurface(catalog, 'back'); const frontLayout = frontSurface ? getSurfaceLayout(catalog, frontSurface.id, product) : undefined; const backLayout = backSurface && backSurface.id !== frontSurface?.id ? getSurfaceLayout(catalog, backSurface.id, product) : undefined; const exportSize = frontSurface ? surfaceExportSize(frontSurface) : {width: product.exportWidth ?? 1800, height: product.exportHeight ?? 2400}; return {...product, catalog, kind: catalog.typeSnapshot.kind, color: selectedColor?.hex ?? product.color, price: selectedVariant?.price ?? product.price, sizes: [...enabledSizes], artworkUrl: frontLayout?.artworkUrl ?? product.artworkUrl, designId: frontLayout?.designId ?? product.designId, placement: frontLayout?.placement ?? product.placement, backArtworkUrl: backLayout?.artworkUrl ?? product.backArtworkUrl, backPlacement: backLayout?.placement ?? product.backPlacement, exportWidth: exportSize.width, exportHeight: exportSize.height}; }
 function surfaceExportSize(surface: PrintSurface) { return {width: Math.max(1, Math.round(surface.widthMm * surface.dpi / 25.4)), height: Math.max(1, Math.round(surface.heightMm * surface.dpi / 25.4))}; }
 function safeFileName(value: string) { return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'artwork'; }
@@ -733,3 +769,16 @@ function normalizeHex(value: string) { return /^#[0-9a-f]{6}$/i.test(value) ? va
 function splitList(value: string) { return value.split(',').map((item) => item.trim()).filter(Boolean); }
 function readFileDataUrl(file: File) { return new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error('Không thể đọc file đã chọn.')); reader.readAsDataURL(file); }); }
 async function postJson<T = unknown>(url: string, body: unknown): Promise<T> { const response = await fetch(url, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)}); const result = await response.json() as T & {error?: string}; if (!response.ok) throw new Error(result.error || `Yêu cầu thất bại (${response.status}).`); return result; }
+
+async function requireExportFonts(layers: Layer[]) {
+  const texts = layers.filter((layer): layer is TextLayer => layer.type === 'text' && layer.visible !== false);
+  if (!texts.length) return;
+  if (!document.fonts) throw new Error('Không thể xác minh font để xuất.');
+  await Promise.all(texts.map(async (layer) => {
+    const family = normalizeFont(layer.font);
+    const spec = `${normalizeWeight(family, layer.weight)} 64px "${family}"`;
+    const loaded = await document.fonts.load(spec, 'A');
+    await document.fonts.load(spec, layer.text || 'A');
+    if (!loaded.length || !document.fonts.check(spec, layer.text || 'A')) throw new Error(`Không tải được font ${family}.`);
+  }));
+}

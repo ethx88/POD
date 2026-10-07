@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "pet-bowl",
+  "materialType": "ceramic",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "foot"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/hard-products/pet-bowl-front-v5.png",
+      "printQuad": {
+        "left": 0.18,
+        "top": 0.4,
+        "right": 0.82,
+        "bottom": 0.63
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/hard-products/pet-bowl-back-v2.png",
+      "printQuad": {
+        "left": 0.18,
+        "top": 0.4,
+        "right": 0.82,
+        "bottom": 0.63
+      }
+    }
+  }
+}

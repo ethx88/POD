@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "socks",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/hard-products/socks-front-v1.png",
+      "printQuad": {
+        "left": 0.218,
+        "top": 0.2,
+        "right": 0.409,
+        "bottom": 0.63
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/hard-products/socks-back-v1.png",
+      "printQuad": {
+        "left": 0.578,
+        "top": 0.2,
+        "right": 0.773,
+        "bottom": 0.63
+      }
+    }
+  }
+}

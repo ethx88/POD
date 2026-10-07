@@ -725,7 +725,7 @@ function stableVisualValue(value) {
   return Object.fromEntries(Object.keys(value).filter(key => !ignored.has(key)).sort().map(key => [key, stableVisualValue(value[key])]));
 }
 
-function catalogVisualState(product, recipeRevision, view, compositor, projection) {
+function catalogVisualState(product, recipeRevision, view, compositor, projection, surfaceId) {
   const catalog = product.catalog;
   if (!catalog) return null;
   const snapshot = catalog.typeSnapshot || {};
@@ -736,8 +736,10 @@ function catalogVisualState(product, recipeRevision, view, compositor, projectio
   const variant = (catalog.variants || []).find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId);
   // A recipe renders one surface, the one resolvePrintSurface picks for its view, with the print zone the
   // selected size overrides. The layouts of the other surfaces reach their own mockups, never this image.
-  const surface = resolvePrintSurface(catalog, view);
-  const layouts = (catalog.layouts || []).filter(layout => layout.surfaceId === surface?.id).map(layout => {
+  const surface = resolvePrintSurface(catalog, view,snapshot.kind==='calendar'?surfaceId:undefined);
+  const visibleSurfaces=snapshot.kind==='calendar'?(surface?[surface]:[]):(snapshot.surfaces||[]).filter(item=>item.views.includes(view)).map(item=>resolvePrintSurface(catalog,view,item.id));
+  const layouts = (catalog.layouts || []).filter(layout => visibleSurfaces.some(item=>item.id===layout.surfaceId)).map(layout => {
+    const surface=visibleSurfaces.find(item=>item.id===layout.surfaceId);
     // Once a layout carries layers the compositor draws those and never reads the artwork URL of the layout,
     // which layoutWithLayers keeps in sync with the first image layer even when that layer draws nothing.
     const layered = !!layout.layers?.length;
@@ -785,7 +787,7 @@ function catalogVisualState(product, recipeRevision, view, compositor, projectio
     selectedColorId: catalog.selectedColorId,
     color: color && {id: color.id, hex: color.hex},
     variant: variant && {colorId: variant.colorId, colorHex: variant.colorHex},
-    surface,
+    surface:visibleSurfaces.length>1?visibleSurfaces:surface,
     layouts,
     mockupBackgroundColor: product.mockupBackgroundColor ?? snapshot.defaultBackground,
     ...flat
@@ -814,8 +816,8 @@ function catalogMockupColorId(mockup, product) {
   const renderedProduct = recipe?.product;
   if (!recipe || !renderedProduct) throw preflightError(`Mockup ${mockup.id} is missing its visual snapshot.`);
   if (renderedProduct.catalog) {
-    const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupCompositor(renderedProduct, recipe.compositor, recipe.view), mockupProjection(renderedProduct, recipe.projection));
-    const current = catalogVisualState(product, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION);
+    const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupCompositor(renderedProduct, recipe.compositor, recipe.view,recipe.surfaceId), mockupProjection(renderedProduct, recipe.projection),recipe.surfaceId);
+    const current = catalogVisualState(product, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION,recipe.surfaceId);
     if (JSON.stringify(rendered) !== JSON.stringify(current)) {
       throw preflightError(`Mockup ${mockup.id} was approved for an older visual layout. Render and approve a current mockup before Shopify sync.`);
     }

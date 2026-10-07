@@ -1,0 +1,142 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "assets/product-sources/hard-products/pet-bowl-back-v2.png",
+  "sourceSha256": "af0a0eb010f437e3b0df2e329922bbd8ec2f82e74d1c8871c143487d7ab57b53",
+  "source": {
+    "width": 1254,
+    "height": 1254,
+    "transparentPixels": 1193800,
+    "solidPixels": 366118,
+    "partialPixels": 12598,
+    "borderNonZeroPixels": 4,
+    "borderMaxAlpha": 1
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.8089402697495183,
+    "sourceCrop": {
+      "left": 78,
+      "top": 439,
+      "width": 1098,
+      "height": 436,
+      "mode": "native-alpha-content-window",
+      "framingAlphaThreshold": 2,
+      "margin": 27,
+      "discardedAlpha": {
+        "nonZeroPixels": 395,
+        "alphaSum": 395,
+        "maxAlpha": 1
+      }
+    },
+    "placement": {
+      "left": 68,
+      "top": 336,
+      "width": 888,
+      "height": 353
+    },
+    "productBounds": {
+      "left": 92,
+      "top": 361,
+      "right": 931,
+      "bottom": 662,
+      "width": 840,
+      "height": 302
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "ceramic",
+    "shadowType": "foot",
+    "alphaWeightedBlurSigma": 22.528,
+    "whiteReference": 151,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.72,
+    "detailStrength": 0.28,
+    "maximumHighlight": 0.075,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 373932,
+      "sha256": "48358f8b08c66df3361a2b4c6a707e4bd783384e4ebf3c6160ae7e4ecf0db097"
+    },
+    "backdrop": {
+      "bytes": 29682,
+      "sha256": "bd5815cc3aae3a7803c3e4ce4e419e2aa3377f1c7255786150c57d394e679113"
+    },
+    "shadow": {
+      "bytes": 6216,
+      "sha256": "3991db289290c86c4081861ff6e5920b1092d7de2e5bd732f8286b2fcd9a7991"
+    },
+    "optical": {
+      "bytes": 196479,
+      "sha256": "575e5bf446f5b44a715671c0e65dde999884afce27740204504c9a5e4999502c"
+    },
+    "masterSource": {
+      "bytes": 358760,
+      "sha256": "ee7543b0b016e7c369deb0636351d9035d9515855bb5a2e4f320b253d5c17d7d"
+    },
+    "material": {
+      "bytes": 312911,
+      "sha256": "794742b09d20dc69557f85020dc232a8787626de4840863d77cb024f034a2fe0"
+    },
+    "masterWhite": {
+      "bytes": 123926,
+      "sha256": "a79883f4a6f1153239d75427d66373c66b81c1e5e68e02935be5181ccfa0040f"
+    },
+    "preview-red": {
+      "bytes": 167546,
+      "sha256": "1396277e82446b152bdef10fced90986c7e29f172a405a298baf59355102627f"
+    },
+    "preview-black": {
+      "bytes": 121683,
+      "sha256": "660fde7a619debc27fe5c28728cb9f4dc0ba7108af7728a297771d5e24e19791"
+    },
+    "preview-white": {
+      "bytes": 123926,
+      "sha256": "a79883f4a6f1153239d75427d66373c66b81c1e5e68e02935be5181ccfa0040f"
+    },
+    "preview-navy": {
+      "bytes": 140537,
+      "sha256": "7f8f171a7036be3e492f5737674d0a491575f3fd2d408354e131f9dfbd31e5d2"
+    },
+    "edges-red-4x": {
+      "bytes": 46927,
+      "sha256": "ca561cd5270055930316a5983a2d159bc7ed588c5fb2f8963c052fa8569f809d"
+    },
+    "edges-black-4x": {
+      "bytes": 38302,
+      "sha256": "e65d956f3f0ddebe646cb1ec6436246231198227da1d46ea2b4ff60e8321b736"
+    },
+    "edges-white-4x": {
+      "bytes": 39777,
+      "sha256": "f6262382b2663c89faf4115044d00f368c21b959d29e511197219caa3dabbe65"
+    },
+    "edges-navy-4x": {
+      "bytes": 41693,
+      "sha256": "fcbd4ebfa23ac81376b6ae204d36f91df0d1a536bd2f473d8c04f9b433ff0ebb"
+    }
+  }
+}

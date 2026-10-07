@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "bucket-hat",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/hard-products/bucket-hat-front-v3.png",
+      "printQuad": {
+        "left": 0.31,
+        "top": 0.34,
+        "right": 0.69,
+        "bottom": 0.54
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/hard-products/bucket-hat-back-v1.png",
+      "printQuad": {
+        "left": 0.31,
+        "top": 0.34,
+        "right": 0.69,
+        "bottom": 0.54
+      }
+    }
+  }
+}

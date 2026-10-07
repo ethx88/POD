@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "calendar",
+  "materialType": "paper",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/hard-products/calendar-front-v3.png",
+      "printQuad": {
+        "left": 0.22,
+        "top": 0.18,
+        "right": 0.78,
+        "bottom": 0.87
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/hard-products/calendar-back-v1.png",
+      "printQuad": {
+        "left": 0.22,
+        "top": 0.18,
+        "right": 0.78,
+        "bottom": 0.87
+      }
+    }
+  }
+}

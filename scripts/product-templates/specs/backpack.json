@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "backpack",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/hard-products/backpack-front-v1.png",
+      "printQuad": {
+        "left": 0.33,
+        "top": 0.31,
+        "right": 0.67,
+        "bottom": 0.58
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/hard-products/backpack-back-v1.png",
+      "printQuad": {
+        "left": 0.33,
+        "top": 0.31,
+        "right": 0.67,
+        "bottom": 0.58
+      }
+    }
+  }
+}

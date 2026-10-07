@@ -7,6 +7,7 @@ export interface PrintSurface {
   id:string; name:string; kind:'flat'|'wrap'; widthMm:number; heightMm:number; dpi:number;
   safeInsetMm:number; handleGapMm:number; views:('front'|'back')[];
   quad?:{x:number;y:number}[]; zone?:PrintZone;
+  pageRole?:'cover'|'month'; month?:number;
 }
 export interface ProductType {
   id:string; title:string; kind:ProductKind; description:string; material:string;
@@ -15,6 +16,7 @@ export interface ProductType {
   combinations:CatalogCombination[]; surfaces:PrintSurface[];
   templateKind:ProductKind; templateRevision:string; defaultBackground:string;
   legacyProductId?:string;
+  calendarYear?:number;
 }
 export interface CatalogVariant {
   id:string; colorId:string; sizeId:string; colorName:string; colorHex:string; sizeName:string;
@@ -24,5 +26,5 @@ export interface SurfaceLayout {surfaceId:string; colorArtworks?:Record<string,s
 export interface ProductCatalog {
   version:1; typeId:string; typeRevision:number; typeSnapshot:ProductType;
   designVersion:number; variants:CatalogVariant[]; layouts:SurfaceLayout[];
-  selectedColorId:string; selectedSizeId:string; batchId?:string;
+  selectedColorId:string; selectedSizeId:string; selectedSurfaceId?:string; batchId?:string;
 }

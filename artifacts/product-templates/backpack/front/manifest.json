@@ -1,0 +1,142 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "assets/product-sources/hard-products/backpack-front-v1.png",
+  "sourceSha256": "a64ce632ca40ca2eaf0bdb63ea0afd47c909786fa22d647ce9d8df108397ac18",
+  "source": {
+    "width": 1145,
+    "height": 1374,
+    "transparentPixels": 834878,
+    "solidPixels": 719408,
+    "partialPixels": 18944,
+    "borderNonZeroPixels": 13,
+    "borderMaxAlpha": 1
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.7314285714285714,
+    "sourceCrop": {
+      "left": 150,
+      "top": 64,
+      "width": 849,
+      "height": 1212,
+      "mode": "native-alpha-content-window",
+      "framingAlphaThreshold": 2,
+      "margin": 29,
+      "discardedAlpha": {
+        "nonZeroPixels": 176,
+        "alphaSum": 176,
+        "maxAlpha": 1
+      }
+    },
+    "placement": {
+      "left": 201,
+      "top": 69,
+      "width": 621,
+      "height": 886
+    },
+    "productBounds": {
+      "left": 226,
+      "top": 92,
+      "right": 797,
+      "bottom": 931,
+      "width": 572,
+      "height": 840
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "cloth",
+    "shadowType": "flat",
+    "alphaWeightedBlurSigma": 9.216,
+    "whiteReference": 128,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.32,
+    "detailStrength": 0.7,
+    "maximumHighlight": 0.09,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 928549,
+      "sha256": "7512e47656623741c89124c7d62b3ad753d0ecd256a1f609855e63a6912629b2"
+    },
+    "backdrop": {
+      "bytes": 71053,
+      "sha256": "38461ffaeb62583497769c3527e845a9d6892d09b01f9738d10fd51fd97efca5"
+    },
+    "shadow": {
+      "bytes": 40355,
+      "sha256": "28b588b1efaf0d00a93ce9859e127f3eb69dd4a29ad6c49c7ec728bd8559ae5b"
+    },
+    "optical": {
+      "bytes": 682424,
+      "sha256": "3c671d914b3e00b03bb0830c8fae5f31eaab521a1aa0bc033513b6fe2f382497"
+    },
+    "masterSource": {
+      "bytes": 915776,
+      "sha256": "e816c97b602b6f5d082f78ab47a698a5c6ce80e9bad1d1f11cf708731270d787"
+    },
+    "material": {
+      "bytes": 879110,
+      "sha256": "321cee9707899c232fb3aac6a43fcd2bab7eed8f9a2406e4e3562c8778dae2ee"
+    },
+    "masterWhite": {
+      "bytes": 476279,
+      "sha256": "21a30f1830ef3d342e9d0c10c740267660c93e7a1e7737b10ee97d9c3bfc673f"
+    },
+    "preview-red": {
+      "bytes": 629419,
+      "sha256": "733010829083ff70680ed037d746116945320067874ab2f798ca124bfa51e8b0"
+    },
+    "preview-black": {
+      "bytes": 532412,
+      "sha256": "a9968006cf97e5c03b0c583142c1fda05901e7bdd1460198fe28fe20e657a284"
+    },
+    "preview-white": {
+      "bytes": 476279,
+      "sha256": "21a30f1830ef3d342e9d0c10c740267660c93e7a1e7737b10ee97d9c3bfc673f"
+    },
+    "preview-navy": {
+      "bytes": 599082,
+      "sha256": "f53576fb4c70baeff6e3414b13748728000f5643d434bf2d4754cb6a05c3da92"
+    },
+    "edges-red-4x": {
+      "bytes": 104315,
+      "sha256": "7c7ea4fd49a183f768c95189ca49c86178c601175929d529e45c6c269f87417f"
+    },
+    "edges-black-4x": {
+      "bytes": 87997,
+      "sha256": "0b9ad89623286d04bfe355f29294bd084d25c5d113a4e1470a9e32249f5ea40c"
+    },
+    "edges-white-4x": {
+      "bytes": 84359,
+      "sha256": "8127ea024d8adce269f00a2fcf94b0dd65c4cf190af26752667ad1874f9d103b"
+    },
+    "edges-navy-4x": {
+      "bytes": 96235,
+      "sha256": "7e962dd58469d4fde95219ba4a51cd8cb0b0002a367f6257831c552cb1d5c74a"
+    }
+  }
+}

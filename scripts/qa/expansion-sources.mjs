@@ -17,11 +17,14 @@ const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 export async function inspectExpansionSources({
   provenancePath = PROVENANCE_PATH,
   outputDir = OUTPUT_DIR,
+  expectedSourceCount = EXPECTED_SOURCE_COUNT,
 } = {}) {
   outputDir = path.resolve(outputDir);
-  if (outputDir !== OUTPUT_DIR) {
-    throw new Error(`QA output must be ${relative(OUTPUT_DIR)}`);
+  const allowedOutputs = [OUTPUT_DIR, path.join(REPO_ROOT, 'artifacts/hard-products/source-qa')];
+  if (!allowedOutputs.includes(outputDir)) {
+    throw new Error('QA output must be a designated product-source review directory');
   }
+  if (!Number.isInteger(expectedSourceCount) || expectedSourceCount < 1) throw new Error('Expected source count must be positive');
   const provenance = JSON.parse(await fs.readFile(provenancePath, 'utf8'));
   if (!Array.isArray(provenance.sources)) throw new Error('provenance.sources must be an array');
   await fs.rm(outputDir, { recursive: true, force: true });
@@ -91,10 +94,10 @@ export async function inspectExpansionSources({
   const report = {
     version: 1,
     generatedAt: new Date().toISOString(),
-    status: records.length === EXPECTED_SOURCE_COUNT ? 'complete-inventory' : 'interim-inventory',
+    status: records.length === expectedSourceCount ? 'complete-inventory' : 'interim-inventory',
     contract: {
       provenance: relative(provenancePath),
-      expectedSourceCount: EXPECTED_SOURCE_COUNT,
+      expectedSourceCount,
       componentAlphaThreshold: COMPONENT_ALPHA,
       solidAlphaThreshold: 240,
       sourceMutation: false,
@@ -103,7 +106,7 @@ export async function inspectExpansionSources({
     },
     summary: {
       sourceCount: records.length,
-      expectedSourceCount: EXPECTED_SOURCE_COUNT,
+      expectedSourceCount,
       productCount: pairReports.length,
       completePairs,
       incompletePairs: pairReports.length - completePairs,

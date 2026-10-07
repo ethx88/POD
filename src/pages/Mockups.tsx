@@ -9,7 +9,7 @@ import {drawFlatArtwork} from '../editor/geometry.mjs';
 import {renderProductMockup} from '../lib/product-mockup';
 import {canvasToBlob, getMaskCompatibility, isRecipeOutdated, isSafeImageSource, loadMockupImage, normalizeQuad, renderMockup, validateQuad, type Quad} from '../lib/mockup-renderer';
 import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection} from '../../shared/catalog.mjs';
-import {layoutDrawsInk, resolvePrintSurface} from '../../shared/print-layout.mjs';
+import {layoutDrawsInk, resolvePrintSurface, resolvePrintSurfaces} from '../../shared/print-layout.mjs';
 import {byNewest, matches, useStudio} from '../studio';
 import './mockups.css';
 
@@ -54,6 +54,7 @@ export function MockupsPage() {
   const [snapshot, setSnapshot] = useState<MockupRecipe['productSnapshot'] | null>(null), [editingMockupId, setEditingMockupId] = useState(''), [recipeWarning, setRecipeWarning] = useState('');
   const [recipeVersion, setRecipeVersion] = useState<1 | 2>(2);
   const [templateView, setTemplateView] = useState<'front' | 'back'>('front'), [templateSnapshot, setTemplateSnapshot] = useState<Product | null>(null), [templateEditingId, setTemplateEditingId] = useState(''), [templateWarning, setTemplateWarning] = useState('');
+  const [templateSurfaceId, setTemplateSurfaceId] = useState<string | undefined>();
   const [connectionId, setConnectionId] = useState(''), [prompt, setPrompt] = useState('Ảnh lifestyle chân thực của một người mẫu mặc áo trơn, chính diện, ánh sáng mềm, vùng ngực rõ và không có hình in.'), [aiJobId, setAiJobId] = useState('');
   const [savedFilter, setSavedFilter] = useState('all');
   const canvasRef = useRef<HTMLCanvasElement>(null), backgroundInput = useRef<HTMLInputElement>(null), maskInput = useRef<HTMLInputElement>(null);
@@ -72,11 +73,18 @@ export function MockupsPage() {
   // artwork URL never reaches it. layoutDrawsInk holds every one of those readings, the flat artwork of a layerless
   // layout included, and all of them follow the selected color, the one the export renders, so an artwork the color
   // overrides with a blank counts as blank here too.
-  const templateSurface = resolvePrintSurface(templateProduct?.catalog, templateView);
-  const templateLayout = templateProduct?.catalog?.layouts.find((layout) => layout.surfaceId === templateSurface?.id);
+  const templateSurface = (() => {
+    try { return resolvePrintSurface(templateProduct?.catalog, templateView, templateSurfaceId); }
+    catch { return undefined; } // The preview and strict export report an invalid saved selection.
+  })();
   const templateColorId = templateProduct?.catalog?.selectedColorId ?? '';
-  const templateHasInk = templateLayout
-    ? layoutDrawsInk(templateLayout, templateSurface, templateColorId)
+  const templateSurfaces = resolvePrintSurfaces(templateProduct?.catalog, templateView);
+  const calendar = templateProduct?.catalog?.typeSnapshot.templateKind === 'calendar';
+  const templateHasInk = templateProduct?.catalog
+    ? (calendar ? [templateSurface].filter(Boolean) : templateSurfaces).some((surface) => {
+      const layout = templateProduct.catalog!.layouts.find((candidate) => candidate.surfaceId === surface!.id);
+      return layoutDrawsInk(layout, surface, templateColorId);
+    })
     : !!templateArtworkUrl;
 
   const allMockups = byNewest(state.mockups);
@@ -204,10 +212,10 @@ export function MockupsPage() {
     if (!templateProduct) return;
     setBusy(true);
     try {
-      const output = await renderProductMockup(templateProduct, {view: templateView, maxDimension: 2048, strict: true});
+      const output = await renderProductMockup(templateProduct, {view: templateView, surfaceId: templateSurfaceId ?? templateSurface?.id, maxDimension: 2048, strict: true});
       const blob = await canvasToBlob(output, 'image/webp', .92);
       const stored = state.mockups.find((mockup) => mockup.id === templateEditingId);
-      const side = templateView === 'front' ? 'mặt trước' : 'mặt sau';
+      const side = calendar && templateSurface ? templateSurface.name : templateView === 'front' ? 'mặt trước' : 'mặt sau';
       const colorName=templateProduct.catalog?.typeSnapshot.colors.find(c=>c.id===templateProduct.catalog?.selectedColorId)?.name;
       const title = stored?.title ?? `${templateProduct.title}${colorName?' · '+colorName:''} · ${side}`;
       if (save) {
@@ -215,7 +223,7 @@ export function MockupsPage() {
         const asset = await api<{url: string}>('/api/assets', {name: file.name, dataUrl: await fileDataUrl(file)});
         const id = templateEditingId || newId();
         const productSnapshot = structuredClone(templateProduct);
-        await saveRecord('mockups', {id, title, productId: templateProduct.id, imageUrl: asset.url, createdAt: stored?.createdAt ?? new Date().toISOString(), source: 'product-template', status: 'draft', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: templateView, product: productSnapshot}});
+        await saveRecord('mockups', {id, title, productId: templateProduct.id, imageUrl: asset.url, createdAt: stored?.createdAt ?? new Date().toISOString(), source: 'product-template', status: 'draft', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: templateView, ...(calendar ? {surfaceId: templateSurface?.id} : {}), product: productSnapshot}});
         setTemplateEditingId(id);
         setTemplateSnapshot(productSnapshot);
         setTemplateWarning('');
@@ -265,10 +273,11 @@ export function MockupsPage() {
       const recipe = mockup.templateRecipe;
       if (recipe.version !== 1 && recipe.version !== 2) { studio.notify('Mẫu sản phẩm này chưa được hỗ trợ.', {error: true}); return; }
       const currentRevision = recipe.version === 2 && recipe.templateRevision === 'native-alpha-v4'
-        && mockupCompositor(recipe.product, recipe.compositor, recipe.view) === MOCKUP_COMPOSITOR
+        && mockupCompositor(recipe.product, recipe.compositor, recipe.view, recipe.version === 2 ? recipe.surfaceId : undefined) === MOCKUP_COMPOSITOR
         && mockupProjection(recipe.product, recipe.projection) === MOCKUP_PROJECTION;
       setProductId(products.some((item) => item.id === recipe.product.id) ? recipe.product.id : products[0]?.id ?? '');
       setTemplateView(recipe.view);
+      setTemplateSurfaceId(recipe.version === 2 ? recipe.surfaceId : undefined);
       setTemplateSnapshot(structuredClone(recipe.product));
       setTemplateEditingId(currentRevision ? mockup.id : '');
       setTemplateWarning(currentRevision ? '' : 'Nguồn ảnh mẫu hoặc phép chiếu của mockup này đã thay đổi. Studio đang dùng thiết kế cũ trên mẫu mới để bạn tạo một bản mới; ảnh đã lưu sẽ không bị ghi đè.');
@@ -368,7 +377,7 @@ export function MockupsPage() {
         <div className="mk-template">
           <section className="panel mk-form">
             <label className="field">Sản phẩm
-              <select value={product?.id} onChange={(event) => { setProductId(event.target.value); setTemplateSnapshot(null); setTemplateEditingId(''); setTemplateWarning(''); }}>
+              <select value={product?.id} onChange={(event) => { setProductId(event.target.value); setTemplateSurfaceId(undefined); setTemplateSnapshot(null); setTemplateEditingId(''); setTemplateWarning(''); }}>
                 {products.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
               </select>
             </label>
@@ -378,17 +387,22 @@ export function MockupsPage() {
                   wide
                   ariaLabel="Mặt in"
                   value={templateView}
-                  onChange={(value) => { setTemplateView(value); setTemplateEditingId(''); }}
+                  onChange={(value) => { setTemplateView(value); setTemplateSurfaceId(undefined); setTemplateEditingId(''); }}
                   options={[{id: 'front', label: 'Mặt trước'}, {id: 'back', label: 'Mặt sau'}]}
                 />
               </div>
             )}
+            {calendar && <label className="field">Trang lịch
+              <select value={templateSurface?.id ?? ''} onChange={(event) => { setTemplateSurfaceId(event.target.value); setTemplateEditingId(''); }}>
+                {templateSurfaces.map((surface) => <option key={surface.id} value={surface.id}>{surface.name}</option>)}
+              </select>
+            </label>}
             {templateProduct?.catalog && <div className="catalog-swatches" aria-label="Màu mockup">{templateProduct.catalog.typeSnapshot.colors.filter(c=>templateProduct.catalog!.variants.some(v=>v.enabled&&v.colorId===c.id)).map(c=><button type="button" key={c.id} className={templateProduct.catalog!.selectedColorId===c.id?'selected':''} onClick={()=>{const next=structuredClone(templateProduct);next.catalog!.selectedColorId=c.id;const variant=next.catalog!.variants.find(v=>v.enabled&&v.colorId===c.id)!;next.catalog!.selectedSizeId=variant.sizeId;next.color=c.hex;setTemplateSnapshot(next);setTemplateEditingId('');setTemplateWarning('');}}><i style={{background:c.hex}}/>{c.name}</button>)}</div>}
             {!templateHasInk && <p className="warn-card">Mặt này chưa có artwork. File xuất sẽ là sản phẩm trơn.</p>}
             {templateSnapshot && (
               <div className="mk-snapshot">
                 <span>{templateWarning || 'Đang dùng trạng thái sản phẩm đã lưu trên đúng phiên bản ảnh mẫu để tái tạo mockup.'}</span>
-                <button type="button" className="text-button" onClick={() => { setTemplateSnapshot(null); setTemplateEditingId(''); setTemplateWarning(''); }}>Dùng sản phẩm hiện tại</button>
+                <button type="button" className="text-button" onClick={() => { setTemplateSnapshot(null); setTemplateSurfaceId(undefined); setTemplateEditingId(''); setTemplateWarning(''); }}>Dùng sản phẩm hiện tại</button>
               </div>
             )}
             <p className="note-card">Màu sản phẩm, hình in, độ cong và ánh sáng được ghép nhất quán giữa bản xem trước và file WebP.</p>
@@ -409,12 +423,13 @@ export function MockupsPage() {
                 artworkUrl={templateArtworkUrl}
                 placement={templatePlacement}
                 view={templateView}
+                surfaceId={templateSurfaceId ?? templateSurface?.id}
                 exportWidth={templateProduct.exportWidth}
                 exportHeight={templateProduct.exportHeight}
                 height={430}
               />
             )}
-            <span className="mk-stage-badge">{templateView === 'front' ? 'MẶT TRƯỚC' : 'MẶT SAU'} · WEBP</span>
+            <span className="mk-stage-badge">{calendar ? templateSurface?.name : templateView === 'front' ? 'MẶT TRƯỚC' : 'MẶT SAU'} · WEBP</span>
           </div>
         </div>
       )}

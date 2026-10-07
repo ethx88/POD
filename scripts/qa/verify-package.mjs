@@ -14,7 +14,7 @@ const winAsar = path.join(release, 'win-unpacked/resources/app.asar');
 const zip = path.join(release, 'POD Studio-0.1.0-win.zip');
 const hash = data => crypto.createHash('sha256').update(data).digest('hex');
 const photoKinds = [...PHOTO_PRODUCT_KINDS];
-assert.equal(photoKinds.length, 20, 'Package inventory must cover exactly 20 photo product kinds');
+assert.equal(photoKinds.length, 25, 'Package inventory must cover exactly 25 photo product kinds');
 const manifest = JSON.parse(fs.readFileSync('dist/mockup-templates/v4/manifest.json', 'utf8'));
 assert.deepEqual(Object.keys(manifest.products).sort(), [...photoKinds].sort(), 'Packaged manifest product inventory drifted from the registry');
 const files = [

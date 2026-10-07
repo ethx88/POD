@@ -445,9 +445,13 @@ type Notify = (message: string, options?: {error?: boolean}) => void;
 
 function InfoTab({draft, issues, update, notify}: {draft: ProductType; issues: string[]; update: UpdateType; notify: Notify}) {
   function setKind(kind: ProductKind) {
+    const defaults=createProductType(kind);
     update((type) => ({
       ...type, kind, templateKind: kind,
-      surfaces: type.surfaces.map((surface) => ({...surface, zone: [...defaultPrintZone(kind, surface.views.includes('front') ? 'front' : 'back')] as PrintZone})),
+      templateRevision:defaults.templateRevision,
+      calendarYear:defaults.calendarYear,
+      surfaces:defaults.surfaces,
+      sizes:type.sizes.map(size=>({...size,surfaceOverrides:undefined})),
     }));
     notify(`Đã đặt lại vùng in mặc định theo nhóm ${PRODUCT_LABELS[kind]}`);
   }
@@ -557,7 +561,7 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
   const zone = surfaceZone(draft, surface);
   const patch = useCallback((changes: Partial<PrintSurface>) => {
     if (!surface) return;
-    update((type) => ({...type, surfaces: type.surfaces.map((item) => item.id === surface.id ? {...item, ...changes} : item)}));
+    update((type) => ({...type, surfaces: type.surfaces.map((item) => item.id === surface.id ? {...item, ...changes, ...(changes.zone ? {quad: undefined} : {})} : item)}));
   }, [surface, update]);
 
   const stats = useMemo(() => {
@@ -619,7 +623,7 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
       {draft.surfaces.map((item) => <button type="button" key={item.id} className={item.id === surface.id ? 'active' : ''} onClick={() => setSelectedId(item.id)}>
         <strong>{item.name}</strong><small>{item.widthMm} × {item.heightMm} mm · {item.dpi} DPI</small>
       </button>)}
-      <button type="button" className="pt-add-surface" onClick={addSurface}><Plus size={15} />Thêm vùng in</button>
+      {draft.kind!=='calendar'&&<button type="button" className="pt-add-surface" onClick={addSurface}><Plus size={15} />Thêm vùng in</button>}
     </div>
     <div className="pt-surface-layout">
       <div className="pt-zone-column">
@@ -635,7 +639,7 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
       </div>
       <div className="pt-surface-form">
         <label className="field">Tên vùng in<input value={surface.name} onChange={(event) => patch({name: event.target.value})} /></label>
-        <label className="field">Kiểu bề mặt<select value={surface.kind} onChange={(event) => patch({kind: event.target.value as PrintSurface['kind']})}><option value="flat">Phẳng</option><option value="wrap">Quấn quanh</option></select></label>
+        <label className="field">Kiểu bề mặt<select disabled={draft.kind==='calendar'} value={surface.kind} onChange={(event) => patch({kind: event.target.value as PrintSurface['kind']})}><option value="flat">Phẳng</option><option value="wrap">Quấn quanh</option></select></label>
         <div className="pt-field-pair">
           <NumberField label="Rộng" value={surface.widthMm} min={10} max={2000} suffix="mm" onChange={(widthMm) => patch({widthMm})} />
           <NumberField label="Cao" value={surface.heightMm} min={10} max={2000} suffix="mm" onChange={(heightMm) => patch({heightMm})} />
@@ -645,8 +649,8 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
           <NumberField label="Lề an toàn" value={surface.safeInsetMm} min={0} max={60} suffix="mm" onChange={(safeInsetMm) => patch({safeInsetMm})} />
         </div>
         {surface.kind === 'wrap' && <NumberField label="Khoảng chừa quai" value={surface.handleGapMm} min={0} max={120} suffix="mm" onChange={(handleGapMm) => patch({handleGapMm})} />}
-        <div className="field"><span>Góc xem</span><div className="pt-view-chips">{(['front', 'back'] as const).map((target) => <button type="button" key={target} className={surface.views.includes(target) ? 'active' : ''} aria-pressed={surface.views.includes(target)} onClick={() => toggleView(target)}>{target === 'front' ? 'Mặt trước' : 'Mặt sau'}</button>)}</div></div>
-        <button type="button" className="button danger-outline small" disabled={draft.surfaces.length === 1} onClick={() => {update((type) => ({...type, surfaces: type.surfaces.filter((item) => item.id !== surface.id)})); setSelectedId('');}}><Trash2 size={14} />Xóa vùng in</button>
+        {draft.kind!=='calendar'&&<div className="field"><span>Góc xem</span><div className="pt-view-chips">{(['front', 'back'] as const).map((target) => <button type="button" key={target} className={surface.views.includes(target) ? 'active' : ''} aria-pressed={surface.views.includes(target)} onClick={() => toggleView(target)}>{target === 'front' ? 'Mặt trước' : 'Mặt sau'}</button>)}</div></div>}
+        {draft.kind==='calendar'?<p>Bộ lịch giữ một bìa và đủ 12 tháng.</p>:<button type="button" className="button danger-outline small" disabled={draft.surfaces.length === 1} onClick={() => {update((type) => ({...type, surfaces: type.surfaces.filter((item) => item.id !== surface.id)})); setSelectedId('');}}><Trash2 size={14} />Xóa vùng in</button>}
         <button type="button" className={`pt-advanced-toggle ${advanced ? 'open' : ''}`} onClick={() => setAdvanced(!advanced)}><ChevronRight size={15} />Tọa độ nâng cao</button>
         {advanced && <QuadFields zone={zone} onChange={(next) => patch({zone: next})} />}
       </div>

@@ -26,11 +26,18 @@ export function constrainSurfacePlacement(placement,surface) {
 }
 export function resolveLayoutArtwork(layout,colorId) {return layout?.colorArtworks?.[colorId]??layout?.artworkUrl??'';}
 
-export function resolvePrintSurface(catalog,view) {
- const surface=catalog?.typeSnapshot?.surfaces?.find(s=>s.views.includes(view));
+export function resolvePrintSurface(catalog,view,surfaceId) {
+ const calendar=catalog?.typeSnapshot?.kind==='calendar'||catalog?.typeSnapshot?.templateKind==='calendar';
+ const selectedId=surfaceId??(calendar&&view==='front'?catalog.selectedSurfaceId:undefined);
+ const surface=catalog?.typeSnapshot?.surfaces?.find(s=>s.views.includes(view)&&(selectedId==null||s.id===selectedId));
+ if(selectedId!=null&&!surface)throw new Error('Unknown print surface for this view');
  if(!surface)return undefined;
  const override=catalog.typeSnapshot.sizes?.find(s=>s.id===catalog.selectedSizeId)?.surfaceOverrides?.[surface.id];
  return override?{...surface,...override}:surface;
+}
+
+export function resolvePrintSurfaces(catalog,view) {
+ return (catalog?.typeSnapshot?.surfaces??[]).filter(surface=>surface.views.includes(view)).map(surface=>resolvePrintSurface(catalog,view,surface.id));
 }
 
 // Default print zones (x0,y0,x1,y1 normalized on the template photo).
@@ -51,7 +58,14 @@ export function normalizeZone(zone,kind,view) {
  const x0=clamp01(Math.min(zone[0],zone[2])),y0=clamp01(Math.min(zone[1],zone[3]));
  return [x0,y0,Math.max(x0+.02,clamp01(Math.max(zone[0],zone[2]))),Math.max(y0+.02,clamp01(Math.max(zone[1],zone[3])))];
 }
-export function resolveSurfaceZone(surface,kind,view) {return normalizeZone(surface?.zone,kind,view);}
+export function resolveSurfaceZone(surface,kind,view) {
+ const quad=surface?.quad;
+ const bounds=Array.isArray(quad)&&quad.length===4?[
+  Math.min(...quad.map(point=>point.x)),Math.min(...quad.map(point=>point.y)),
+  Math.max(...quad.map(point=>point.x)),Math.max(...quad.map(point=>point.y)),
+ ]:undefined;
+ return normalizeZone(surface?.zone??bounds,kind,view);
+}
 export function zoneToQuad(zone) {const [x0,y0,x1,y1]=zone;return [{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}];}
 export function zoneAspect(zone,imageWidth,imageHeight) {
  const w=(zone[2]-zone[0])*(imageWidth||1),h=(zone[3]-zone[1])*(imageHeight||1);
@@ -280,12 +294,27 @@ export function colorChangesInk(layout,colorId) {
 
 // A layout can hold one artwork per product color. That override replaces the source of the base image layer,
 // the same layer layoutWithLayers keeps in sync with layout.artworkUrl.
-export function layersForColor(layout,colorId) {
+// Automatic ink is an explicit stored opt-in; legacy and manually colored text keep their color.
+export function resolveLayerTextColor(layer,productColor) {
+ if(layer.type!=='text'||layer.autoContrast!==true||!/^#[0-9a-f]{6}$/i.test(productColor??''))return layer.color;
+ const luminance=hex=> {
+  const channels=[1,3,5].map(offset=>parseInt(hex.slice(offset,offset+2),16)/255).map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4);
+  return .2126*channels[0]+.7152*channels[1]+.0722*channels[2];
+ };
+ const paper=luminance(productColor),dark=luminance('#292d27');
+ const darkContrast=(Math.max(paper,dark)+.05)/(Math.min(paper,dark)+.05);
+ const whiteContrast=1.05/(paper+.05);
+ return whiteContrast>darkContrast?'#ffffff':'#292d27';
+}
+export function layersForColor(layout,colorId,productColor) {
  const layers=layout?.layers??[];
  const base=colorOverrideIndex(layout,colorId);
- if(base<0)return layers;
  const override=layout?.colorArtworks?.[colorId];
- return layers.map((layer,index)=>index===base?{...layer,src:override}:layer);
+ return layers.map((layer,index)=> {
+  if(index===base)return {...layer,src:override};
+  if(layer.type==='text'&&layer.autoContrast===true&&productColor)return {...layer,color:resolveLayerTextColor(layer,productColor)};
+  return layer;
+ });
 }
 
 // Only what composeLayers reads changes the pixels a layer draws: ids, names, lock flags and the design
@@ -294,7 +323,7 @@ export function layersForColor(layout,colorId) {
 export function visualLayer(layer) {
  const box={type:layer.type,x:layer.x,y:layer.y,width:layer.width,height:layer.height,rotation:layer.rotation};
  return layer.type==='text'
-  ?{...box,text:layer.text,font:layer.font,weight:layer.weight,sizePt:layer.sizePt,fill:layer.color,align:layer.align,tracking:layer.tracking}
+  ?{...box,text:layer.text,font:layer.font,weight:layer.weight,sizePt:layer.sizePt,fill:layer.color,...(layer.autoContrast===true?{autoContrast:true}:{}),align:layer.align,tracking:layer.tracking}
   :{...box,src:layer.src};
 }
 

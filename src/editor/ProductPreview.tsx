@@ -11,12 +11,13 @@ export interface ProductPreviewProps {
   artworkUrl: string;
   placement: Placement;
   view?: 'front' | 'back';
+  surfaceId?: string;
   zone?: PrintZone;
   exportWidth?: number;
   exportHeight?: number;
   width?: number;
   height?: number;
-  // True when artworkUrl already holds every composited layer, so the stored layout artwork must be ignored.
+  // True when artworkUrl holds the selected surface composite; other panels retain their catalog layers.
   compositedArtwork?: boolean;
 }
 
@@ -28,6 +29,7 @@ function ProductPreviewImpl({
   artworkUrl,
   placement,
   view = 'front',
+  surfaceId,
   zone,
   exportWidth = 1800,
   exportHeight = 2400,
@@ -64,7 +66,7 @@ function ProductPreviewImpl({
       };
       const density = Math.min(window.devicePixelRatio || 1, 2);
       const maxDimension = Math.round(Math.max(width ?? 620, height ?? 620) * density);
-      void renderProductMockup(previewProduct, { view, maxDimension, zone, compositedArtwork }).then((rendered) => {
+      void renderProductMockup(previewProduct, { view, surfaceId, maxDimension, zone, compositedArtwork }).then((rendered) => {
         if (version !== renderVersion.current || !canvasRef.current) return;
         const canvas = canvasRef.current;
         canvas.width = rendered.width;
@@ -85,7 +87,7 @@ function ProductPreviewImpl({
       window.clearTimeout(timer);
       renderVersion.current += 1;
     };
-  }, [catalog, artworkUrl, color, compositedArtwork, exportHeight, exportWidth, height, kind, mockupBackgroundColor, placement.height, placement.rotation, placement.width, placement.x, placement.y, view, width, zoneKey]);
+  }, [catalog, artworkUrl, color, compositedArtwork, exportHeight, exportWidth, height, kind, mockupBackgroundColor, placement.height, placement.rotation, placement.width, placement.x, placement.y, view, surfaceId, width, zoneKey]);
 
   return (
     <div className="pod-preview-host" style={{ width: width ?? '100%', height: height ?? width ?? '100%' }}>

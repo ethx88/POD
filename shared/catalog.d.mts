@@ -1,8 +1,8 @@
 import type { Design, Product, ProductKind } from './types';
 import type { ProductType } from './catalog-types';
 
-export const MOCKUP_COMPOSITOR: 'layers-v5';
-export function mockupCompositor(product: Product | undefined, compositor?: string, view?: 'front' | 'back'): string;
+export const MOCKUP_COMPOSITOR: 'layers-v6';
+export function mockupCompositor(product: Product | undefined, compositor?: string, view?: 'front' | 'back',surfaceId?:string): string;
 export const MOCKUP_PROJECTION: 'cylinder-v2';
 export function mockupProjection(product: Product | undefined, projection?: string): string;
 
