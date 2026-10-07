@@ -14,6 +14,11 @@ function fakeStorage(records = {}) {
     async get(collection, id) { return values.get(`${collection}:${id}`) || null; },
     async list(collection) { return [...values.entries()].filter(([key]) => key.startsWith(`${collection}:`)).map(([, value]) => value); },
     async upsert(collection, value) { values.set(`${collection}:${value.id}`, value); return value; },
+    async upsertSnapshot(collection, value, expected) {
+      const key = `${collection}:${value.id}`;
+      if (JSON.stringify(values.get(key)) !== JSON.stringify(expected)) throw Object.assign(new Error('Snapshot conflict'), {code: 'REVISION_CONFLICT'});
+      values.set(key, value); return value;
+    },
     async getSecret(kind, id) { return values.get(`secret:${kind}:${id}`) || null; },
     async assetById(id) { return values.get(`asset:${id}`) || null; }
   };
@@ -91,7 +96,7 @@ test('sync adds a missing Size option and recovers a lost media response without
   assert.ok(operations.findIndex(item => item.query.includes('PodStudioOptionCreate')) < operations.findIndex(item => item.query.includes('PodStudioVariantCreate')));
   assert.equal(operations.filter(item => item.query.includes('PodStudioStage')).length, 1);
   assert.equal(operations.filter(item => item.query.includes('mutation PodStudioMedia')).length, 1);
-  assert.equal(operations.filter(item => item.query.includes('PodStudioProductMedia')).length, 1);
+  assert.equal(operations.filter(item => item.query.includes('PodStudioProductMedia')).length, 2, 'filename recovery and final live-media verification');
 });
 
 test('owned-field fingerprint permits timestamp-only drift and blocks remote title or price edits', async t => {
@@ -111,7 +116,7 @@ test('owned-field fingerprint permits timestamp-only drift and blocks remote tit
     [`remoteMaps:${mapId}`]: {
       id: mapId, storeId: 'fingerprint-store', productId: 'fingerprint-product',
       remoteId: 'gid://shopify/Product/77', remoteUpdatedAt: '2026-09-13T00:00:00Z',
-      mediaAssetIds: ['webp-v1:a77']
+      mediaAssetIds: ['webp-v1:a77'], mediaIdsByAsset: {'webp-v1:a77': 'gid://shopify/MediaImage/77'}
     },
     'mockups:fingerprint-mockup': { id: 'fingerprint-mockup', productId: 'fingerprint-product', imageUrl: '/assets/a77', status: 'approved' },
     'asset:a77': { id: 'a77', name: 'approved.webp', mimeType: 'image/webp', path: assetPath }
@@ -123,6 +128,7 @@ test('owned-field fingerprint permits timestamp-only drift and blocks remote tit
   const priceUpdates = [];
   globalThis.fetch = async (_url, options) => {
     const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioProductMedia')) return Response.json({data: {product: {media: {nodes: [{id: 'gid://shopify/MediaImage/77', status: 'READY'}], pageInfo: {hasNextPage: false}}}}});
     if (body.query.includes('PodStudioRemoteProduct')) {
       return Response.json({ data: { product: {
         id: 'gid://shopify/Product/77', title: remoteTitle, descriptionHtml: product.description,

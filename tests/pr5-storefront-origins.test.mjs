@@ -63,19 +63,28 @@ test('verified attached shops and custom domains pass preflight and widget reque
   assert.ok(templateId);
   assert.equal((await f.remote.store.get('customizations', templateId)).kind, 'template');
   await f.restartRemote();
-  let listCalls = 0, snapshotRecoveryLists = 0;
+  let listCalls = 0, recoveryCalls = 0, snapshotRecoveryLists = 0;
   const originalList = f.remote.store.list;
   f.remote.store.list = async (...args) => {listCalls++; return originalList(...args);};
+  const originalRecoveryQuery = f.remote.store.listSnapshotWriteJournals;
+  const expectedScope = `publication-${crypto.createHash('sha256').update(JSON.stringify(['shop1', 'gid://shopify/Product/1'])).digest('hex')}`;
+  f.remote.store.listSnapshotWriteJournals = async (...args) => {
+    assert.deepEqual(args, [expectedScope], 'recovery queries only the published Shopify binding');
+    recoveryCalls++;
+    return originalRecoveryQuery(...args);
+  };
   for (const origin of ['https://shop1.myshopify.com', 'https://shop1.example', 'https://shop2.myshopify.com', 'https://shop2.example']) {
     const preflight = await fetch(`${f.remoteBase}/api/customize/snapshots`, {method: 'OPTIONS', headers: {origin, 'access-control-request-method': 'POST'}});
     assert.equal(preflight.status, 204); assert.equal(preflight.headers.get('access-control-allow-origin'), origin);
     const template = await fetch(`${f.remoteBase}/api/customize/template/${attached[0].token}`, {headers: {origin}});
     assert.equal(template.status, 200); assert.equal(template.headers.get('access-control-allow-origin'), origin);
     assert.equal(listCalls, 0, 'CORS and template receipt lookup do not scan records');
+    assert.equal(recoveryCalls, 0, 'CORS and template receipt lookup do not query recovery journals');
     const snapshot = await fetch(`${f.remoteBase}/api/customize/snapshots`, {method: 'POST', headers: {origin, 'content-type': 'application/json'}, body: JSON.stringify({token: attached[0].token, values: [], variantId: '1'})});
     assert.equal(snapshot.status, 201);
-    snapshotRecoveryLists += listCalls;
-    listCalls = 0;
+    snapshotRecoveryLists += recoveryCalls;
+    recoveryCalls = 0;
+    assert.equal(listCalls, 0, 'snapshot recovery never enumerates historical customizations');
   }
   for (const origin of ['https://unknown.example', 'http://shop1.example', 'https://user@shop1.example', 'https://shop1.example/path']) {
     assert.equal((await fetch(`${f.remoteBase}/api/customize/snapshots`, {method: 'OPTIONS', headers: {origin}})).status, 403);

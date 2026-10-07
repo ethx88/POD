@@ -17,6 +17,14 @@ export function createSnapshotMemoryStore({root}={}) {
   return {
     async get(collection,id) {return clone(records.get(collection)?.get(id));},
     async list(collection) {return clone([...records.get(collection)?.values()||[]]);},
+    async listSnapshotWriteJournals(scopeKey) {
+      return clone([...records.get('customizations')?.values()||[]].filter(record =>
+        ['snapshot-write','template-import-write'].includes(record.kind) && record.scopeKey === scopeKey).slice(0,17));
+    },
+    async hasSnapshotReferences({templateId,templateVersion,productId}) {
+      return [...records.get('customizations')?.values()||[]].some(record => record.kind === 'snapshot' &&
+        (record.templateId === templateId || (!record.templateId && record.template?.version === templateVersion && record.productId === productId)));
+    },
     async upsert(collection,record,{writeId}={}) {
       assertWriteActive(writeId);
       if(!records.has(collection)) records.set(collection,new Map());

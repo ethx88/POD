@@ -25,7 +25,7 @@ async function fixture(t) {
 }
 
 function mockShopify(f) {
-  const nativeFetch = globalThis.fetch, products = new Map(), byHandle = new Map(), operations = [];
+  const nativeFetch = globalThis.fetch, products = new Map(), byHandle = new Map(), galleries = new Map(), operations = [];
   let serial = 100, loseCreate = false;
   globalThis.fetch = async (url, options) => {
     if (!String(url).startsWith('https://')) return nativeFetch(url, options);
@@ -51,7 +51,13 @@ function mockShopify(f) {
     }
     if (body.query.includes('PodStudioVariantPrices')) return Response.json({data: {productVariantsBulkUpdate: {userErrors: []}}});
     if (body.query.includes('PodStudioStage')) return Response.json({data: {stagedUploadsCreate: {stagedTargets: [{url: 'https://storage.googleapis.com/fixture.webp', resourceUrl: 'https://storage.googleapis.com/resource.webp', parameters: []}], userErrors: []}}});
-    if (body.query.includes('PodStudioMedia')) return Response.json({data: {productCreateMedia: {media: [{id: `gid://shopify/MediaImage/${serial++}`, status: 'READY'}], mediaUserErrors: []}}});
+    if (body.query.includes('PodStudioProductMedia')) return Response.json({data: {product: products.has(body.variables.id) ? {media: {nodes: galleries.get(body.variables.id) || [], pageInfo: {hasNextPage: false}}} : null}});
+    if (body.query.includes('mutation PodStudioMedia')) {
+      const media = {id: `gid://shopify/MediaImage/${serial++}`, status: 'READY'};
+      const gallery = galleries.get(body.variables.productId) || [];
+      gallery.push(media); galleries.set(body.variables.productId, gallery);
+      return Response.json({data: {productCreateMedia: {media: [media], mediaUserErrors: []}}});
+    }
     throw new Error('Unexpected fixture Shopify operation');
   };
   return {products, byHandle, operations, loseCreate() {loseCreate = true;}, restore() {globalThis.fetch = nativeFetch;}};

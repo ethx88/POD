@@ -63,6 +63,7 @@ async function mediaFixture(t) {
     if (body.query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {id: 'gid://shopify/Product/1', title: product.title, status: 'DRAFT', updatedAt: '2026-09-13T00:00:00Z', options: [{id: 'option', name: 'Size', optionValues: [{id: 'size', name: 'S'}]}], variants: {nodes: [{id: 'gid://shopify/ProductVariant/101', price: '24.00', selectedOptions: [{name: 'Size', value: 'S'}]}], pageInfo: {hasNextPage: false}}}}});
     if (body.query.includes('PodStudioProductUpdate')) return Response.json({data: {productUpdate: {product: {id: 'gid://shopify/Product/1', title: product.title, status: 'DRAFT'}, userErrors: []}}});
     if (body.query.includes('PodStudioVariantPrices')) return Response.json({data: {productVariantsBulkUpdate: {userErrors: []}}});
+    if (body.query.includes('PodStudioProductMedia')) return Response.json({data: {product: {media: {nodes: [...gallery].map(id => ({id, status: 'READY'})), pageInfo: {hasNextPage: false}}}}});
     if (body.query.includes('PodStudioOwnedMedia')) return Response.json({data: {product: {media: {nodes: [...gallery].map(id => ({id})), pageInfo: {hasNextPage: false}}}}});
     if (body.query.includes('PodStudioDeleteOwnedMedia')) {for (const id of body.variables.mediaIds) gallery.delete(id); if (loseDelete) {loseDelete = false; throw new Error('Fixture lost delete response');} return Response.json({data: {productDeleteMedia: {deletedMediaIds: body.variables.mediaIds, mediaUserErrors: []}}});}
     throw new Error('Unexpected fixture operation');
@@ -186,7 +187,7 @@ test('obsolete pending uploads retain ownership until verified and only confirme
   f.gallery.add('gid://shopify/MediaImage/33');
   const transport = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
-    if (JSON.parse(options.body).query.includes('PodStudioProductMedia')) return Response.json({data: {product: {media: {nodes: [{id: 'gid://shopify/MediaImage/33', status: 'READY', originalSource: {url: `https://cdn.shopify.com/${markerFilename}`}}], pageInfo: {hasNextPage: false}}}}});
+    if (JSON.parse(options.body).query.includes('PodStudioProductMedia')) return Response.json({data: {product: {media: {nodes: [...f.gallery].map(id => ({id, status: 'READY', ...(id === 'gid://shopify/MediaImage/33' ? {originalSource: {url: `https://cdn.shopify.com/${markerFilename}`}} : {})})), pageInfo: {hasNextPage: false}}}}});
     return transport(url, options);
   };
   f.loseNextDelete();

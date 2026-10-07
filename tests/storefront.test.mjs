@@ -36,6 +36,14 @@ function createMemoryStore(root) {
   }
   return {
     async list(name) { return clone([...collections.get(name)?.values() || []]); },
+    async listSnapshotWriteJournals(scopeKey) {
+      return clone([...collections.get('customizations')?.values() || []].filter(record =>
+        ['snapshot-write', 'template-import-write'].includes(record.kind) && record.scopeKey === scopeKey).slice(0, 17));
+    },
+    async hasSnapshotReferences({templateId, templateVersion, productId}) {
+      return [...collections.get('customizations')?.values() || []].some(record => record.kind === 'snapshot' &&
+        (record.templateId === templateId || (!record.templateId && record.template?.version === templateVersion && record.productId === productId)));
+    },
     async get(name, id) { return clone(collections.get(name)?.get(id)); },
     async upsert(name, record, {writeId} = {}) {
       assertWriteActive(writeId);

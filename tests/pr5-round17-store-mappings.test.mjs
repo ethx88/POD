@@ -185,7 +185,7 @@ for (const delayedCreate of [false, true]) test(`replacement sync uses fresh sho
   await f.app.store.upsert('mockups', {id: 'approved', productId: product.id, imageUrl: asset.url, status: 'approved'});
   await f.api('/api/records/stores', {...original, domain: 'new.myshopify.com', secret: 'fresh-fixture'});
   const freshProduct = {id: 'gid://shopify/Product/900', title: product.title, status: 'DRAFT', updatedAt: '2026-10-07T00:00:00Z', options: [], variants: {nodes: [{id: 'gid://shopify/ProductVariant/901', price: '20.00', inventoryPolicy: 'CONTINUE', selectedOptions: []}], pageInfo: {hasNextPage: false}}};
-  const entered = deferred(), release = deferred(), nativeFetch = globalThis.fetch, requests = [];
+  const entered = deferred(), release = deferred(), nativeFetch = globalThis.fetch, requests = [], gallery = [];
   globalThis.fetch = async (url, options) => {
     if (!String(url).startsWith('https://')) return nativeFetch(url, options);
     if (String(url).startsWith('https://storage.googleapis.com/')) return new Response(null, {status: 204});
@@ -203,7 +203,11 @@ for (const delayedCreate of [false, true]) test(`replacement sync uses fresh sho
     }
     if (body.query.includes('PodStudioVariantPrices')) return Response.json({data: {productVariantsBulkUpdate: {userErrors: []}}});
     if (body.query.includes('PodStudioStage')) return Response.json({data: {stagedUploadsCreate: {stagedTargets: [{url: 'https://storage.googleapis.com/fixture.webp', resourceUrl: 'https://storage.googleapis.com/resource.webp', parameters: []}], userErrors: []}}});
-    if (body.query.includes('PodStudioMedia')) return Response.json({data: {productCreateMedia: {media: [{id: 'gid://shopify/MediaImage/902', status: 'READY'}], mediaUserErrors: []}}});
+    if (body.query.includes('PodStudioProductMedia')) return Response.json({data: {product: {media: {nodes: gallery, pageInfo: {hasNextPage: false}}}}});
+    if (body.query.includes('mutation PodStudioMedia')) {
+      const media = {id: 'gid://shopify/MediaImage/902', status: 'READY'}; gallery.push(media);
+      return Response.json({data: {productCreateMedia: {media: [media], mediaUserErrors: []}}});
+    }
     throw new Error('Unexpected fixture Shopify operation');
   };
   try {
