@@ -184,6 +184,39 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     return clone(saved);
   }
 
+  async function commitProductSync(record, expectedRecord, {storeId, expectedMapping, fingerprint}) {
+    if (!record?.id || !expectedRecord || !storeId) throw new Error('Sync checkpoint is required');
+    const productStatement = db.prepare("SELECT data FROM records WHERE collection = 'products' AND id = ?");
+    productStatement.bind([record.id]);
+    const currentJson = productStatement.step() ? productStatement.getAsObject().data : null;
+    productStatement.free();
+    const current = currentJson === null ? null : JSON.parse(currentJson);
+    const matches = expectedRecord.catalog
+      ? current?.catalog && current.revision === expectedRecord.revision
+      : currentJson === JSON.stringify(expectedRecord);
+    if (!matches) throw Object.assign(new Error('Revision conflict'), {code: 'REVISION_CONFLICT'});
+    const mapId = `${storeId}:${record.id}`;
+    const mapStatement = db.prepare("SELECT data FROM records WHERE collection = 'remoteMaps' AND id = ?");
+    mapStatement.bind([mapId]);
+    const mappingJson = mapStatement.step() ? mapStatement.getAsObject().data : null;
+    mapStatement.free();
+    if (!expectedMapping || mappingJson !== JSON.stringify(expectedMapping)) {
+      throw Object.assign(new Error('Shopify mapping changed before sync completion. Reconcile before retrying.'), {status: 409});
+    }
+    const saved = clone(record);
+    const mapping = {...JSON.parse(mappingJson), ...(fingerprint === undefined ? {} : {localProductFingerprint: fingerprint})};
+    const now = new Date().toISOString();
+    // Identity guard, product CAS, mapping CAS and both SQL writes execute without yielding.
+    db.run('BEGIN TRANSACTION');
+    try {
+      db.run("UPDATE records SET data = ?, updated_at = ? WHERE collection = 'products' AND id = ?", [JSON.stringify(saved), now, saved.id]);
+      db.run("UPDATE records SET data = ?, updated_at = ? WHERE collection = 'remoteMaps' AND id = ?", [JSON.stringify(mapping), now, mapId]);
+      db.run('COMMIT');
+    } catch (error) {db.run('ROLLBACK'); throw error;}
+    await enqueuePersist();
+    return clone(saved);
+  }
+
   async function upsertSnapshot(collection, record, expectedRecord) {
     assertCollection(collection);
     if (!record || typeof record !== 'object' || Array.isArray(record) || !record.id) throw new Error('Record id is required');
@@ -378,14 +411,14 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
       }
     }
     // Guards and synchronous SQL reads/writes run without yielding. Epochs also reject an A -> B -> A replacement.
-    const scoped = {...storage};
-    for (const method of ['get', 'list', 'upsert', 'upsertRevision', 'upsertSnapshot', 'updateCredentialStatus', 'getSecret']) {
+    const scoped = {...storage, assertStoreIdentity: assertIdentity};
+    for (const method of ['get', 'list', 'upsert', 'upsertRevision', 'upsertSnapshot', 'commitProductSync', 'updateCredentialStatus', 'getSecret']) {
       scoped[method] = (...args) => {assertIdentity(); return storage[method](...args);};
     }
     assertIdentity();
     return scoped;
   }
 
-  const storage = { list, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, delete: remove, assetById, saveAsset, setSecret, getSecret, hasSecret, close, forStoreIdentity, dataDir: root };
+  const storage = { list, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductSync, delete: remove, assetById, saveAsset, setSecret, getSecret, hasSecret, close, forStoreIdentity, dataDir: root };
   return storage;
 }
