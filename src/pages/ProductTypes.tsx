@@ -139,6 +139,7 @@ function duplicateOf(type: ProductType): ProductType {
 function validation(type: ProductType) {
   const issues: string[] = [];
   if (!type.title.trim()) issues.push('Tên mẫu đang trống.');
+  if (type.sizeLabel.trim().toLowerCase() === 'color') issues.push('Nhãn option phải khác Color, vì Color đã dành cho màu sản phẩm.');
   if (!type.colors.length) issues.push('Cần ít nhất một màu.');
   if (!type.sizes.length) issues.push(`Cần ít nhất một ${type.sizeLabel.toLowerCase()}.`);
   if (!type.combinations.some((item) => item.enabled)) issues.push('Cần bật ít nhất một tổ hợp.');
@@ -464,7 +465,7 @@ function InfoTab({draft, issues, update, notify}: {draft: ProductType; issues: s
     update((type) => {
       const defaults = createProductType(kind, type.id, type.title);
       return {
-        ...type, kind, templateKind: kind, templateRevision: defaults.templateRevision,
+        ...type, kind, templateKind: kind, status: 'draft', templateRevision: defaults.templateRevision,
         surfaces: clone(defaults.surfaces),
         sizes: type.sizes.map((size) => {const next = {...size}; delete next.surfaceOverrides; return next;}),
       };
@@ -472,6 +473,7 @@ function InfoTab({draft, issues, update, notify}: {draft: ProductType; issues: s
     notify(`Đã đặt lại toàn bộ thông số vùng in theo nhóm ${PRODUCT_LABELS[kind]} và bỏ kích thước ghi đè cũ. Nhấn Lưu để áp dụng cho mẫu.`);
   }
   function setStatus(status: ProductType['status']) {
+    if (status === 'ready' && draft.sizeLabel.trim().toLowerCase() === 'color') {notify('Nhãn option phải khác Color, vì Color đã dành cho màu sản phẩm.', {error: true}); return;}
     update((type) => ({...type, status}));
     if (status === 'ready' && issues.length) notify(`Còn ${issues.length} mục cần hoàn thiện`, {error: true});
   }

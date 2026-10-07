@@ -62,6 +62,7 @@
       "dist/**/*",
       "electron/**/*",
       "server/**/*",
+      "src/lib/product-surfaces.mjs",
       "shared/**/*",
       "public/samples/**/*",
       "public/storefront/**/*",

@@ -4,7 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
-import {createCatalogProduct, createProductType, validateStoreOverrides} from '../shared/catalog.mjs';
+import sharp from 'sharp';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, createCatalogProduct, createProductType, validateStoreOverrides} from '../shared/catalog.mjs';
+import {countCurrentApprovedMockups} from '../shared/mockup-readiness.mjs';
 import {startServer} from '../server/index.mjs';
 import {syncShopifyProduct} from '../server/shopify.mjs';
 
@@ -94,6 +96,12 @@ test('product save permits zero draft prices but rejects ready transition withou
   const positive = structuredClone(saved);
   positive.status = 'ready';
   positive.storeOverrides['price-store'].prices[positive.catalog.variants[0].id] = 0.01;
+  const bytes = await sharp({create: {width: 8, height: 8, channels: 4, background: '#123456'}}).png().toBuffer();
+  const asset = await app.store.saveAsset({name: 'current-front.png', dataUrl: `data:image/png;base64,${bytes.toString('base64')}`});
+  const approval = {id: 'positive-price-front', productId: saved.id, imageUrl: asset.url, status: 'approved',
+    templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', view: 'front', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, product: structuredClone(positive)}};
+  await app.store.upsert('mockups', approval);
+  assert.equal(countCurrentApprovedMockups(positive, [approval]), 1, 'positive price transition has a current inked approval');
   response = await save(positive);
   assert.equal(response.status, 200);
   assert.equal((await app.store.get('products', saved.id)).status, 'ready');

@@ -1,5 +1,5 @@
 import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection} from './catalog.mjs';
-import {layersForColor, resolvePrintSurface, visualLayers} from './print-layout.mjs';
+import {layersForColor, layoutDrawsInk, resolvePrintSurface, visualLayers} from './print-layout.mjs';
 
 export const CURRENT_MOCKUP_RECIPE_REVISION = 'native-alpha-v4';
 export const LIFESTYLE_PROJECTION = 'lifestyle-quad-v1';
@@ -207,6 +207,20 @@ export function isCurrentApprovedMockup(mockup, product) {
   return true;
 }
 
+export function mockupDrawsInk(mockup, product) {
+  const recipe = mockup.lifestyleRecipe ?? mockup.templateRecipe;
+  if (recipe && product.catalog) {
+    const catalog = recipe.product?.catalog ?? product.catalog;
+    const surface = resolvePrintSurface(catalog, recipe.view);
+    if (!surface) return false;
+    const layout = catalog.layouts.find(item => item.surfaceId === surface?.id);
+    return surface && layout ? layoutDrawsInk(layout, surface, catalog.selectedColorId)
+      : !!(recipe.view === 'back' ? product.backArtworkUrl : product.artworkUrl);
+  }
+  if (mockup.recipe) return !!mockup.recipe.productSnapshot?.artworkUrl;
+  return !!product.artworkUrl;
+}
+
 export function countCurrentApprovedMockups(product, mockups, approvals) {
   const approval = approvals?.find(item => item.productId === product.id);
   if (approval) {
@@ -216,5 +230,5 @@ export function countCurrentApprovedMockups(product, mockups, approvals) {
       && !!mockup.imageUrl && (!Array.isArray(product.mockupIds) || product.mockupIds.includes(mockup.id))).length;
   }
   if (Array.isArray(approvals) && product.catalog) return 0;
-  return mockups.filter(mockup => isCurrentApprovedMockup(mockup, product)).length;
+  return mockups.filter(mockup => isCurrentApprovedMockup(mockup, product) && mockupDrawsInk(mockup, product)).length;
 }

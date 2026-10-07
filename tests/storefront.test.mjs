@@ -8,7 +8,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import sharp from 'sharp';
 
-import { createStorefrontHandler } from '../server/storefront.mjs';
+import { createStorefrontHandler, renderPrintArtworkView } from '../server/storefront.mjs';
 import { startServer } from '../server/index.mjs';
 import { startStorefrontServer } from '../server/storefront-cli.mjs';
 
@@ -476,8 +476,7 @@ test('renderer keeps text glyphs and cover image pixels inside fixed slot bounds
   assert.equal(response.status, 201);
   const records = await fixture.store.list('customizations');
   const snapshot = records.find(record => record.kind === 'snapshot');
-  const asset = await fixture.store.assetById(snapshot.previewAssetId);
-  const { data, info } = await sharp(await readFile(asset.path)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await sharp(await renderPrintArtworkView(fixture.store, snapshot.template, snapshot.values)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const boundsFor = predicate => {
     let minX = info.width, minY = info.height, maxX = -1, maxY = -1;
     for (let y = 0; y < info.height; y += 1) for (let x = 0; x < info.width; x += 1) {
@@ -513,8 +512,9 @@ test('renderer keeps artwork contain padding transparent and rotated content cen
     });
     assert.equal(response.status, 201);
     const saved = await response.json();
-    const preview = await fetch(`${fixture.base}${new URL(saved.previewUrl).pathname}`).then(result => result.arrayBuffer());
-    return sharp(Buffer.from(preview)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const snapshot = (await fixture.store.list('customizations')).filter(record => record.kind === 'snapshot').at(-1);
+    const flat = await renderPrintArtworkView(fixture.store, snapshot.template, snapshot.values);
+    return sharp(flat).flatten({background: '#f4eee4'}).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   }
 
   const first = await render((await publish(fixture.base)).token);

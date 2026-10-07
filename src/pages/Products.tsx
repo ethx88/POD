@@ -211,7 +211,18 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
       let snapshot = structuredClone(current); let variants = product.catalog!.variants.map((variant) => ({...variant})); let layouts = product.catalog!.layouts.map((layout) => structuredClone(layout));
       if (palette) {snapshot = {...snapshot, colors: structuredClone(target.colors), sizes: structuredClone(target.sizes), combinations: structuredClone(target.combinations), sizeLabel: target.sizeLabel}; variants = variantsForTypeUpdate(product, target); if (!variants.length) throw new Error('Palette mới không có tổ hợp nào được bật.');}
       if (prices) {snapshot = {...snapshot, currency: target.currency, sizes: palette ? snapshot.sizes : snapshot.sizes.map((size) => {const source = target.sizes.find((item) => item.id === size.id); return source ? {...size, cost: source.cost, price: source.price} : size;}), combinations: palette ? snapshot.combinations : snapshot.combinations.map((combination) => {const source = target.combinations.find((item) => item.colorId === combination.colorId && item.sizeId === combination.sizeId); if (!source) return combination; const next = {...combination}; if (Object.hasOwn(source, 'cost')) next.cost = source.cost; else delete next.cost; if (Object.hasOwn(source, 'price')) next.price = source.price; else delete next.price; return next;})}; variants = variants.map((variant) => {const size = target.sizes.find((item) => item.id === variant.sizeId); if (!size) return variant; const combination = target.combinations.find((item) => item.colorId === variant.colorId && item.sizeId === variant.sizeId); return {...variant, cost: combination && Object.hasOwn(combination, 'cost') ? combination.cost ?? null : size.cost, ...(variant.priceOverride ? {} : {price: combination?.price ?? size.price})};});}
-      if (surfaces) {snapshot = {...snapshot, surfaces: structuredClone(target.surfaces), sizes: snapshot.sizes.map((size) => ({...size, surfaceOverrides: target.sizes.find((item) => item.id === size.id)?.surfaceOverrides ? structuredClone(target.sizes.find((item) => item.id === size.id)!.surfaceOverrides) : undefined})), templateKind: target.templateKind, templateRevision: target.templateRevision, defaultBackground: target.defaultBackground}; layouts = target.surfaces.map((surface) => layouts.find((layout) => layout.surfaceId === surface.id) ?? {surfaceId: surface.id, artworkUrl: product.artworkUrl, designId: product.designId, placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {})});}
+      if (surfaces) {
+        snapshot = {...snapshot, kind: target.kind, surfaces: structuredClone(target.surfaces), sizes: snapshot.sizes.map((size) => ({...size, surfaceOverrides: target.sizes.find((item) => item.id === size.id)?.surfaceOverrides ? structuredClone(target.sizes.find((item) => item.id === size.id)!.surfaceOverrides) : undefined})), templateKind: target.templateKind, templateRevision: target.templateRevision, defaultBackground: target.defaultBackground};
+        const initialSurface = current.surfaces.find(surface => surface.kind === 'wrap' || surface.views.includes('front')) ?? current.surfaces[0];
+        const initialLayout = layouts.find(layout => layout.surfaceId === initialSurface?.id);
+        layouts = target.surfaces.map(surface => {
+          const retained = layouts.find(layout => layout.surfaceId === surface.id);
+          if (retained) return retained;
+          const isInitialSurface = surface.kind === 'wrap' || surface.views.includes('front') || target.surfaces.length === 1;
+          if (isInitialSurface && initialLayout) return {...structuredClone(initialLayout), surfaceId: surface.id, ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {})};
+          return {surfaceId: surface.id, artworkUrl: isInitialSurface ? product.artworkUrl : '', designId: product.designId, placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {})};
+        });
+      }
       if (surfaces) {
         const sizeIds = [...new Set(variants.map((variant) => variant.sizeId))];
         layouts = layouts.map((layout) => {
@@ -243,7 +254,7 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
           throw new Error(`Bổ sung giá ${missingStore[1].currency} cho mọi biến thể của ${storeName} trong Nội dung & cửa hàng trước khi cập nhật mẫu.`);
         }
       }
-      const next: Product = {...product, storeOverrides, color: selected.colorHex, price: enabledPrices.length ? Math.min(...enabledPrices) : product.price, sizes: [...new Set(variants.map((variant) => variant.sizeName))], catalog: {...product.catalog!, typeRevision: appliedRevision, typeSnapshot: snapshot, variants, layouts, selectedColorId: selected.colorId, selectedSizeId: selected.sizeId}};
+      const next: Product = {...product, kind: snapshot.kind, storeOverrides, color: selected.colorHex, price: enabledPrices.length ? Math.min(...enabledPrices) : product.price, sizes: [...new Set(variants.map((variant) => variant.sizeName))], catalog: {...product.catalog!, typeRevision: appliedRevision, typeSnapshot: snapshot, variants, layouts, selectedColorId: selected.colorId, selectedSizeId: selected.sizeId}};
       validateCatalogProduct(next);
       validateStoreOverrides(next, studio.state.stores.map((store) => store.id));
       await saveRecord('products', next); studio.notify(`Đã áp dụng các nhóm đã chọn từ revision ${target.revision} cho “${product.title}”${appliedRevision < target.revision ? '; các nhóm bỏ qua vẫn chờ cập nhật' : ''}${adjustedLayouts ? ` và căn lại ${adjustedLayouts} layout theo vùng an toàn` : ''}.`); onSaved();

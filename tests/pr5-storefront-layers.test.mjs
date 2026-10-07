@@ -9,7 +9,7 @@ import test from 'node:test';
 import sharp from 'sharp';
 import { createCatalogProduct, createProductType } from '../shared/catalog.mjs';
 import { resolvePrintSurface } from '../shared/print-layout.mjs';
-import { createStorefrontHandler } from '../server/storefront.mjs';
+import { createStorefrontHandler, renderPrintArtworkView } from '../server/storefront.mjs';
 
 const ADMIN_TOKEN = 'catalog-bridge-test-admin-secret-123456';
 const clone = value => value == null ? value : structuredClone(value);
@@ -87,7 +87,20 @@ async function publishAndSnapshot(remote, local, product) {
   const snapshot = await response.json();
   const preview = await fetch(snapshot.previewUrl);
   assert.equal(preview.status, 200);
-  return { published, snapshot, pixels: await sharp(Buffer.from(await preview.arrayBuffer())).ensureAlpha().raw().toBuffer({ resolveWithObject: true }) };
+  const nativePixels = await sharp(Buffer.from(await preview.arrayBuffer())).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const record = (await remote.store.list('customizations')).filter(record => record.kind === 'snapshot').at(-1);
+  const front = await renderPrintArtworkView(remote.store, record.template, record.values);
+  const frontSurface = resolvePrintSurface(record.template.product.catalog, 'front');
+  const backSurface = resolvePrintSurface(record.template.product.catalog, 'back');
+  let flat = front;
+  if (backSurface && backSurface.id !== frontSurface?.id) {
+    const back = await renderPrintArtworkView(remote.store, record.template, record.values, 'back');
+    const f = await sharp(front).metadata(), b = await sharp(back).metadata();
+    flat = await sharp({ create: {width: f.width + b.width, height: Math.max(f.height, b.height), channels: 4, background: '#00000000'} }).composite([{input: front, left: 0, top: 0}, {input: back, left: f.width, top: 0}]).png().toBuffer();
+  }
+  assert.equal(nativePixels.info.width, 1200, 'snapshot contains calibrated native front/back panels');
+  assert.equal(nativePixels.info.height, 600);
+  return { published, snapshot, nativePixels, pixels: await sharp(flat).ensureAlpha().raw().toBuffer({ resolveWithObject: true }) };
 }
 
 function countColor(pixels, color, region = [0, 0, pixels.info.width, pixels.info.height]) {
@@ -112,7 +125,7 @@ test('remote publish preserves every layer and remaps images, with selected-colo
   const local = await fixture(t, { remoteUrl: remote.base, remoteToken: ADMIN_TOKEN });
   const { product } = await layeredProduct(local.store);
   const original = clone(product);
-  const { published, snapshot, pixels } = await publishAndSnapshot(remote, local, product);
+  const { published, snapshot, pixels, nativePixels } = await publishAndSnapshot(remote, local, product);
   assert.deepEqual(product, original, 'publishing must not mutate the desktop product');
   const imported = (await remote.store.list('customizations')).find(record => record.kind === 'template').template.product;
   const front = imported.catalog.layouts[0];
@@ -140,7 +153,7 @@ test('remote publish preserves every layer and remaps images, with selected-colo
   const order = await fetch(`${local.base}/api/customize/snapshots/${snapshot.customizationToken}`, { headers: { authorization: `Bearer ${ADMIN_TOKEN}` } }).then(response => response.json());
   assert.equal(order.values.name.value, 'Customer');
   const orderPixels = await fetch(order.previewUrl).then(response => response.arrayBuffer());
-  assert.deepEqual(await sharp(Buffer.from(orderPixels)).raw().toBuffer(), pixels.data);
+  assert.deepEqual(await sharp(Buffer.from(orderPixels)).raw().toBuffer(), nativePixels.data);
   product.catalog.layouts[0].layers[3].text = 'Changed after publication';
   await local.store.upsert('products', product);
   const records = await remote.store.list('customizations');
@@ -219,6 +232,8 @@ test('prepared Cloudflare container carries the complete storefront module depen
   await mkdir(path.join(sandbox, 'public/storefront'), { recursive: true });
   await mkdir(path.join(sandbox, 'public/samples'), { recursive: true });
   await cp(path.join(repo, 'shared'), path.join(sandbox, 'shared'), { recursive: true });
+  await cp(path.join(repo, 'src/lib'), path.join(sandbox, 'src/lib'), { recursive: true });
+  await cp(path.join(repo, 'public/mockup-templates/v4'), path.join(sandbox, 'public/mockup-templates/v4'), { recursive: true });
   await cp(path.join(repo, 'server'), path.join(sandbox, 'server'), { recursive: true });
   await cp(path.join(repo, 'assets/storefront-fonts'), path.join(sandbox, 'assets/storefront-fonts'), { recursive: true });
   const script = path.join(sandbox, 'deploy/cloudflare/scripts/prepare-container.mjs');

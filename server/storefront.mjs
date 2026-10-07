@@ -5,6 +5,7 @@ import { isIP } from 'node:net';
 import path from 'node:path';
 
 import sharp from 'sharp';
+import { renderNativeSnapshotView } from './native-snapshot.mjs';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
 import { validateCatalogProduct } from '../shared/catalog.mjs';
 import { constrainSurfacePlacement, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface } from '../shared/print-layout.mjs';
@@ -324,7 +325,7 @@ async function catalogTextLayer(layer, width, height, surface) {
   return sharp({ create: { width: boxWidth, height: boxHeight, channels: 4, background: '#00000000' } }).composite(composites).png().toBuffer();
 }
 
-async function renderArtworkView(store, template, values, view = 'front') {
+export async function renderPrintArtworkView(store, template, values, view = 'front') {
   const product = template.product;
   const catalog = product.catalog;
   const surface = resolvePrintSurface(catalog, view);
@@ -339,14 +340,6 @@ async function renderArtworkView(store, template, values, view = 'front') {
     width = Math.max(1, Math.round(physicalWidth * scale));
     height = Math.max(1, Math.round(physicalHeight * scale));
   }
-  const selectedColor = catalog?.variants.find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId)?.colorHex || product.color;
-  const color = /^#[0-9a-f]{6}$/i.test(selectedColor || '') ? selectedColor : '#eee8df';
-  const silhouette = Buffer.from(`<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
-    <defs><filter id="s"><feDropShadow dx="0" dy="18" stdDeviation="24" flood-opacity=".16"/></filter></defs>
-    <rect width="100%" height="100%" fill="#f7f4ef"/>
-    <rect x="${width * .09}" y="${height * .07}" width="${width * .82}" height="${height * .86}" rx="${Math.min(width, height) * .08}" fill="${color}" filter="url(#s)"/>
-    <path d="M ${width * .14} ${height * .2} Q ${width * .5} ${height * .08} ${width * .86} ${height * .2}" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="${Math.max(2, width * .006)}"/>
-  </svg>`);
   const composites = [];
   const stack = layout?.layers?.length ? layersForColor(layout, catalog.selectedColorId) : null;
   for (const layer of stack || []) {
@@ -392,7 +385,7 @@ async function renderArtworkView(store, template, values, view = 'front') {
       } else if (layout.secondaryArtworkUrl) throw Object.assign(new Error('Không đọc được ảnh thứ hai của wrap.'), { status: 400 });
     }
   }
-  for (const slot of view === 'front' ? template.slots : []) {
+  for (const slot of view === (catalog && !resolvePrintSurface(catalog, 'front') ? 'back' : 'front') ? template.slots : []) {
     const current = values[slot.id];
     if (!current) continue;
     const left = Math.round(slot.x * width);
@@ -411,21 +404,24 @@ async function renderArtworkView(store, template, values, view = 'front') {
     }
     composites.push(await centeredComposite(layer, slot.rotation || 0, left + slotWidth / 2, top + slotHeight / 2));
   }
-  return sharp(silhouette).composite(composites).png().toBuffer();
+  return sharp({ create: { width, height, channels: 4, background: '#00000000' } }).composite(composites).png().toBuffer();
 }
 
-async function renderArtwork(store, template, values) {
-  const front = await renderArtworkView(store, template, values);
-  const catalog = template.product.catalog;
-  const backSurface = resolvePrintSurface(catalog, 'back');
+export async function renderArtwork(store, template, values) {
+  const product = template.product;
+  const catalog = product.catalog;
   const frontSurface = resolvePrintSurface(catalog, 'front');
+  const backSurface = resolvePrintSurface(catalog, 'back');
+  const firstView = catalog && !frontSurface && backSurface ? 'back' : 'front';
+  const first = await renderNativeSnapshotView(product, firstView, await renderPrintArtworkView(store, template, values, firstView));
   const backLayout = catalog?.layouts.find(layout => layout.surfaceId === backSurface?.id);
-  if (!backSurface || backSurface.id === frontSurface?.id || !layoutDrawsInk(backLayout, backSurface, catalog.selectedColorId)) return front;
-  const back = await renderArtworkView(store, template, values, 'back');
-  const frontSize = await sharp(front).metadata();
+  const showBack = firstView !== 'back' && (backSurface && (backSurface.kind === 'wrap' || layoutDrawsInk(backLayout, backSurface, catalog.selectedColorId)) || !catalog && product.backArtworkUrl);
+  if (!showBack) return first;
+  const back = await renderNativeSnapshotView(product, 'back', await renderPrintArtworkView(store, template, values, 'back'));
+  const firstSize = await sharp(first).metadata();
   const backSize = await sharp(back).metadata();
-  return sharp({ create: { width: frontSize.width + backSize.width, height: Math.max(frontSize.height, backSize.height), channels: 4, background: '#f7f4ef' } })
-    .composite([{ input: front, left: 0, top: 0 }, { input: back, left: frontSize.width, top: 0 }]).png().toBuffer();
+  return sharp({ create: { width: firstSize.width + backSize.width, height: Math.max(firstSize.height, backSize.height), channels: 4, background: '#e8e6e2' } })
+    .composite([{ input: first, left: 0, top: 0 }, { input: back, left: firstSize.width, top: 0 }]).png().toBuffer();
 }
 
 async function resolvePublished(store, token) {

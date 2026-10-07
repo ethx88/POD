@@ -3,8 +3,9 @@ import test from 'node:test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import sharp from 'sharp';
 import {startServer, completeProductSync, catalogSyncFingerprint} from '../server/index.mjs';
-import {createProductType, createCatalogProduct} from '../shared/catalog.mjs';
+import {createProductType, createCatalogProduct, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION} from '../shared/catalog.mjs';
 
 async function fixture(t) {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-sync-invalidation-'));
@@ -13,6 +14,10 @@ async function fixture(t) {
   const product = createCatalogProduct(createProductType('tshirt'), {id: 'design', title: 'Design', imageUrl: '/samples/bloom.svg'}, {id: 'product'});
   product.status = 'ready';
   await app.store.upsert('products', product);
+  const bytes = await sharp({create: {width: 8, height: 8, channels: 4, background: '#ffffff'}}).png().toBuffer();
+  const asset = await app.store.saveAsset({name: 'approved.png', dataUrl: 'data:image/png;base64,' + bytes.toString('base64')});
+  await app.store.upsert('mockups', {id: 'approved', productId: product.id, status: 'approved', imageUrl: asset.url,
+    templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: 'front', product: structuredClone(product)}});
   for (const id of ['a', 'b']) {
     await app.store.upsert('stores', {id, name: id, kind: 'shopify', domain: `${id}.myshopify.com`});
     await app.store.upsert('remoteMaps', {id: `${id}:product`, storeId: id, productId: product.id, remoteId: 'gid://shopify/Product/123', status: 'synced'});

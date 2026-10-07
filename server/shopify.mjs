@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import sharp from 'sharp';
 import {escapeToHtml, sanitizeRichHtml} from '../shared/html.mjs';
 import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, migrateCatalog} from '../shared/catalog.mjs';
-import {CURRENT_MOCKUP_RECIPE_REVISION, stableVisualValue, catalogVisualState, catalogMockupVariants, isCurrentApprovedMockup} from '../shared/mockup-readiness.mjs';
+import {CURRENT_MOCKUP_RECIPE_REVISION, stableVisualValue, catalogVisualState, catalogMockupVariants, isCurrentApprovedMockup, mockupDrawsInk} from '../shared/mockup-readiness.mjs';
 
 const API_VERSION = '2026-07';
 const MEDIA_NORMALIZATION_VERSION = 'webp-v1';
@@ -820,8 +820,8 @@ export async function deriveMockupApprovals(product, mockups, storage) {
       throw error;
     }
     try {
-      if (isCurrentApprovedMockup(mockup, product)
-        || (product.catalog && await migratedLifestyleMockupVariants(mockup, product, storage))) mockupIds.push(mockup.id);
+      if ((isCurrentApprovedMockup(mockup, product)
+        || (product.catalog && await migratedLifestyleMockupVariants(mockup, product, storage))) && mockupDrawsInk(mockup, product)) mockupIds.push(mockup.id);
     } catch (error) {
       if (error.status !== 400) throw error;
     }
@@ -878,6 +878,9 @@ async function prepareMockupMedia(product, storage) {
     const colorIds = [...new Set([...(existing?.colorIds || []), ...(colorId ? [colorId] : [])])];
     const variantIds = [...new Set([...(existing?.variantIds || []), ...(evidence?.variantIds || [])])];
     prepared.set(normalized.checkpointKey, {...normalized, colorIds, variantIds, visualKey: evidence?.visualKey});
+  }
+  if (product.catalog && !mockups.some(mockup => mockupDrawsInk(mockup, product))) {
+    throw preflightError('Hãy duyệt ít nhất một mockup có thiết kế trên mặt in hiện tại trước khi đồng bộ Shopify. Ảnh mặt trống chỉ là ảnh bổ sung.');
   }
   return [...prepared.values()];
 }

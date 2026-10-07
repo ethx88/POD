@@ -7,6 +7,7 @@ import sharp from 'sharp';
 import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, createCatalogProduct, createProductType, migrateCatalog} from '../shared/catalog.mjs';
 import {layoutWithLayers} from '../shared/print-layout.mjs';
 import {syncShopifyProduct} from '../server/shopify.mjs';
+import {catalogMockupVariants, mockupDrawsInk} from '../shared/mockup-readiness.mjs';
 
 const nativeFetch = globalThis.fetch;
 
@@ -861,16 +862,45 @@ test('catalog sync keeps an approved mockup after the last layer that draws noth
   // layout resolves no flat artwork for the fallback to draw either. Neither render puts a pixel on the mockup,
   // so the approval survives the deletion.
   product.catalog.layouts[0] = {...product.catalog.layouts[0], artworkUrl: '', layers: []};
-  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  await assertBlankSupplementaryMedia(media, product, 'an empty stack with no flat artwork renders what a blank stack renders');
+});
+
+async function assertBlankSupplementaryMedia(media, product, pixelEquivalenceMessage, {complementaryBack = true} = {}) {
+  const blank = media['mockups:mockup-red'];
+  const enabledIds = product.catalog.variants.filter(variant => variant.enabled).map(variant => variant.id);
+  assert.deepEqual(catalogMockupVariants(blank, product).variantIds, enabledIds, pixelEquivalenceMessage);
+  assert.equal(mockupDrawsInk(blank, product), false);
   const operations = [];
   globalThis.fetch = shopFetch(operations);
-
   await assert.rejects(
-    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
-    error => !/older visual layout/.test(error.message)
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, fakeStorage({'secret:store:store-1': 'token', ...media})),
+    error => error.status === 400 && /mockup có thiết kế/.test(error.message),
+    'pixel-equivalent blank approval alone cannot unlock sync'
   );
-  assert.ok(operations.length > 1, 'an empty stack with no flat artwork renders what a blank stack renders');
-});
+  assert.deepEqual(operations, [], 'blank-only rejection occurs before Shopify transport');
+  if (!complementaryBack) return;
+
+  const backLayout = {surfaceId: 'back', artworkUrl: '/assets/back-design', placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}};
+  for (const snapshot of [product, blank.templateRecipe.product]) {
+    snapshot.catalog.typeSnapshot.surfaces.push(structuredClone(BACK_SURFACE));
+    snapshot.catalog.layouts.push(structuredClone(backLayout));
+  }
+  const inkedPath = path.join(path.dirname(media['asset:a55'].path), 'inked-back.webp');
+  await sharp({create: {width: 2, height: 2, channels: 4, background: '#1122cc'}}).webp().toFile(inkedPath);
+  media['asset:a56'] = {id: 'a56', name: 'inked-back.webp', mimeType: 'image/webp', path: inkedPath};
+  const inked = {...blank, id: 'mockup-inked-back', imageUrl: '/assets/a56', templateRecipe: {...blank.templateRecipe, view: 'back', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, product: structuredClone(product)}};
+  media['mockups:mockup-inked-back'] = inked;
+  product.mockupIds = [...product.mockupIds, inked.id];
+  assert.equal(mockupDrawsInk(inked, product), true);
+  assert.deepEqual(catalogMockupVariants(blank, product).variantIds, enabledIds, pixelEquivalenceMessage);
+  assert.deepEqual(catalogMockupVariants(inked, product).variantIds, enabledIds);
+  await assert.rejects(
+    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, fakeStorage({'secret:store:store-1': 'token', ...media})),
+    /Unexpected operation:/,
+    'a genuine current inked approval lets the blank image remain supplementary media'
+  );
+  assert.ok(operations.length > 1, pixelEquivalenceMessage);
+}
 
 const BACK_SURFACE = {id: 'back', name: 'Back', kind: 'flat', widthMm: 300, heightMm: 400, dpi: 300, safeInsetMm: 5, handleGapMm: 0, views: ['back']};
 const WRAP_SURFACE = {id: 'front', name: 'Wrap', kind: 'wrap', widthMm: 220, heightMm: 95, dpi: 300, safeInsetMm: 5, handleGapMm: 20, views: ['front']};
@@ -1153,15 +1183,7 @@ test('catalog sync keeps an approved wrap mockup after the mode of a blank layou
   // for the mode to place anywhere.
   product.catalog.typeSnapshot.surfaces = [WRAP_SURFACE];
   product.catalog.layouts = [wrapLayout('opposed')];
-  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
-  const operations = [];
-  globalThis.fetch = shopFetch(operations);
-
-  await assert.rejects(
-    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
-    error => !/older visual layout/.test(error.message)
-  );
-  assert.ok(operations.length > 1, 'a mode with nothing to repeat leaves the fingerprint');
+  await assertBlankSupplementaryMedia(media, product, 'a mode with nothing to repeat leaves the fingerprint', {complementaryBack: false});
 });
 
 test('catalog sync keeps a front mockup saved before the compositor field when only the back carries layers', async t => {
@@ -1223,15 +1245,7 @@ test('catalog sync keeps a layers-v2 mockup whose text layer drew nothing', asyn
   media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
   const product = withCatalog();
   product.catalog.layouts[0].layers = layers;
-  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
-  const operations = [];
-  globalThis.fetch = shopFetch(operations);
-
-  await assert.rejects(
-    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
-    error => !/older visual layout/.test(error.message)
-  );
-  assert.ok(operations.length > 1, 'a layer that draws nothing passes the visual preflight under any compositor');
+  await assertBlankSupplementaryMedia(media, product, 'a layer that draws nothing passes the visual preflight under any compositor');
 });
 
 test('catalog sync blocks a mockup the flat renderer left plain on an opposed wrap', async t => {
@@ -1337,15 +1351,7 @@ test('catalog sync keeps a mockup whose layers draw nothing out of the composito
   }]}});
   // The recipe rendered the very stack the product carries now, so only the compositor it named can retire it.
   media['mockups:mockup-red'].templateRecipe.product.catalog.layouts = product.catalog.layouts;
-  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
-  const operations = [];
-  globalThis.fetch = shopFetch(operations);
-
-  await assert.rejects(
-    syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
-    error => !/older visual layout/.test(error.message)
-  );
-  assert.ok(operations.length > 1, 'a stack that draws no ink passes the visual preflight whatever compositor it names');
+  await assertBlankSupplementaryMedia(media, product, 'a stack that draws no ink passes the visual preflight whatever compositor it names');
 });
 
 test('catalog sync keeps an approved back mockup after a size override resizes the front surface', async t => {
