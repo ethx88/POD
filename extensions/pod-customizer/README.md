@@ -83,3 +83,13 @@ Khi desktop gọi `POST /api/customize/publish`, local handler thực hiện cá
 Sau bước publish thành công, form và snapshot của khách chạy hoàn toàn trên remote, nên desktop có thể tắt. Khi desktop mở lại và đọc `GET /api/customize/snapshots/<customization-token>`, local handler tìm snapshot local trước; nếu không có, nó proxy request tới remote bằng bearer và chỉ trả contract snapshot đã lọc.
 
 Bridge không tự triển khai server, không copy lịch sử product hàng loạt và không di chuyển snapshot đã tạo local trước khi cấu hình remote. Cần backup data directory trên host và giữ nguyên encryption key qua mỗi lần restart.
+
+## Origin cửa hàng và custom domain
+
+Khi gắn cá nhân hóa bằng `POST /api/stores/:id/customize`, desktop gọi Shopify Admin API 2026-07 đã xác thực để đọc `shop.myshopifyDomain` và `shop.primaryDomain.url`, rồi gửi đúng các HTTPS origin tới endpoint import quản trị. Remote lưu chúng trên template bất biến và trả `registeredOrigins`; chỉ khi response xác nhận đầy đủ các origin, desktop mới ghi metafield lên Shopify. Backend cũ không trả proof sẽ bị từ chối trước bước ghi metafield: nâng cấp service rồi gắn lại.
+
+CORS cho OPTIONS và request thực dùng registry receipt theo SHA-256 của origin, với lookup trực tiếp thay vì quét lịch sử snapshot; receipt được lưu qua restart. CORS chấp nhận origin đã đăng ký từ template hiện có, cùng các override `POD_STOREFRONT_ORIGINS`. Cấu hình Cloudflare mặc định không hardcode một shop. Không có wildcard, không tự chấp nhận Origin gửi bởi trình duyệt, và public template endpoint không có quyền đăng ký origin. HTTPS origin không được chứa credential, path, query hoặc fragment.
+
+Template phát hành trước tính năng này không được sửa ngầm. Hãy đồng bộ nếu mapping đã cũ, rồi gắn cá nhân hóa lại để phát hành template mới có origin. Khi primary custom domain thay đổi cũng cần gắn lại. Các alias khác ngoài primary domain không được Shopify query này xác minh; quản trị viên phải cấu hình chúng rõ ràng qua `POD_STOREFRONT_ORIGINS` nếu cần. Origin của template cũ còn hiệu lực khi template đó còn tồn tại, để link và snapshot lịch sử tiếp tục hoạt động; đây không phải cơ chế thu hồi domain tự động.
+
+Nguồn API: [Shop 2026-07](https://shopify.dev/docs/api/admin-graphql/2026-07/objects/Shop) và [Domain 2026-07](https://shopify.dev/docs/api/admin-graphql/2026-07/objects/Domain). Bridge giữ `mockupBackgroundColor` từ product trong template được đóng băng; product tạo từ catalog đã sao chép `defaultBackground` của type. Snapshot cũ và fallback cho product thiếu field giữ hành vi hiện có.

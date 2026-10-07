@@ -79,6 +79,13 @@ function setSecurityHeaders(res) {
   res.setHeader('permissions-policy', 'camera=(), microphone=(), geolocation=()');
 }
 
+function registeredOrigins(value = []) {
+  if (!Array.isArray(value) || value.length > 10 || value.some(origin => typeof origin !== 'string' || !origin.startsWith('https://') || !parseOrigin(origin))) {
+    throw Object.assign(new Error('Storefront origins phải là HTTPS origin chính xác, không có path hoặc credential.'), {status: 400});
+  }
+  return [...new Set(value.map(parseOrigin))].sort();
+}
+
 function sendJson(res, status, body) {
   setSecurityHeaders(res);
   res.statusCode = status;
@@ -136,6 +143,10 @@ function isNormalizedSlot(slot) {
 }
 
 function validateTemplateProduct(product) {
+  const background = product?.mockupBackgroundColor;
+  if (background !== undefined && (typeof background !== 'string' || !/^#[0-9a-f]{6}$/i.test(background))) {
+    throw Object.assign(new Error('Mockup background phải là màu hex 6 ký tự.'), {status: 400});
+  }
   if (!product || typeof product.id !== 'string' || !Array.isArray(product.slots) || product.slots.length === 0) {
     throw Object.assign(new Error('Sản phẩm chưa có slot tùy chỉnh.'), { status: 400 });
   }
@@ -455,7 +466,7 @@ function sanitizedSlots(slots) {
 }
 
 function bridgeProduct(product) {
-  const keys = ['id', 'title', 'kind', 'color', 'price', 'placement', 'createdAt', 'status', 'description', 'tags', 'sizes', 'slots', 'exportWidth', 'exportHeight', 'backPlacement', 'revision', 'catalog'];
+  const keys = ['id', 'title', 'kind', 'color', 'mockupBackgroundColor', 'price', 'placement', 'createdAt', 'status', 'description', 'tags', 'sizes', 'slots', 'exportWidth', 'exportHeight', 'backPlacement', 'revision', 'catalog'];
   return Object.fromEntries(keys.filter(key => product[key] !== undefined).map(key => [key, key === 'slots' ? sanitizedSlots(product.slots) : clone(product[key])]));
 }
 
@@ -579,15 +590,18 @@ function selectSnapshotVariant(template, variantId) {
   template.shopifyVariantId = variantId;
 }
 
-async function publishTemplate(store, product, origin, shopifyVariants) {
+async function publishTemplate(store, product, origin, shopifyVariants, storefrontOrigins = []) {
   validateTemplateProduct(product);
   const token = randomToken();
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
-  const template = { version: `${product.id}:${now}`, product: clone(product), slots: clone(product.slots), ...(shopifyVariants ? { shopifyVariants } : {}) };
+  const template = { version: `${product.id}:${now}`, product: clone(product), storefrontOrigins: registeredOrigins(storefrontOrigins), slots: clone(product.slots), ...(shopifyVariants ? { shopifyVariants } : {}) };
   await store.upsert('customizations', { id, kind: 'template', productId: product.id, template, createdAt: now });
+  for (const registeredOrigin of template.storefrontOrigins) {
+    await store.upsert('storefrontOrigins', {id: tokenKey(registeredOrigin), origin: registeredOrigin, createdAt: now});
+  }
   await store.setSecret('storefront-publish', tokenKey(token), id);
-  return { token, url: `${origin}/customize/${token}` };
+  return { token, url: `${origin}/customize/${token}`, registeredOrigins: template.storefrontOrigins };
 }
 
 export function normalizeRemote(remoteUrl, remoteToken) {
@@ -625,8 +639,9 @@ export async function remoteJson(remote, pathname, options = {}) {
   return value;
 }
 
-export async function publishRemoteTemplate(store, product, remote, { storeId } = {}) {
+export async function publishRemoteTemplate(store, product, remote, { storeId, storefrontOrigins = [] } = {}) {
   validateTemplateProduct(product);
+  const origins = registeredOrigins(storefrontOrigins);
   const assets = {};
   const artwork = await bridgeArtwork(store, product.artworkUrl, 'artwork');
   const backArtwork = await bridgeArtwork(store, product.backArtworkUrl, 'back-artwork');
@@ -644,7 +659,7 @@ export async function publishRemoteTemplate(store, product, remote, { storeId } 
     owner[key] = references.get(source);
   }
   const shopifyVariants = await listingVariants(store, product, storeId);
-  const payload = JSON.stringify({ product: bridgedProduct, assets, ...(shopifyVariants ? { shopifyVariants } : {}) });
+  const payload = JSON.stringify({ product: bridgedProduct, assets, storefrontOrigins: origins, ...(shopifyVariants ? { shopifyVariants } : {}) });
   if (Buffer.byteLength(payload) > JSON_LIMIT) throw Object.assign(new Error('Product snapshot vượt giới hạn bridge 18 MB.'), { status: 413 });
   const published = await remoteJson(remote, '/api/customize/admin/import-publish', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: payload,
@@ -652,7 +667,10 @@ export async function publishRemoteTemplate(store, product, remote, { storeId } 
   if (!/^[A-Za-z0-9_-]{32,}$/.test(published.token || '') || !safePublishedUrl(published.url, published.token)) {
     throw Object.assign(new Error('Backend customize trả public link không hợp lệ.'), { status: 502 });
   }
-  return { token: published.token, url: published.url, mode: 'remote', notice: 'Template đã được sao chép tới backend customize luôn bật.' };
+  if (origins.length && JSON.stringify(registeredOrigins(published.registeredOrigins)) !== JSON.stringify(origins)) {
+    throw Object.assign(new Error('Backend customize chưa xác nhận origin cửa hàng. Hãy nâng cấp backend rồi gắn cá nhân hóa lại.'), {status: 502});
+  }
+  return { registeredOrigins: origins, token: published.token, url: published.url, mode: 'remote', notice: 'Template đã được sao chép tới backend customize luôn bật.' };
 }
 
 async function validateValues(store, template, submitted) {
@@ -785,7 +803,10 @@ export function createStorefrontHandler({
       let hostname;
       try { hostname = new URL(`http://${host}`).hostname; } catch { return sendError(res, 400, 'Host header không hợp lệ.'), true; }
       if (!host || (!isLoopbackHostname(hostname) && hostname !== publicUrl?.hostname)) return sendError(res, 403, 'Host storefront chưa được cho phép.'), true;
-      if (!configureCors(req, res, normalizedOrigins)) return sendError(res, 403, 'Origin storefront chưa được cho phép.'), true;
+      const requestOrigin = parseOrigin(req.headers.origin);
+      const receipt = requestOrigin && await store.get('storefrontOrigins', tokenKey(requestOrigin));
+      const registered = receipt?.origin === requestOrigin ? [requestOrigin] : [];
+      if (!configureCors(req, res, [...normalizedOrigins, ...registered])) return sendError(res, 403, 'Origin storefront chưa được cho phép.'), true;
       if (req.method === 'OPTIONS') { res.statusCode = 204; res.end(); return true; }
 
       if (req.method === 'GET' && pathname === '/api/customize/admin/status') {
@@ -820,7 +841,7 @@ export function createStorefrontHandler({
         assertJsonRequest(req);
         if (!adminAuthorized(req)) return sendError(res, 403, 'Import template chỉ dành cho quản trị viên.'), true;
         const body = await readJson(req);
-        if (!exactKeys(body, ['product', 'assets', 'shopifyVariants']) || !body.product || !body.assets || typeof body.assets !== 'object' || Array.isArray(body.assets) ||
+        if (!exactKeys(body, ['product', 'assets', 'shopifyVariants', 'storefrontOrigins']) || !body.product || !body.assets || typeof body.assets !== 'object' || Array.isArray(body.assets) ||
           Object.keys(body.assets).some(key => !['artwork', 'backArtwork'].includes(key) && !/^catalog-\d+$/.test(key))) {
           return sendError(res, 400, 'Product bridge payload không hợp lệ.'), true;
         }
@@ -832,6 +853,7 @@ export function createStorefrontHandler({
           Object.entries(body.shopifyVariants).some(([id, localId]) => normalizeVariantId(id) !== id || typeof localId !== 'string' || !body.product.catalog?.variants?.some(item => item.id === localId && item.enabled)))) {
           return sendError(res, 400, 'Ánh xạ variant không hợp lệ.'), true;
         }
+        const origins = registeredOrigins(body.storefrontOrigins);
         const product = bridgeProduct(body.product);
         assertBridgeProduct(product);
         const sources = catalogSources(product);
@@ -866,7 +888,7 @@ export function createStorefrontHandler({
           product.backArtworkUrl = asset.url;
         }
         const origin = baseUrl || `http://${req.headers.host || '127.0.0.1'}`;
-        const published = await publishTemplate(store, product, origin, body.shopifyVariants);
+        const published = await publishTemplate(store, product, origin, body.shopifyVariants, origins);
         return sendJson(res, 201, { ...published, mode: baseUrl ? 'configured' : 'local-preview' }), true;
       }
 

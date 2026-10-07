@@ -5,7 +5,7 @@ import sharp from 'sharp';
 
 const INTERNAL_COLLECTIONS = new Set([
   'designs', 'products', 'templates', 'stores', 'connections', 'orders',
-  'jobs', 'mockups', 'remoteMaps', 'customizations', 'webhookEvents'
+  'jobs', 'mockups', 'remoteMaps', 'customizations', 'webhookEvents', 'storefrontOrigins'
 ]);
 const IMAGE_TYPES = new Map([
   ['image/png', 'png'],
