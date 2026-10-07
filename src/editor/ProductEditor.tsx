@@ -87,6 +87,9 @@ export function ProductEditor(props: ProductEditorProps) {
   const dragRef = useRef<Drag | null>(null);
   const rafRef = useRef(0);
   const sourceRevisionRef = useRef(product.revision);
+  const localEditGenerationRef = useRef(0);
+  const latestProductRef = useRef(product);
+  latestProductRef.current = product;
   const undoTimerRef = useRef(0);
 
   usePollPause(dragging);
@@ -163,6 +166,7 @@ export function ProductEditor(props: ProductEditorProps) {
 
   const applyDraft = useCallback((next: Product, withHistory: boolean) => {
     if (withHistory) pushHistory();
+    localEditGenerationRef.current++;
     setDraft(next);
     setDirty(true);
     setMessage('');
@@ -267,7 +271,8 @@ export function ProductEditor(props: ProductEditorProps) {
       const previous = items.at(-1);
       if (!previous) return items;
       setFuture((next) => [draft, ...next].slice(0, 40));
-      setDraft(previous);
+      localEditGenerationRef.current++;
+      setDraft({...previous, revision: sourceRevisionRef.current});
       setDirty(true);
       return items.slice(0, -1);
     });
@@ -278,7 +283,8 @@ export function ProductEditor(props: ProductEditorProps) {
       const next = items[0];
       if (!next) return items;
       setPast((previous) => [...previous, draft].slice(-40));
-      setDraft(next);
+      localEditGenerationRef.current++;
+      setDraft({...next, revision: sourceRevisionRef.current});
       setDirty(true);
       return items.slice(1);
     });
@@ -429,18 +435,22 @@ export function ProductEditor(props: ProductEditorProps) {
   }
 
   async function handleSave() {
+    const submittedGeneration = localEditGenerationRef.current;
+    const submittedId = draft.id;
     setBusy(true);
     setSaveState('saving');
     setMessage('');
     try {
       const saved = await onSave(draft);
       const next = sanitizeProduct(saved && typeof saved === 'object' ? saved : draft);
-      setDraft(next);
+      if (latestProductRef.current.id !== submittedId) return;
+      const editedWhileSaving = localEditGenerationRef.current !== submittedGeneration;
+      setDraft(current => editedWhileSaving ? {...current, revision: next.revision} : next);
       sourceRevisionRef.current = next.revision;
-      setDirty(false);
-      setExternalConflict(false);
-      setSaveState('saved');
-      setMessage('Đã lưu mọi thay đổi.');
+      setDirty(editedWhileSaving);
+      setExternalConflict((latestProductRef.current.revision ?? 0) > (next.revision ?? 0));
+      setSaveState(editedWhileSaving ? 'dirty' : 'saved');
+      setMessage(editedWhileSaving ? 'Đã lưu bản trước. Thay đổi mới vẫn chưa được lưu.' : 'Đã lưu mọi thay đổi.');
     } catch (error) {
       setSaveState('error');
       setMessage(error instanceof Error ? error.message : 'Không thể lưu sản phẩm.');
@@ -482,7 +492,7 @@ export function ProductEditor(props: ProductEditorProps) {
 
       <nav className="pod-editor-tabs" aria-label="Các phần của sản phẩm">{TABS.map((item) => <button type="button" key={item.id} className={tab === item.id ? 'active' : ''} aria-current={tab === item.id ? 'page' : undefined} onClick={() => setTab(item.id)}>{item.label}</button>)}</nav>
 
-      {externalConflict && <div className="pod-conflict-banner" role="alert"><CircleAlert size={18} /><div><strong>Dữ liệu nguồn đã thay đổi</strong><span>Bản nháp của bạn vẫn được giữ. Tải bản mới chỉ khi muốn bỏ các chỉnh sửa hiện tại.</span></div><button type="button" className="button small" onClick={() => { setDraft(sanitizeProduct(product)); sourceRevisionRef.current = product.revision; setDirty(false); setExternalConflict(false); }}>Tải bản mới</button></div>}
+      {externalConflict && <div className="pod-conflict-banner" role="alert"><CircleAlert size={18} /><div><strong>Dữ liệu nguồn đã thay đổi</strong><span>Bản nháp của bạn vẫn được giữ. Tải bản mới chỉ khi muốn bỏ các chỉnh sửa hiện tại.</span></div><button type="button" className="button small" disabled={busy} onClick={() => { setDraft(sanitizeProduct(product)); sourceRevisionRef.current = product.revision; setDirty(false); setExternalConflict(false); }}>Tải bản mới</button></div>}
 
       {relatedProducts && relatedProducts.length > 1 && <div className="pod-related-products" aria-label="Các sản phẩm trong cùng đợt tạo"><span>Đang cấu hình</span><div>{relatedProducts.map((item) => <button type="button" key={item.id} className={item.id === draft.id ? 'active' : ''} disabled={busy || item.id === draft.id || !onSwitchProduct} onClick={async () => { if (!onSwitchProduct) return; setBusy(true); try { await onSwitchProduct(draft, item); } catch (error) { onNotify(error instanceof Error ? error.message : 'Không thể chuyển sản phẩm.', {error: true}); } finally { setBusy(false); } }}><i style={{background: item.catalog?.typeSnapshot.colors.find((color) => color.id === item.catalog?.selectedColorId)?.hex ?? item.color}} /><span><strong>{item.catalog?.typeSnapshot.title ?? PRODUCT_LABELS[item.kind]}</strong><small>{item.catalog?.variants.filter((variant) => variant.enabled).length ?? item.sizes?.length ?? 0} biến thể</small></span></button>)}</div></div>}
 

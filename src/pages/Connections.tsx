@@ -649,6 +649,8 @@ interface OrderLine {
   sku?: string;
   variantTitle?: string;
   customAttributes?: {key: string; value: string}[];
+  customizationSnapshotId?: string;
+  customizationReviewReason?: string;
 }
 
 interface CustomizationSnapshot {
@@ -658,12 +660,26 @@ interface CustomizationSnapshot {
   previewUrl: string;
 }
 
+function customizationReviewLabel(reason: string) {
+  const labels: Record<string, string> = {
+    snapshot_binding_missing: 'Snapshot cũ chưa có liên kết Shopify để xác minh.',
+    snapshot_store_mismatch: 'Snapshot thuộc cửa hàng Shopify khác.',
+    snapshot_product_mismatch: 'Snapshot thuộc sản phẩm Shopify khác.',
+    snapshot_variant_mismatch: 'Snapshot không khớp variant của dòng đơn hàng.',
+    order_identity_missing: 'Dòng đơn hàng thiếu thông tin sản phẩm hoặc variant để xác minh.',
+    snapshot_not_found: 'Không tìm thấy snapshot đã ghi nhận.',
+    snapshot_resolution_failed: 'Không xác minh được snapshot từ dịch vụ cá nhân hóa. Hãy thử đọc lại đơn.',
+  };
+  return labels[reason] ?? 'Liên kết snapshot chưa được xác minh.';
+}
+
 function OrderItems({items}: {items: unknown[]}) {
   const [snapshots, setSnapshots] = useState<Record<string, CustomizationSnapshot>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState('');
 
   async function load(token: string) {
+    if (!(items as OrderLine[]).some(item => item.customizationSnapshotId && !item.customizationReviewReason && item.customAttributes?.some(attribute => attribute.key === '_pod_customization_token' && attribute.value === token))) return;
     setLoading(token);
     try {
       const result = await api<CustomizationSnapshot>(`/api/customize/snapshots/${encodeURIComponent(token)}`);
@@ -679,7 +695,8 @@ function OrderItems({items}: {items: unknown[]}) {
   return (
     <div style={{display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16}}>
       {(items as OrderLine[]).map((item, index) => {
-        const token = item.customAttributes?.find((attribute) => attribute.key === '_pod_customization_token')?.value;
+        const rawToken = item.customAttributes?.find((attribute) => attribute.key === '_pod_customization_token')?.value;
+        const token = item.customizationSnapshotId && !item.customizationReviewReason ? rawToken : undefined;
         const snapshot = token ? snapshots[token] : undefined;
         return (
           <article className="order-line" key={item.id ?? index}>
@@ -700,6 +717,7 @@ function OrderItems({items}: {items: unknown[]}) {
                 <ExternalLink size={14} />{loading === token ? 'Đang mở…' : 'Xem nội dung cá nhân hóa'}
               </button>
             )}
+            {rawToken && !token && <p className="inline-error">Nội dung cá nhân hóa cần đối chiếu thủ công vì chưa có liên kết snapshot hợp lệ với dòng đơn hàng này.{item.customizationReviewReason && <small> Lý do: {customizationReviewLabel(item.customizationReviewReason)}</small>}</p>}
             {token && errors[token] && (
               <p className="inline-error">{errors[token]} Nội dung cần nằm trên cùng dịch vụ đã nhận upload của khách.</p>
             )}

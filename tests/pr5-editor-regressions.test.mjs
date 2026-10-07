@@ -29,6 +29,7 @@ function customizeHarness() {
   const calls = [];
   const notices = [];
   const controls = {saveError: false, downstreamError: false, duringSave: null};
+  const busyRef = {current: false};
   return {
     get current() { return current; }, submissions, calls, notices, controls,
     action(name, ...args) {
@@ -37,7 +38,7 @@ function customizeHarness() {
       })(current);
       return callback('../src/pages/Customize.tsx', name, {
         preview,
-        product: current, slots: current.slots, storeId: 'store',
+        product: current, slots: current.slots, storeId: 'store', busyRef,
         setBusy() {}, setPublished() {},
         setDraft(update) { current = typeof update === 'function' ? update(current) : update; },
         async saveRecord(collection, value) {
@@ -103,8 +104,9 @@ test('Customize deletion undo preserves the latest saved revision and subsequent
   const product = {id: 'product', revision: 1, slots: [removed]};
   let current = product;
   let undo;
+  const busyRef = {current: false};
   callback('../src/pages/Customize.tsx', 'removeSlot', {
-    product, slots: product.slots,
+    product, slots: product.slots, busyRef,
     setDraft(update) { current = typeof update === 'function' ? update(current) : update; },
     setSlotId() {}, setPublished() {},
     studio: {notify(message, options) { undo = options.undo; }},

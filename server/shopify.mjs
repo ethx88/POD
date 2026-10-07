@@ -977,6 +977,65 @@ async function syncCatalogMedia(storeRecord, storage, productId, catalog, prepar
   return catalogMediaAssignments;
 }
 
+async function pruneObsoleteOwnedMedia(storeRecord, storage, productId, preparedMedia, mapping, signal) {
+  const desired = new Set(preparedMedia.map(asset => asset.checkpointKey));
+  const byAsset = {...(mapping.mediaIdsByAsset || {})};
+  const obsolete = Object.keys(byAsset).filter(key => !desired.has(key));
+  const desiredIds = new Set(Object.entries(byAsset).filter(([key]) => desired.has(key)).map(([, id]) => id));
+  const pendingIds = [];
+  const pendingMedia = {...(mapping.pendingMedia || {})};
+  for (const [key, pending] of Object.entries(pendingMedia)) {
+    if (desired.has(key)) continue;
+    let mediaId = typeof pending === 'string' ? pending : pending?.mediaId;
+    if (!mediaId && /^pod-studio-[0-9a-f]{64}\.webp$/.test(pending?.markerFilename || '')) {
+      mediaId = (await findProductMediaByFilename(storeRecord, storage, productId, pending.markerFilename, signal))?.id;
+      if (mediaId) {
+        pendingMedia[key] = {...pending, mediaId};
+        await storage.upsert('remoteMaps', {...mapping, pendingMedia});
+      }
+    }
+    if (!mediaId) throw Object.assign(new Error('Cannot verify obsolete pending media. Reconcile before pruning its checkpoint.'), {status: 409});
+    pendingIds.push(mediaId);
+  }
+  const unknownKeys = (mapping.mediaAssetIds || []).filter(key => !desired.has(key) && !byAsset[key]
+    && !(typeof pendingMedia[key] === 'string' ? pendingMedia[key] : pendingMedia[key]?.mediaId));
+  if (unknownKeys.length) throw Object.assign(new Error('Obsolete media checkpoints lack verified ownership IDs. Reconcile before pruning.'), {status: 409});
+  const ownedIds = [...new Set([...obsolete.map(key => byAsset[key]), ...pendingIds].filter(id => !desiredIds.has(id)))];
+  if (ownedIds.some(id => typeof id !== 'string' || !/^gid:\/\/shopify\/MediaImage\/[^/]+$/.test(id))) {
+    throw Object.assign(new Error('Invalid app-owned media checkpoint. Reconcile before deleting media.'), {status: 409});
+  }
+  if (ownedIds.length) {
+    const present = new Set();
+    let after = null;
+    const cursors = new Set();
+    while (true) {
+      const data = await graphql(storeRecord, storage, `query PodStudioOwnedMedia($id: ID!, $after: String) {
+        product: node(id: $id) { ... on Product { media(first: 100, after: $after) { nodes { id } pageInfo { hasNextPage endCursor } } } }
+      }`, {id: productId, after}, signal);
+      if (!data.product) throw Object.assign(new Error('Mapped product disappeared while pruning media.'), {status: 409});
+      for (const item of data.product.media?.nodes || []) present.add(item.id);
+      const page = data.product.media?.pageInfo;
+      if (!page?.hasNextPage) break;
+      after = page.endCursor;
+      if (!after || cursors.has(after)) throw new Error('Shopify returned an invalid media cursor');
+      cursors.add(after);
+    }
+    for (const mediaIds of chunks(ownedIds.filter(id => present.has(id)))) {
+      const data = await graphql(storeRecord, storage, `mutation PodStudioDeleteOwnedMedia($productId: ID!, $mediaIds: [ID!]!) {
+        productDeleteMedia(productId: $productId, mediaIds: $mediaIds) { deletedMediaIds mediaUserErrors { field message } }
+      }`, {productId, mediaIds}, signal);
+      const payload = data.productDeleteMedia;
+      if (payload?.mediaUserErrors?.length) throw new Error(payload.mediaUserErrors.map(error => error.message).join('; '));
+      if (!mediaIds.every(id => payload?.deletedMediaIds?.includes(id))) throw new Error('Shopify did not confirm deletion of owned media. Retry to reconcile.');
+    }
+  }
+  for (const key of obsolete) delete byAsset[key];
+  const updated = {...mapping, mediaIdsByAsset: byAsset, mediaAssetIds: (mapping.mediaAssetIds || []).filter(key => desired.has(key)),
+    pendingMedia: Object.fromEntries(Object.entries(pendingMedia).filter(([key]) => desired.has(key)))};
+  await storage.upsert('remoteMaps', updated);
+  return updated;
+}
+
 async function syncShopifyProductUnlocked(storeRecord, product, storage, { publish = false, signal } = {}) {
   const mapId = `${storeRecord.id}:${product.id}`;
   let mapping = await storage.get('remoteMaps', mapId);
@@ -1047,9 +1106,9 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
 
     const checkpoint = await storage.get('remoteMaps', mapId);
     const previousMedia = new Set(checkpoint?.mediaAssetIds || []);
-    const mediaAssetIds = [...previousMedia];
-    const mediaIdsByAsset = {...(checkpoint?.mediaIdsByAsset || {})};
-    const pendingMedia = { ...(checkpoint?.pendingMedia || {}) };
+    let mediaAssetIds = [...previousMedia];
+    let mediaIdsByAsset = {...(checkpoint?.mediaIdsByAsset || {})};
+    let pendingMedia = { ...(checkpoint?.pendingMedia || {}) };
     for (const asset of preparedMedia) {
       if (previousMedia.has(asset.checkpointKey)) continue;
       const pending = pendingMedia[asset.checkpointKey];
@@ -1109,6 +1168,8 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
       {...(await storage.get('remoteMaps', mapId)), mediaAssetIds, mediaIdsByAsset},
       signal
     );
+    const pruned = await pruneObsoleteOwnedMedia(storeRecord, storage, remoteProduct.id, preparedMedia, await storage.get('remoteMaps', mapId), signal);
+    ({mediaAssetIds, mediaIdsByAsset, pendingMedia} = pruned);
     const finalRemote = await remoteProductState(storeRecord, storage, { id: remoteProduct.id }, signal, {paginateVariants: Boolean(catalog)});
     await storage.upsert('remoteMaps', {
       ...(await storage.get('remoteMaps', mapId)),
@@ -1228,7 +1289,7 @@ async function orderLineItems(storeRecord, storage, order, signal) {
         order: node(id: $id) {
           ... on Order {
             lineItems(first: 100, after: $after) {
-              nodes { id title quantity sku customAttributes { key value } }
+              nodes { id title quantity sku product { id } variant { id } customAttributes { key value } }
               pageInfo { hasNextPage endCursor }
             }
           }
@@ -1241,7 +1302,18 @@ async function orderLineItems(storeRecord, storage, order, signal) {
   return lineItems;
 }
 
-export async function readShopifyOrders(storeRecord, storage, signal) {
+export async function readShopifyOrders(storeRecord, storage, signal, {resolveSnapshot} = {}) {
+  const snapshots = new Map();
+  function customizationSnapshot(token) {
+    if (typeof token !== 'string' || token.length > 4096 || !/^[A-Za-z0-9_-]{32,}$/.test(token)) return Promise.resolve(null);
+    if (!snapshots.has(token)) snapshots.set(token, (async () => {
+      const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+      const snapshotId = await storage.getSecret('storefront-snapshot', tokenHash);
+      const local = snapshotId ? await storage.get('customizations', snapshotId) : null;
+      return local || (resolveSnapshot ? await resolveSnapshot(token) : null);
+    })());
+    return snapshots.get(token);
+  }
   const orders = [];
   let after = null;
   const seenCursors = new Set();
@@ -1252,7 +1324,7 @@ export async function readShopifyOrders(storeRecord, storage, signal) {
           nodes {
             id name createdAt displayFinancialStatus displayFulfillmentStatus
             currentTotalPriceSet { shopMoney { amount currencyCode } }
-            lineItems(first: 100) { nodes { id title quantity sku customAttributes { key value } } pageInfo { hasNextPage endCursor } }
+            lineItems(first: 100) { nodes { id title quantity sku product { id } variant { id } customAttributes { key value } } pageInfo { hasNextPage endCursor } }
           }
           pageInfo { hasNextPage endCursor }
         }
@@ -1261,14 +1333,25 @@ export async function readShopifyOrders(storeRecord, storage, signal) {
       const lineItems = [];
       for (const line of await orderLineItems(storeRecord, storage, item, signal)) {
         const customizationToken = line.customAttributes?.find(attribute => attribute.key === '_pod_customization_token')?.value;
-        let customizationSnapshotId;
+        let customizationSnapshotId, customizationReviewReason;
         if (customizationToken) {
-          const tokenHash = crypto.createHash('sha256').update(customizationToken).digest('hex');
-          const snapshotId = await storage.getSecret('storefront-snapshot', tokenHash);
-          const snapshot = snapshotId ? await storage.get('customizations', snapshotId) : null;
-          if (snapshot?.kind === 'snapshot') customizationSnapshotId = snapshot.id;
+          let snapshot;
+          try {snapshot = await customizationSnapshot(customizationToken);}
+          catch {customizationReviewReason = 'snapshot_resolution_failed';}
+          const binding = snapshot?.template?.shopifyBinding;
+          const orderedVariant = /^gid:\/\/shopify\/ProductVariant\/([1-9]\d*)$/.exec(line.variant?.id || '')?.[1];
+          const selectedVariant = /^(?:gid:\/\/shopify\/ProductVariant\/)?([1-9]\d*)$/.exec(snapshot?.template?.shopifyVariantId || '')?.[1];
+          if (!customizationReviewReason) {
+            if (snapshot?.kind !== 'snapshot' || typeof snapshot.id !== 'string' || !snapshot.id) customizationReviewReason = 'snapshot_not_found';
+            else if (!binding?.storeId || !binding?.remoteProductId || !selectedVariant || !snapshot.template.shopifyVariants?.[selectedVariant]) customizationReviewReason = 'snapshot_binding_missing';
+            else if (!line.product?.id || !orderedVariant) customizationReviewReason = 'order_identity_missing';
+            else if (binding.storeId !== storeRecord.id) customizationReviewReason = 'snapshot_store_mismatch';
+            else if (binding.remoteProductId !== line.product.id) customizationReviewReason = 'snapshot_product_mismatch';
+            else if (selectedVariant !== orderedVariant) customizationReviewReason = 'snapshot_variant_mismatch';
+            else customizationSnapshotId = snapshot.id;
+          }
         }
-        lineItems.push({ ...line, ...(customizationSnapshotId ? { customizationSnapshotId } : {}) });
+        lineItems.push({ ...line, ...(customizationSnapshotId ? { customizationSnapshotId } : {}), ...(customizationReviewReason ? {customizationReviewReason} : {}) });
       }
       const localId = `${storeRecord.id}:${String(item.id).split('/').pop()}`;
       const existingOrder = await storage.get('orders', localId);

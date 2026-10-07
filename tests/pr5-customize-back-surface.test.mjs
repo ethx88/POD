@@ -127,7 +127,7 @@ test('invalid calendar preview is caught, hides the canvas and blocks both publi
   const disabled = publishButton.openingElement.attributes.properties.find(attribute => attribute.name?.getText(ast) === 'disabled');
   assert.equal(execute(disabled.initializer.expression, {busy: false, slots: [{}], preview: state.preview}), true);
   let operations = 0;
-  const bindings = {product, preview: null, slots: [{}], storeId: 'store', setBusy() {operations++;}};
+  const bindings = {product, preview: null, busyRef: {current:false}, slots: [{}], storeId: 'store', setBusy() {operations++;}};
   await execute(find(ast, node => ts.isFunctionDeclaration(node) && node.name?.text === 'save'), bindings)(true);
   await execute(find(ast, node => ts.isFunctionDeclaration(node) && node.name?.text === 'attachToShopify'), bindings)();
   assert.equal(operations, 0, 'publication returns before any save/API side effect');

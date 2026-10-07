@@ -1508,6 +1508,13 @@ async function sizeMediaSyncFixture(t, {sameGeometry = false, mediumMockup = fal
   globalThis.fetch = async (_url, options) => {
     const body = JSON.parse(options.body);
     operations.push(body);
+    if (body.query.includes('PodStudioOwnedMedia')) return Response.json({data: {product: {media: {nodes: [
+      {id: 'gid://shopify/MediaImage/s'}, {id: 'gid://shopify/MediaImage/m'}, {id: 'gid://shopify/MediaImage/merchant'}
+    ], pageInfo: {hasNextPage: false}}}}});
+    if (body.query.includes('PodStudioDeleteOwnedMedia')) {
+      assert.deepEqual(body.variables.mediaIds, ['gid://shopify/MediaImage/m']);
+      return Response.json({data: {productDeleteMedia: {deletedMediaIds: body.variables.mediaIds, mediaUserErrors: []}}});
+    }
     if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
     if (body.query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {
       id: 'gid://shopify/Product/1', title: product.title, descriptionHtml: '', tags: [], status: 'DRAFT',

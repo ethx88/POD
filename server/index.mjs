@@ -24,6 +24,20 @@ class HttpError extends Error {
 export function catalogSyncFingerprint(product) {
   // Personalization slots are published through the customizer, never the Shopify listing sync.
   const {revision, status, createdAt, updatedAt, slots, ...content} = product;
+  if (product.catalog) {
+    // Catalog listings read the complete variant/layout set, not the editor's preview selection.
+    const {selectedColorId, selectedSizeId, ...catalog} = product.catalog;
+    content.catalog = catalog;
+    for (const key of ['color', 'price', 'sizes']) delete content[key];
+    const surfaces = catalog.typeSnapshot?.surfaces || [];
+    const front = surfaces.find(surface => surface.views.includes('front')) || surfaces[0];
+    const back = surfaces.find(surface => surface.views.includes('back'));
+    const covered = surface => surface && catalog.layouts?.some(layout => layout.surfaceId === surface.id);
+    // Missing catalog layouts still render flat product fields; keep those fallback inputs in scope.
+    if (covered(front)) for (const key of ['artworkUrl', 'designId', 'placement']) delete content[key];
+    if (covered(back)) for (const key of ['backArtworkUrl', 'backPlacement']) delete content[key];
+    if (surfaces.length && surfaces.every(covered)) for (const key of ['exportWidth', 'exportHeight']) delete content[key];
+  }
   const canonical = value => Array.isArray(value) ? value.map(canonical)
     : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
   return crypto.createHash('sha256').update(JSON.stringify(canonical(content))).digest('hex');
@@ -700,7 +714,13 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
       if (req.method === 'POST' && match) {
         const storeRecord = await store.get('stores', decodeURIComponent(match[1]));
         if (!storeRecord) throw new HttpError(404, 'Store not found');
-        const orders = await readShopifyOrders(storeRecord, store);
+        const {remote} = await storefrontConnection();
+        const resolveSnapshot = remote ? async token => {
+          if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{32,4096}$/.test(token)) return null;
+          try { return await remoteJson(remote, `/api/customize/admin/snapshot-binding/${encodeURIComponent(token)}`); }
+          catch (error) { if (error.status === 404) return null; throw error; }
+        } : undefined;
+        const orders = await readShopifyOrders(storeRecord, store, undefined, {resolveSnapshot});
         return sendJson(res, 200, { orders }, origin);
       }
 
