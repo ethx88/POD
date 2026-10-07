@@ -91,7 +91,7 @@ test('front/back products keep front slot ownership and wrap remains front-appli
 });
 
 
-test('calendar personalization requires a valid explicit front page and keeps its selected geometry', () => {
+test('calendar personalization falls back only for an omitted front page and keeps selected geometry', () => {
   const type = createProductType('calendar', 'calendar-customize-type', 'Calendar');
   const product = createCatalogProduct(type, {id: 'calendar-design', title: 'Calendar', imageUrl: 'cover-art'}, {id: 'calendar-product'});
   product.catalog.selectedSurfaceId = 'month-03';
@@ -103,7 +103,12 @@ test('calendar personalization requires a valid explicit front page and keeps it
   assert.equal(resolved.layers[0].src, 'march-art');
   assert.ok(Math.abs(resolved.width / resolved.height - 210 / 297) < .001);
   product.catalog.typeSnapshot.surfaces.push({...type.surfaces[0], id: 'back-only', views: ['back']});
-  for (const id of [undefined, 'deleted-page', 'back-only']) {
+  product.catalog.selectedSurfaceId = undefined;
+  const fallback = preview(product);
+  assert.equal(fallback.view, 'front');
+  assert.equal(fallback.layers[0].src, 'cover-art');
+  assert.ok(Math.abs(fallback.width / fallback.height - 210 / 297) < .001);
+  for (const id of ['', 'deleted-page', 'back-only']) {
     product.catalog.selectedSurfaceId = id;
     assert.throws(() => preview(product), /Chọn trang lịch hợp lệ/);
   }

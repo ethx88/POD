@@ -562,7 +562,14 @@ async function withPublicationLock(store, key, operation) {
 async function activePublication(store, binding) {
   return binding ? await store.get('customizations', bindingKey(binding)) : null;
 }
+async function assertPublishedExists(store, published) {
+  const current = await store.get('customizations', published.id);
+  if (current?.kind !== 'template' || JSON.stringify(current.template) !== JSON.stringify(published.template)) {
+    throw Object.assign(new Error('Template đã thay đổi hoặc được thu hồi. Hãy tải lại trang sản phẩm.'), {status: 409});
+  }
+}
 async function assertActivePublication(store, published) {
+  await assertPublishedExists(store, published);
   const binding = published.template.shopifyBinding;
   if (!binding) return;
   const active = await activePublication(store, binding);
@@ -741,7 +748,7 @@ async function publishTemplate(store, product, origin, shopifyVariants, storefro
   const persistTemplate = async () => {
     const active = await activePublication(store, shopifyBinding);
     const publication = shopifyBinding ? {expectedTemplateId: active?.templateId || null, expectedVersion: active?.version || 0} : undefined;
-    await store.upsert('customizations', { id, kind: 'template', productId: product.id, template, ...(publication ? {publication} : {}), createdAt: now }, {writeId: ownedWrite.writeId});
+    await store.upsert('customizations', { id, kind: 'template', productId: product.id, template, ...(publication ? {publication} : {}), ...(ownedWrite.writeId ? {importOwnership: {writeId: ownedWrite.writeId, ownedAssetIds: clone(ownedWrite.ownedAssetIds)}} : {}), createdAt: now }, {writeId: ownedWrite.writeId});
   };
   if (ownedWrite.lockHeld) await persistTemplate();
   else await withPublicationLock(store, bindingKey(shopifyBinding), persistTemplate);
@@ -752,7 +759,7 @@ async function publishTemplate(store, product, origin, shopifyVariants, storefro
     await store.upsert('storefrontOrigins', {id: originId, origin: registeredOrigin, createdAt: now}, {writeId: ownedWrite.writeId});
   }
   await store.setSecret('storefront-publish', tokenKey(token), id, {writeId: ownedWrite.writeId});
-  return { token, url: `${origin}/customize/${token}`, registeredOrigins: template.storefrontOrigins, ...(shopifyBinding ? {shopifyBinding: clone(shopifyBinding), activationRequired: true} : {}) };
+  return { token, ...(ownedWrite.writeId ? {templateId: id} : {}), url: `${origin}/customize/${token}`, registeredOrigins: template.storefrontOrigins, ...(shopifyBinding ? {shopifyBinding: clone(shopifyBinding), activationRequired: true} : {}) };
 }
 
 export function normalizeRemote(remoteUrl, remoteToken) {
@@ -827,7 +834,21 @@ export async function publishRemoteTemplate(store, product, remote, { storeId, s
     throw Object.assign(new Error('Backend customize chưa xác nhận origin cửa hàng. Hãy nâng cấp backend rồi gắn cá nhân hóa lại.'), {status: 502});
   }
   if (shopifyBinding && (published.activationRequired !== true || !sameBinding(published.shopifyBinding, shopifyBinding))) throw Object.assign(new Error('Backend customize chưa hỗ trợ activation cho listing. Hãy nâng cấp backend.'), {status: 502});
-  return { ...(shopifyBinding ? {shopifyBinding, activationRequired: true} : {}), registeredOrigins: origins, token: published.token, url: published.url, mode: 'remote', notice: 'Template đã được sao chép tới backend customize luôn bật.' };
+  return { ...(shopifyBinding ? {shopifyBinding, activationRequired: true} : {}), registeredOrigins: origins, ...(typeof published.templateId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(published.templateId) ? {templateId: published.templateId} : {}), token: published.token, url: published.url, mode: 'remote', notice: 'Template đã được sao chép tới backend customize luôn bật.' };
+}
+
+export async function discardRemoteStagedPublication(remote, published) {
+  if (!published?.templateId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(published.templateId)
+    || !/^[A-Za-z0-9_-]{32,}$/.test(published.token || '')) {
+    throw Object.assign(new Error('Backend customize chưa cung cấp ownership của staged template. Giữ template để reconcile.'), {status: 409});
+  }
+  validateShopifyBinding(published.shopifyBinding);
+  const receipt = await remoteJson(remote, '/api/customize/admin/abandon-publication', {method: 'POST', headers: {'content-type': 'application/json'},
+    body: JSON.stringify({token: published.token, templateId: published.templateId, shopifyBinding: published.shopifyBinding})});
+  if (receipt.ok !== true || receipt.templateId !== published.templateId || typeof receipt.discarded !== 'boolean') {
+    throw Object.assign(new Error('Backend customize chưa xác nhận staged cleanup. Giữ trạng thái để reconcile.'), {status: 502});
+  }
+  return receipt;
 }
 
 async function validateValues(store, template, submitted) {
@@ -997,7 +1018,7 @@ export function createStorefrontHandler({
   };
   return async function storefrontHandler(req, res, url) {
     const pathname = url.pathname;
-    const relevant = pathname === '/api/customize/admin/activate-publication' || pathname === '/api/customize/admin/status' || pathname === '/api/customize/publish' || pathname === '/api/customize/admin/import-publish' || pathname === '/api/customize/snapshots' || pathname.startsWith('/api/customize/snapshots/') ||
+    const relevant = pathname === '/api/customize/admin/activate-publication' || pathname === '/api/customize/admin/abandon-publication' || pathname === '/api/customize/admin/status' || pathname === '/api/customize/publish' || pathname === '/api/customize/admin/import-publish' || pathname === '/api/customize/snapshots' || pathname.startsWith('/api/customize/snapshots/') ||
       pathname.startsWith('/api/customize/admin/snapshot-binding/') || pathname.startsWith('/api/customize/template/') || pathname.startsWith('/api/customize/assets/') ||
       pathname.startsWith('/customize/') || pathname.startsWith('/storefront/');
     if (!relevant) return false;
@@ -1026,14 +1047,55 @@ export function createStorefrontHandler({
         const published = await resolvePublished(store, body.token);
         if (!published || !published.publication || !sameBinding(published.template.shopifyBinding, body.shopifyBinding)) return sendError(res, 409, 'Publication binding không khớp.'), true;
         const result = await withPublicationLock(store, bindingKey(body.shopifyBinding), async () => {
+          await assertPublishedExists(store, published);
           const active = await activePublication(store, body.shopifyBinding);
           if (active?.templateId === published.id) return active;
           if ((active?.templateId || null) !== published.publication.expectedTemplateId || (active?.version || 0) !== published.publication.expectedVersion) {
             throw Object.assign(new Error('Publication đã thay đổi. Hãy reconcile Shopify trước khi phát hành lại.'), {status: 409});
           }
+          // Mark before the pointer write: any lost acknowledgement conservatively prevents abandonment.
+          if (published.importOwnership) await store.upsert('customizations', {...published, publication: {...published.publication, activationAttempted: true}});
           return store.upsert('customizations', {id: bindingKey(body.shopifyBinding), kind: 'publication', shopifyBinding: body.shopifyBinding, templateId: published.id, version: (active?.version || 0) + 1, activatedAt: new Date().toISOString()});
         });
         return sendJson(res, 200, {ok: true, templateId: result.templateId, version: result.version, shopifyBinding: result.shopifyBinding}), true;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/customize/admin/abandon-publication') {
+        assertJsonRequest(req);
+        if (!secretMatches(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), adminToken)) return sendError(res, 403, 'Thu hồi staged template chỉ dành cho quản trị viên.'), true;
+        const body = await readJson(req);
+        const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (!exactKeys(body, ['token', 'templateId', 'shopifyBinding']) || !/^[A-Za-z0-9_-]{32,}$/.test(body.token || '') || typeof body.templateId !== 'string' || !uuid.test(body.templateId)) {
+          return sendError(res, 400, 'Ownership staged template không hợp lệ.'), true;
+        }
+        validateShopifyBinding(body.shopifyBinding);
+        const scopeKey = bindingKey(body.shopifyBinding);
+        const discarded = await withPublicationLock(store, scopeKey, async () => {
+          await recoverSnapshotWrites(store, scopeKey);
+          const published = await resolvePublished(store, body.token);
+          if (!published) return false;
+          const ownership = published.importOwnership;
+          if (published.id !== body.templateId || !sameBinding(published.template.shopifyBinding, body.shopifyBinding)
+            || !published.publication || ownership?.writeId !== published.id || !Array.isArray(ownership.ownedAssetIds)
+            || ownership.ownedAssetIds.some(id => typeof id !== 'string' || !uuid.test(id))
+            || new Set(ownership.ownedAssetIds).size !== ownership.ownedAssetIds.length) {
+            throw Object.assign(new Error('Staged template không có ownership import khớp.'), {status: 409});
+          }
+          const active = await activePublication(store, body.shopifyBinding);
+          const records = await store.list('customizations');
+          const referenced = records.some(record => record.kind === 'snapshot' && (record.templateId === published.id
+            || (!record.templateId && record.template?.version === published.template.version && record.productId === published.productId)));
+          if (active?.templateId === published.id || published.publication.activationAttempted || referenced) {
+            throw Object.assign(new Error('Template đã có activation hoặc snapshot; giữ lịch sử để reconcile.'), {status: 409});
+          }
+          const journal = {id: `template-import-write-${published.id}`, kind: 'template-import-write', state: 'pending', scopeKey,
+            snapshotId: ownership.writeId, assets: clone(ownership.ownedAssetIds), secrets: [{scope: 'storefront-publish', id: tokenKey(body.token)}], createdAt: published.createdAt};
+          // Re-arm durable recovery before fencing the original import owner and deleting only its resources.
+          await store.upsert('customizations', journal);
+          await rollbackSnapshotWrites(store, journal);
+          return true;
+        });
+        return sendJson(res, 200, {ok: true, discarded, templateId: body.templateId}), true;
       }
 
       if (req.method === 'GET' && pathname.startsWith('/api/customize/admin/snapshot-binding/')) {
@@ -1132,7 +1194,7 @@ export function createStorefrontHandler({
             }
             product.artworkUrl = prepared.artwork ? (await store.saveAsset({...prepared.artwork, id: assetIds.artwork, writeId: id})).url : '';
             if (prepared.backArtwork) product.backArtworkUrl = (await store.saveAsset({...prepared.backArtwork, id: assetIds.backArtwork, writeId: id})).url;
-            const result = await publishTemplate(store, product, origin, body.shopifyVariants, origins, body.shopifyBinding, {id, token, writeId: id, createdAt, lockHeld: true});
+            const result = await publishTemplate(store, product, origin, body.shopifyVariants, origins, body.shopifyBinding, {id, token, writeId: id, ownedAssetIds: journal.assets, createdAt, lockHeld: true});
             try { await store.upsert('customizations', {...journal, state: 'committed'}, {writeId: id}); }
             catch (cause) {
               // Do not trust an in-memory marker after a failed local disk acknowledgement.
@@ -1195,6 +1257,8 @@ export function createStorefrontHandler({
               let replay;
               try { replay = JSON.parse(completed); } catch { throw new Error('Invalid snapshot attempt state'); }
               if (replay.payloadHash !== payloadHash) return sendError(res, 409, 'attemptId đã được dùng với nội dung khác.'), true;
+              const retryAfter = consumeSnapshotRate(req, body.token);
+              if (retryAfter) throw Object.assign(new Error('Bạn đã tạo quá nhiều bản xem trước. Vui lòng thử lại sau.'), {status: 429, retryAfter});
               return sendJson(res, 201, await refreshPreview(replay.result)), true;
             }
           }

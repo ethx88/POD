@@ -38,6 +38,7 @@ test('default types direct deletion to persistent archival and state ignores del
   const seed = await app.store.get('productTypes', 'generic-tshirt');
   result = await api('/api/records/productTypes', {method:'POST', body:JSON.stringify({...seed, status:'archived'})});
   assert.equal(result.status, 200);
+  await app.store.upsert('products', createCatalogProduct(seed, {id:'design', title:'Fixture design', imageUrl:''}, {id:'product'}));
   await app.store.upsert('stores', {id:'active-store', name:'Store', domain:'fixture.myshopify.com'});
   await app.store.upsert('remoteMaps', {id:'active-store:product',storeId:'active-store',productId:'product',remoteId:'remote'});
   await app.store.upsert('remoteMaps', {id:'gone-store:product',storeId:'gone-store',productId:'product',remoteId:'ghost'});

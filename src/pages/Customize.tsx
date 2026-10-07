@@ -340,7 +340,9 @@ function customizationArtwork(product: Product) {
   const frontSurfaces = catalog?.typeSnapshot.surfaces.filter((item) => item.views.includes('front'));
   const selectedFront = frontSurfaces?.find((item) => item.id === catalog?.selectedSurfaceId);
   const calendar = catalog?.typeSnapshot.kind === 'calendar' || catalog?.typeSnapshot.templateKind === 'calendar';
-  if (calendar && !selectedFront) throw new Error('Chọn trang lịch hợp lệ trước khi cá nhân hóa.');
+  // An omitted page uses the same first-front fallback as the print renderer.
+  // Explicit stale or back-only selections must still fail closed.
+  if (calendar && (!frontSurfaces?.length || (catalog?.selectedSurfaceId !== undefined && !selectedFront))) throw new Error('Chọn trang lịch hợp lệ trước khi cá nhân hóa.');
   const slotSurface = selectedFront ?? frontSurfaces?.[0];
   const frontSurface = slotSurface ? resolvePrintSurface(catalog, 'front', slotSurface.id) : undefined;
   const surface = frontSurface ?? resolvePrintSurface(catalog, 'back');

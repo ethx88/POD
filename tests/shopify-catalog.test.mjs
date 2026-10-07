@@ -233,8 +233,7 @@ test('catalog sync keeps local variant IDs across renames and updates only enabl
           {id: 'gid://shopify/ProductOption/size', name: 'Size', optionValues: [{id: 'gid://shopify/ProductOptionValue/s', name: 'Small'}]}
         ],
         variants: {nodes: [
-          {id: 'gid://shopify/ProductVariant/red-s', price: redPrice, inventoryPolicy: 'CONTINUE', selectedOptions: [{name: 'Color', value: redName}, {name: 'Size', value: 'Small'}], inventoryItem: {sku: redSku, unitCost: {amount: redCost, currencyCode: 'USD'}}},
-          {id: 'gid://shopify/ProductVariant/blue-s', price: '21.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Blue'}, {name: 'Size', value: 'Small'}], inventoryItem: {sku: 'BLUE-S', unitCost: {amount: '9.00', currencyCode: 'USD'}}}
+          {id: 'gid://shopify/ProductVariant/red-s', price: redPrice, inventoryPolicy: 'CONTINUE', selectedOptions: [{name: 'Color', value: redName}, {name: 'Size', value: 'Small'}], inventoryItem: {sku: redSku, unitCost: {amount: redCost, currencyCode: 'USD'}}}
         ], pageInfo: {hasNextPage: false, endCursor: 'end'}}
       }}});
     }
@@ -305,7 +304,7 @@ test('catalog sync follows remote variant pagination before resolving a local va
           nodes: [{id: 'gid://shopify/ProductVariant/red-s', price: '20.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Red'}, {name: 'Size', value: 'Small'}]}],
           pageInfo: {hasNextPage: false, endCursor: 'variant-cursor-2'}
         } : {
-          nodes: [{id: 'gid://shopify/ProductVariant/blue-s', price: '21.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Blue'}, {name: 'Size', value: 'Small'}]}],
+          nodes: [],
           pageInfo: {hasNextPage: true, endCursor: 'variant-cursor-1'}
         }
       }}});
@@ -399,7 +398,7 @@ test('catalog sync maps created variants by returned option values and omits unk
         {id: 'color', name: 'Color', optionValues: [{id: 'red', name: 'Red'}, {id: 'blue', name: 'Blue'}]},
         {id: 'size', name: 'Size', optionValues: [{id: 'small', name: 'Small'}]}
       ],
-      variants: {nodes: [{id: 'gid://shopify/ProductVariant/orphan', price: '10.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Green'}, {name: 'Size', value: 'Small'}]}], pageInfo: {hasNextPage: false, endCursor: 'end'}}
+      variants: {nodes: [], pageInfo: {hasNextPage: false, endCursor: 'end'}}
     }}});
     if (body.query.includes('PodStudioProductUpdate')) return Response.json({data: {productUpdate: {product: {id: 'gid://shopify/Product/1', title: 'Catalog shirt', status: 'DRAFT'}, userErrors: []}}});
     if (body.query.includes('PodStudioCatalogVariantCreate')) {
@@ -1081,7 +1080,8 @@ test('catalog sync blocks before remote writes when a mapped remote variant is n
   assert.equal((await storage.get('remoteMaps', mapId)).catalogVariantIds['variant-blue-s'], 'gid://shopify/ProductVariant/blue-s');
 });
 
-test('catalog sync removes an already-absent stale variant mapping and retries without deleting remote variants', async t => {
+for (const merchantExtra of [false, true]) {
+test(`catalog stale mapping ${merchantExtra ? 'blocks an uncovered merchant variant' : 'is cleaned when no uncovered remote variant exists'}`,  async t => {
   const media = await mediaFixture(t);
   const mapId = 'store-1:catalog-product';
   const storage = fakeStorage({
@@ -1106,7 +1106,7 @@ test('catalog sync removes an already-absent stale variant mapping and retries w
       options: [{id: 'color', name: 'Color', optionValues: [{id: 'red', name: 'Red'}, {id: 'manual', name: 'Merchant Gold'}]}, {id: 'size', name: 'Size', optionValues: [{id: 'small', name: 'Small'}]}],
       variants: {nodes: [
         {id: 'gid://shopify/ProductVariant/red-s', price: '20.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Red'}, {name: 'Size', value: 'Small'}]},
-        {id: 'gid://shopify/ProductVariant/manual', price: '99.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Merchant Gold'}, {name: 'Size', value: 'Small'}]}
+        ...(merchantExtra ? [{id: 'gid://shopify/ProductVariant/manual', price: '99.00', inventoryPolicy: 'DENY', selectedOptions: [{name: 'Color', value: 'Merchant Gold'}, {name: 'Size', value: 'Small'}]}] : [])
       ], pageInfo: {hasNextPage: false, endCursor: 'end'}}
     }}});
     if (/^\s*mutation\b/.test(body.query)) mutations.push(body);
@@ -1115,11 +1115,18 @@ test('catalog sync removes an already-absent stale variant mapping and retries w
     throw new Error(`Unexpected operation: ${body.query}`);
   };
 
-  await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage);
-  assert.deepEqual((await storage.get('remoteMaps', mapId)).catalogVariantIds, {'variant-red-s': 'gid://shopify/ProductVariant/red-s'});
+  if (merchantExtra) {
+    await assert.rejects(syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage), error => error.status === 409 && /no enabled local catalog mapping/.test(error.message));
+    assert.deepEqual(mutations, []);
+  } else {
+    await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, withCatalog(), storage);
+    assert.deepEqual((await storage.get('remoteMaps', mapId)).catalogVariantIds, {'variant-red-s': 'gid://shopify/ProductVariant/red-s'});
+  }
   assert.equal(mutations.some(item => item.query.includes('VariantDelete')), false);
   assert.equal(mutations.some(item => JSON.stringify(item.variables).includes('gid://shopify/ProductVariant/manual')), false);
 });
+
+}
 
 test('catalog sync keeps an approved mockup after a nonvisual size selection', async t => {
   const media = await mediaFixture(t);

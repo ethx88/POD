@@ -5,6 +5,7 @@ import './editor.css';
 
 export interface ProductPreviewProps {
   catalog?: ProductCatalog;
+  templateAssetRevision?: Product['templateAssetRevision'];
   kind: ProductKind;
   color: string;
   mockupBackgroundColor?: string;
@@ -23,6 +24,7 @@ export interface ProductPreviewProps {
 
 function ProductPreviewImpl({
   catalog,
+  templateAssetRevision,
   kind,
   color,
   mockupBackgroundColor = '#e8e6e2',
@@ -51,6 +53,7 @@ function ProductPreviewImpl({
       const previewProduct: Product = {
         id: 'preview',
         catalog,
+        templateAssetRevision,
         title: 'Preview',
         kind,
         color,
@@ -88,7 +91,7 @@ function ProductPreviewImpl({
       window.clearTimeout(timer);
       renderVersion.current += 1;
     };
-  }, [catalog, artworkUrl, color, compositedArtwork, exportHeight, exportWidth, height, kind, mockupBackgroundColor, placement.height, placement.rotation, placement.width, placement.x, placement.y, view, surfaceId, width, zoneKey]);
+  }, [catalog, artworkUrl, color, compositedArtwork, exportHeight, exportWidth, height, kind, mockupBackgroundColor, placement.height, placement.rotation, placement.width, placement.x, placement.y, templateAssetRevision, view, surfaceId, width, zoneKey]);
 
   return (
     <div className="pod-preview-host" style={{ width: width ?? '100%', height: height ?? width ?? '100%' }}>

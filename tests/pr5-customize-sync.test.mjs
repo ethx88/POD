@@ -27,6 +27,7 @@ async function fixture(t) {
   let synced=await completeProductSync(app.store,product,'a');synced=await completeProductSync(app.store,synced,'b');
   await app.store.setSecret('settings','storefront',JSON.stringify({url:'https://storefront.example',secret:'disposable-admin-token-for-local-tests-only'}));
   const original=globalThis.fetch, calls=[];
+  const templateId = '00000000-0000-4000-8000-000000000026';
   globalThis.fetch=async(input,options)=>{
     const u=new URL(String(input));
     if(u.hostname==='storefront.example') {
@@ -37,8 +38,17 @@ async function fixture(t) {
         assert.equal(body.shopifyBinding.remoteProductId,'gid://shopify/Product/123');
         return Response.json({ok:true,version:1,shopifyBinding:body.shopifyBinding});
       }
+      if(u.pathname==='/api/customize/admin/abandon-publication') {
+        assert.equal(options.headers.authorization, 'Bearer disposable-admin-token-for-local-tests-only');
+        assert.equal(body.templateId, templateId);
+        assert.equal(body.token, 'a'.repeat(40));
+        assert.equal(body.shopifyBinding.remoteProductId, 'gid://shopify/Product/123');
+        assert.ok(['a', 'b'].includes(body.shopifyBinding.storeId));
+        calls.push({kind:'abandon',body});
+        return Response.json({ok:true,discarded:true,templateId});
+      }
       calls.push({kind:'publish',body});
-      const token='a'.repeat(40);return Response.json({token,url:`https://storefront.example/customize/${token}`,registeredOrigins:body.storefrontOrigins,activationRequired:true,shopifyBinding:body.shopifyBinding});
+      const token='a'.repeat(40);return Response.json({templateId,token,url:`https://storefront.example/customize/${token}`,registeredOrigins:body.storefrontOrigins,activationRequired:true,shopifyBinding:body.shopifyBinding});
     }
     if(u.hostname.endsWith('.myshopify.com')) {
       const body=JSON.parse(options.body);
@@ -111,6 +121,7 @@ for (const phase of ['origins', 'publish', 'attach', 'activate']) {
     assert.equal(revoked, true);
     assert.equal((await app.store.get('mockups', 'approved')).status, 'draft');
     const expected = ['origins', 'publish', 'attach', 'activate'].slice(0, ['origins', 'publish', 'attach', 'activate'].indexOf(phase) + 1);
+    if (phase === 'publish') expected.push('abandon');
     assert.deepEqual(calls.map(call => call.kind), expected, 'no subsequent remote operation or retry may claim success after losing proof');
     const demoted = await app.store.get('products', synced.id);
     assert.equal(demoted.status, 'draft');
@@ -220,5 +231,6 @@ test('Shopify dispatch checks proof mutation after its internal credential await
   const response = await post('/api/stores/a/customize', {productId: synced.id});
   assert.equal(response.status, 409);
   assert.equal(revoked, true);
-  assert.deepEqual(calls.map(call => call.kind), ['origins', 'publish']);
+  assert.deepEqual(calls.map(call => call.kind), ['origins', 'publish', 'abandon']);
+  assert.equal(calls.filter(call => call.kind === 'attach').length, 0, 'the rejected dispatch creates no Shopify metafield reference');
 });

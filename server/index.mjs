@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import {shopifyMappingSummaryPair} from './shopify-mapping.mjs';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
@@ -9,7 +10,7 @@ import { createStorage } from './storage.mjs';
 import { createCatalogProduct, validateCatalogProduct, validateProductType, validateStoreOverrides } from '../shared/catalog.mjs';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
 import { readShopifyMapping, storeCredentialIdentity, normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore, deriveMockupApprovals } from './shopify.mjs';
-import { createStorefrontHandler, normalizeRemote, remoteJson, publishRemoteTemplate } from './storefront.mjs';
+import { createStorefrontHandler, normalizeRemote, remoteJson, publishRemoteTemplate, discardRemoteStagedPublication } from './storefront.mjs';
 
 const PUBLIC_COLLECTIONS = new Set(['productTypes', 'designs', 'products', 'templates', 'stores', 'connections', 'orders', 'jobs', 'mockups']);
 const STATE_COLLECTIONS = [...PUBLIC_COLLECTIONS];
@@ -384,9 +385,10 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         state.mockupApprovals = await Promise.all(state.products.map(product => deriveMockupApprovals(product, state.mockups, store)));
         const remoteMaps = await store.list('remoteMaps');
         const currentStoreIds = new Set(state.stores.map(record => record.id));
-        state.listingSummaries = remoteMaps.flatMap(mapping => {
-          if (!currentStoreIds.has(mapping.storeId)) return [];
-          if (typeof mapping.productId !== 'string' || typeof mapping.storeId !== 'string') return [];
+        state.listingSummaries = remoteMaps.flatMap(record => {
+          const pair = shopifyMappingSummaryPair(record);
+          if (!pair || !currentStoreIds.has(pair.storeId) || !state.products.some(product => product.id === pair.productId)) return [];
+          const mapping = {...record, ...pair};
           const hasError = Boolean(mapping.needsReconcile || mapping.lastError);
           const localProduct = state.products.find(product => product.id === mapping.productId);
           const outdated = localProduct?.catalog && mapping.remoteId && mapping.localProductFingerprint !== catalogSyncFingerprint(localProduct, mapping.storeId);
@@ -450,6 +452,9 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const recordMutationVersion = store.mutationVersion();
         const existing = await store.get(collection, id);
         let record = { ...existing, ...body, id };
+        // An explicit catalog edit replaces the legacy-only revision with its captured snapshot revision.
+        if (collection === 'products' && existing?.kind === 'pet-bowl' && existing.templateAssetRevision === 'pet-bowl-r2'
+          && Object.hasOwn(body, 'catalog') && body.catalog && !Object.hasOwn(body, 'templateAssetRevision')) delete record.templateAssetRevision;
         if (collection === 'productTypes') {
           if (existing) {
             if (!Number.isInteger(body.revision) || body.revision !== existing.revision) throw new HttpError(409, 'Product type revision conflict');
@@ -834,16 +839,31 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const storefrontOrigins = await shopifyStorefrontOrigins(storeRecord, identityStore);
         await assertCurrentAttachment();
         const published = await publishRemoteTemplate(identityStore, product, remote, {storeId: storeRecord.id, storefrontOrigins, expectedRemoteProductId: mapping.remoteId, beforeDispatch: assertAttachmentDispatch});
-        await assertCurrentAttachment();
-        const attached = await attachShopifyCustomizer(storeRecord, product, identityStore, { endpoint: remote.origin, token: published.token, expectedRemoteProductId: published.shopifyBinding.remoteProductId, beforeDispatch: assertAttachmentDispatch });
-        await assertCurrentAttachment();
+        let metafieldDispatched = false;
         try {
-          await activateAttachedPublication(remote, published, assertCurrentAttachment, assertAttachmentDispatch);
-        } catch {
-          throw new HttpError(409, 'Shopify đã nhận customizer nhưng activation chưa được xác nhận. Hãy reconcile publication trước khi thử lại.');
+          await assertCurrentAttachment();
+          const attached = await attachShopifyCustomizer(storeRecord, product, identityStore, { endpoint: remote.origin, token: published.token, expectedRemoteProductId: published.shopifyBinding.remoteProductId, beforeDispatch: () => {
+            assertAttachmentDispatch();
+            metafieldDispatched = true;
+          } });
+          await assertCurrentAttachment();
+          try {
+            await activateAttachedPublication(remote, published, assertCurrentAttachment, assertAttachmentDispatch);
+          } catch {
+            throw new HttpError(409, 'Shopify đã nhận customizer nhưng activation chưa được xác nhận. Hãy reconcile publication trước khi thử lại.');
+          }
+          await assertCurrentAttachment();
+          return sendJson(res, 200, { ok: true, ...published, attached }, origin);
+        } catch (error) {
+          // A dispatched mutation may already reference this token even if its response was lost.
+          if (!metafieldDispatched || error.customizerDefinitelyRejected === true) {
+            try { await discardRemoteStagedPublication(remote, published); }
+            catch (cleanupError) {
+              throw new HttpError(503, `Không xác nhận được cleanup publication staging. Hãy reconcile trước khi thử lại. ${cleanupError.message}`);
+            }
+          }
+          throw error;
         }
-        await assertCurrentAttachment();
-        return sendJson(res, 200, { ok: true, ...published, attached }, origin);
         });
       }
 

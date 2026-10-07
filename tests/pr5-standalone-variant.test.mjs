@@ -127,7 +127,7 @@ test('public template exposes only enabled mapped variant choices and selected i
   disabled.enabled = false;
   const token = 'T'.repeat(43);
   const template = {version: 'v1', product, slots: [], shopifyVariants: {'101': selected.id, '102': disabled.id, '103': 'foreign-local-id'}};
-  const store = {async get(collection, id) {return collection === 'customizations' && id === 'template' ? {kind: 'template', template} : null;},
+  const store = {async get(collection, id) {return collection === 'customizations' && id === 'template' ? {id: 'template', kind: 'template', template} : null;},
     async getSecret(scope, key) {return scope === 'storefront-publish' && key === crypto.createHash('sha256').update(token).digest('hex') ? 'template' : null;}};
   const handler = createStorefrontHandler({store});
   const server = http.createServer(async (req, res) => {if (!await handler(req, res, new URL(req.url, 'http://localhost'))) res.writeHead(404).end();});

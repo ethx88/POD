@@ -501,6 +501,7 @@ export function MockupsPage() {
             {templateProduct && templatePlacement && (
               <ProductPreview
                 catalog={templateProduct.catalog}
+                templateAssetRevision={templateProduct.templateAssetRevision}
                 kind={templateProduct.kind}
                 color={templateProduct.color}
                 mockupBackgroundColor={templateProduct.mockupBackgroundColor}

@@ -548,7 +548,7 @@ export function ProductEditor(props: ProductEditorProps) {
                 {!layers.length && <div className="pod-stage-empty"><Upload size={24} /><span>Thêm lớp ảnh hoặc lớp chữ để bắt đầu</span></div>}
               </div>
             </div>
-            {previewOn && <LivePreview layers={shownLayers} zoneHeightMm={zoneHeightMm} exportSize={exportSize} fps={display.previewFps} kind={draft.kind} zone={zone} catalog={catalog} surfaceId={surface?.id}
+            {previewOn && <LivePreview layers={shownLayers} zoneHeightMm={zoneHeightMm} exportSize={exportSize} fps={display.previewFps} kind={draft.kind} templateAssetRevision={draft.templateAssetRevision} zone={zone} catalog={catalog} surfaceId={surface?.id}
               color={selectedColor?.hex ?? draft.color} background={draft.mockupBackgroundColor} view={currentSide} caption={`${selectedColor?.name ?? draft.color}${selectedSize ? ` · ${selectedSize.name}` : ''}`} />}
           </div>
           <div className="pod-canvas-foot"><span>{exportSize.width} × {exportSize.height}px · {surface?.dpi ?? 300} DPI</span><span>{message || (selected ? `${selected.name} · ${Math.round(selected.width * zoneWidthMm)} × ${Math.round(selected.height * zoneHeightMm)} mm` : 'Bấm nền để bỏ chọn lớp.')}</span><span className="pod-canvas-hint">Giữ Shift khi kéo góc để khóa tỉ lệ gốc</span></div>
@@ -630,8 +630,8 @@ const LayerBox = memo(function LayerBox({layer, index, selected, zoneHeightMm, r
 });
 
 // Recomposites the layer stack at most once per preview frame and hands the result to the mockup renderer.
-function LivePreview({layers, zoneHeightMm, exportSize, fps, kind, zone, catalog, surfaceId, color, background, view, caption}: {
-  layers: Layer[]; zoneHeightMm: number; exportSize: {width: number; height: number}; fps: number; kind: ProductKind;
+function LivePreview({layers, zoneHeightMm, exportSize, fps, kind, templateAssetRevision, zone, catalog, surfaceId, color, background, view, caption}: {
+  layers: Layer[]; zoneHeightMm: number; exportSize: {width: number; height: number}; fps: number; kind: ProductKind; templateAssetRevision?: Product['templateAssetRevision'];
   zone: [number, number, number, number]; catalog?: ProductCatalog; surfaceId?: string; color: string; background?: string; view: PrintSide; caption: string;
 }) {
   const [url, setUrl] = useState('');
@@ -667,7 +667,7 @@ function LivePreview({layers, zoneHeightMm, exportSize, fps, kind, zone, catalog
 
   return <div className="pod-preview-scene">
     <div className="pod-scene-label"><span>Preview 2D</span><small>{caption}</small></div>
-    <ProductPreview kind={kind} color={color} mockupBackgroundColor={background} artworkUrl={url} placement={FULL_PLACEMENT} view={view} zone={zone} exportWidth={exportSize.width} exportHeight={exportSize.height} width={430} height={500} catalog={catalog} surfaceId={surfaceId} compositedArtwork />
+    <ProductPreview kind={kind} templateAssetRevision={templateAssetRevision} color={color} mockupBackgroundColor={background} artworkUrl={url} placement={FULL_PLACEMENT} view={view} zone={zone} exportWidth={exportSize.width} exportHeight={exportSize.height} width={430} height={500} catalog={catalog} surfaceId={surfaceId} compositedArtwork />
   </div>;
 }
 
