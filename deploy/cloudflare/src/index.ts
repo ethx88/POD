@@ -136,12 +136,20 @@ async function storageRequest(request: Request, bindings: Bindings) {
     const [, scope, id] = parts;
     if (!validPart(scope) || !validPart(id)) return error(400, 'Invalid secret path');
     if (request.method === 'PUT') {
+      const expiryHeader = request.headers.get('x-pod-expires-at');
+      const isGrant = scope === 'storefront-asset-access';
+      const expiresAt = expiryHeader === null ? (isGrant ? Date.now() + 30 * 60 * 1000 : null) : Number(expiryHeader);
+      if (expiryHeader !== null && (!isGrant || !/^\d+$/.test(expiryHeader) || !Number.isSafeInteger(expiresAt) || expiresAt === null || expiresAt < 1)) return error(400, 'Invalid secret expiration');
       const bytes = await limitedBytes(request, SECRET_LIMIT);
       const secret = new TextDecoder().decode(bytes);
       if (!secret) return error(400, 'Secret is required');
       const encrypted = await encryptSecret(secret, scope, id, bindings.POD_STORAGE_ENCRYPTION_KEY);
-      await bindings.DB.prepare(`INSERT INTO secrets(scope,id,encrypted) VALUES(?,?,?)
-        ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted`).bind(scope, id, encrypted.buffer).run();
+      const insert = bindings.DB.prepare(`INSERT INTO secrets(scope,id,encrypted,expires_at) VALUES(?,?,?,?)
+        ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted,expires_at=excluded.expires_at`).bind(scope, id, encrypted.buffer, expiresAt);
+      if (isGrant) await bindings.DB.batch([insert, bindings.DB.prepare(`DELETE FROM secrets WHERE scope = 'storefront-asset-access' AND id IN (
+        SELECT id FROM secrets WHERE scope = 'storefront-asset-access' AND expires_at <= ? ORDER BY expires_at,id LIMIT 64
+      )`).bind(Date.now())]);
+      else await insert.run();
       return json({ stored: true });
     }
     const row = await bindings.DB.prepare('SELECT encrypted FROM secrets WHERE scope = ? AND id = ?').bind(scope, id).first<{ encrypted: ArrayBuffer }>();

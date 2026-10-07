@@ -490,9 +490,9 @@ async function resolveSnapshot(store, token) {
 }
 
 async function grantAssetAccess(store, { assetId, snapshotId, mimeType = 'image/png', origin }) {
-  const accessToken = randomToken();
   const expiresAt = Date.now() + ACCESS_TTL_MS;
-  await store.setSecret('storefront-asset-access', tokenKey(accessToken), JSON.stringify({ assetId, snapshotId, mimeType, expiresAt }));
+  const accessToken = `g1_${expiresAt}_${randomToken()}`;
+  await store.setSecret('storefront-asset-access', tokenKey(accessToken), JSON.stringify({ assetId, snapshotId, mimeType, expiresAt }), {expiresAt});
   return { url: `${origin}/api/customize/assets/${accessToken}`, expiresAt };
 }
 
@@ -1048,11 +1048,13 @@ export function createStorefrontHandler({
 
       if (req.method === 'GET' && pathname.startsWith('/api/customize/assets/')) {
         const token = decodeURIComponent(pathname.slice('/api/customize/assets/'.length));
+        const datedToken = /^g1_(\d+)_[A-Za-z0-9_-]{32,}$/.exec(token);
+        if (datedToken && Number(datedToken[1]) <= Date.now()) return sendError(res, 410, 'Liên kết ảnh đã hết hạn.'), true;
         const secret = await store.getSecret('storefront-asset-access', tokenKey(token));
         if (!secret) return sendError(res, 404, 'Liên kết ảnh không tồn tại.'), true;
         let grant;
         try { grant = JSON.parse(secret); } catch { return sendError(res, 404, 'Liên kết ảnh không hợp lệ.'), true; }
-        if (!grant.expiresAt || grant.expiresAt < Date.now()) return sendError(res, 410, 'Liên kết ảnh đã hết hạn.'), true;
+        if (!grant.expiresAt || grant.expiresAt <= Date.now()) return sendError(res, 410, 'Liên kết ảnh đã hết hạn.'), true;
         const buffer = await loadAssetBuffer(store, grant.assetId);
         setSecurityHeaders(res);
         res.statusCode = 200;
