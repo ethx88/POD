@@ -230,7 +230,7 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
           throw new Error(`Bổ sung giá ${missingStore[1].currency} cho mọi biến thể của ${storeName} trong Nội dung & cửa hàng trước khi cập nhật mẫu.`);
         }
       }
-      const next: Product = {...product, storeOverrides, color: selected.colorHex, price: Math.min(...enabledPrices), sizes: [...new Set(variants.map((variant) => variant.sizeName))], catalog: {...product.catalog!, typeRevision: appliedRevision, typeSnapshot: snapshot, variants, layouts, selectedColorId: selected.colorId, selectedSizeId: selected.sizeId}};
+      const next: Product = {...product, storeOverrides, color: selected.colorHex, price: enabledPrices.length ? Math.min(...enabledPrices) : product.price, sizes: [...new Set(variants.map((variant) => variant.sizeName))], catalog: {...product.catalog!, typeRevision: appliedRevision, typeSnapshot: snapshot, variants, layouts, selectedColorId: selected.colorId, selectedSizeId: selected.sizeId}};
       validateCatalogProduct(next);
       validateStoreOverrides(next, studio.state.stores.map((store) => store.id));
       await saveRecord('products', next); studio.notify(`Đã áp dụng các nhóm đã chọn từ revision ${target.revision} cho “${product.title}”${appliedRevision < target.revision ? '; các nhóm bỏ qua vẫn chờ cập nhật' : ''}${adjustedLayouts ? ` và căn lại ${adjustedLayouts} layout theo vùng an toàn` : ''}.`); onSaved();

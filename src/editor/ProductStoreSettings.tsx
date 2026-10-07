@@ -55,7 +55,9 @@ export function ProductStoreSettings({ product, onChange }: { product: Product; 
     else {
       const value = Number(rawValue);
       if (!Number.isFinite(value) || value < 0) return;
-      prices[variantId] = Math.round(value * 100) / 100;
+      const price = Number(value.toFixed(2));
+      if (['ready', 'synced'].includes(product.status) && price <= 0) return;
+      prices[variantId] = price;
     }
     updateOverride({ prices });
   }
@@ -141,7 +143,7 @@ export function ProductStoreSettings({ product, onChange }: { product: Product; 
               <span>{variant.colorName} · {variant.sizeName}</span>
               <input
                 type="number"
-                min="0"
+                min={['ready', 'synced'].includes(product.status) ? '0.01' : '0'}
                 step="0.01"
                 value={override.prices[variant.id] ?? ''}
                 placeholder={`${variant.price.toFixed(2)} ${baseCurrency}`}

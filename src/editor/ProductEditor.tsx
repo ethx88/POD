@@ -731,7 +731,27 @@ function legacyLayers(product: Product, side: PrintSide): Layer[] {
 function round1(value: number) { return Math.round(value * 10) / 10; }
 function sanitizeProduct(product: Product): Product { const aspect = (product.exportWidth ?? 1800) / (product.exportHeight ?? 2400); return {...product, mockupBackgroundColor: normalizeHex(product.mockupBackgroundColor ?? '#e8e6e2'), placement: constrainPlacement(product.placement, aspect), backPlacement: product.backPlacement ? constrainPlacement(product.backPlacement, aspect) : undefined}; }
 function getSurfaceLayout(catalog: ProductCatalog, surfaceId: string, product: Product): SurfaceLayout { const existing = catalog.layouts.find((item) => item.surfaceId === surfaceId); if (existing) return existing; const index = catalog.typeSnapshot.surfaces.findIndex((item) => item.id === surfaceId); const useBack = index > 0; return {surfaceId, artworkUrl: useBack ? product.backArtworkUrl ?? '' : product.artworkUrl, designId: useBack ? undefined : product.designId, placement: useBack ? product.backPlacement ?? product.placement : product.placement, mode: catalog.typeSnapshot.surfaces[index]?.kind === 'wrap' ? 'single' : undefined}; }
-function syncCatalogProduct(product: Product, catalog: ProductCatalog): Product { const selectedColor = catalog.typeSnapshot.colors.find((item) => item.id === catalog.selectedColorId) ?? catalog.typeSnapshot.colors[0]; const selectedVariant = catalog.variants.find((item) => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId && item.enabled) ?? catalog.variants.find((item) => item.enabled); const enabledSizes = new Set(catalog.variants.filter((item) => item.enabled).map((item) => item.sizeName)); const frontSurface = resolvePrintSurface(catalog, 'front') ?? catalog.typeSnapshot.surfaces[0]; const backSurface = resolvePrintSurface(catalog, 'back'); const frontLayout = frontSurface ? getSurfaceLayout(catalog, frontSurface.id, product) : undefined; const backLayout = backSurface && backSurface.id !== frontSurface?.id ? getSurfaceLayout(catalog, backSurface.id, product) : undefined; const exportSize = frontSurface ? surfaceExportSize(frontSurface) : {width: product.exportWidth ?? 1800, height: product.exportHeight ?? 2400}; return {...product, catalog, kind: catalog.typeSnapshot.kind, color: selectedColor?.hex ?? product.color, price: selectedVariant?.price ?? product.price, sizes: [...enabledSizes], artworkUrl: frontLayout?.artworkUrl ?? product.artworkUrl, designId: frontLayout?.designId ?? product.designId, placement: frontLayout?.placement ?? product.placement, backArtworkUrl: backLayout?.artworkUrl ?? product.backArtworkUrl, backPlacement: backLayout?.placement ?? product.backPlacement, exportWidth: exportSize.width, exportHeight: exportSize.height}; }
+function syncCatalogProduct(product: Product, incomingCatalog: ProductCatalog): Product {
+  const enabledVariants = incomingCatalog.variants.filter((item) => item.enabled);
+  const currentVariant = incomingCatalog.variants.find((item) => item.colorId === incomingCatalog.selectedColorId && item.sizeId === incomingCatalog.selectedSizeId);
+  const selectedVariant = currentVariant?.enabled ? currentVariant
+    : enabledVariants.find((item) => item.colorId === incomingCatalog.selectedColorId)
+      ?? enabledVariants.find((item) => item.sizeId === incomingCatalog.selectedSizeId)
+      ?? enabledVariants[0]
+      ?? currentVariant
+      ?? incomingCatalog.variants[0];
+  // Keep a concrete pair for all-disabled drafts; enabling a pair selects it again.
+  const catalog = selectedVariant ? {...incomingCatalog, selectedColorId: selectedVariant.colorId, selectedSizeId: selectedVariant.sizeId} : incomingCatalog;
+  const selectedColor = catalog.typeSnapshot.colors.find((item) => item.id === catalog.selectedColorId) ?? catalog.typeSnapshot.colors[0];
+  const enabledSizes = new Set(enabledVariants.map((item) => item.sizeName));
+  const frontSurface = resolvePrintSurface(catalog, 'front') ?? catalog.typeSnapshot.surfaces[0];
+  const backSurface = resolvePrintSurface(catalog, 'back');
+  const frontLayout = frontSurface ? getSurfaceLayout(catalog, frontSurface.id, product) : undefined;
+  const backLayout = backSurface && backSurface.id !== frontSurface?.id ? getSurfaceLayout(catalog, backSurface.id, product) : undefined;
+  const exportSize = frontSurface ? surfaceExportSize(frontSurface) : {width: product.exportWidth ?? 1800, height: product.exportHeight ?? 2400};
+  return {...product, catalog, kind: catalog.typeSnapshot.kind, color: selectedColor?.hex ?? product.color, price: selectedVariant?.price ?? product.price, sizes: [...enabledSizes], artworkUrl: frontLayout?.artworkUrl ?? product.artworkUrl, designId: frontLayout?.designId ?? product.designId, placement: frontLayout?.placement ?? product.placement, backArtworkUrl: backLayout?.artworkUrl ?? product.backArtworkUrl, backPlacement: backLayout?.placement ?? product.backPlacement, exportWidth: exportSize.width, exportHeight: exportSize.height};
+}
+
 function surfaceExportSize(surface: PrintSurface) { return {width: Math.max(1, Math.round(surface.widthMm * surface.dpi / 25.4)), height: Math.max(1, Math.round(surface.heightMm * surface.dpi / 25.4))}; }
 function safeFileName(value: string) { return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'artwork'; }
 function normalizeHex(value: string) { return /^#[0-9a-f]{6}$/i.test(value) ? value : '#d7c8ad'; }

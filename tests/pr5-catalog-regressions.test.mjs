@@ -14,6 +14,8 @@ test('ready types require positive effective prices only for enabled combination
   type.status = 'ready';
   type.sizes[0].price = 0;
   assert.throws(() => validateProductType(type), /positive sale price/);
+  type.sizes[0].price = .001;
+  assert.throws(() => validateProductType(type), /positive sale price/);
   for (const item of type.combinations.filter(item => item.sizeId === type.sizes[0].id)) item.price = 5;
   assert.doesNotThrow(() => validateProductType(type));
   type.combinations.find(item => item.enabled).price = 0;
@@ -60,20 +62,58 @@ test('partial type update keeps skipped groups reachable and full update advance
   const type = createProductType('tshirt'); type.status='ready';
   const product = createCatalogProduct(type, {id:'design', title:'Design', imageUrl:'/assets/a11'}, {id:'product'});
   const latest = structuredClone(type); latest.revision=2; latest.updatedAt='2026-10-07T00:00:00Z'; latest.sizes.forEach(size => {size.price+=10;});
-  for (const selected of [[false,true,false],[true,true,true]]) {
+  for (const {selected, disabled} of [{selected:[false,true,false]}, {selected:[true,true,true]}, {selected:[false,false,true], disabled:true}]) {
+    const input = structuredClone(product);
+    if (disabled) {input.catalog.variants.forEach(variant => {variant.enabled=false;}); input.price=37;}
     let index=0, saved;
     const context = vm.createContext({structuredClone, validateCatalogProduct, validateStoreOverrides, constrainSurfacePlacement,
       useStudio:() => ({state:{stores:[]},notify:() => {}}),
       useState:initial => [index < 3 ? selected[index++] : initial, () => {}],
-      variantsForTypeUpdate:() => structuredClone(product.catalog.variants), priceRangeForType:() => '', surfaceSummary:() => '',
-      saveRecord:async (_,next) => {saved=next;}, product, latest,
+      variantsForTypeUpdate:() => structuredClone(input.catalog.variants), priceRangeForType:() => '', surfaceSummary:() => '',
+      saveRecord:async (_,next) => {saved=next;}, product: input, latest,
     });
     vm.runInContext(compiled, context);
     await vm.runInContext('UpdateTypeModal({product,latest,onClose:()=>{},onSaved:()=>{}}).apply()', context);
     assert.ok(saved, 'actual modal apply must save successfully');
     assert.equal(saved.catalog.typeRevision, selected.every(Boolean) ? 2 : 1);
     assert.equal(saved.catalog.typeSnapshot.revision, saved.catalog.typeRevision);
-    assert.equal(saved.catalog.variants[0].price, product.catalog.variants[0].price + 10);
+    assert.equal(saved.catalog.variants[0].price, product.catalog.variants[0].price + (selected[1] ? 10 : 0));
+    assert.ok(Number.isFinite(saved.price));
+    if (disabled) assert.equal(saved.price, input.price);
     if (!selected.every(Boolean)) assert.ok(latest.revision > saved.catalog.typeRevision, 'update badge remains available');
+  }
+});
+
+
+test('types reject multiple surfaces owning the same view before their layouts become unreachable', () => {
+  const type=createProductType('tshirt');
+  assert.doesNotThrow(() => validateProductType(type));
+  type.surfaces.push({...structuredClone(type.surfaces[0]), id:'extra-front'});
+  assert.throws(() => validateProductType(type), /Each view must belong/);
+  const wrap=createProductType('mug');
+  assert.doesNotThrow(() => validateProductType(wrap));
+  wrap.surfaces[0].views.push('front');
+  assert.throws(() => validateProductType(wrap), /Each view must belong/);
+});
+
+test('archive does not mask a failed save with a success notification', async () => {
+  const source=await fs.readFile(new URL('../src/pages/ProductTypes.tsx', import.meta.url),'utf8');
+  const ast=ts.createSourceFile('ProductTypes.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+  const functions=[];
+  const visit=node => {if(ts.isFunctionDeclaration(node) && ['save','archive'].includes(node.name?.text)) functions.push(node.getText(ast)); ts.forEachChild(node,visit);};
+  visit(ast);
+  assert.equal(functions.length,2);
+  const compiled=ts.transpileModule(functions.join('\n'),{fileName:'archive.tsx',compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+  for(const error of [new Error('revision conflict'),new Error('validation rejected'),null]) {
+    const notices=[]; let context;
+    context=vm.createContext({draft:createProductType('tshirt'),baseRevision:1,clone:structuredClone,
+      setSaving:()=>{},setDraft:value=>{context.draft=value;},setBaseRevision:()=>{},setDirty:()=>{},setConflict:()=>{},
+      saveRecord:async (_,record)=>{if(error)throw error;return {...record,revision:2};},
+      studio:{refresh:async()=>{},notify:(message,options)=>notices.push({message,error:options?.error===true})},
+    });
+    vm.runInContext(compiled,context);
+    await vm.runInContext('archive()',context);
+    assert.equal(notices.some(item=>item.message==='Đã lưu trữ mẫu'),!error);
+    assert.equal(notices.some(item=>item.error),Boolean(error));
   }
 });
