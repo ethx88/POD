@@ -23,14 +23,20 @@ export function batchPriceRange(type:ProductType, item:Pick<Selection,'colorIds'
 export function ApplyDesignPage({designId, typeId, onBack}:{designId?:string;typeId?:string;onBack:()=>void}) {
  const studio=useStudio();
  const types=studio.state.productTypes.filter(t=>t.status==='ready');
+ function availableDraft(value:BatchDraft):BatchDraft {
+  const items=value.items.filter(item=>types.some(type=>type.id===item.typeId));
+  return items.length===value.items.length?value:{...value,items};
+ }
  const [draft,setDraft]=useState<BatchDraft>(()=>{
-  try {const saved=JSON.parse(localStorage.getItem(KEY)||'null'); if(saved && (!designId||saved.designId===designId) && (!typeId||saved.items.some((i:Selection)=>i.typeId===typeId))) return saved;} catch {}
+  try {const saved=JSON.parse(localStorage.getItem(KEY)||'null'); if(saved && (!designId||saved.designId===designId) && (!typeId||saved.items.some((i:Selection)=>i.typeId===typeId))) return availableDraft(saved);} catch {}
   const type=types.find(t=>t.id===typeId);
   return {id:newId(),designId:designId??'',step:designId?1:0,items:type?[selection(type)]:[],completed:[]};
  });
  const [busy,setBusy]=useState(false);
  const [errors,setErrors]=useState<string[]>([]);
  const design=studio.state.designs.find(d=>d.id===draft.designId);
+ // App mounts this page after its initial state load; refreshes retain that authoritative state.
+ useEffect(()=>{if(!busy)setDraft(availableDraft);},[studio.state.productTypes,busy]);
  useEffect(()=>{localStorage.setItem(KEY,JSON.stringify(draft));},[draft]);
  const patch=(value:Partial<BatchDraft>)=>setDraft(d=>({...d,...value}));
  function chooseDesign(designId:string) {

@@ -1,4 +1,5 @@
 import { colorChangesInk, constrainSurfacePlacement, fitLayerToSurfaces, getPrintableRect, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface, resolvePrintSurfaces } from './print-layout.mjs';
+import { isAllowedFont, normalizeWeight } from './fonts.mjs';
 import { NEW_PRODUCT_PROFILES, PRODUCT_KINDS, WRAP_PRODUCT_KINDS } from './product-kinds.mjs';
 import {createCalendarSurfaces, createCalendarLayers} from './calendar.mjs';
 
@@ -108,7 +109,6 @@ function assertPlacementOnSurface(placement, surface, field) {
 }
 
 const LAYER_ALIGNS = new Set(['left', 'center', 'right']);
-const LAYER_WEIGHTS = new Set([400, 600, 700]);
 // A source the compositor may hand to an <img>: one that stays on the origin of the app, or carries its bytes with
 // it. Anything naming a scheme of its own reaches off the machine, and a protocol relative path reaches another
 // host while looking like a path, so both are refused before a saved layout can make the renderer fetch them.
@@ -166,8 +166,8 @@ function assertLayers(layers, field) {
     } else if (layer.type === 'text') {
       if (layer.autoContrast != null && typeof layer.autoContrast !== 'boolean') fail(`Invalid ${field} autoContrast flag`);
       if (typeof layer.text !== 'string' || layer.text.length > 5000) fail(`Invalid ${field} text`);
-      assertText(layer.font, `${field} font`);
-      if (!LAYER_WEIGHTS.has(layer.weight)) fail(`Invalid ${field} weight`);
+      if (!isAllowedFont(layer.font)) fail(`Invalid ${field} font: use a bundled font family`);
+      if (layer.weight !== normalizeWeight(layer.font, layer.weight)) fail(`Invalid ${field} weight for its font family`);
       if (typeof layer.sizePt !== 'number' || !Number.isFinite(layer.sizePt) || layer.sizePt <= 0 || layer.sizePt > 5000) fail(`Invalid ${field} size`);
       if (typeof layer.color !== 'string' || !HEX_COLOR.test(layer.color)) fail(`Invalid ${field} color`);
       if (!LAYER_ALIGNS.has(layer.align)) fail(`Invalid ${field} alignment`);
@@ -424,6 +424,20 @@ function legacyTypeNeedsDraft(type) {
     && Number((combination.price ?? type.sizes.find(size => size.id === combination.sizeId).price).toFixed(2)) <= 0);
 }
 
+function invalidTypeRenderingContract(type) {
+  if (PRODUCT_KIND_SET.has(type.kind) && PRODUCT_KIND_SET.has(type.templateKind) && type.kind !== type.templateKind) return 'Product kind must match its template kind';
+  for (const [field, max] of [['description', 50000], ['material', 1000]]) {
+    if (type[field] !== undefined && (typeof type[field] !== 'string' || type[field].length > max)) return `Invalid type ${field}: use a string of at most ${max} characters`;
+  }
+  for (const surface of Array.isArray(type.surfaces) ? type.surfaces : []) {
+    if (!surface || surface.zone === undefined) continue;
+    const zone = surface.zone;
+    if (!Array.isArray(zone) || zone.length !== 4 || zone.some(value => typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1)
+      || zone[2] - zone[0] < .02 - 1e-12 || zone[3] - zone[1] < .02 - 1e-12) return 'Invalid surface zone: use an ordered normalized rectangle with minimum width and height 0.02';
+  }
+  return null;
+}
+
 function assertSurfaceQuad(quad) {
   if (!Array.isArray(quad) || quad.length !== 4 || quad.some(point => !point
     || typeof point.x !== 'number' || !Number.isFinite(point.x) || point.x < 0 || point.x > 1
@@ -450,6 +464,10 @@ export function assertCatalogLabelLimits(type) {
 }
 
 export function validateProductType(type) {
+  return validateProductTypeRecord(type);
+}
+
+function validateProductTypeRecord(type, skipRenderingContract = false) {
   if (!type || typeof type !== 'object' || Array.isArray(type)) fail('Product type is required');
   assertId(type.id, 'type id');
   // Draft and archived labels preserve historical merchant data; readiness enforces downstream budgets.
@@ -458,6 +476,8 @@ export function validateProductType(type) {
   assertText(type.title, 'type title', titleLimit);
   if (!PRODUCT_KIND_SET.has(type.kind) || !PRODUCT_KIND_SET.has(type.templateKind)) fail('Invalid product kind');
   if ((type.kind === 'calendar') !== (type.templateKind === 'calendar')) fail('Calendar type and template kind must both select calendar');
+  const renderingError = invalidTypeRenderingContract(type);
+  if (renderingError && !skipRenderingContract) fail(renderingError);
   if (type.templateRevision !== 'native-alpha-v4' && !(type.kind === 'poster' && type.templateRevision === 'canvas-v1')) fail('Unsupported template revision');
   if (type.templateAssetRevision !== undefined && !(type.templateKind === 'pet-bowl' && type.templateAssetRevision === 'pet-bowl-r2')) fail('Unsupported template asset revision');
   if (!STATUS_VALUES.has(type.status)) fail('Invalid type status');
@@ -527,6 +547,7 @@ export function validateProductType(type) {
     const horizontalInset = surface.safeInsetMm + (surface.kind === 'wrap' ? surface.handleGapMm / 2 : 0);
     if (horizontalInset * 2 >= surface.widthMm || surface.safeInsetMm * 2 >= surface.heightMm) fail('Surface safe area must have positive dimensions');
     if (surface.quad != null) assertSurfaceQuad(surface.quad);
+
   }
   for (const size of type.sizes) {
     if (size.surfaceOverrides == null) continue;
@@ -942,6 +963,14 @@ export async function migrateCatalog(store) {
         return {...size, surfaceOverrides};
       })};
       repaired = true;
+    }
+    // Preserve older API-authored partial records until the merchant explicitly repairs these fields.
+    // Do not fabricate a catalog snapshot or bypass the earlier nonprintable-back provenance guard.
+    if (type?.legacyProductId === product.id && invalidTypeRenderingContract(type)) {
+      // Only these newly restricted fields defer migration; older fatal geometry and identity checks still run.
+      const legacyValidationType = type.status === 'ready' && legacyTypeNeedsDraft(type) ? {...type, status: 'draft'} : type;
+      validateProductTypeRecord(legacyValidationType, true);
+      continue;
     }
     if (type?.legacyProductId === product.id && type.status === 'ready' && legacyTypeNeedsDraft(type)) {
       // A previous startup may have saved the legacy type before product creation failed.

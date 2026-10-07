@@ -597,7 +597,7 @@ test('catalog validation refuses a layer stack the compositor cannot draw', asyn
   const image = { id: 'layer-image', type: 'image', name: 'Thiết kế', visible: true, locked: false, src: '/assets/a11', ...placement };
   const text = {
     id: 'layer-text', type: 'text', name: 'Dòng chữ', visible: true, locked: false, text: 'Slow morning',
-    font: 'Inter', weight: 600, sizePt: 24, color: '#111111', align: 'center', tracking: 0, ...placement,
+    font: 'Be Vietnam Pro', weight: 600, sizePt: 24, color: '#111111', align: 'center', tracking: 0, ...placement,
   };
   const withLayers = layers => {
     const next = structuredClone(product);
