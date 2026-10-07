@@ -45,6 +45,13 @@ async function withTimeout(promise, milliseconds, message) {
   }
 }
 
+// Observe spawn errors immediately, before stream construction can yield to the child error event.
+function acpSpawnFailure(child) {
+  const failed = new Promise((_, reject) => child.once('error', reject));
+  failed.catch(() => {});
+  return failed;
+}
+
 async function responseJson(response) {
   const text = await response.text();
   let value;
@@ -224,6 +231,7 @@ async function runACP({ connection, job, store, signal, registerCancel, onProgre
   const runtime = await prepareACPRuntime(store, connection.provider, job.id);
   if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
   const child = spawn(command, args, { cwd: runtime.cwd, stdio: ['pipe', 'pipe', 'pipe'], shell: false, env: runtime.env });
+  const spawnFailure = acpSpawnFailure(child);
   let stderr = '';
   child.stderr.on('data', chunk => { stderr = `${stderr}${chunk}`.slice(-4000); });
   let output = '';
@@ -271,8 +279,8 @@ async function runACP({ connection, job, store, signal, registerCancel, onProgre
   }
   signal.addEventListener('abort', abort, { once: true });
   try {
-    const initialized = await withTimeout(rpc.initialize({ protocolVersion: acp.PROTOCOL_VERSION, clientCapabilities: {} }), 30000, 'ACP adapter initialization timed out');
-    const session = await withTimeout(rpc.newSession({ cwd: runtime.cwd, mcpServers: [], ...(ACP_SESSION_META[connection.provider] ? { _meta: ACP_SESSION_META[connection.provider] } : {}) }), 30000, 'ACP session creation timed out');
+    const initialized = await withTimeout(Promise.race([spawnFailure, rpc.initialize({ protocolVersion: acp.PROTOCOL_VERSION, clientCapabilities: {} })]), 30000, 'ACP adapter initialization timed out');
+    const session = await withTimeout(Promise.race([spawnFailure, rpc.newSession({ cwd: runtime.cwd, mcpServers: [], ...(ACP_SESSION_META[connection.provider] ? { _meta: ACP_SESSION_META[connection.provider] } : {}) })]), 30000, 'ACP session creation timed out');
     sessionId = session.sessionId;
     const prompt = [{ type: 'text', text: job.prompt }];
     for (const id of job.referenceAssetIds || []) {
@@ -283,6 +291,7 @@ async function runACP({ connection, job, store, signal, registerCancel, onProgre
     }
     // The SDK leaves a pending request unsettled when the adapter dies, so the turn also ends when the connection closes.
     const result = await Promise.race([
+      spawnFailure,
       rpc.prompt({ sessionId, prompt }),
       rpc.closed.then(() => { throw signal.aborted ? new DOMException('Cancelled', 'AbortError') : new Error(`ACP adapter closed before the turn finished${stderr ? `: ${stderr.replace(/\s+/g, ' ').slice(0, 300)}` : ''}`); })
     ]);
@@ -303,6 +312,7 @@ async function discoverACPCommands(connection, store, waitMs, signal) {
   const { command, args } = acpCommand(connection);
   const runtime = await prepareACPRuntime(store, connection.provider, 'command-discovery');
   const child = spawn(command, args, { cwd: runtime.cwd, stdio: ['pipe', 'pipe', 'pipe'], shell: false, env: runtime.env });
+  const spawnFailure = acpSpawnFailure(child);
   child.stderr.resume();
   const stop = () => child.kill('SIGTERM');
   signal.addEventListener('abort', stop, { once: true });
@@ -318,14 +328,14 @@ async function discoverACPCommands(connection, store, waitMs, signal) {
   };
   const rpc = new acp.ClientSideConnection(() => client, acp.ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout)));
   const failed = new Promise((_, reject) => {
-    child.once('error', reject);
+    spawnFailure.catch(reject);
     rpc.closed.then(() => reject(new Error('ACP adapter closed before it listed its commands')));
   });
   failed.catch(() => {});
   let timer;
   try {
-    await Promise.race([failed, withTimeout(rpc.initialize({ protocolVersion: acp.PROTOCOL_VERSION, clientCapabilities: {} }), 30000, 'ACP adapter initialization timed out')]);
-    await Promise.race([failed, withTimeout(rpc.newSession({ cwd: runtime.cwd, mcpServers: [] }), 30000, 'ACP session creation timed out')]);
+    await Promise.race([failed, withTimeout(Promise.race([spawnFailure, rpc.initialize({ protocolVersion: acp.PROTOCOL_VERSION, clientCapabilities: {} })]), 30000, 'ACP adapter initialization timed out')]);
+    await Promise.race([failed, withTimeout(Promise.race([spawnFailure, rpc.newSession({ cwd: runtime.cwd, mcpServers: [] })]), 30000, 'ACP session creation timed out')]);
     return normalizeAgentCommands(await Promise.race([failed, advertised, new Promise(resolve => { timer = setTimeout(resolve, waitMs, []); })]));
   } catch (error) {
     throw new Error(errorMessage(error));
@@ -521,6 +531,7 @@ export async function testAIConnection(connection, store) {
   const { command, args } = acpCommand(connection);
   const runtime = await prepareACPRuntime(store, connection.provider, 'connection-test');
   const child = spawn(command, args, { cwd: runtime.cwd, stdio: ['pipe', 'pipe', 'pipe'], shell: false, env: runtime.env });
+  const spawnFailure = acpSpawnFailure(child);
   child.stderr.resume();
   const stream = acp.ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout));
   const client = {
@@ -533,8 +544,8 @@ export async function testAIConnection(connection, store) {
   };
   const rpc = new acp.ClientSideConnection(() => client, stream);
   try {
-    const initialized = await withTimeout(rpc.initialize({ protocolVersion: acp.PROTOCOL_VERSION, clientCapabilities: {} }), 15000, 'ACP adapter initialization timed out');
-    const session = await withTimeout(rpc.newSession({ cwd: runtime.cwd, mcpServers: [] }), 15000, 'ACP session creation timed out');
+    const initialized = await withTimeout(Promise.race([spawnFailure, rpc.initialize({ protocolVersion: acp.PROTOCOL_VERSION, clientCapabilities: {} })]), 15000, 'ACP adapter initialization timed out');
+    const session = await withTimeout(Promise.race([spawnFailure, rpc.newSession({ cwd: runtime.cwd, mcpServers: [] })]), 15000, 'ACP session creation timed out');
     if (!session.sessionId) throw new Error('ACP adapter returned no session ID');
     return {
       provider: connection.provider,

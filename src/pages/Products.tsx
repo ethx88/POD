@@ -5,6 +5,7 @@ import type {Product} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
 import {duplicateCatalogProduct, productHasInk, validateCatalogProduct, validateStoreOverrides} from '../../shared/catalog.mjs';
 import {constrainSurfacePlacement} from '../../shared/print-layout.mjs';
+import {countCurrentApprovedMockups} from '../../shared/mockup-readiness.mjs';
 import {copyName, dateLabel, deleteRecord, newId, saveRecord} from '../lib/api';
 import {Chips, Empty, IconButton, Modal, PageHeader, StatusPill, TableWrap, ViewToggle} from '../components/ui';
 import type {StatusTone} from '../components/ui';
@@ -25,7 +26,7 @@ function productFacts(product: Product, approved: number): ProductFacts {
   const prices = enabled.length ? enabled.map((variant) => variant.price) : [product.price];
   const blockers: string[] = [];
   if (!productHasInk(product)) blockers.push('Thiếu artwork');
-  if (!approved) blockers.push('Chưa có ảnh mockup duyệt');
+  if (!approved) blockers.push('Chưa có ảnh mockup duyệt phù hợp hiện tại');
   if (!enabled.length && product.catalog) blockers.push('Không có biến thể được bật');
   if (prices.some((price) => !Number.isFinite(price) || price <= 0)) blockers.push('Giá bán chưa hợp lệ');
   return {colors: product.catalog ? new Set(enabled.map((variant) => variant.colorId)).size : 1, variants: product.catalog ? enabled.length : (product.sizes?.length ?? 1), minPrice: Math.min(...prices), maxPrice: Math.max(...prices), currency: product.catalog?.typeSnapshot.currency ?? 'USD', blockers};
@@ -76,8 +77,8 @@ export function ProductsPage() {
 
   const listings = state.listingSummaries ?? [];
   const approved = (id: string) => {
-    const catalogProduct = state.products.find((product) => product.id === id)?.catalog;
-    return state.mockups.filter((mockup) => mockup.productId === id && (mockup.status === 'approved' || (!catalogProduct && mockup.status === 'ready'))).length;
+    const product = state.products.find((item) => item.id === id);
+    return product ? countCurrentApprovedMockups(product, state.mockups, state.mockupApprovals) : 0;
   };
   const all = byNewest(state.products);
   const counts = {all: all.length, draft: all.filter((item) => item.status === 'draft').length, ready: all.filter((item) => item.status === 'ready').length, synced: all.filter((item) => item.status === 'synced').length};
