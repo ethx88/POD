@@ -25,6 +25,7 @@ function execute(node, ast, bindings = {}) {
 }
 const ast = source('../src/pages/Products.tsx');
 const named = name => find(ast, node => ts.isFunctionDeclaration(node) && node.name?.text === name);
+const projectTypeUpdateGroups = execute(named('projectTypeUpdateGroups'), ast);
 const stableSuffix = execute(named('stableSuffix'), ast);
 const variantsForTypeUpdate = execute(named('variantsForTypeUpdate'), ast, {stableSuffix});
 const modal = named('UpdateTypeModal');
@@ -47,7 +48,7 @@ async function update(product, target, options = {}, persist) {
   await execute(apply, ast, {
     product, target, current: product.catalog.typeSnapshot,
     palette: true, prices: true, surfaces: false, ...options,
-    storePrices: {}, missingForeignPrices: [], variantsForTypeUpdate,
+    storePrices: {}, missingForeignPrices: [], variantsForTypeUpdate, projectTypeUpdateGroups,
     constrainSurfacePlacement, resolvePrintSurface, validateCatalogProduct, validateStoreOverrides,
     setBusy: value => busy.push(value), studio: {state: {stores: []}, notify: (...args) => messages.push(args)},
     saveRecord: async (collection, value) => {assert.equal(collection, 'products'); saved = persist ? await persist(value) : structuredClone(value);},

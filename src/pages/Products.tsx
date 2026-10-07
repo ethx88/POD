@@ -3,9 +3,9 @@ import {AlertTriangle, Check, CheckCircle2, Copy, ExternalLink, Layers3, Plus, R
 import type {CatalogVariant, ProductType} from '../../shared/catalog-types';
 import type {Product} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
-import {duplicateCatalogProduct, productHasInk, validateCatalogProduct, validateStoreOverrides} from '../../shared/catalog.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, duplicateCatalogProduct, productHasInk, validateCatalogProduct, validateStoreOverrides} from '../../shared/catalog.mjs';
 import {constrainSurfacePlacement} from '../../shared/print-layout.mjs';
-import {countCurrentApprovedMockups} from '../../shared/mockup-readiness.mjs';
+import {CURRENT_MOCKUP_RECIPE_REVISION, catalogVisualState, countCurrentApprovedMockups} from '../../shared/mockup-readiness.mjs';
 import {copyName, dateLabel, deleteRecord, newId, saveRecord} from '../lib/api';
 import {Chips, Empty, IconButton, Modal, PageHeader, StatusPill, TableWrap, ViewToggle} from '../components/ui';
 import type {StatusTone} from '../components/ui';
@@ -43,13 +43,62 @@ function stableSuffix(value: string) {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-function variantsForTypeUpdate(product: Product, target: ProductType) {
+function typeUpdateVisualSignature(product: Product) {
+  if (!product.catalog) return undefined;
+  const catalog = product.catalog;
+  return catalog.variants.filter(variant => variant.enabled).map(variant => ({
+    pair: `${variant.colorId}:${variant.sizeId}`,
+    surfaces: catalog.typeSnapshot.surfaces.flatMap(surface => surface.views.map(view => {
+      const candidate = {...product, catalog: {...catalog, selectedColorId: variant.colorId, selectedSizeId: variant.sizeId, selectedSurfaceId: surface.id, typeSnapshot: {...catalog.typeSnapshot, surfaces: [surface]}}};
+      return {surfaceId: surface.id, view, visual: catalogVisualState(candidate, CURRENT_MOCKUP_RECIPE_REVISION, view, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION)};
+    })).sort((left, right) => `${left.surfaceId}:${left.view}`.localeCompare(`${right.surfaceId}:${right.view}`)),
+  })).sort((left, right) => left.pair.localeCompare(right.pair));
+}
+
+function typeUpdateChangesVisualState(before: Product, after: Product) {
+  try {
+    const previous = typeUpdateVisualSignature(before), next = typeUpdateVisualSignature(after);
+    return previous === undefined || next === undefined || JSON.stringify(previous) !== JSON.stringify(next);
+  } catch {return true;}
+}
+
+function projectTypeUpdateGroups(current: ProductType, target: ProductType, palette: boolean, prices: boolean, surfaces: boolean): {snapshot: ProductType; error?: string} {
+  let snapshot = structuredClone(current);
+  if (palette) {
+    if (!prices && target.sizes.some(size => !current.sizes.some(existing => existing.id === size.id))) return {snapshot, error: 'Size mới chưa có giá trong sản phẩm. Chọn Giá mặc định cùng Palette & option để cập nhật.'};
+    snapshot = {...snapshot, colors: structuredClone(target.colors), sizeLabel: target.sizeLabel,
+      sizes: target.sizes.map(size => {
+        const existing = current.sizes.find(item => item.id === size.id);
+        return {id: size.id, name: size.name, cost: existing ? existing.cost : size.cost, price: existing ? existing.price : size.price, ...(existing?.surfaceOverrides ? {surfaceOverrides: structuredClone(existing.surfaceOverrides)} : {})};
+      }),
+      combinations: target.combinations.map(combination => {
+        const existing = current.combinations.find(item => item.colorId === combination.colorId && item.sizeId === combination.sizeId);
+        return {colorId: combination.colorId, sizeId: combination.sizeId, enabled: combination.enabled,
+          ...(existing && Object.hasOwn(existing, 'cost') ? {cost: existing.cost} : {}),
+          ...(existing && Object.hasOwn(existing, 'price') ? {price: existing.price} : {})};
+      })};
+  }
+  if (prices) snapshot = {...snapshot, currency: target.currency,
+    sizes: snapshot.sizes.map(size => {const source = target.sizes.find(item => item.id === size.id); return source ? {...size, cost: source.cost, price: source.price} : size;}),
+    combinations: snapshot.combinations.map(combination => {
+      const source = target.combinations.find(item => item.colorId === combination.colorId && item.sizeId === combination.sizeId);
+      if (!source) return combination;
+      const next = {...combination};
+      if (Object.hasOwn(source, 'cost')) next.cost = source.cost; else delete next.cost;
+      if (Object.hasOwn(source, 'price')) next.price = source.price; else delete next.price;
+      return next;
+    })};
+  if (surfaces) snapshot = {...snapshot, sizes: snapshot.sizes.map(size => ({...size, surfaceOverrides: target.sizes.find(item => item.id === size.id)?.surfaceOverrides ? structuredClone(target.sizes.find(item => item.id === size.id)!.surfaceOverrides) : undefined}))};
+  return {snapshot};
+}
+
+function variantsForTypeUpdate(product: Product, target: ProductType, prices = false) {
   const existing = new Map((product.catalog?.variants ?? []).map((variant) => [`${variant.colorId}:${variant.sizeId}`, variant]));
   return target.combinations.filter((combination) => combination.enabled).map((combination) => {
     const color = target.colors.find((item) => item.id === combination.colorId)!;
     const size = target.sizes.find((item) => item.id === combination.sizeId)!;
     const retained = existing.get(`${color.id}:${size.id}`);
-    if (retained) return {...retained, colorName: color.name, colorHex: color.hex, sizeName: size.name};
+    if (retained) return {...retained, colorName: color.name, colorHex: color.hex, sizeName: size.name, ...(prices ? {cost: Object.hasOwn(combination, 'cost') ? combination.cost ?? null : size.cost, ...(retained.priceOverride ? {} : {price: combination.price ?? size.price})} : {})};
     const candidate = `${product.id}:${color.id}:${size.id}`;
     return {
       id: candidate.length <= 128 ? candidate : `${product.id.slice(0, 64)}:${stableSuffix(product.id)}:${stableSuffix(color.id)}:${stableSuffix(size.id)}`,
@@ -199,20 +248,23 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
   const studio = useStudio(); const current = product.catalog!.typeSnapshot; const [palette, setPalette] = useState(true); const [prices, setPrices] = useState(true); const [surfaces, setSurfaces] = useState(true); const [busy, setBusy] = useState(false); const [storePrices, setStorePrices] = useState<Record<string, string>>({});
   if (!latest) return <Modal title="Không tìm thấy Product Type" onClose={onClose}><p className="inline-error">Mẫu gốc không còn trong catalog hiện tại.</p></Modal>;
   const target = latest;
-  const prospectiveVariants = palette ? variantsForTypeUpdate(product, target) : product.catalog!.variants;
+  const projectedGroups = projectTypeUpdateGroups(current, target, palette, prices, surfaces);
+  const prospectiveVariants = palette && !projectedGroups.error ? variantsForTypeUpdate(product, projectedGroups.snapshot, prices) : product.catalog!.variants;
   const prospectiveCurrency = prices ? target.currency : current.currency;
   const missingForeignPrices = Object.entries(product.storeOverrides ?? {}).flatMap(([storeId, override]) => override.currency === prospectiveCurrency ? [] : prospectiveVariants.filter((variant) => variant.enabled && !Object.hasOwn(override.prices, variant.id)).map((variant) => ({storeId, override, variant, key: `${storeId}|${variant.id}`})));
   const missingForeignPrice = missingForeignPrices.some((item) => storePrices[item.key] === undefined || storePrices[item.key].trim() === '' || !Number.isFinite(Number(storePrices[item.key])) || Number(storePrices[item.key]) < 0);
   const changes = [{id: 'palette', label: 'Palette & option', before: `${current.colors.length} màu · ${current.sizes.length} ${current.sizeLabel.toLowerCase()}`, after: `${target.colors.length} màu · ${target.sizes.length} ${target.sizeLabel.toLowerCase()}`, value: palette, set: setPalette}, {id: 'prices', label: 'Giá mặc định', before: priceRangeForType(current), after: priceRangeForType(target), value: prices, set: setPrices}, {id: 'surfaces', label: 'Vùng in', before: surfaceSummary(current), after: surfaceSummary(target), value: surfaces, set: setSurfaces}];
   async function apply() {
+    const projection = projectTypeUpdateGroups(current, target, palette, prices, surfaces);
+    if (projection.error) {studio.notify(projection.error, {error: true}); return;}
     setBusy(true);
     try {
       let adjustedLayouts = 0;
-      let snapshot = structuredClone(current); let variants = product.catalog!.variants.map((variant) => ({...variant})); let layouts = product.catalog!.layouts.map((layout) => structuredClone(layout));
-      if (palette) {snapshot = {...snapshot, colors: structuredClone(target.colors), sizes: structuredClone(target.sizes), combinations: structuredClone(target.combinations), sizeLabel: target.sizeLabel}; variants = variantsForTypeUpdate(product, target); if (!variants.length) throw new Error('Palette mới không có tổ hợp nào được bật.');}
-      if (prices) {snapshot = {...snapshot, currency: target.currency, sizes: palette ? snapshot.sizes : snapshot.sizes.map((size) => {const source = target.sizes.find((item) => item.id === size.id); return source ? {...size, cost: source.cost, price: source.price} : size;}), combinations: palette ? snapshot.combinations : snapshot.combinations.map((combination) => {const source = target.combinations.find((item) => item.colorId === combination.colorId && item.sizeId === combination.sizeId); if (!source) return combination; const next = {...combination}; if (Object.hasOwn(source, 'cost')) next.cost = source.cost; else delete next.cost; if (Object.hasOwn(source, 'price')) next.price = source.price; else delete next.price; return next;})}; variants = variants.map((variant) => {const size = target.sizes.find((item) => item.id === variant.sizeId); if (!size) return variant; const combination = target.combinations.find((item) => item.colorId === variant.colorId && item.sizeId === variant.sizeId); return {...variant, cost: combination && Object.hasOwn(combination, 'cost') ? combination.cost ?? null : size.cost, ...(variant.priceOverride ? {} : {price: combination?.price ?? size.price})};});}
+      let snapshot = projection.snapshot; let variants = product.catalog!.variants.map((variant) => ({...variant})); let layouts = product.catalog!.layouts.map((layout) => structuredClone(layout));
+      if (palette) {variants = variantsForTypeUpdate(product, snapshot, prices); if (!variants.length) throw new Error('Palette mới không có tổ hợp nào được bật.'); const colorIds = new Set(snapshot.colors.map(color => color.id)); layouts = layouts.map(layout => layout.colorArtworks ? {...layout, colorArtworks: Object.fromEntries(Object.entries(layout.colorArtworks).filter(([colorId]) => colorIds.has(colorId)))} : layout);}
+      if (prices) {variants = variants.map((variant) => {const size = target.sizes.find((item) => item.id === variant.sizeId); if (!size) return variant; const combination = target.combinations.find((item) => item.colorId === variant.colorId && item.sizeId === variant.sizeId); return {...variant, cost: combination && Object.hasOwn(combination, 'cost') ? combination.cost ?? null : size.cost, ...(variant.priceOverride ? {} : {price: combination?.price ?? size.price})};});}
       if (surfaces) {
-        snapshot = {...snapshot, kind: target.kind, surfaces: structuredClone(target.surfaces), sizes: snapshot.sizes.map((size) => ({...size, surfaceOverrides: target.sizes.find((item) => item.id === size.id)?.surfaceOverrides ? structuredClone(target.sizes.find((item) => item.id === size.id)!.surfaceOverrides) : undefined})), templateKind: target.templateKind, templateRevision: target.templateRevision, defaultBackground: target.defaultBackground};
+        snapshot = {...snapshot, kind: target.kind, surfaces: structuredClone(target.surfaces), templateKind: target.templateKind, templateRevision: target.templateRevision, defaultBackground: target.defaultBackground};
         const initialSurface = current.surfaces.find(surface => surface.kind === 'wrap' || surface.views.includes('front')) ?? current.surfaces[0];
         const initialLayout = layouts.find(layout => layout.surfaceId === initialSurface?.id);
         layouts = target.surfaces.map(surface => {
@@ -243,7 +295,7 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
         });
       }
       const appliedRevision = palette && prices && surfaces ? target.revision : product.catalog!.typeRevision;
-      snapshot = {...snapshot, revision: appliedRevision, updatedAt: appliedRevision === target.revision ? target.updatedAt : current.updatedAt}; const selected = variants.find((variant) => variant.colorId === product.catalog!.selectedColorId && variant.sizeId === product.catalog!.selectedSizeId) ?? variants[0]; const enabledPrices = variants.filter((variant) => variant.enabled).map((variant) => variant.price);
+      snapshot = {...snapshot, revision: appliedRevision, updatedAt: appliedRevision === target.revision ? target.updatedAt : current.updatedAt}; const selected = variants.find((variant) => variant.enabled && variant.colorId === product.catalog!.selectedColorId && variant.sizeId === product.catalog!.selectedSizeId) ?? variants.find(variant => variant.enabled) ?? variants[0]; const enabledPrices = variants.filter((variant) => variant.enabled).map((variant) => variant.price);
       const retainedVariantIds = new Set(variants.map((variant) => variant.id));
       const storeOverrides = product.storeOverrides && Object.fromEntries(Object.entries(product.storeOverrides).map(([storeId, override]) => [storeId, {...override, prices: {...Object.fromEntries(Object.entries(override.prices).filter(([variantId]) => retainedVariantIds.has(variantId))), ...Object.fromEntries(missingForeignPrices.filter((item) => item.storeId === storeId).map((item) => [item.variant.id, Number(storePrices[item.key])]))}}]));
       if (storeOverrides) {
@@ -255,6 +307,7 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
         }
       }
       const next: Product = {...product, kind: snapshot.kind, storeOverrides, color: selected.colorHex, price: enabledPrices.length ? Math.min(...enabledPrices) : product.price, sizes: [...new Set(variants.map((variant) => variant.sizeName))], catalog: {...product.catalog!, typeRevision: appliedRevision, typeSnapshot: snapshot, variants, layouts, selectedColorId: selected.colorId, selectedSizeId: selected.sizeId}};
+      if (product.status === 'ready' && countCurrentApprovedMockups(next, studio.state.mockups ?? []) === 0 && typeUpdateChangesVisualState(product, next)) next.status = 'draft';
       validateCatalogProduct(next);
       validateStoreOverrides(next, studio.state.stores.map((store) => store.id));
       await saveRecord('products', next); studio.notify(`Đã áp dụng các nhóm đã chọn từ revision ${target.revision} cho “${product.title}”${appliedRevision < target.revision ? '; các nhóm bỏ qua vẫn chờ cập nhật' : ''}${adjustedLayouts ? ` và căn lại ${adjustedLayouts} layout theo vùng an toàn` : ''}.`); onSaved();
@@ -264,11 +317,12 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
     <div className="pc-revision-head"><div><span>Đang dùng</span><strong>Revision {product.catalog!.typeRevision}</strong></div><RefreshCw size={18} /><div><span>Mới nhất</span><strong>Revision {target.revision}</strong></div></div>
     <p className="subtle">Chọn nhóm dữ liệu cần áp dụng. Bố cục và giá ghi đè của Product được giữ lại khi ID tương ứng còn tồn tại.</p>
     <div className="pc-impact"><header><span>Phạm vi</span><span>Hiện tại</span><span>Sau cập nhật</span></header>{changes.map((change) => <label key={change.id}><input type="checkbox" checked={change.value} onChange={(event) => change.set(event.target.checked)} /><strong>{change.label}</strong><span>{change.before}</span><b>{change.after}</b></label>)}</div>
+    {projectedGroups.error && <p className="inline-error">{projectedGroups.error}</p>}
     {missingForeignPrices.length > 0 && <section className="pc-foreign-prices"><header><div><strong>Giá cho cửa hàng ngoại tệ</strong><p>Nhập giá cho variant mới trước khi áp dụng revision. Giá này được lưu trực tiếp vào override của cửa hàng.</p></div><span>{missingForeignPrices.length} giá còn thiếu</span></header><div>{missingForeignPrices.map((item) => <label key={item.key}><span><b>{studio.state.stores.find((store) => store.id === item.storeId)?.name ?? item.storeId}</b><small>{item.variant.colorName} · {item.variant.sizeName}</small></span><span className="pc-foreign-input"><i>{item.override.currency}</i><input type="number" min="0" step="0.01" aria-label={`Giá ${item.override.currency} cho ${item.variant.colorName} ${item.variant.sizeName}`} value={storePrices[item.key] ?? ''} onChange={(event) => setStorePrices((currentPrices) => ({...currentPrices, [item.key]: event.target.value}))} /></span></label>)}</div></section>}
     <div className="warn-card">Màu hoặc size đã bị xóa khỏi mẫu mới sẽ loại các variant tương ứng. Variant còn lại giữ nguyên ID; giá ghi đè không bị reset.</div>
-    <div className="modal-foot"><button type="button" className="button" onClick={onClose} disabled={busy}>Hủy</button><button type="button" className="button primary" disabled={busy || missingForeignPrice || !changes.some((change) => change.value)} onClick={() => void apply()}>{busy ? 'Đang cập nhật...' : missingForeignPrice ? 'Nhập đủ giá để tiếp tục' : 'Áp dụng mục đã chọn'}</button></div>
+    <div className="modal-foot"><button type="button" className="button" onClick={onClose} disabled={busy}>Hủy</button><button type="button" className="button primary" disabled={busy || Boolean(projectedGroups.error) || missingForeignPrice || !changes.some((change) => change.value)} onClick={() => void apply()}>{busy ? 'Đang cập nhật...' : missingForeignPrice ? 'Nhập đủ giá để tiếp tục' : 'Áp dụng mục đã chọn'}</button></div>
   </Modal>;
 }
 
-function priceRangeForType(type: ProductType) {const values = type.sizes.map((size) => size.price); return priceLabel({colors: 0, variants: 0, minPrice: Math.min(...values), maxPrice: Math.max(...values), currency: type.currency, blockers: []});}
+function priceRangeForType(type: ProductType) {const values = type.combinations.filter(combination => combination.enabled).map(combination => combination.price ?? type.sizes.find(size => size.id === combination.sizeId)?.price).filter((value): value is number => value !== undefined && Number.isFinite(value)); if (!values.length) return 'Chưa có giá'; return priceLabel({colors: 0, variants: 0, minPrice: Math.min(...values), maxPrice: Math.max(...values), currency: type.currency, blockers: []});}
 function surfaceSummary(type: ProductType) {return type.surfaces.map((surface) => `${surface.name} ${surface.widthMm}×${surface.heightMm} mm`).join(' · ');}

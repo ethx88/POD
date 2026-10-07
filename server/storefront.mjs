@@ -385,7 +385,9 @@ export async function renderPrintArtworkView(store, template, values, view = 'fr
       } else if (layout.secondaryArtworkUrl) throw Object.assign(new Error('Không đọc được ảnh thứ hai của wrap.'), { status: 400 });
     }
   }
-  for (const slot of view === (catalog && !resolvePrintSurface(catalog, 'front') ? 'back' : 'front') ? template.slots : []) {
+  // A wrap is one physical print canvas shared by the two native projections.
+  const carriesSlots = surface?.kind === 'wrap' || view === (catalog && !resolvePrintSurface(catalog, 'front') ? 'back' : 'front');
+  for (const slot of carriesSlots ? template.slots : []) {
     const current = values[slot.id];
     if (!current) continue;
     const left = Math.round(slot.x * width);
