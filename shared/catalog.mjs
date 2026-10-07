@@ -355,6 +355,24 @@ export function createProductType(kind, id, title) {
   };
 }
 
+function duplicateEnabledOptionLabel(type) {
+  for (const [field, key] of [['colors', 'colorId'], ['sizes', 'sizeId']]) {
+    const enabledIds = new Set(type.combinations.filter(combination => combination.enabled).map(combination => combination[key]));
+    const labels = new Set();
+    for (const option of type[field].filter(option => enabledIds.has(option.id))) {
+      const label = option.name.trim();
+      if (labels.has(label)) return field === 'colors' ? 'color' : 'size';
+      labels.add(label);
+    }
+  }
+  return null;
+}
+
+function legacyTypeNeedsDraft(type) {
+  return duplicateEnabledOptionLabel(type) != null || type.combinations.some(combination => combination.enabled
+    && Number((combination.price ?? type.sizes.find(size => size.id === combination.sizeId).price).toFixed(2)) <= 0);
+}
+
 export function validateProductType(type) {
   if (!type || typeof type !== 'object' || Array.isArray(type)) fail('Product type is required');
   assertId(type.id, 'type id');
@@ -444,6 +462,8 @@ export function validateProductType(type) {
   if (type.status === 'ready') {
     if (!colorIds.size || !sizeIds.size || !surfaceIds.size) fail('Ready type requires colors, sizes, and surfaces');
     if (!type.combinations.some(combination => combination.enabled)) fail('Ready type requires an enabled combination');
+    const duplicateLabel = duplicateEnabledOptionLabel(type);
+    if (duplicateLabel) fail(`Ready type requires unique ${duplicateLabel} names for enabled options after trimming`);
     for (const combination of type.combinations.filter(item => item.enabled)) {
       const size = type.sizes.find(item => item.id === combination.sizeId);
       if (Number((combination.price ?? size.price).toFixed(2)) <= 0) fail('Ready type requires a positive sale price for every enabled combination');
@@ -459,8 +479,12 @@ export function validateProductType(type) {
 }
 
 export function createCatalogProduct(type, design, options) {
+  return createCatalogProductSnapshot(type, design, options);
+}
+
+function createCatalogProductSnapshot(type, design, options, allowDraft = false) {
   validateProductType(type);
-  if (type.status !== 'ready') fail('Product type must be ready');
+  if (type.status !== 'ready' && !(allowDraft && type.status === 'draft')) fail('Product type must be ready');
   if (!design || typeof design !== 'object') fail('Design is required');
   assertId(design.id, 'design id');
   assertText(design.title, 'design title');
@@ -749,6 +773,8 @@ function createLegacyType(product) {
   }));
   type.createdAt = product.createdAt || type.createdAt;
   type.updatedAt = type.createdAt;
+  if (legacyTypeNeedsDraft(type)) type.status = 'draft';
+  validateProductType(type);
   return type;
 }
 
@@ -776,6 +802,13 @@ export async function migrateCatalog(store) {
   for (const product of legacyProducts) {
     const typeId = legacyTypeId(product.id);
     let type = existingTypes.get(typeId);
+    if (type?.legacyProductId === product.id && type.status === 'ready' && legacyTypeNeedsDraft(type)) {
+      // A previous startup may have saved the legacy type before product creation failed.
+      type = {...type, status: 'draft'};
+      validateProductType(type);
+      await store.upsert('productTypes', type);
+      existingTypes.set(type.id, type);
+    }
     if (!type) {
       type = createLegacyType(product);
       await store.upsert('productTypes', type);
@@ -796,9 +829,9 @@ export async function migrateCatalog(store) {
       await store.upsert('designs', design);
       existingDesigns.set(design.id, design);
     }
-    const migrated = createCatalogProduct(type, design, {
+    const migrated = createCatalogProductSnapshot(type, design, {
       id: product.id, colorIds: type.colors.map(color => color.id), sizeIds: type.sizes.map(size => size.id),
-    });
+    }, true);
     migrated.catalog.layouts = migrated.catalog.layouts.map(layout => {
       const isBack = layout.surfaceId === 'back';
       return {
@@ -807,6 +840,7 @@ export async function migrateCatalog(store) {
         placement: clone(isBack ? (product.backPlacement || product.placement) : product.placement),
       };
     });
-    await store.upsert('products', { ...migrated, ...product, revision: product.revision || 1, catalog: migrated.catalog });
+    const status = type.status === 'draft' || Number(product.price.toFixed(2)) <= 0 ? 'draft' : (product.status ?? migrated.status);
+    await store.upsert('products', { ...migrated, ...product, status, revision: product.revision || 1, catalog: migrated.catalog });
   }
 }

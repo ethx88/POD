@@ -1,9 +1,12 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {Copy, ExternalLink, Image, Lock, Save, SlidersHorizontal, Trash2, Type} from 'lucide-react';
-import type {CustomSlot, Product} from '../../shared/types';
+import type {CustomSlot, Layer, Product} from '../../shared/types';
 import {api, newId, saveRecord} from '../lib/api';
 import {Empty, PageHeader} from '../components/ui';
 import {useStudio} from '../studio';
+import {constrainSurfacePlacement, layersForColor, layersFromLayout, resolveLayoutArtwork, resolvePrintSurface} from '../../shared/print-layout.mjs';
+import {composeObjectUrl, ensureFontsReady} from '../editor/layer-composite';
+import type {CompositeOptions} from '../editor/layer-composite';
 
 export function CustomizePage() {
   const studio = useStudio();
@@ -32,6 +35,21 @@ export function CustomizePage() {
   }, [selected]);
 
   const product = draft ?? state.products.find((item) => item.id === selected) ?? null;
+  const preview = useMemo(() => product ? customizationArtwork(product) : null, [product?.catalog, product?.color, product?.artworkUrl, product?.placement, product?.exportWidth, product?.exportHeight]);
+  const [artwork, setArtwork] = useState<{source: typeof preview; url: string} | null>(null);
+  useEffect(() => {
+    if (!preview) return;
+    let live = true;
+    let url = '';
+    void ensureFontsReady(preview.layers).then(() => composeObjectUrl(preview.layers, {
+      width: Math.round(720 * preview.width / preview.height), height: 720, zoneHeightMm: preview.zoneHeightMm, strict: true, imageFit: preview.imageFit,
+    })).then((next) => {
+      if (!live) { URL.revokeObjectURL(next); return; }
+      url = next;
+      setArtwork({source: preview, url: next});
+    }).catch((cause) => { if (live) studio.notify((cause as Error).message, {error: true}); });
+    return () => { live = false; if (url) URL.revokeObjectURL(url); };
+  }, [preview]);
   const slots = product?.slots ?? [];
   const slot = slots.find((item) => item.id === slotId);
 
@@ -202,23 +220,10 @@ export function CustomizePage() {
               <div className="canvas-stage">
                 <div className="canvas-caption">
                   <span>Mặt thiết kế</span>
-                  <span>{product.exportWidth ?? 1800} × {product.exportHeight ?? 2400} px</span>
+                  <span>{preview?.width ?? 1800} × {preview?.height ?? 2400} px</span>
                 </div>
-                <div className="customize-canvas checker" style={{aspectRatio: `${product.exportWidth ?? 1800} / ${product.exportHeight ?? 2400}`}}>
-                  {product.artworkUrl && (
-                    <img
-                      className="base-artwork"
-                      src={product.artworkUrl}
-                      alt="Artwork nền"
-                      style={{
-                        left: `${product.placement.x * 100}%`,
-                        top: `${product.placement.y * 100}%`,
-                        width: `${product.placement.width * 100}%`,
-                        height: `${product.placement.height * 100}%`,
-                        transform: `rotate(${product.placement.rotation}deg)`,
-                      }}
-                    />
-                  )}
+                <div className="customize-canvas checker" style={{aspectRatio: `${preview?.width ?? 1800} / ${preview?.height ?? 2400}`}}>
+                  {artwork?.source === preview && <img className="base-artwork" src={artwork.url} alt="Toàn bộ lớp thiết kế" style={{left: 0, top: 0, width: '100%', height: '100%'}} />}
                   {slots.map((item, index) => (
                     <button
                       type="button"
@@ -315,4 +320,31 @@ export function CustomizePage() {
       )}
     </>
   );
+}
+
+// Slots share the normalized coordinates of the customer's selected front print surface.
+function customizationArtwork(product: Product) {
+  const catalog = product.catalog;
+  const surface = resolvePrintSurface(catalog, 'front');
+  const layout = surface ? catalog?.layouts.find((item) => item.surfaceId === surface.id) : undefined;
+  const width = surface ? Math.max(1, Math.round(surface.widthMm * surface.dpi / 25.4)) : product.exportWidth ?? 1800;
+  const height = surface ? Math.max(1, Math.round(surface.heightMm * surface.dpi / 25.4)) : product.exportHeight ?? 2400;
+  const fallback: Layer[] = product.artworkUrl ? [{id: 'legacy-front', type: 'image', name: 'Thiết kế', visible: true, locked: false, src: product.artworkUrl, ...product.placement}] : [];
+  const primary = layout ? (layout.layers?.length ? layersForColor(layout, catalog!.selectedColorId, catalog!.variants.find((variant) => variant.colorId === catalog!.selectedColorId && variant.sizeId === catalog!.selectedSizeId)?.colorHex || product.color) : layersFromLayout({...layout, artworkUrl: resolveLayoutArtwork(layout, catalog!.selectedColorId)})) : catalog ? [] : fallback;
+  let layers = primary;
+  const flat = !layout?.layers?.length;
+  let imageFit: CompositeOptions['imageFit'] = flat ? 'contain' : 'fill';
+  if (surface?.kind === 'wrap' && layout?.mode === 'opposed') {
+    if (layout.secondaryArtworkUrl || flat) {
+      const placement = constrainSurfacePlacement(layout.secondaryPlacement ?? {...layout.placement, x: layout.placement.x + .5}, surface);
+      let secondaryId = 'customization-secondary';
+      while (primary.some((layer) => layer.id === secondaryId)) secondaryId += '-copy';
+      const src = layout.secondaryArtworkUrl || resolveLayoutArtwork(layout, catalog!.selectedColorId);
+      if (src) layers = [...primary, {id: secondaryId, type: 'image', name: 'Thiết kế thứ hai', visible: true, locked: false, src, ...placement}];
+      if (!flat) imageFit = {[secondaryId]: 'contain'};
+    } else {
+      layers = [...primary, ...[.5, -.5].flatMap((shift) => primary.map((layer) => ({...layer, id: `${layer.id}-${shift}`, x: layer.x + shift})))];
+    }
+  }
+  return {layers, imageFit, width, height, zoneHeightMm: surface?.heightMm ?? height / 300 * 25.4};
 }

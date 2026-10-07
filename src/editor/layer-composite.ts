@@ -7,7 +7,7 @@ import {textLineOffset} from './geometry.mjs';
 
 // strict turns a source that will not decode into a rejection instead of a missing layer. An export sets it
 // so the saved file never claims success while a layer is absent; a preview leaves it off to stay usable.
-export interface CompositeOptions {width:number; height:number; zoneHeightMm:number; strict?:boolean}
+export interface CompositeOptions {width:number; height:number; zoneHeightMm:number; strict?:boolean; imageFit?:'fill'|'contain'|Record<string, 'contain'>}
 type Surface = OffscreenCanvas | HTMLCanvasElement;
 
 const PT_TO_MM = 25.4 / 72;
@@ -64,7 +64,22 @@ export async function composeLayers(layers: Layer[], options: CompositeOptions):
     context.rotate(layer.rotation * Math.PI / 180);
     if (layer.type === 'image') {
       if (layer.src) {
-        try { context.drawImage(await loadSource(layer.src), -boxWidth / 2, -boxHeight / 2, boxWidth, boxHeight); }
+        try {
+          const image = await loadSource(layer.src);
+          const fit = typeof options.imageFit === 'object' ? options.imageFit[layer.id] : options.imageFit;
+          let drawWidth = boxWidth, drawHeight = boxHeight;
+          if (fit === 'contain') {
+            const source = image as HTMLImageElement | ImageBitmap;
+            const sourceWidth = 'naturalWidth' in source ? source.naturalWidth : source.width;
+            const sourceHeight = 'naturalHeight' in source ? source.naturalHeight : source.height;
+            if (sourceWidth > 0 && sourceHeight > 0) {
+              const scale = Math.min(boxWidth / sourceWidth, boxHeight / sourceHeight);
+              drawWidth = sourceWidth * scale;
+              drawHeight = sourceHeight * scale;
+            }
+          }
+          context.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+        }
         catch (cause) {
           // Outside strict mode a broken source keeps the other layers visible.
           if (options.strict) throw cause instanceof Error ? cause : new Error(`Không đọc được ảnh của lớp “${layer.name}”.`);

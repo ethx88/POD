@@ -593,6 +593,22 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
     setSelectedId(created.id);
   }
 
+  function removeSurface() {
+    if (!surface || draft.surfaces.length === 1) return;
+    const surfaceId = surface.id;
+    update((type) => ({
+      ...type,
+      surfaces: type.surfaces.filter((item) => item.id !== surfaceId),
+      sizes: type.sizes.map((size) => {
+        if (!size.surfaceOverrides || !Object.hasOwn(size.surfaceOverrides, surfaceId)) return size;
+        const surfaceOverrides = {...size.surfaceOverrides};
+        delete surfaceOverrides[surfaceId];
+        return {...size, surfaceOverrides};
+      }),
+    }));
+    setSelectedId('');
+  }
+
   function toggleView(target: 'front' | 'back') {
     if (!surface) return;
     const next = surface.views.includes(target) ? surface.views.filter((item) => item !== target) : [...surface.views, target];
@@ -655,7 +671,7 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
         </div>
         {surface.kind === 'wrap' && <NumberField label="Khoảng chừa quai" value={surface.handleGapMm} min={0} max={120} suffix="mm" onChange={(handleGapMm) => patch({handleGapMm})} />}
         {draft.kind!=='calendar'&&<div className="field"><span>Góc xem</span><div className="pt-view-chips">{(['front', 'back'] as const).map((target) => <button type="button" key={target} className={surface.views.includes(target) ? 'active' : ''} aria-pressed={surface.views.includes(target)} onClick={() => toggleView(target)}>{target === 'front' ? 'Mặt trước' : 'Mặt sau'}</button>)}</div></div>}
-        {draft.kind==='calendar'?<p>Bộ lịch giữ một bìa và đủ 12 tháng.</p>:<button type="button" className="button danger-outline small" disabled={draft.surfaces.length === 1} onClick={() => {update((type) => ({...type, surfaces: type.surfaces.filter((item) => item.id !== surface.id)})); setSelectedId('');}}><Trash2 size={14} />Xóa vùng in</button>}
+        {draft.kind==='calendar'?<p>Bộ lịch giữ một bìa và đủ 12 tháng.</p>:<button type="button" className="button danger-outline small" disabled={draft.surfaces.length === 1} onClick={removeSurface}><Trash2 size={14} />Xóa vùng in</button>}
         <button type="button" className={`pt-advanced-toggle ${advanced ? 'open' : ''}`} onClick={() => setAdvanced(!advanced)}><ChevronRight size={15} />Tọa độ nâng cao</button>
         {advanced && <QuadFields zone={zone} onChange={(next) => patch({zone: next})} />}
       </div>

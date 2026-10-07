@@ -89,7 +89,7 @@ export function ProductEditor(props: ProductEditorProps) {
   const sourceRevisionRef = useRef(product.revision);
   const undoTimerRef = useRef(0);
 
-  usePollPause(dirty || dragging);
+  usePollPause(dragging);
 
   useEffect(() => {
     const next = sanitizeProduct(product);

@@ -21,6 +21,22 @@ class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
+export async function completeProductSync(store, submitted) {
+  const current = await store.get('products', submitted.id);
+  const revisioned = Boolean(submitted.catalog);
+  const unchanged = current && (revisioned
+    ? current.catalog && current.revision === submitted.revision
+    : JSON.stringify(current) === JSON.stringify(submitted));
+  const conflict = () => new HttpError(409, 'Shopify đã đồng bộ bản trước. Sản phẩm cục bộ đã thay đổi; bản mới được giữ nguyên, hãy đồng bộ lại.');
+  if (!unchanged) throw conflict();
+  const next = {...current, status: 'synced', ...(revisioned ? {revision: current.revision + 1} : {})};
+  try {
+    return revisioned ? await store.upsertRevision('products', next, current.revision)
+      : await store.upsertSnapshot('products', next, current);
+  }
+  catch (error) { if (error.code === 'REVISION_CONFLICT') throw conflict(); throw error; }
+}
+
 function assertObject(value, message = 'JSON object is required') {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new HttpError(400, message);
 }
@@ -601,8 +617,9 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         if (!product) throw new HttpError(404, 'Product not found');
         const result = await syncShopifyProduct(storeRecord, product, store, { publish: body.publish === true });
         const now = new Date().toISOString();
-        await store.upsert('stores', { ...storeRecord, connected: true, error: undefined, lastSync: now });
-        await store.upsert('products', { ...product, status: 'synced' });
+        const currentStore = await store.get('stores', storeRecord.id);
+        if (currentStore) await store.upsert('stores', { ...currentStore, connected: true, error: undefined, lastSync: now });
+        await completeProductSync(store, product);
         return sendJson(res, 200, { ok: true, publish: body.publish === true, product: result }, origin);
       }
 

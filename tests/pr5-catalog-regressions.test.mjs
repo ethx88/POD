@@ -64,7 +64,13 @@ test('partial type update keeps skipped groups reachable and full update advance
   const latest = structuredClone(type); latest.revision=2; latest.updatedAt='2026-10-07T00:00:00Z'; latest.sizes.forEach(size => {size.price+=10;});
   for (const {selected, disabled} of [{selected:[false,true,false]}, {selected:[true,true,true]}, {selected:[false,false,true], disabled:true}]) {
     const input = structuredClone(product);
-    if (disabled) {input.catalog.variants.forEach(variant => {variant.enabled=false;}); input.price=37;}
+    if (disabled) {
+      input.catalog.variants.forEach(variant => {variant.enabled=false;}); input.price=37;
+      // Retained disabled variants still constrain layout geometry during a surface-only update.
+      const surface = latest.surfaces[0];
+      latest.sizes.at(-1).surfaceOverrides = {[surface.id]: {widthMm: 30, heightMm: 40}};
+      latest.surfaces[0].safeInsetMm = 8;
+    }
     let index=0, saved;
     const context = vm.createContext({structuredClone, resolvePrintSurface, validateCatalogProduct, validateStoreOverrides, constrainSurfacePlacement,
       useStudio:() => ({state:{stores:[]},notify:() => {}}),
@@ -79,7 +85,11 @@ test('partial type update keeps skipped groups reachable and full update advance
     assert.equal(saved.catalog.typeSnapshot.revision, saved.catalog.typeRevision);
     assert.equal(saved.catalog.variants[0].price, product.catalog.variants[0].price + (selected[1] ? 10 : 0));
     assert.ok(Number.isFinite(saved.price));
-    if (disabled) assert.equal(saved.price, input.price);
+    if (disabled) {
+      assert.equal(saved.price, input.price);
+      assert.doesNotThrow(() => validateCatalogProduct(saved));
+      assert.notDeepEqual(saved.catalog.layouts[0].placement, input.catalog.layouts[0].placement);
+    }
     if (!selected.every(Boolean)) assert.ok(latest.revision > saved.catalog.typeRevision, 'update badge remains available');
   }
 });

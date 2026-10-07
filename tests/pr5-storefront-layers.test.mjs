@@ -136,8 +136,12 @@ test('remote publish preserves every layer and remaps images, with selected-colo
   }
   const frontSize = surfacePixels(product, 'front');
   const backSize = surfacePixels(product, 'back');
+  assert.deepEqual(frontSize, {width: 450, height: 600}, 'front uses its 300 x 400 mm geometry');
+  assert.deepEqual(backSize, {width: 450, height: 600}, 'back uses its 300 x 400 mm geometry');
   assert.equal(pixels.info.width, frontSize.width + backSize.width, 'both printable sides preserve their physical widths');
   assert.equal(pixels.info.height, Math.max(frontSize.height, backSize.height));
+  assert.equal(pixels.info.width, 900);
+  assert.equal(pixels.info.height, 600);
   assert.ok(countColor(pixels, [0, 255, 0], [0, 0, 450, 600]) > 10000, 'selected-color override reaches preview');
   assert.ok(countColor(pixels, [0, 255, 255], [0, 0, 450, 600]) > 2000, 'additional rotated image reaches preview');
   assert.ok(countColor(pixels, [0, 17, 255], [0, 300, 450, 600]) > 100, 'styled text reaches preview, including XML metacharacters');
@@ -199,6 +203,9 @@ test('opposed wrap repeats the full stack across the seam and resolves explicit 
   layout.placement = { x: .2, y: .25, width: .2, height: .2, rotation: 0 };
   layout.layers = [{ id: 'wrap-image', type: 'image', src: base.url, ...layout.placement }];
   let result = await publishAndSnapshot(remote, local, product);
+  assert.deepEqual({width: result.pixels.info.width, height: result.pixels.info.height}, surfacePixels(product, 'front'), 'wrap preview preserves its physical aspect');
+  assert.equal(result.pixels.info.width, 600);
+  assert.equal(result.pixels.info.height, 259);
   assert.ok(countColor(result.pixels, [0, 255, 0], [100, 52, 250, 130]) > 5000);
   assert.ok(countColor(result.pixels, [0, 255, 0], [400, 52, 550, 130]) > 5000, 'stack repeats half a turn away without an explicit second image');
   layout.secondaryArtworkUrl = secondary.url;
