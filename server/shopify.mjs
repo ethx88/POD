@@ -1464,12 +1464,21 @@ async function readOrderWindow(storeRecord, storage, signal, resolveSnapshot, id
           snapshots.set(token, (async () => {
             const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
             const snapshotId = await storage.getSecret('storefront-snapshot', tokenHash);
-            return (snapshotId ? await storage.get('customizations', snapshotId) : null) || (resolveSnapshot ? await resolveSnapshot(token) : null);
+            const local = snapshotId ? await storage.get('customizations', snapshotId) : null;
+            if (local || !resolveSnapshot) return local;
+            try {return await resolveSnapshot(token);}
+            catch (error) {
+              if (error.status === 409 || error.code === 'REVISION_CONFLICT') throw error;
+              throw Object.assign(new Error('Snapshot resolution failed', {cause: error}), {snapshotResolutionFailure: true});
+            }
           })());
         }
         snapshot = await snapshots.get(token);
       }
-    } catch {reason = 'snapshot_resolution_failed';}
+    } catch (error) {
+      if (!error.snapshotResolutionFailure) throw error;
+      reason = 'snapshot_resolution_failed';
+    }
     const binding = snapshot?.template?.shopifyBinding;
     const orderedVariant = /^gid:\/\/shopify\/ProductVariant\/([1-9]\d*)$/.exec(line.variant?.id || '')?.[1];
     const selectedVariant = /^(?:gid:\/\/shopify\/ProductVariant\/)?([1-9]\d*)$/.exec(snapshot?.template?.shopifyVariantId || '')?.[1];
@@ -1481,9 +1490,57 @@ async function readOrderWindow(storeRecord, storage, signal, resolveSnapshot, id
       else if (binding.remoteProductId !== line.product.id) reason = 'snapshot_product_mismatch';
       else if (selectedVariant !== orderedVariant) reason = 'snapshot_variant_mismatch';
     }
-    return {...line, ...(reason ? {customizationReviewReason: reason} : {customizationSnapshotId: snapshot.id})};
+    const {customizationReviewReason: previousReason, customizationSnapshotId: previousSnapshot, ...source} = line;
+    return {...source, ...(reason ? {customizationReviewReason: reason} : {customizationSnapshotId: snapshot.id})};
+  }
+  async function retryStoredAssociations() {
+    const retry = checkpoint.retry || (checkpoint.retry = {after: '', progress: {}, pruneAfter: ''});
+    const progress = retry.progress;
+    const domain = normalizeShopDomain(storeRecord.domain);
+    const owns = order => order?.storeId === storeRecord.id && order.remoteStoreDomain === domain && /^gid:\/\/shopify\/Order\/[1-9]\d*$/.test(order.remoteId || '');
+    // Two point reads plus fourteen indexed scan rows bound local retry reads to sixteen.
+    const progressIds = Object.keys(progress).sort();
+    let pruneIds = progressIds.filter(id => id > retry.pruneAfter).slice(0, 2);
+    if (!pruneIds.length) {retry.pruneAfter = ''; pruneIds = progressIds.slice(0, 2);}
+    for (const id of pruneIds) {
+      const current = await storage.get('orders', id);
+      if (!owns(current)) delete progress[id];
+      retry.pruneAfter = id;
+    }
+    const batch = await storage.readOrderRefreshBatch(retry.after, 14);
+    if (!batch.length) {retry.after = ''; return;}
+    let candidates = 0;
+    for (const current of batch) {
+      if (!owns(current) || !Array.isArray(current.lineItems) || current.lineItemsIncomplete) {retry.after = current.id; delete progress[current.id]; continue;}
+      candidates++;
+      const lines = current.lineItems;
+      const cursor = Object.hasOwn(progress, current.id) ? progress[current.id] : {nextLine: 0, checked: 0, failures: 0};
+      let nextLine = cursor.nextLine % (lines.length || 1), checked = cursor.checked || 0, failures = cursor.failures || 0;
+      let inspected = 0, attempts = 0, changed = false;
+      const updated = structuredClone(current);
+      while (inspected < Math.min(64, lines.length) && budget.associations) {
+        const source = lines[nextLine];
+        if (source?.customizationReviewReason === 'snapshot_resolution_failed') {
+          if (attempts === 4 || !budget.resolutions) break;
+          const before = budget.resolutions;
+          const resolved = await resolveLine(source);
+          if (!resolved) break;
+          attempts += before - budget.resolutions;
+          updated.lineItems[nextLine] = resolved; changed = true;
+          if (resolved.customizationReviewReason === 'snapshot_resolution_failed') failures++;
+        }
+        budget.associations--; inspected++; checked++; nextLine = (nextLine + 1) % (lines.length || 1);
+      }
+      if (!lines.length || (checked >= lines.length && !failures)) delete progress[current.id];
+      else Object.defineProperty(progress, current.id, {value:{nextLine, checked: checked >= lines.length ? 0 : checked, failures: checked >= lines.length ? 0 : failures},enumerable:true,configurable:true,writable:true});
+      retry.after = current.id;
+      if (changed) {await persist(updated, current); orders.push(updated); budget.completed--;}
+      if (candidates === 2) break;
+    }
+    if (batch.length < 14 && retry.after === batch.at(-1).id) retry.after = '';
   }
   try {
+    await retryStoredAssociations();
     while (budget.completed && budget.associations) {
       if (!lane.page) {
         if (!budget.graphql || lane.done) break;

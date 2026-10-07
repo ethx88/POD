@@ -685,6 +685,13 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
               if (existing.status !== 'draft') throw new HttpError(409, 'Only draft products can be updated by a catalog batch');
               const currentVariants = new Map(existing.catalog.variants.map(variant => [variant.id, variant]));
               const variants = created.catalog.variants.map(variant => currentVariants.get(variant.id) || variant);
+              const storeIds = (await store.list('stores')).map(storeRecord => storeRecord.id);
+              validateStoreOverrides(existing, storeIds);
+              const variantIds = new Set(variants.map(variant => variant.id));
+              const storeOverrides = existing.storeOverrides && Object.fromEntries(Object.entries(existing.storeOverrides).map(([storeId, override]) => [
+                storeId,
+                {...override, prices: Object.fromEntries(Object.entries(override.prices).filter(([variantId]) => variantIds.has(variantId)))},
+              ]));
               const enabledVariants = variants.filter(variant => variant.enabled);
               const currentSelected = variants.find(variant =>
                 variant.colorId === existing.catalog.selectedColorId && variant.sizeId === existing.catalog.selectedSizeId);
@@ -693,6 +700,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
                 : enabledVariants[0] || variants[0];
               const updated = {
                 ...existing,
+                ...(storeOverrides ? {storeOverrides} : {}),
                 color: selected.colorHex,
                 price: selected.price,
                 sizes: [...new Set(enabledVariants.map(variant => variant.sizeName))],

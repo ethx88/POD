@@ -13,6 +13,10 @@ function fakeStorage(records = {}) {
   return {
     async get(collection, id) { return values.get(`${collection}:${id}`) || null; },
     async list(collection) { return [...values.entries()].filter(([key]) => key.startsWith(`${collection}:`)).map(([, value]) => value); },
+    async readOrderRefreshBatch(after = '', limit = 14) {
+      if (typeof after !== 'string' || !Number.isInteger(limit) || limit < 1 || limit > 14) throw new Error('Invalid order retry scan');
+      return structuredClone([...values.entries()].filter(([key, value]) => key.startsWith('orders:') && value.id > after).map(([, value]) => value).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).slice(0, limit));
+    },
     async upsert(collection, value) { values.set(`${collection}:${value.id}`, value); return value; },
     async upsertSnapshot(collection, value, expected) {
       const key = `${collection}:${value.id}`;
