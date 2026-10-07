@@ -303,10 +303,10 @@ export function StoresPage() {
       action: 'Gỡ cửa hàng',
       onConfirm: async () => {
         try {
-          await deleteRecord('stores', store.id);
           for (const order of state.orders.filter((item) => item.storeId === store.id)) {
             await deleteRecord('orders', order.id);
           }
+          await deleteRecord('stores', store.id);
           await studio.refresh();
           studio.notify('Đã gỡ cửa hàng');
         } catch (cause) {

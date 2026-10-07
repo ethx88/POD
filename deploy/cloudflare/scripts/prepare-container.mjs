@@ -18,7 +18,7 @@ await fs.mkdir(path.join(target, 'shared'), { recursive: true });
 for (const name of ['native-snapshot.mjs', 'storefront.mjs', 'shopify-mapping.mjs', 'cloud-storage.mjs', 'cloud-storefront.mjs']) {
   await fs.copyFile(path.join(repoDir, 'server', name), path.join(target, 'server', name));
 }
-for (const name of ['catalog.mjs', 'fonts.mjs', 'print-layout.mjs', 'product-kinds.mjs', 'product-print-calibration.mjs']) {
+for (const name of ['catalog.mjs', 'fonts.mjs', 'print-layout.mjs', 'product-kinds.mjs', 'product-print-calibration.mjs', 'text-raster-budget.mjs']) {
   await fs.copyFile(path.join(repoDir, 'shared', name), path.join(target, 'shared', name));
 }
 await fs.cp(path.join(repoDir, 'public', 'storefront'), path.join(target, 'public', 'storefront'), { recursive: true });

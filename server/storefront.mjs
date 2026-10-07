@@ -9,6 +9,7 @@ import sharp from 'sharp';
 import { readShopifyMapping } from './shopify-mapping.mjs';
 import { renderNativeSnapshotView } from './native-snapshot.mjs';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
+import { TEXT_RASTER_LIMITS, planTextRaster, assertTextRasterTotal, assertRenderedTextRaster, assertCatalogTextRasterBudget } from '../shared/text-raster-budget.mjs';
 import { validateCatalogProduct } from '../shared/catalog.mjs';
 import { constrainSurfacePlacement, getPrintableRect, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface } from '../shared/print-layout.mjs';
 
@@ -162,6 +163,7 @@ function validateTemplateProduct(product) {
     try { validateCatalogProduct(product); }
     catch (error) { throw Object.assign(new Error(error.message), { status: 400 }); }
   }
+  assertCatalogTextRasterBudget(product);
   const catalog = product.catalog;
   const slotView = catalog && !resolvePrintSurface(catalog, 'front') ? 'back' : 'front';
   const enabledSizeIds = catalog ? [...new Set(catalog.variants.filter(variant => variant.enabled).map(variant => variant.sizeId))] : [];
@@ -367,16 +369,22 @@ async function clippedComposite(layer, rotation, centerX, centerY, width, height
   return { input: await sharp(composite.input).extract({ left: left - composite.left, top: top - composite.top, width: right - left, height: bottom - top }).png().toBuffer(), left, top };
 }
 
-async function catalogTextLayer(layer, width, height, surface) {
-  const boxWidth = Math.max(1, Math.round(layer.width * width));
-  const boxHeight = Math.max(1, Math.round(layer.height * height));
-  const size = Math.max(1, Math.min(2400, layer.sizePt * 25.4 / 72 / surface.heightMm * height));
+async function catalogTextLayer(layer, width, height, surface, budget = {actualPixels: 0}) {
+  const plan = planTextRaster(layer, width, height, surface);
+  const {boxWidth, boxHeight, size} = plan;
   const spacing = Math.round(size * (layer.tracking || 0) / 100 * 1024);
-  const lines = await Promise.all(layer.text.split('\n').map(async line => {
-    if (!line.trim()) return null;
+  const lines = [];
+  let layerPixels = boxWidth * boxHeight;
+  assertTextRasterTotal(budget.actualPixels + layerPixels);
+  budget.actualPixels += layerPixels;
+  // Sequential allocations keep only one pending Pango raster. No text is truncated.
+  for (const line of plan.lines) {
+    if (!line.trim()) { lines.push(null); continue; }
     const markup = `<span font_family="${escapeXml(layer.font)}" weight="${layer.weight}" size="${Math.round(size * 1024)}" foreground="${escapeXml(layer.color)}" letter_spacing="${spacing}">${escapeXml(line)}</span>`;
-    return sharp({ text: { text: markup, rgba: true, dpi: 72 } }).png().toBuffer({ resolveWithObject: true });
-  }));
+    const rendered = await sharp({ text: { text: markup, rgba: true, dpi: 72 }, limitInputPixels: TEXT_RASTER_LIMITS.linePixels }).png().toBuffer({ resolveWithObject: true });
+    layerPixels += assertRenderedTextRaster(rendered.info, layerPixels, budget);
+    lines.push(rendered);
+  }
   const blockWidth = Math.max(...lines.map(line => line?.info.width || 0), 1);
   const scale = Math.min(1, boxWidth / blockWidth);
   const lineHeight = size * 1.18 * scale;
@@ -409,13 +417,18 @@ function printArtworkDimensions(product, view = 'front') {
   return {surface, width, height};
 }
 
-export async function renderPrintArtworkView(store, template, values, view = 'front') {
+export async function renderPrintArtworkView(store, template, values, view = 'front', textBudget = {actualPixels: 0}) {
   const product = template.product;
   const catalog = product.catalog;
   const {surface, width, height} = printArtworkDimensions(product, view);
   const layout = catalog?.layouts.find(item => item.surfaceId === surface?.id);
   const composites = [];
   const stack = layout?.layers?.length ? layersForColor(layout, catalog.selectedColorId) : null;
+  let estimatedTextPixels = 0;
+  for (const layer of stack || []) if (layer.type === 'text' && layerDrawsInk(layer)) {
+    estimatedTextPixels += planTextRaster(layer, width, height, surface).estimatedPixels;
+    assertTextRasterTotal(estimatedTextPixels);
+  }
   for (const layer of stack || []) {
     if (!layerDrawsInk(layer)) continue;
     let pixels;
@@ -423,7 +436,7 @@ export async function renderPrintArtworkView(store, template, values, view = 'fr
       const input = await loadProductArtwork(store, layer.src);
       if (!input) throw Object.assign(new Error('Không đọc được ảnh của lớp thiết kế.'), { status: 400 });
       pixels = await sharp(input).resize(Math.max(1, Math.round(layer.width * width)), Math.max(1, Math.round(layer.height * height)), { fit: 'fill' }).png().toBuffer();
-    } else pixels = await catalogTextLayer(layer, width, height, surface);
+    } else pixels = await catalogTextLayer(layer, width, height, surface, textBudget);
     const composite = await clippedComposite(pixels, layer.rotation || 0, (layer.x + layer.width / 2) * width, (layer.y + layer.height / 2) * height, width, height);
     if (composite) composites.push(composite);
   }
@@ -486,15 +499,17 @@ export async function renderPrintArtworkView(store, template, values, view = 'fr
 
 export async function renderArtwork(store, template, values) {
   const product = template.product;
+  assertCatalogTextRasterBudget(product);
+  const textBudget = {actualPixels: 0};
   const catalog = product.catalog;
   const frontSurface = resolvePrintSurface(catalog, 'front');
   const backSurface = resolvePrintSurface(catalog, 'back');
   const firstView = catalog && !frontSurface && backSurface ? 'back' : 'front';
-  const first = await renderNativeSnapshotView(product, firstView, await renderPrintArtworkView(store, template, values, firstView));
+  const first = await renderNativeSnapshotView(product, firstView, await renderPrintArtworkView(store, template, values, firstView, textBudget));
   const backLayout = catalog?.layouts.find(layout => layout.surfaceId === backSurface?.id);
   const showBack = firstView !== 'back' && (backSurface && (backSurface.kind === 'wrap' || (backLayout ? layoutDrawsInk(backLayout, backSurface, catalog.selectedColorId) : !!product.backArtworkUrl)) || !catalog && product.backArtworkUrl);
   if (!showBack) return first;
-  const back = await renderNativeSnapshotView(product, 'back', await renderPrintArtworkView(store, template, values, 'back'));
+  const back = await renderNativeSnapshotView(product, 'back', await renderPrintArtworkView(store, template, values, 'back', textBudget));
   const firstSize = await sharp(first).metadata();
   const backSize = await sharp(back).metadata();
   return sharp({ create: { width: firstSize.width + backSize.width, height: Math.max(firstSize.height, backSize.height), channels: 4, background: '#e8e6e2' } })

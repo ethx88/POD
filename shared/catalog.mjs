@@ -1,5 +1,6 @@
 import { colorChangesInk, constrainSurfacePlacement, getPrintableRect, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface } from './print-layout.mjs';
 import { isAllowedFont, normalizeWeight } from './fonts.mjs';
+import { assertCatalogTextRasterBudget } from './text-raster-budget.mjs';
 import { NEW_PRODUCT_PROFILES, PRODUCT_KINDS, WRAP_PRODUCT_KINDS } from './product-kinds.mjs';
 
 const PRODUCT_KIND_SET = new Set(PRODUCT_KINDS);
@@ -687,11 +688,17 @@ function createCatalogProductSnapshot(type, design, options, allowDraft = false)
 export function productHasInk(product) {
   if (!product?.catalog) return Boolean(product?.artworkUrl);
   const { layouts, selectedColorId, typeSnapshot } = product.catalog;
-  return layouts.some(layout => layoutDrawsInk(
-    layout,
-    typeSnapshot.surfaces.find(surface => surface.id === layout.surfaceId),
-    selectedColorId,
-  ));
+  const authoredInk = layouts.some(layout => {
+    const surface = typeSnapshot.surfaces.find(item => item.id === layout.surfaceId);
+    return surface && layoutDrawsInk(layout, surface, selectedColorId);
+  });
+  if (authoredInk) return true;
+  return ['front', 'back'].some(view => {
+    const surface = resolvePrintSurface(product.catalog, view);
+    if (!surface || layouts.some(layout => layout.surfaceId === surface.id)) return false;
+    // Only an absent authoritative layout uses the renderer's per-view flat fallback.
+    return Boolean(view === 'back' ? product.backArtworkUrl : product.artworkUrl);
+  });
 }
 
 export function validateCatalogProduct(product) {
@@ -771,6 +778,7 @@ export function validateCatalogProduct(product) {
     return layout.mode != null && !['single', 'opposed', 'continuous'].includes(layout.mode);
   })) fail('Invalid catalog layouts');
   validateStoreOverrides(product);
+  assertCatalogTextRasterBudget(product);
   return product;
 }
 
