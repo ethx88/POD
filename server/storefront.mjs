@@ -151,6 +151,9 @@ function assertSlotPrintable(slot, surface) {
 }
 
 function validateTemplateProduct(product) {
+  if (product?.templateAssetRevision !== undefined && !(product.kind === 'pet-bowl' && product.templateAssetRevision === 'pet-bowl-r2')) {
+    throw Object.assign(new Error('Unsupported template asset revision'), {status: 400});
+  }
   const background = product?.mockupBackgroundColor;
   if (background !== undefined && (typeof background !== 'string' || !/^#[0-9a-f]{6}$/i.test(background))) {
     throw Object.assign(new Error('Mockup background phải là màu hex 6 ký tự.'), {status: 400});
@@ -596,7 +599,7 @@ function sanitizedSlots(slots) {
 }
 
 function bridgeProduct(product) {
-  const keys = ['id', 'title', 'kind', 'color', 'mockupBackgroundColor', 'price', 'placement', 'createdAt', 'status', 'description', 'tags', 'sizes', 'slots', 'exportWidth', 'exportHeight', 'backPlacement', 'revision', 'catalog'];
+  const keys = ['id', 'title', 'kind', 'templateAssetRevision', 'color', 'mockupBackgroundColor', 'price', 'placement', 'createdAt', 'status', 'description', 'tags', 'sizes', 'slots', 'exportWidth', 'exportHeight', 'backPlacement', 'revision', 'catalog'];
   return Object.fromEntries(keys.filter(key => product[key] !== undefined).map(key => [key, key === 'slots' ? sanitizedSlots(product.slots) : clone(product[key])]));
 }
 

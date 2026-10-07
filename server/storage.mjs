@@ -332,13 +332,31 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     return clone(saved);
   }
 
+  function deleteStoreMappings(storeId) {
+    const statement = db.prepare("SELECT id, data FROM records WHERE collection = 'remoteMaps' AND (json_extract(data, '$.storeId') = ? OR json_type(data, '$.storeId') IS NULL)");
+    statement.bind([storeId]);
+    const ownedIds = [];
+    try {
+      while (statement.step()) {
+        const row = statement.getAsObject(), mapping = JSON.parse(row.data);
+        const parts = row.id.split(':');
+        // Infer missing ownership only from the same unambiguous legacy key accepted by mapping reads.
+        const legacyOwned = mapping.storeId === undefined && parts.length === 2 && parts[0] === storeId && parts[1] !== ''
+          && shopifyMappingOwnsPair(mapping, storeId, parts[1]);
+        if (mapping.storeId === storeId || legacyOwned) ownedIds.push(row.id);
+      }
+    } finally {statement.free();}
+    // This runs inside the caller's transaction, without yielding between ownership checks and deletion.
+    for (const id of ownedIds) db.run("DELETE FROM records WHERE collection = 'remoteMaps' AND id = ?", [id]);
+  }
+
   async function remove(collection, id) {
     assertCollection(collection);
     const scope = collection === 'connections' ? 'connection' : collection === 'stores' ? 'store' : null;
     db.run('BEGIN TRANSACTION');
     try {
       db.run('DELETE FROM records WHERE collection = ? AND id = ?', [collection, id]);
-      if (collection === 'stores') db.run("DELETE FROM records WHERE collection = 'remoteMaps' AND json_extract(data, '$.storeId') = ?", [id]);
+      if (collection === 'stores') deleteStoreMappings(id);
       if (scope) db.run('DELETE FROM secrets WHERE scope = ? AND id = ?', [scope, id]);
       db.run('COMMIT');
     } catch (error) {db.run('ROLLBACK'); throw error;}
@@ -465,7 +483,7 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     db.run('BEGIN TRANSACTION');
     try {
       // Read current mappings only after encryption and credential CAS have succeeded.
-      if (identityChanged) db.run("DELETE FROM records WHERE collection = 'remoteMaps' AND json_extract(data, '$.storeId') = ?", [saved.id]);
+      if (identityChanged) deleteStoreMappings(saved.id);
       db.run(`INSERT INTO records(collection,id,data,updated_at) VALUES(?,?,?,?)
         ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`,
         [collection, saved.id, JSON.stringify(saved), new Date().toISOString()]);

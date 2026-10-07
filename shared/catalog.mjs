@@ -915,17 +915,24 @@ function createLegacyType(product) {
   const widthMm = (product.exportWidth || 1800) * 25.4 / 300;
   const heightMm = (product.exportHeight || 2400) * 25.4 / 300;
   const views = product.kind === 'poster' || NONPRINTABLE_BACK_KINDS.has(type.kind) || NONPRINTABLE_BACK_KINDS.has(type.templateKind) ? ['front'] : ['front', 'back'];
-  type.surfaces = views.map(view => ({
-    id: view,
-    name: view === 'front' ? 'Mặt trước legacy' : 'Mặt sau legacy',
-    kind: 'flat',
-    widthMm,
-    heightMm,
-    dpi: 300,
-    safeInsetMm: 0,
-    handleGapMm: 0,
-    views: [view],
-  }));
+  // Calendars retain the factory's semantic pages; front/back cannot represent their month identity.
+  // Legacy export geometry applies to every page without changing saved artwork or placement.
+  type.surfaces = product.kind === 'calendar'
+    ? type.surfaces.map(surface => ({...surface, widthMm, heightMm, dpi: 300, safeInsetMm: 0, handleGapMm: 0}))
+    : views.map(view => ({
+      id: view,
+      name: view === 'front' ? 'Mặt trước legacy' : 'Mặt sau legacy',
+      kind: 'flat',
+      widthMm,
+      heightMm,
+      dpi: 300,
+      safeInsetMm: 0,
+      handleGapMm: 0,
+      views: [view],
+    }));
+  if (product.kind === 'calendar' && Number.isInteger(product.calendarYear) && product.calendarYear >= 1900 && product.calendarYear <= 9999) {
+    type.calendarYear = product.calendarYear;
+  }
   type.createdAt = product.createdAt || type.createdAt;
   type.updatedAt = type.createdAt;
   if (legacyTypeNeedsDraft(type)) type.status = 'draft';
