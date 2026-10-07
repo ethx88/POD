@@ -656,3 +656,111 @@ test('catalog validation refuses a layer stack the compositor cannot draw', asyn
   await app.close();
   await fs.rm(dataDir, { recursive: true, force: true });
 });
+
+for (const field of ['colors', 'sizes']) {
+  test(`ready type rejects duplicate trimmed enabled ${field} names but draft and disabled options remain editable`, () => {
+    const type = createProductType('tshirt', `duplicate-${field}`);
+    type[field][1].name = ` ${type[field][0].name} `;
+    assert.throws(() => validateProductType(type), new RegExp(`unique ${field === 'colors' ? 'color' : 'size'} names.*trimming`));
+    const draft = {...type, status: 'draft'};
+    assert.equal(validateProductType(draft), draft);
+    const key = field === 'colors' ? 'colorId' : 'sizeId';
+    type.combinations.forEach(combination => {if (combination[key] === type[field][1].id) combination.enabled = false;});
+    assert.equal(validateProductType(type), type);
+    type.combinations.find(combination => combination[key] === type[field][1].id).enabled = true;
+    assert.throws(() => validateProductType(type), /unique.*names/);
+    type[field][1].name = type[field][0].name.toLowerCase();
+    if (type[field][1].name === type[field][0].name) type[field][1].name = type[field][0].name.toUpperCase();
+    assert.equal(validateProductType(type), type, 'Shopify preflight trims labels but does not case-fold them');
+  });
+}
+
+function zeroPriceLegacy(price, status) {
+  return {id: 'legacy-zero', title: 'Saved zero-price shirt', kind: 'tshirt', color: '#123456', price,
+    artworkUrl: '/assets/approved-art', placement: {x: .1, y: .2, width: .5, height: .4, rotation: 0},
+    sizes: ['S', 'M'], mockupIds: ['approved-zero'], createdAt: '2026-09-12T00:00:00.000Z', status};
+}
+
+for (const price of [0, .004]) {
+  for (const status of ['draft', 'ready', 'synced']) {
+    test(`startup migrates legacy ${status} price ${price} to draft without changing prices or approved mockups`, async t => {
+      const dataDir = await tempDir();
+      const store = await createStorage({dataDir});
+      const legacy = zeroPriceLegacy(price, status);
+      const mockup = {id: 'approved-zero', productId: legacy.id, status: 'approved', imageUrl: '/assets/saved-image', recipe: {version: 2, productSnapshot: {artworkUrl: legacy.artworkUrl, placement: legacy.placement}}};
+      await store.upsert('products', legacy);
+      await store.upsert('mockups', mockup);
+      await store.close();
+      let app = await startServer({dataDir});
+      t.after(async () => {await app.close().catch(() => {}); await fs.rm(dataDir, {recursive: true, force: true});});
+      const once = await (await api(app, '/api/state')).json();
+      const product = once.products.find(item => item.id === legacy.id);
+      const type = once.productTypes.find(item => item.id === product.catalog.typeId);
+      assert.equal(product.status, 'draft');
+      assert.equal(type.status, 'draft');
+      assert.equal(product.price, price);
+      assert.ok(product.catalog.variants.every(variant => variant.price === price));
+      assert.ok(type.sizes.every(size => size.price === price));
+      assert.equal(validateProductType(type), type);
+      assert.equal(validateCatalogProduct(product), product);
+      assert.deepEqual(once.mockups.find(item => item.id === mockup.id), mockup);
+      await app.close();
+      app = await startServer({dataDir});
+      const twice = await (await api(app, '/api/state')).json();
+      assert.deepEqual(twice.products.find(item => item.id === legacy.id), product);
+      assert.deepEqual(twice.mockups.find(item => item.id === mockup.id), mockup);
+      assert.equal(twice.productTypes.length, once.productTypes.length);
+      assert.equal(twice.designs.length, once.designs.length);
+    });
+  }
+  test(`partial migration retries a persisted invalid ready legacy type with price ${price}`, async t => {
+    const dataDir = await tempDir();
+    const store = await createStorage({dataDir});
+    t.after(async () => {await store.close(); await fs.rm(dataDir, {recursive: true, force: true});});
+    const legacy = zeroPriceLegacy(price, 'ready');
+    const invalid = createProductType('tshirt', `legacy-${legacy.id}`);
+    invalid.legacyProductId = legacy.id;
+    invalid.sizes.forEach(size => {size.price = price;});
+    invalid.material = 'Preserve persisted type edits';
+    await store.upsert('products', legacy);
+    await store.upsert('productTypes', invalid);
+    const backup = {id: 'catalog-v1', createdAt: '2026-09-12T00:00:00.000Z', products: [legacy], mockups: []};
+    await store.upsert('catalogBackups', backup);
+    assert.throws(() => validateProductType(invalid), /positive sale price/);
+    await migrateCatalog(store);
+    const repaired = await store.get('productTypes', invalid.id);
+    const migrated = await store.get('products', legacy.id);
+    assert.deepEqual(repaired, {...invalid, status: 'draft'});
+    assert.equal(migrated.catalog.typeId, invalid.id);
+    assert.equal(migrated.status, 'draft');
+    assert.equal(migrated.price, price);
+    assert.ok(migrated.catalog.variants.every(variant => variant.price === price));
+    assert.equal(validateCatalogProduct(migrated), migrated);
+    await migrateCatalog(store);
+    assert.deepEqual(await store.get('products', legacy.id), migrated);
+    assert.deepEqual(await store.get('productTypes', invalid.id), repaired);
+    assert.deepEqual(await store.get('catalogBackups', 'catalog-v1'), backup);
+  });
+}
+
+test('legacy duplicate size labels migrate as draft rather than breaking startup under ready validation', async t => {
+  const dataDir = await tempDir();
+  const store = await createStorage({dataDir});
+  t.after(async () => {await store.close(); await fs.rm(dataDir, {recursive: true, force: true});});
+  const legacy = {...zeroPriceLegacy(20, 'ready'), sizes: ['S', ' S ']};
+  await store.upsert('products', legacy);
+  await migrateCatalog(store);
+  const product = await store.get('products', legacy.id);
+  assert.equal(product.status, 'draft');
+  assert.equal(product.catalog.typeSnapshot.status, 'draft');
+  assert.deepEqual(product.sizes, legacy.sizes);
+  assert.equal(validateCatalogProduct(product), product);
+});
+
+test('migration draft support does not allow regular creation from an unready product type', () => {
+  const type = createProductType('tshirt', 'unready-zero-type');
+  type.status = 'draft';
+  type.sizes.forEach(size => {size.price = 0;});
+  assert.equal(validateProductType(type), type);
+  assert.throws(() => createCatalogProduct(type, design(), {id: 'must-not-create'}), /Product type must be ready/);
+});

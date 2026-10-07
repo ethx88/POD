@@ -144,6 +144,26 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     return clone(saved);
   }
 
+  async function upsertSnapshot(collection, record, expectedRecord) {
+    assertCollection(collection);
+    if (!record || typeof record !== 'object' || Array.isArray(record) || !record.id) throw new Error('Record id is required');
+    const statement = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?');
+    statement.bind([collection, record.id]);
+    const current = statement.step() ? statement.getAsObject().data : null;
+    statement.free();
+    if (!expectedRecord || current !== JSON.stringify(expectedRecord)) {
+      const error = new Error('Snapshot conflict');
+      error.code = 'REVISION_CONFLICT';
+      throw error;
+    }
+    // Compare and write without yielding so a legacy record cannot be replaced after a concurrent edit/delete.
+    const saved = clone(record);
+    db.run('UPDATE records SET data = ?, updated_at = ? WHERE collection = ? AND id = ?',
+      [JSON.stringify(saved), new Date().toISOString(), collection, saved.id]);
+    await enqueuePersist();
+    return clone(saved);
+  }
+
   async function remove(collection, id) {
     assertCollection(collection);
     db.run('DELETE FROM records WHERE collection = ? AND id = ?', [collection, id]);
@@ -234,5 +254,5 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     }
   }
 
-  return { list, get, upsert, upsertRevision, delete: remove, assetById, saveAsset, setSecret, getSecret, hasSecret, close, dataDir: root };
+  return { list, get, upsert, upsertRevision, upsertSnapshot, delete: remove, assetById, saveAsset, setSecret, getSecret, hasSecret, close, dataDir: root };
 }

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import sharp from 'sharp';
 import { createCatalogProduct, createProductType } from '../shared/catalog.mjs';
+import { resolvePrintSurface } from '../shared/print-layout.mjs';
 import { createStorefrontHandler } from '../server/storefront.mjs';
 
 const ADMIN_TOKEN = 'catalog-bridge-test-admin-secret-123456';
@@ -98,6 +99,13 @@ function countColor(pixels, color, region = [0, 0, pixels.info.width, pixels.inf
   return count;
 }
 
+function surfacePixels(product, view) {
+  const surface = resolvePrintSurface(product.catalog, view);
+  const preferred = Math.max(product.exportWidth, product.exportHeight);
+  const scale = Math.min(1, preferred / Math.max(surface.widthMm * surface.dpi / 25.4, surface.heightMm * surface.dpi / 25.4));
+  return { width: Math.round(surface.widthMm * surface.dpi / 25.4 * scale), height: Math.round(surface.heightMm * surface.dpi / 25.4 * scale) };
+}
+
 test('remote publish preserves every layer and remaps images, with selected-color and back pixels in customer/order previews', async t => {
   const remote = await fixture(t);
   await remote.store.saveAsset({ name: 'unrelated.png', dataUrl: await dataUrl('#000000') });
@@ -115,11 +123,18 @@ test('remote publish preserves every layer and remaps images, with selected-colo
     const urls = [layout.artworkUrl, layout.secondaryArtworkUrl, ...Object.values(layout.colorArtworks || {}), ...layout.layers.filter(layer => layer.type === 'image').map(layer => layer.src)].filter(Boolean);
     for (const url of urls) assert.ok(await remote.store.assetById(url.split('/').pop()), 'every design image is owned remotely');
   }
-  assert.equal(pixels.info.width, 1200, 'both printable sides are included');
-  assert.ok(countColor(pixels, [0, 255, 0], [0, 0, 600, 600]) > 10000, 'selected-color override reaches preview');
-  assert.ok(countColor(pixels, [0, 255, 255], [0, 0, 600, 600]) > 2000, 'additional rotated image reaches preview');
-  assert.ok(countColor(pixels, [0, 17, 255], [0, 300, 600, 600]) > 100, 'styled text reaches preview, including XML metacharacters');
-  assert.ok(countColor(pixels, [255, 0, 255], [600, 0, 1200, 600]) > 10000, 'back layout reaches preview');
+  const frontSize = surfacePixels(product, 'front');
+  const backSize = surfacePixels(product, 'back');
+  assert.deepEqual(frontSize, {width: 450, height: 600}, 'front uses its 300 x 400 mm geometry');
+  assert.deepEqual(backSize, {width: 450, height: 600}, 'back uses its 300 x 400 mm geometry');
+  assert.equal(pixels.info.width, frontSize.width + backSize.width, 'both printable sides preserve their physical widths');
+  assert.equal(pixels.info.height, Math.max(frontSize.height, backSize.height));
+  assert.equal(pixels.info.width, 900);
+  assert.equal(pixels.info.height, 600);
+  assert.ok(countColor(pixels, [0, 255, 0], [0, 0, 450, 600]) > 10000, 'selected-color override reaches preview');
+  assert.ok(countColor(pixels, [0, 255, 255], [0, 0, 450, 600]) > 2000, 'additional rotated image reaches preview');
+  assert.ok(countColor(pixels, [0, 17, 255], [0, 300, 450, 600]) > 100, 'styled text reaches preview, including XML metacharacters');
+  assert.ok(countColor(pixels, [255, 0, 255], [450, 0, 900, 600]) > 10000, 'back layout reaches preview');
   assert.equal(countColor(pixels, [255, 0, 0]), 0, 'legacy artwork must not cover catalog layers');
   assert.equal(countColor(pixels, [255, 255, 0]), 0, 'hidden layer must stay hidden');
   const order = await fetch(`${local.base}/api/customize/snapshots/${snapshot.customizationToken}`, { headers: { authorization: `Bearer ${ADMIN_TOKEN}` } }).then(response => response.json());
@@ -177,20 +192,23 @@ test('opposed wrap repeats the full stack across the seam and resolves explicit 
   layout.placement = { x: .2, y: .25, width: .2, height: .2, rotation: 0 };
   layout.layers = [{ id: 'wrap-image', type: 'image', src: base.url, ...layout.placement }];
   let result = await publishAndSnapshot(remote, local, product);
-  assert.ok(countColor(result.pixels, [0, 255, 0], [100, 120, 250, 300]) > 10000);
-  assert.ok(countColor(result.pixels, [0, 255, 0], [400, 120, 550, 300]) > 10000, 'stack repeats half a turn away without an explicit second image');
+  assert.deepEqual({width: result.pixels.info.width, height: result.pixels.info.height}, surfacePixels(product, 'front'), 'wrap preview preserves its physical aspect');
+  assert.equal(result.pixels.info.width, 600);
+  assert.equal(result.pixels.info.height, 259);
+  assert.ok(countColor(result.pixels, [0, 255, 0], [100, 52, 250, 130]) > 5000);
+  assert.ok(countColor(result.pixels, [0, 255, 0], [400, 52, 550, 130]) > 5000, 'stack repeats half a turn away without an explicit second image');
   layout.secondaryArtworkUrl = secondary.url;
   result = await publishAndSnapshot(remote, local, product);
-  assert.ok(countColor(result.pixels, [255, 0, 255], [400, 120, 550, 300]) > 1000, 'default secondary placement shifts by half a turn');
-  assert.equal(countColor(result.pixels, [255, 0, 255], [100, 120, 250, 300]), 0);
+  assert.ok(countColor(result.pixels, [255, 0, 255], [400, 52, 550, 130]) > 1000, 'default secondary placement shifts by half a turn');
+  assert.equal(countColor(result.pixels, [255, 0, 255], [100, 52, 250, 130]), 0);
   layout.secondaryPlacement = { x: .55, y: .6, width: .15, height: .2, rotation: 0 };
   result = await publishAndSnapshot(remote, local, product);
-  assert.ok(countColor(result.pixels, [255, 0, 255], [320, 350, 450, 500]) > 1000, 'explicit secondary placement is honored');
+  assert.ok(countColor(result.pixels, [255, 0, 255], [320, 151, 450, 216]) > 1000, 'explicit secondary placement is honored');
   delete layout.layers;
   delete layout.secondaryArtworkUrl;
   delete layout.secondaryPlacement;
   result = await publishAndSnapshot(remote, local, product);
-  assert.ok(countColor(result.pixels, [0, 255, 0], [400, 120, 550, 300]) > 1000, 'flat primary artwork also repeats');
+  assert.ok(countColor(result.pixels, [0, 255, 0], [400, 52, 550, 130]) > 1000, 'flat primary artwork also repeats');
 });
 
 test('prepared Cloudflare container carries the complete storefront module dependency graph', async t => {
