@@ -8,7 +8,7 @@ import { migrateCatalog } from './catalog.mjs';
 import { createStorage } from './storage.mjs';
 import { createCatalogProduct, validateCatalogProduct, validateProductType, validateStoreOverrides } from '../shared/catalog.mjs';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
-import { normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore } from './shopify.mjs';
+import { normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore, deriveMockupApprovals } from './shopify.mjs';
 import { createStorefrontHandler, normalizeRemote, remoteJson, publishRemoteTemplate } from './storefront.mjs';
 
 const PUBLIC_COLLECTIONS = new Set(['productTypes', 'designs', 'products', 'templates', 'stores', 'connections', 'orders', 'jobs', 'mockups']);
@@ -272,6 +272,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
             return record;
           }));
         }
+        state.mockupApprovals = await Promise.all(state.products.map(product => deriveMockupApprovals(product, state.mockups, store)));
         const remoteMaps = await store.list('remoteMaps');
         const currentStoreIds = new Set(state.stores.map(record => record.id));
         state.listingSummaries = remoteMaps.flatMap(mapping => {
