@@ -249,6 +249,18 @@ async function serveFile(res, filePath, contentType, origin) {
   }
 }
 
+const customizerAttachLocks = new Map();
+async function withCustomizerAttachLock(key, operation) {
+  const previous = customizerAttachLocks.get(key) || Promise.resolve();
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const tail = previous.then(() => gate);
+  customizerAttachLocks.set(key, tail);
+  await previous;
+  try { return await operation(); }
+  finally { release(); if (customizerAttachLocks.get(key) === tail) customizerAttachLocks.delete(key); }
+}
+
 export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path.resolve('.pod-studio-data'), staticDir, encrypt, decrypt } = {}) {
   if (!LOOPBACK_HOSTS.has(host)) throw new Error('Admin server must bind to a loopback host');
   const store = await createStorage({ dataDir, encrypt, decrypt });
@@ -683,21 +695,36 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const body = await readJson(req);
         assertObject(body);
         assertId(body.productId);
-        const storeRecord = await store.get('stores', decodeURIComponent(match[1]));
+        const storeId = decodeURIComponent(match[1]);
+        const [initialStore, initialProduct] = await Promise.all([store.get('stores', storeId), store.get('products', body.productId)]);
+        if (!initialStore || !initialProduct) throw new HttpError(404, 'Không tìm thấy cửa hàng hoặc sản phẩm.');
+        const initialMapping = await store.get('remoteMaps', `${storeId}:${body.productId}`);
+        if (!/^gid:\/\/shopify\/Product\/\d+$/.test(initialMapping?.remoteId || '')) throw new HttpError(409, 'Cần đồng bộ sản phẩm tới cửa hàng này trước khi gắn cá nhân hóa.');
+        return await withCustomizerAttachLock(JSON.stringify([storeId, initialMapping.remoteId]), async () => {
+        const storeRecord = await store.get('stores', storeId);
         const product = await store.get('products', body.productId);
         if (!storeRecord || !product) throw new HttpError(404, 'Không tìm thấy cửa hàng hoặc sản phẩm.');
         const { remote } = await storefrontConnection();
         if (!remote || !remote.origin.startsWith('https://')) throw new HttpError(400, 'Cần cấu hình dịch vụ cá nhân hóa HTTPS trước khi gắn lên Shopify.');
         const mapping = await store.get('remoteMaps', `${storeRecord.id}:${product.id}`);
+        if (mapping?.remoteId !== initialMapping.remoteId) throw new HttpError(409, 'Shopify listing đã đổi trong lúc chờ gắn cá nhân hóa. Hãy reconcile trước khi thử lại.');
         if (!/^gid:\/\/shopify\/Product\/\d+$/.test(mapping?.remoteId || '')) throw new HttpError(409, 'Cần đồng bộ sản phẩm tới cửa hàng này trước khi gắn cá nhân hóa.');
         if (product.catalog && (product.status !== 'synced' || mapping.syncInProgress || mapping.needsReconcile || mapping.lastError || ['failed', 'error'].includes(mapping.status) || mapping.localProductFingerprint !== catalogSyncFingerprint(product))) {
           throw new HttpError(409, 'Sản phẩm đã thay đổi hoặc chưa có bằng chứng đồng bộ hiện tại cho cửa hàng này. Hãy đồng bộ lại trước khi gắn cá nhân hóa.');
         }
         const { attachShopifyCustomizer, shopifyStorefrontOrigins } = await import('./shopify.mjs');
         const storefrontOrigins = await shopifyStorefrontOrigins(storeRecord, store);
-        const published = await publishRemoteTemplate(store, product, remote, {storeId: storeRecord.id, storefrontOrigins});
-        const attached = await attachShopifyCustomizer(storeRecord, product, store, { endpoint: remote.origin, token: published.token });
+        const published = await publishRemoteTemplate(store, product, remote, {storeId: storeRecord.id, storefrontOrigins, expectedRemoteProductId: mapping.remoteId});
+        const attached = await attachShopifyCustomizer(storeRecord, product, store, { endpoint: remote.origin, token: published.token, expectedRemoteProductId: published.shopifyBinding.remoteProductId });
+        try {
+          const activation = await remoteJson(remote, '/api/customize/admin/activate-publication', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({token: published.token, shopifyBinding: published.shopifyBinding})});
+          if (activation.ok !== true || !Number.isInteger(activation.version) || activation.version < 1 ||
+            activation.shopifyBinding?.storeId !== published.shopifyBinding.storeId || activation.shopifyBinding?.remoteProductId !== published.shopifyBinding.remoteProductId) throw new Error('Invalid publication activation receipt');
+        } catch {
+          throw new HttpError(409, 'Shopify đã nhận customizer nhưng activation chưa được xác nhận. Hãy reconcile publication trước khi thử lại.');
+        }
         return sendJson(res, 200, { ok: true, ...published, attached }, origin);
+        });
       }
 
       match = /^\/api\/stores\/([^/]+)\/reconcile$/.exec(url.pathname);

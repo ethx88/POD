@@ -25,8 +25,8 @@ function harness(failure = '') {
   const initial = structuredClone(draft), events = [], notices = [];
   let dirty = true, conflict = false, revision = 1;
   const action = instantiate(['save', 'useTemplate'], {
-    draft, baseRevision: 1, saving: false, clone: structuredClone,
-    setSaving() {}, setDraft(value) {draft = value;}, setBaseRevision(value) {revision = value;},
+    draft, baseRevision: 1, dirty: true, saving: false, savingRef: {current:false}, generationRef: {current:0}, activeTypeRef: {current:draft.id}, clone: structuredClone,
+    setSaving() {}, setDraft(value) {draft = typeof value === 'function' ? value(draft) : value;}, setBaseRevision(value) {revision = value;},
     setDirty(value) {dirty = value;}, setConflict(value) {conflict = value;},
     async saveRecord(collection, value) {
       events.push(['save', collection, value]);
@@ -62,9 +62,9 @@ test('Use template never navigates after save or refresh failure', async () => {
 });
 
 test('Use template rejects an in-flight save, unavailable action or non-ready template', async () => {
-  for (const patch of [{saving: true}, {onUse: undefined}, {draft: {...createProductType('tshirt'), status: 'draft'}}]) {
+  for (const patch of [{savingRef: {current:true}}, {onUse: undefined}, {draft: {...createProductType('tshirt'), status: 'draft'}}]) {
     let saveCalls = 0, useCalls = 0;
-    const action = instantiate(['useTemplate'], {draft: {...createProductType('tshirt'), status: 'ready'}, saving: false, onUse() {useCalls++;}, async save() {saveCalls++; return true;}, ...patch});
+    const action = instantiate(['useTemplate'], {draft: {...createProductType('tshirt'), status: 'ready'}, dirty: true, saving: false, savingRef: {current:false}, onUse() {useCalls++;}, async save() {saveCalls++; return true;}, ...patch});
     await action.useTemplate(); assert.equal(saveCalls, 0); assert.equal(useCalls, 0);
   }
 });
