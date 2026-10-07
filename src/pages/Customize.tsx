@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {Copy, ExternalLink, Image, Lock, Save, SlidersHorizontal, Trash2, Type} from 'lucide-react';
 import type {CustomSlot, Layer, Product} from '../../shared/types';
 import {api, newId, saveRecord} from '../lib/api';
@@ -16,6 +16,7 @@ export function CustomizePage() {
   const [slotId, setSlotId] = useState('');
   const [storeId, setStoreId] = useState('');
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [published, setPublished] = useState<{url: string; mode: 'local-preview' | 'remote'; notice?: string} | null>(null);
 
   useEffect(() => {
@@ -54,7 +55,7 @@ export function CustomizePage() {
   const slot = slots.find((item) => item.id === slotId);
 
   function updateSlot(change: Partial<CustomSlot>) {
-    if (!product || !slot) return;
+    if (busyRef.current || !product || !slot) return;
     const next = {...slot, ...change};
     next.width = Math.min(1, Math.max(.05, next.width));
     next.height = Math.min(1, Math.max(.03, next.height));
@@ -65,7 +66,7 @@ export function CustomizePage() {
   }
 
   function addSlot(type: CustomSlot['type']) {
-    if (!product) return;
+    if (busyRef.current || !product) return;
     const created: CustomSlot = {
       id: newId(),
       type,
@@ -86,13 +87,14 @@ export function CustomizePage() {
   }
 
   function removeSlot(target: CustomSlot) {
-    if (!product) return;
+    if (busyRef.current || !product) return;
     const rest = slots.filter((item) => item.id !== target.id);
     setDraft({...product, slots: rest});
     setSlotId('');
     setPublished(null);
     studio.notify(`Đã xóa ô “${target.label}”`, {
       undo: () => {
+        if (busyRef.current) return;
         setDraft((current) => current?.id === product.id ? {...current, slots: [...(current.slots ?? []), target]} : current);
         setSlotId(target.id);
       },
@@ -100,7 +102,8 @@ export function CustomizePage() {
   }
 
   async function save(openPreview = false) {
-    if (!product) return;
+    if (busyRef.current || !product) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       const saved = await saveRecord('products', {...product, slots});
@@ -119,12 +122,14 @@ export function CustomizePage() {
     } catch (cause) {
       studio.notify((cause as Error).message, {error: true});
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
 
   async function attachToShopify() {
-    if (!product || !storeId || !slots.length || product.status !== 'synced') return;
+    if (busyRef.current || !product || !storeId || !slots.length || product.status !== 'synced') return;
+    busyRef.current = true;
     setBusy(true);
     try {
       const saved = await saveRecord('products', {...product, slots});
@@ -139,6 +144,7 @@ export function CustomizePage() {
     } catch (cause) {
       studio.notify((cause as Error).message, {error: true});
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -198,11 +204,11 @@ export function CustomizePage() {
               <aside className="slot-panel">
                 <span className="eyebrow">Các ô nội dung</span>
                 <div className="add-row">
-                  <button type="button" className="button" onClick={() => addSlot('text')}><Type size={14} />Thêm chữ</button>
-                  <button type="button" className="button" onClick={() => addSlot('image')}><Image size={14} />Thêm ảnh</button>
+                  <button disabled={busy} type="button" className="button" onClick={() => addSlot('text')}><Type size={14} />Thêm chữ</button>
+                  <button disabled={busy} type="button" className="button" onClick={() => addSlot('image')}><Image size={14} />Thêm ảnh</button>
                 </div>
                 {slots.map((item, index) => (
-                  <button
+                  <button disabled={busy}
                     type="button"
                     key={item.id}
                     className={`slot-item ${slotId === item.id ? 'active' : ''}`}
@@ -225,7 +231,7 @@ export function CustomizePage() {
                 <div className="customize-canvas checker" style={{aspectRatio: `${preview?.width ?? 1800} / ${preview?.height ?? 2400}`}}>
                   {artwork?.source === preview && <img className="base-artwork" src={artwork.url} alt="Toàn bộ lớp thiết kế" style={{left: 0, top: 0, width: '100%', height: '100%'}} />}
                   {slots.map((item, index) => (
-                    <button
+                    <button disabled={busy}
                       type="button"
                       key={item.id}
                       className={`custom-slot ${item.type} ${item.id === slotId ? 'selected' : ''}`}
@@ -251,16 +257,16 @@ export function CustomizePage() {
                 {slot ? (
                   <>
                     <label className="field">Nhãn khách nhìn thấy
-                      <input value={slot.label} onChange={(event) => updateSlot({label: event.target.value})} />
+                      <input disabled={busy} value={slot.label} onChange={(event) => updateSlot({label: event.target.value})} />
                     </label>
                     <label className="checkbox-field">
-                      <input type="checkbox" checked={slot.required} onChange={(event) => updateSlot({required: event.target.checked})} />
+                      <input disabled={busy} type="checkbox" checked={slot.required} onChange={(event) => updateSlot({required: event.target.checked})} />
                       Bắt buộc nhập
                     </label>
                     <div className="field-row">
                       {(['x', 'y', 'width', 'height'] as const).map((key, index) => (
                         <label className="field" key={key}>{['Vị trí X (%)', 'Vị trí Y (%)', 'Rộng (%)', 'Cao (%)'][index]}
-                          <input
+                          <input disabled={busy}
                             type="number"
                             min={key === 'x' || key === 'y' ? 0 : 3}
                             max={100}
@@ -274,24 +280,24 @@ export function CustomizePage() {
                     {slot.type === 'text' ? (
                       <>
                         <label className="field">Tối đa ký tự
-                          <input type="number" min={1} max={160} value={slot.maxLength ?? 24} onChange={(event) => updateSlot({maxLength: Number(event.target.value)})} />
+                          <input disabled={busy} type="number" min={1} max={160} value={slot.maxLength ?? 24} onChange={(event) => updateSlot({maxLength: Number(event.target.value)})} />
                         </label>
                         <label className="field">Cỡ chữ (px trên artwork)
-                          <input type="number" min={12} max={240} value={slot.fontSize ?? 64} onChange={(event) => updateSlot({fontSize: Number(event.target.value)})} />
+                          <input disabled={busy} type="number" min={12} max={240} value={slot.fontSize ?? 64} onChange={(event) => updateSlot({fontSize: Number(event.target.value)})} />
                         </label>
                         <label className="color-field">Màu chữ
-                          <input type="color" value={slot.color ?? '#252820'} onChange={(event) => updateSlot({color: event.target.value})} />
+                          <input disabled={busy} type="color" value={slot.color ?? '#252820'} onChange={(event) => updateSlot({color: event.target.value})} />
                         </label>
                       </>
                     ) : (
                       <label className="field">Cách ảnh vừa khung
-                        <select value={slot.fit ?? 'contain'} onChange={(event) => updateSlot({fit: event.target.value as CustomSlot['fit']})}>
+                        <select disabled={busy} value={slot.fit ?? 'contain'} onChange={(event) => updateSlot({fit: event.target.value as CustomSlot['fit']})}>
                           <option value="contain">Giữ toàn ảnh</option>
                           <option value="cover">Lấp đầy, cắt giữa</option>
                         </select>
                       </label>
                     )}
-                    <button type="button" className="button danger-outline" onClick={() => removeSlot(slot)}><Trash2 size={15} />Xóa ô khỏi template</button>
+                    <button disabled={busy} type="button" className="button danger-outline" onClick={() => removeSlot(slot)}><Trash2 size={15} />Xóa ô khỏi template</button>
                   </>
                 ) : (
                   <p className="subtle">Chọn một ô trên canvas hoặc trong danh sách để chỉnh sửa.</p>

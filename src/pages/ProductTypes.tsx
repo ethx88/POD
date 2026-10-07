@@ -589,7 +589,13 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
   const addNotice = !backSupported && !ownedViews.has('back') ? backNotice : viewNotice;
   const patch = useCallback((changes: Partial<PrintSurface>) => {
     if (!surface) return;
-    update((type) => ({...type, surfaces: type.surfaces.map((item) => item.id === surface.id ? {...item, ...changes} : item)}));
+    update((type) => {
+      const existing = type.surfaces.find(item => item.id === surface.id);
+      if (!existing) return type;
+      const next = {...existing, ...changes};
+      const geometryChanged = (['kind', 'widthMm', 'heightMm', 'dpi', 'safeInsetMm', 'handleGapMm', 'views', 'zone', 'quad'] as const).some(key => JSON.stringify(existing[key]) !== JSON.stringify(next[key]));
+      return {...type, status: type.status === 'ready' && geometryChanged ? 'draft' : type.status, surfaces: type.surfaces.map(item => item.id === surface.id ? next : item)};
+    });
   }, [surface, update]);
 
   const stats = useMemo(() => {
@@ -613,23 +619,29 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
       widthMm: 300, heightMm: 400, dpi: 300, safeInsetMm: 5, handleGapMm: 0,
       views: [isBack ? 'back' : 'front'], zone: [...defaultPrintZone(draft.templateKind, isBack ? 'back' : 'front')] as PrintZone,
     };
-    update((type) => ({...type, surfaces: [...type.surfaces, created]}));
+    update((type) => type.surfaces.some((item) => item.views.includes(addView)) ? type : ({
+      ...type, status: type.status === 'ready' ? 'draft' : type.status, surfaces: [...type.surfaces, created],
+    }));
     setSelectedId(created.id);
   }
 
   function removeSurface() {
     if (!surface || draft.surfaces.length === 1) return;
     const surfaceId = surface.id;
-    update((type) => ({
-      ...type,
-      surfaces: type.surfaces.filter((item) => item.id !== surfaceId),
-      sizes: type.sizes.map((size) => {
-        if (!size.surfaceOverrides || !Object.hasOwn(size.surfaceOverrides, surfaceId)) return size;
-        const surfaceOverrides = {...size.surfaceOverrides};
-        delete surfaceOverrides[surfaceId];
-        return {...size, surfaceOverrides};
-      }),
-    }));
+    update((type) => {
+      if (type.surfaces.length <= 1 || !type.surfaces.some((item) => item.id === surfaceId)) return type;
+      return {
+        ...type,
+        status: type.status === 'ready' ? 'draft' : type.status,
+        surfaces: type.surfaces.filter((item) => item.id !== surfaceId),
+        sizes: type.sizes.map((size) => {
+          if (!size.surfaceOverrides || !Object.hasOwn(size.surfaceOverrides, surfaceId)) return size;
+          const surfaceOverrides = {...size.surfaceOverrides};
+          delete surfaceOverrides[surfaceId];
+          return {...size, surfaceOverrides};
+        }),
+      };
+    });
     setSelectedId('');
   }
 

@@ -680,7 +680,7 @@ test('Shopify media checkpoints reconcile processing media without duplicate upl
   await app.store.upsert('remoteMaps', {
     id: 'media-store:media-product', storeId: 'media-store', productId: 'media-product',
     remoteId: 'gid://shopify/Product/9', remoteUpdatedAt: '2026-09-12T03:00:00Z',
-    mediaAssetIds: [firstAsset.id], syncInProgress: false
+    mediaAssetIds: [firstAsset.id], mediaIdsByAsset: { [firstAsset.id]: 'gid://shopify/MediaImage/first-1' }, syncInProgress: false
   });
   globalThis.fetch = async (url, options) => {
     if (String(url).startsWith('http://127.0.0.1')) return nativeFetch(url, options);
@@ -718,17 +718,17 @@ test('Shopify media checkpoints reconcile processing media without duplicate upl
       mediaAttempts.set(source, count);
       const name = /resource-([^.]+)\.webp$/.exec(source)?.[1];
       const status = name === 'third' && count > 1 ? 'READY' : 'PROCESSING';
-      return Response.json({ data: { productCreateMedia: { media: [{ id: `media-${name}-${count}`, status }], mediaUserErrors: [] } } });
+      return Response.json({ data: { productCreateMedia: { media: [{ id: `gid://shopify/MediaImage/${name}-${count}`, status }], mediaUserErrors: [] } } });
     }
     if (body.query.includes('PodStudioMediaStatus')) {
       const mediaId = body.variables.id;
       const count = (mediaStatusChecks.get(mediaId) || 0) + 1;
       mediaStatusChecks.set(mediaId, count);
-      const status = mediaId === 'media-first-1'
+      const status = mediaId === 'gid://shopify/MediaImage/first-1'
         ? 'READY'
-        : mediaId === 'media-second-1'
+        : mediaId === 'gid://shopify/MediaImage/second-1'
           ? (count <= 4 ? 'PROCESSING' : 'READY')
-          : mediaId === 'media-third-1'
+          : mediaId === 'gid://shopify/MediaImage/third-1'
             ? 'FAILED'
             : 'READY';
       return Response.json({ data: { node: { id: mediaId, status } } });
@@ -740,7 +740,7 @@ test('Shopify media checkpoints reconcile processing media without duplicate upl
   assert.equal(response.status, 503);
   assert.match((await response.json()).error, /bấm đồng bộ lại/);
   let checkpoint = await app.store.get('remoteMaps', 'media-store:media-product');
-  assert.equal(checkpoint.pendingMedia[`webp-v1:${secondAsset.id}`], 'media-second-1');
+  assert.equal(checkpoint.pendingMedia[`webp-v1:${secondAsset.id}`], 'gid://shopify/MediaImage/second-1');
   response = await api(app, '/api/stores/media-store/sync', { method: 'POST', body: JSON.stringify({ productId: 'media-product' }) });
   assert.equal(response.status, 502);
   assert.match((await response.json()).error, /không thể xử lý/);
@@ -760,8 +760,11 @@ test('Shopify media checkpoints reconcile processing media without duplicate upl
   assert.equal(sha256(uploadedFiles.get('third.webp')), sha256(Buffer.from(webpPixel, 'base64')), 'approved WebP bytes must pass through unchanged');
   assert.equal([...logicalByMarker].find(([, logicalName]) => logicalName === 'third')?.[0], `pod-studio-${sha256(Buffer.from(webpPixel, 'base64'))}.webp`);
   assert.deepEqual((await app.store.get('remoteMaps', 'media-store:media-product')).mediaAssetIds, [
-    firstAsset.id, `webp-v1:${firstAsset.id}`, `webp-v1:${secondAsset.id}`, `webp-v1:${thirdAsset.id}`
+    `webp-v1:${firstAsset.id}`, `webp-v1:${secondAsset.id}`, `webp-v1:${thirdAsset.id}`
   ]);
+  const reconciled = await app.store.get('remoteMaps', 'media-store:media-product');
+  assert.equal(reconciled.mediaIdsByAsset[firstAsset.id], undefined, 'verified alias checkpoint is pruned without deleting the desired media');
+  assert.equal(reconciled.mediaIdsByAsset[`webp-v1:${firstAsset.id}`], 'gid://shopify/MediaImage/first-1');
 });
 
 test('Shopify mockup preflight rejects draft products and invalid media before remote writes', async t => {
