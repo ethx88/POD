@@ -26,6 +26,14 @@ export function normalizeShopDomain(value) {
   return domain;
 }
 
+export function storeCredentialIdentity(record) {
+  return JSON.stringify([
+    normalizeShopDomain(record.domain),
+    record.authMode ?? 'token',
+    record.authMode === 'client_credentials' ? (record.clientId ?? '').trim() : '',
+  ]);
+}
+
 async function responseValue(response) {
   const text = await response.text();
   let value;
@@ -110,7 +118,7 @@ async function jsonRequest(url, options, storage, signal, { retryable = false, r
 }
 
 async function accessToken(storeRecord, storage, signal) {
-  const secret = await storage.getSecret('store', storeRecord.id);
+  const secret = await storage.getSecret('store', storeRecord.id, storeCredentialIdentity(storeRecord));
   if (!secret) throw new Error('Store secret is missing');
   if (storeRecord.authMode !== 'client_credentials') return secret;
   if (!storeRecord.clientId) throw new Error('Client ID is required for client credentials');
@@ -121,7 +129,7 @@ async function accessToken(storeRecord, storage, signal) {
   const cached = clientCredentialTokens.get(cacheKey);
   if (cached?.expiresAt > Date.now()) return cached.token;
   const body = new URLSearchParams({
-    grant_type: 'client_credentials', client_id: storeRecord.clientId, client_secret: secret
+    grant_type: 'client_credentials', client_id: storeRecord.clientId.trim(), client_secret: secret
   });
   const value = await jsonRequest(`https://${domain}/admin/oauth/access_token`, {
     method: 'POST', signal, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body

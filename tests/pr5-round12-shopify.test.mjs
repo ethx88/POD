@@ -13,6 +13,7 @@ async function fixture(t) {
   const store = await createStorage({dataDir: dir});
   const native = globalThis.fetch;
   t.after(async () => {globalThis.fetch = native; await store.close(); await rm(dir, {recursive: true, force: true});});
+  await store.upsert('stores', shop);
   await store.setSecret('store', shop.id, 'fixture-shop-key');
   return {store, dir};
 }
@@ -35,6 +36,7 @@ test('orders bind snapshot to immutable shop/product/variant identity on first a
   for (const item of orders[0].lineItems.slice(1)) {assert.equal(item.customizationSnapshotId, undefined); assert.ok(item.customizationReviewReason); assert.equal(item.customAttributes[0].value, token);}
   assert.ok(queries.every(query => query.includes('product { id }') && query.includes('variant { id }')));
   assert.deepEqual(await store.get('customizations', snapshot.id), snapshot, 'history and preview asset binding remain unchanged');
+  await store.upsert('stores', {...shop, id: 'other-shop'});
   await store.setSecret('store', 'other-shop', 'fixture-other-key');
   const other = await readShopifyOrders({...shop, id: 'other-shop'}, store);
   assert.equal(other[0].lineItems[0].customizationSnapshotId, undefined);

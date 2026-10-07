@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import initSqlJs from 'sql.js';
 import sharp from 'sharp';
+import {storeCredentialIdentity} from './shopify.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -276,6 +277,18 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     return { persisted: true };
   }
 
+  function updateCredentialStatus(collection, id, expectedIdentity, patch) {
+    if (!['stores', 'connections'].includes(collection)) throw new Error('Credential collection is required');
+    if (Object.keys(patch).some(key => !['connected', 'error', 'capabilities', 'lastSync'].includes(key))) throw new Error('Invalid credential status field');
+    const statement = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?');
+    statement.bind([collection, id]);
+    const current = statement.step() ? JSON.parse(statement.getAsObject().data) : null;
+    statement.free();
+    if (!current || (collection === 'stores' ? storeCredentialIdentity(current) : current.provider) !== expectedIdentity) return Promise.resolve(null);
+    // No await separates the identity check and the synchronous SQL write in upsert.
+    return upsert(collection, {...current, ...patch});
+  }
+
   async function upsertCredential(collection, record, {secret, clearSecret = false, expectedRecord}) {
     if (!['connections', 'stores'].includes(collection) || !record?.id) throw new Error('Credential record is required');
     const scope = collection === 'connections' ? 'connection' : 'store';
@@ -308,13 +321,13 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     }} : {})};
   }
 
-  async function getSecret(scope, id, expectedProvider) {
-    if (scope === 'connection' && expectedProvider !== undefined) {
+  async function getSecret(scope, id, expectedIdentity) {
+    if (['connection', 'store'].includes(scope) && expectedIdentity !== undefined) {
       const record = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?');
-      record.bind(['connections', id]);
-      const provider = record.step() ? JSON.parse(record.getAsObject().data).provider : null;
+      record.bind([scope === 'connection' ? 'connections' : 'stores', id]);
+      const current = record.step() ? JSON.parse(record.getAsObject().data) : null;
       record.free();
-      if (provider !== expectedProvider) return null;
+      if (!current || (scope === 'connection' ? current.provider : storeCredentialIdentity(current)) !== expectedIdentity) return null;
     }
     const key = `${scope}:${id}`;
     if (sessionSecrets.has(key)) return sessionSecrets.get(key);
@@ -345,5 +358,5 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     }
   }
 
-  return { list, get, upsert, upsertCredential, upsertRevision, upsertSnapshot, delete: remove, assetById, saveAsset, setSecret, getSecret, hasSecret, close, dataDir: root };
+  return { list, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, delete: remove, assetById, saveAsset, setSecret, getSecret, hasSecret, close, dataDir: root };
 }

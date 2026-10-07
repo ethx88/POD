@@ -88,14 +88,19 @@ const LAYER_WEIGHTS = new Set([400, 600, 700]);
 // it. Anything naming a scheme of its own reaches off the machine, and a protocol relative path reaches another
 // host while looking like a path, so both are refused before a saved layout can make the renderer fetch them.
 const LAYER_SOURCE_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
-const LAYER_DATA_SOURCE = /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);/i;
+const LAYER_DATA_SOURCE = /^data:image\/(?:png|jpeg|webp);base64,([A-Za-z0-9+/=\s]+)$/;
+const BASE64_BYTES = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 function assertLayerSource(value, field) {
   if (typeof value !== 'string' || value.length > 5e6) fail(`Invalid ${field}`);
   // An image layer without a source draws nothing, which is how a stack keeps a slot the user has not filled yet.
   if (!value) return;
   const source = value.trim();
-  if (LAYER_DATA_SOURCE.test(source) || source.startsWith('blob:')) return;
+  if (/^data:/i.test(source)) {
+    const encoded = LAYER_DATA_SOURCE.exec(value)?.[1]?.replace(/\s/g, '');
+    if (!encoded || !BASE64_BYTES.test(encoded)) fail(`${field} must use a portable PNG, JPEG or WebP base64 source`);
+    return;
+  }
   if (source.startsWith('//') || LAYER_SOURCE_SCHEME.test(source)) fail(`${field} must stay on the origin of the app`);
 }
 
@@ -353,6 +358,20 @@ function legacyTypeNeedsDraft(type) {
     && Number((combination.price ?? type.sizes.find(size => size.id === combination.sizeId).price).toFixed(2)) <= 0);
 }
 
+function assertSurfaceQuad(quad) {
+  if (!Array.isArray(quad) || quad.length !== 4 || quad.some(point => !point
+    || typeof point.x !== 'number' || !Number.isFinite(point.x) || point.x < 0 || point.x > 1
+    || typeof point.y !== 'number' || !Number.isFinite(point.y) || point.y < 0 || point.y > 1)) fail('Invalid surface quad');
+  // Match the compositor's bounds, minimum area and convex winding contract in either orientation.
+  let twiceArea = 0;
+  const turns = quad.map((a, index) => {
+    const b = quad[(index + 1) % 4], c = quad[(index + 2) % 4];
+    twiceArea += a.x * b.y - b.x * a.y;
+    return (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+  });
+  if (Math.abs(twiceArea) / 2 < .002 || !(turns.every(turn => turn > 1e-6) || turns.every(turn => turn < -1e-6))) fail('Invalid surface quad');
+}
+
 export function validateProductType(type) {
   if (!type || typeof type !== 'object' || Array.isArray(type)) fail('Product type is required');
   assertId(type.id, 'type id');
@@ -363,7 +382,7 @@ export function validateProductType(type) {
   if (!Number.isInteger(type.revision) || type.revision < 1) fail('Invalid type revision');
   assertText(type.createdAt, 'createdAt');
   assertText(type.updatedAt, 'updatedAt');
-  assertText(type.currency, 'currency');
+  if (typeof type.currency !== 'string' || !/^[A-Z]{3}$/.test(type.currency)) fail('Invalid type currency');
   assertText(type.sizeLabel, 'sizeLabel');
   if (!Array.isArray(type.colors) || !Array.isArray(type.sizes) || !Array.isArray(type.combinations) || !Array.isArray(type.surfaces)) fail('Invalid type catalog arrays');
   const colorIds = new Set();
@@ -418,8 +437,7 @@ export function validateProductType(type) {
     }
     const horizontalInset = surface.safeInsetMm + (surface.kind === 'wrap' ? surface.handleGapMm / 2 : 0);
     if (horizontalInset * 2 >= surface.widthMm || surface.safeInsetMm * 2 >= surface.heightMm) fail('Surface safe area must have positive dimensions');
-    if (surface.quad != null && (!Array.isArray(surface.quad) || surface.quad.length !== 4 || surface.quad.some(point =>
-      !point || typeof point.x !== 'number' || !Number.isFinite(point.x) || typeof point.y !== 'number' || !Number.isFinite(point.y)))) fail('Invalid surface quad');
+    if (surface.quad != null) assertSurfaceQuad(surface.quad);
   }
   for (const size of type.sizes) {
     if (size.surfaceOverrides == null) continue;
@@ -542,6 +560,8 @@ export function validateCatalogProduct(product) {
   if (!product || typeof product !== 'object' || Array.isArray(product)) fail('Catalog product is required');
   assertId(product.id, 'product id');
   if (!Number.isInteger(product.revision) || product.revision < 1) fail('Invalid product revision');
+  if (product.artworkUrl != null) assertLayerSource(product.artworkUrl, 'product artwork source');
+  if (product.backArtworkUrl != null) assertLayerSource(product.backArtworkUrl, 'product back artwork source');
   const catalog = product.catalog;
   if (!catalog || catalog.version !== 1) fail('Invalid product catalog');
   validateProductType(catalog.typeSnapshot);
@@ -581,6 +601,7 @@ export function validateCatalogProduct(product) {
     const surface = surfaces.get(layout?.surfaceId);
     if (!surface || layoutSurfaces.has(layout.surfaceId) || typeof layout.artworkUrl !== 'string') return true;
     layoutSurfaces.add(layout.surfaceId);
+    assertLayerSource(layout.artworkUrl, 'layout artwork source');
     if (layout.layers != null) assertLayers(layout.layers, 'layout layer');
     try {
       const variantSizes = [...new Set(catalog.variants.map(variant => variant.sizeId))];
@@ -591,9 +612,10 @@ export function validateCatalogProduct(product) {
         if (layout.secondaryPlacement != null) assertPlacementOnSurface(layout.secondaryPlacement, resolvedSurface, 'secondary layout placement');
       }
     } catch { return true; }
-    if (layout.secondaryArtworkUrl != null && typeof layout.secondaryArtworkUrl !== 'string') return true;
+    if (layout.secondaryArtworkUrl != null) assertLayerSource(layout.secondaryArtworkUrl, 'secondary layout artwork source');
     if (layout.colorArtworks != null && (!layout.colorArtworks || typeof layout.colorArtworks !== 'object' || Array.isArray(layout.colorArtworks) ||
       Object.entries(layout.colorArtworks).some(([colorId, artworkUrl]) => !colors.has(colorId) || typeof artworkUrl !== 'string'))) return true;
+    for (const artworkUrl of Object.values(layout.colorArtworks || {})) assertLayerSource(artworkUrl, 'color artwork source');
     return layout.mode != null && !['single', 'opposed', 'continuous'].includes(layout.mode);
   })) fail('Invalid catalog layouts');
   validateStoreOverrides(product);

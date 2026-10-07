@@ -3,6 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import sharp from 'sharp';
 import {startServer, completeProductSync, catalogSyncFingerprint} from '../server/index.mjs';
 import {createProductType, createCatalogProduct} from '../shared/catalog.mjs';
 
@@ -10,7 +11,9 @@ async function fixture(t) {
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pod-customize-sync-'));
   const app=await startServer({dataDir:dir});
   t.after(async()=>{await app.close();await fs.rm(dir,{recursive:true,force:true});});
-  const product=createCatalogProduct(createProductType('tshirt'),{id:'design',title:'Design',imageUrl:'/samples/bloom.svg'},{id:'product'});
+  const bytes=await sharp({create:{width:8,height:8,channels:4,background:'#19c8e5'}}).png().toBuffer();
+  const artwork=await app.store.saveAsset({name:'design.png',dataUrl:'data:image/png;base64,'+bytes.toString('base64')});
+  const product=createCatalogProduct(createProductType('tshirt'),{id:'design',title:'Design',imageUrl:artwork.url},{id:'product'});
   product.slots=[{id:'name',label:'Name',type:'text',required:false,maxLength:30,fontSize:20,x:.1,y:.1,width:.3,height:.1}];
   await app.store.upsert('products',product);
   for(const id of ['a','b']) {

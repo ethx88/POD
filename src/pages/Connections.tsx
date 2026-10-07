@@ -255,6 +255,12 @@ const approvedCount = (mockups: {productId: string; status?: string}[], product:
   mockups.filter((mockup) => mockup.productId === product.id && (mockup.status === 'approved' || (!product.catalog && mockup.status === 'ready'))).length;
 const productCanSync = (status: Product['status']) => status === 'ready' || status === 'synced';
 
+const storeIdentity = (store: Store) => JSON.stringify([
+  store.domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, ''),
+  store.authMode ?? 'token',
+  store.authMode === 'client_credentials' ? (store.clientId ?? '').trim() : '',
+]);
+
 export function StoresPage() {
   const studio = useStudio();
   const {state, search} = studio;
@@ -267,6 +273,15 @@ export function StoresPage() {
   const eligible = state.products.filter((product) => productCanSync(product.status) && approvedCount(state.mockups, product) > 0);
 
   const add = () => { setEdit({id: newId(), name: '', domain: '', authMode: 'token'}); setSecret(''); };
+
+  const editIdentity = (current: Store, patch: Partial<Store>) => {
+    const next = {...current, ...patch};
+    if (storeIdentity(current) !== storeIdentity(next)) {
+      next.hasSecret = false;
+      setSecret('');
+    }
+    setEdit(next);
+  };
 
   async function test(store: Store) {
     setBusy(true);
@@ -398,23 +413,23 @@ export function StoresPage() {
               <input required value={edit.name} onChange={(event) => setEdit({...edit, name: event.target.value})} placeholder="Thương hiệu của tôi" />
             </label>
             <label className="field">Shopify domain
-              <input required value={edit.domain} onChange={(event) => setEdit({...edit, domain: event.target.value})} placeholder="your-store.myshopify.com" />
+              <input required value={edit.domain} onChange={(event) => editIdentity(edit, {domain: event.target.value})} placeholder="your-store.myshopify.com" />
             </label>
             <label className="field">Xác thực
-              <select value={edit.authMode ?? 'token'} onChange={(event) => setEdit({...edit, authMode: event.target.value as Store['authMode']})}>
+              <select value={edit.authMode ?? 'token'} onChange={(event) => editIdentity(edit, {authMode: event.target.value as Store['authMode']})}>
                 <option value="token">Admin API access token</option>
                 <option value="client_credentials">Client ID + Client secret</option>
               </select>
             </label>
             {edit.authMode === 'client_credentials' && (
               <label className="field">Client ID
-                <input required value={edit.clientId ?? ''} onChange={(event) => setEdit({...edit, clientId: event.target.value})} />
+                <input required value={edit.clientId ?? ''} onChange={(event) => editIdentity(edit, {clientId: event.target.value})} />
               </label>
             )}
             <label className="field">{edit.authMode === 'client_credentials' ? 'Client secret' : 'Admin API access token'}
               <input type="password" autoComplete="off" value={secret} onChange={(event) => setSecret(event.target.value)} placeholder={edit.hasSecret ? 'Để trống để giữ credential hiện tại' : 'Credential riêng của store'} />
             </label>
-            <p className="subtle">Token cần quyền đọc/ghi sản phẩm và đọc đơn cho tính năng tương ứng. Client credentials chỉ áp dụng khi app/store đáp ứng điều kiện Shopify.</p>
+            <p className="subtle">Đổi domain, phương thức xác thực hoặc Client ID cần nhập credential mới. Token cần quyền đọc/ghi sản phẩm và đọc đơn cho tính năng tương ứng. Client credentials chỉ áp dụng khi app/store đáp ứng điều kiện Shopify.</p>
             <div className="modal-foot"><Submit busy={busy}>Lưu cửa hàng</Submit></div>
           </form>
         </Modal>

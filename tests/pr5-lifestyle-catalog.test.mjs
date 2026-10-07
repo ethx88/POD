@@ -127,7 +127,7 @@ test('real lifestyle PNG compositor retains full stack and immutable recipe thro
   assert.deepEqual(await fs.readFile(original.path),bytes(result.source));
   assert.deepEqual(await fs.readFile(image.path),bytes(result.images.front));
   assert.deepEqual((await deriveMockupApprovals(product,[mockup],storage)).mockupIds,[mockup.id]);
-  const store={id:'store',domain:'fixture.myshopify.com',authMode:'token'};await storage.setSecret('store',store.id,'fake-token');
+  const store={id:'store',domain:'fixture.myshopify.com',authMode:'token'};await storage.upsert('stores',store);await storage.setSecret('store',store.id,'fake-token');
   product.status='ready';product.mockupIds=[mockup.id];
   let transport=false;const previous=globalThis.fetch;
   globalThis.fetch=async()=>{transport=true;throw new Error('fixture transport reached');};
