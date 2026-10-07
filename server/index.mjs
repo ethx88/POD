@@ -21,9 +21,10 @@ class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-export function catalogSyncFingerprint(product) {
+export function catalogSyncFingerprint(product, storeId) {
   // Personalization slots are published through the customizer, never the Shopify listing sync.
-  const {revision, status, createdAt, updatedAt, slots, ...content} = product;
+  // Without a target store this describes shared content for global readiness; listing proofs always pass storeId.
+  const {revision, status, createdAt, updatedAt, slots, storeOverrides, ...content} = product;
   if (product.catalog) {
     // Catalog listings read the complete variant/layout set, not the editor's preview selection.
     const {selectedColorId, selectedSizeId, ...catalog} = product.catalog;
@@ -37,6 +38,22 @@ export function catalogSyncFingerprint(product) {
     if (covered(front)) for (const key of ['artworkUrl', 'designId', 'placement']) delete content[key];
     if (covered(back)) for (const key of ['backArtworkUrl', 'backPlacement']) delete content[key];
     if (surfaces.length && surfaces.every(covered)) for (const key of ['exportWidth', 'exportHeight']) delete content[key];
+    const override = storeId === undefined ? undefined : storeOverrides?.[storeId];
+    if (override) {
+      content.title = override.title ?? product.title;
+      if (override.descriptionHtml || override.description) {
+        delete content.description;
+        delete content.descriptionHtml;
+        if (override.descriptionHtml) content.descriptionHtml = override.descriptionHtml;
+        else content.description = override.description;
+      }
+      const currency = String(override.currency || '').trim().toUpperCase();
+      const foreignCurrency = currency !== catalog.typeSnapshot?.currency;
+      content.catalog = {...catalog, typeSnapshot: {...catalog.typeSnapshot, currency},
+        variants: catalog.variants.map(variant => !variant.enabled ? variant : {...variant,
+          ...(Object.hasOwn(override.prices || {}, variant.id) ? {price: Number(override.prices[variant.id])} : {}),
+          ...(foreignCurrency ? {cost: null} : {})})};
+    }
   }
   const canonical = value => Array.isArray(value) ? value.map(canonical)
     : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
@@ -56,7 +73,7 @@ export async function completeProductSync(store, submitted, storeId) {
     if (storeId) {
       const mapping = await readShopifyMapping(store, storeId, submitted.id);
       return await store.commitProductSync(next, current, {storeId, expectedMapping: mapping,
-        ...(revisioned ? {fingerprint: catalogSyncFingerprint(submitted)} : {})});
+        ...(revisioned ? {fingerprint: catalogSyncFingerprint(submitted, storeId)} : {})});
     }
     return revisioned ? await store.upsertRevision('products', next, current.revision)
       : await store.upsertSnapshot('products', next, current);
@@ -371,7 +388,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           if (typeof mapping.productId !== 'string' || typeof mapping.storeId !== 'string') return [];
           const hasError = Boolean(mapping.needsReconcile || mapping.lastError);
           const localProduct = state.products.find(product => product.id === mapping.productId);
-          const outdated = localProduct?.catalog && mapping.remoteId && mapping.localProductFingerprint !== catalogSyncFingerprint(localProduct);
+          const outdated = localProduct?.catalog && mapping.remoteId && mapping.localProductFingerprint !== catalogSyncFingerprint(localProduct, mapping.storeId);
           const status = mapping.syncInProgress
             ? 'syncing'
             : hasError
@@ -445,6 +462,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           if (existing?.catalog) {
             if (!Number.isInteger(body.revision) || body.revision !== existing.revision) throw new HttpError(409, 'Product revision conflict');
             record = { ...record, revision: existing.revision + 1, createdAt: existing.createdAt };
+            // Override edits invalidate only their store mapping; shared content changes demote global readiness.
             if (record.status === 'synced' && (existing.status !== 'synced' || catalogSyncFingerprint(record) !== catalogSyncFingerprint(existing))) record.status = 'draft';
           } else {
             record = { ...record, revision: Number.isInteger(record.revision) && record.revision >= 1 ? record.revision : 1 };
@@ -775,13 +793,13 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const mapping = await readShopifyMapping(store, storeRecord.id, product.id);
         if (mapping?.remoteId !== initialMapping.remoteId) throw new HttpError(409, 'Shopify listing đã đổi trong lúc chờ gắn cá nhân hóa. Hãy reconcile trước khi thử lại.');
         if (!/^gid:\/\/shopify\/Product\/\d+$/.test(mapping?.remoteId || '')) throw new HttpError(409, 'Cần đồng bộ sản phẩm tới cửa hàng này trước khi gắn cá nhân hóa.');
-        if (product.catalog && (product.status !== 'synced' || mapping.syncInProgress || mapping.needsReconcile || mapping.lastError || ['failed', 'error'].includes(mapping.status) || mapping.localProductFingerprint !== catalogSyncFingerprint(product))) {
+        if (product.catalog && (product.status !== 'synced' || mapping.syncInProgress || mapping.needsReconcile || mapping.lastError || ['failed', 'error'].includes(mapping.status) || mapping.localProductFingerprint !== catalogSyncFingerprint(product, storeRecord.id))) {
           throw new HttpError(409, 'Sản phẩm đã thay đổi hoặc chưa có bằng chứng đồng bộ hiện tại cho cửa hàng này. Hãy đồng bộ lại trước khi gắn cá nhân hóa.');
         }
         const approval = await deriveMockupApprovals(product, await store.list('mockups'), store);
         if (!approval.mockupIds.length) throw new HttpError(409, 'Cần mockup đã duyệt có thiết kế hiện tại trước khi gắn cá nhân hóa.');
         const identityStore = store.forStoreIdentity(storeRecord);
-        const expectedFingerprint = catalogSyncFingerprint(product);
+        const expectedFingerprint = catalogSyncFingerprint(product, storeRecord.id);
         let attachmentVersion;
         function assertAttachmentDispatch() {
           identityStore.assertStoreIdentity();
@@ -797,7 +815,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
             readShopifyMapping(identityStore, storeRecord.id, product.id),
           ]);
           if (!currentProduct || currentProduct.revision !== product.revision || currentProduct.status !== product.status
-            || catalogSyncFingerprint(currentProduct) !== expectedFingerprint
+            || catalogSyncFingerprint(currentProduct, storeRecord.id) !== expectedFingerprint
             || JSON.stringify(currentProduct.slots) !== JSON.stringify(product.slots)
             || currentMapping?.remoteId !== mapping.remoteId
             || currentMapping.localProductFingerprint !== mapping.localProductFingerprint
