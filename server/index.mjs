@@ -257,7 +257,9 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           }));
         }
         const remoteMaps = await store.list('remoteMaps');
+        const currentStoreIds = new Set(state.stores.map(record => record.id));
         state.listingSummaries = remoteMaps.flatMap(mapping => {
+          if (!currentStoreIds.has(mapping.storeId)) return [];
           if (typeof mapping.productId !== 'string' || typeof mapping.storeId !== 'string') return [];
           const hasError = Boolean(mapping.needsReconcile || mapping.lastError);
           const status = mapping.syncInProgress
@@ -458,6 +460,9 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         if (!PUBLIC_COLLECTIONS.has(collection)) throw new HttpError(404, 'Unknown collection');
         assertId(id);
         if (collection === 'productTypes') {
+          if (PRODUCT_KINDS.some(kind => id === `generic-${kind}`)) {
+            throw new HttpError(409, 'Mẫu mặc định chỉ có thể lưu trữ, không thể xóa.');
+          }
           const used = (await store.list('products')).some(product => product.catalog?.typeId === id);
           if (used) throw new HttpError(409, 'Product type is in use and must be archived instead');
         }

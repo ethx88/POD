@@ -75,7 +75,7 @@ export function CustomizePage() {
     setPublished(null);
     studio.notify(`Đã xóa ô “${target.label}”`, {
       undo: () => {
-        setDraft({...product, slots: [...rest, target]});
+        setDraft((current) => current?.id === product.id ? {...current, slots: [...(current.slots ?? []), target]} : current);
         setSlotId(target.id);
       },
     });
@@ -85,7 +85,11 @@ export function CustomizePage() {
     if (!product) return;
     setBusy(true);
     try {
-      await saveRecord('products', {...product, slots});
+      const saved = await saveRecord('products', {...product, slots});
+      setDraft((current) => {
+        if (current && current.id !== saved.id) return current;
+        return current && current !== product ? {...saved, slots: current.slots} : saved;
+      });
       await studio.refresh();
       if (openPreview) {
         const result = await api<{url: string; mode: 'local-preview' | 'remote'; notice?: string}>('/api/customize/publish', {productId: product.id});
@@ -105,7 +109,11 @@ export function CustomizePage() {
     if (!product || !storeId || !slots.length || product.status !== 'synced') return;
     setBusy(true);
     try {
-      await saveRecord('products', {...product, slots});
+      const saved = await saveRecord('products', {...product, slots});
+      setDraft((current) => {
+        if (current && current.id !== saved.id) return current;
+        return current && current !== product ? {...saved, slots: current.slots} : saved;
+      });
       const result = await api<{ok: true; url: string; mode: 'remote'}>(`/api/stores/${encodeURIComponent(storeId)}/customize`, {productId: product.id});
       setPublished(result);
       await studio.refresh();
@@ -144,7 +152,7 @@ export function CustomizePage() {
         <>
           <div className="customize-bar">
             <label className="field" style={{marginBottom: 0}}>Sản phẩm
-              <select value={selected} onChange={(event) => setSelected(event.target.value)}>
+              <select value={selected} disabled={busy} onChange={(event) => setSelected(event.target.value)}>
                 {state.products.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
               </select>
             </label>

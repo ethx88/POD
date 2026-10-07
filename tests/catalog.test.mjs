@@ -341,8 +341,9 @@ test('catalog API persists seeded types, enforces revisions, and retries batches
 
   await app.close();
   app = await startServer({ dataDir });
+  await app.store.upsert('stores', {id: 'store-2', name: 'Active fixture', domain: 'active.myshopify.com'});
   await app.store.upsert('remoteMaps', {
-    id: 'store-1:batch-product', storeId: 'store-1', productId: 'batch-product',
+    id: 'store-2:batch-product', storeId: 'store-2', productId: 'batch-product',
     remoteId: 'gid://shopify/Product/9', updatedAt: '2026-09-13T03:00:00.000Z',
     remoteFingerprint: 'private-fingerprint',
   });
@@ -350,7 +351,7 @@ test('catalog API persists seeded types, enforces revisions, and retries batches
   assert.equal(state.productTypes.find(type => type.id === custom.id).revision, 4);
   assert.equal(state.products.find(product => product.id === item.productId).title, 'Updated draft');
   assert.deepEqual(state.listingSummaries, [{
-    productId: 'batch-product', storeId: 'store-1', remoteProductId: 'gid://shopify/Product/9',
+    productId: 'batch-product', storeId: 'store-2', remoteProductId: 'gid://shopify/Product/9',
     status: 'synced', syncedAt: '2026-09-13T03:00:00.000Z',
   }]);
   assert.equal(JSON.stringify(state.listingSummaries).includes('private-fingerprint'), false);

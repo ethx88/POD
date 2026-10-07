@@ -730,9 +730,8 @@ function catalogVisualState(product, recipeRevision, view, compositor, projectio
   if (!catalog) return null;
   const snapshot = catalog.typeSnapshot || {};
   const color = (snapshot.colors || []).find(item => item.id === catalog.selectedColorId);
-  // The renderer reads the size only through the print zone the surface resolves below, and Shopify assigns the
-  // mockup of a color to every enabled size. Two sizes that resolve to the same surface therefore render the same
-  // pixels, so the fingerprint carries what the variant paints and never the identity of the size.
+  // The renderer reads the size through the resolved print zone. Sizes that paint the same pixels may share
+  // approved media; syncCatalogMedia assigns different geometry only to its matching variants.
   const variant = (catalog.variants || []).find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId);
   // A recipe renders one surface, the one resolvePrintSurface picks for its view, with the print zone the
   // selected size overrides. The layouts of the other surfaces reach their own mockups, never this image.
@@ -809,24 +808,38 @@ function legacyVisualState(product, recipeRevision, view, projection) {
   });
 }
 
-function catalogMockupColorId(mockup, product) {
+function catalogMockupVariants(mockup, product) {
   const recipe = mockup.templateRecipe;
   const renderedProduct = recipe?.product;
   if (!recipe || !renderedProduct) throw preflightError(`Mockup ${mockup.id} is missing its visual snapshot.`);
   if (renderedProduct.catalog) {
     const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupCompositor(renderedProduct, recipe.compositor, recipe.view), mockupProjection(renderedProduct, recipe.projection));
-    const current = catalogVisualState(product, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION);
-    if (JSON.stringify(rendered) !== JSON.stringify(current)) {
-      throw preflightError(`Mockup ${mockup.id} was approved for an older visual layout. Render and approve a current mockup before Shopify sync.`);
+    const colorId = renderedProduct.catalog.selectedColorId;
+    const visualKey = JSON.stringify(rendered);
+    const variantIds = (product.catalog.variants || []).filter(variant => {
+      if (!variant.enabled || variant.colorId !== colorId) return false;
+      const candidate = {...product, catalog: {...product.catalog, selectedColorId: colorId, selectedSizeId: variant.sizeId}};
+      return visualKey === JSON.stringify(catalogVisualState(candidate, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION));
+    }).map(variant => variant.id);
+    if (!variantIds.length) {
+      throw preflightError(`Mockup ${mockup.id} was approved for an older visual layout or no matching enabled size. Render and approve a current mockup before Shopify sync.`);
     }
-    return renderedProduct.catalog.selectedColorId;
+    return {colorId, variantIds, visualKey};
   }
   const legacyType = product.catalog?.typeSnapshot?.legacyProductId === product.id;
   const enabledColors = [...new Set((product.catalog?.variants || []).filter(variant => variant.enabled).map(variant => variant.colorId))];
   if (legacyType && enabledColors.length === 1
     && JSON.stringify(legacyVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupProjection(renderedProduct, recipe.projection)))
       === JSON.stringify(legacyVisualState(product, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view, MOCKUP_PROJECTION))) {
-    return enabledColors[0];
+    const colorId = enabledColors[0];
+    const visualKey = JSON.stringify(catalogVisualState(product, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION));
+    const variantIds = (product.catalog.variants || []).filter(variant => {
+      if (!variant.enabled || variant.colorId !== colorId) return false;
+      const candidate = {...product, catalog: {...product.catalog, selectedSizeId: variant.sizeId}};
+      return visualKey === JSON.stringify(catalogVisualState(candidate, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION));
+    }).map(variant => variant.id);
+    if (!variantIds.length) throw preflightError(`Mockup ${mockup.id} needs a matching enabled size before Shopify sync.`);
+    return {colorId, variantIds, visualKey};
   }
   throw preflightError(`Mockup ${mockup.id} is missing a current catalog visual snapshot.`);
 }
@@ -911,7 +924,8 @@ async function prepareMockupMedia(product, storage) {
     const asset = await storage.assetById(assetId);
     if (!asset) throw preflightError(`Không tìm thấy tệp ảnh của mockup ${mockup.id}.`);
     const normalized = await normalizeMockupAsset(asset, mockup.id);
-    const colorId = product.catalog ? catalogMockupColorId(mockup, product) : undefined;
+    const evidence = product.catalog ? catalogMockupVariants(mockup, product) : undefined;
+    const colorId = evidence?.colorId;
     if (product.catalog) {
       const validColor = product.catalog.variants?.some(variant => variant.enabled && variant.colorId === colorId);
       if (!colorId || !validColor) {
@@ -919,8 +933,12 @@ async function prepareMockupMedia(product, storage) {
       }
     }
     const existing = prepared.get(normalized.checkpointKey);
+    if (existing && evidence && existing.visualKey !== evidence.visualKey) {
+      throw preflightError(`Mockup ${mockup.id} reuses an image asset with incompatible catalog visual snapshots. Render separate assets before Shopify sync.`);
+    }
     const colorIds = [...new Set([...(existing?.colorIds || []), ...(colorId ? [colorId] : [])])];
-    prepared.set(normalized.checkpointKey, {...normalized, colorIds});
+    const variantIds = [...new Set([...(existing?.variantIds || []), ...(evidence?.variantIds || [])])];
+    prepared.set(normalized.checkpointKey, {...normalized, colorIds, variantIds, visualKey: evidence?.visualKey});
   }
   return [...prepared.values()];
 }
@@ -944,7 +962,7 @@ async function syncCatalogMedia(storeRecord, storage, productId, catalog, prepar
     if (!mediaId) throw Object.assign(new Error(`Shopify media mapping is missing for ${asset.name}. Reconcile the product media before retrying.`), {status: 409});
     const colorId = asset.colorIds[0];
     const variantIds = catalog.variants
-      .filter(variant => variant.colorId === colorId)
+      .filter(variant => variant.colorId === colorId && asset.variantIds.includes(variant.id))
       .map(variant => catalogVariantIds[variant.id])
       .filter(Boolean)
       .sort();
@@ -985,20 +1003,14 @@ async function syncCatalogMedia(storeRecord, storage, productId, catalog, prepar
     assertNoUserErrors(data.productVariantAppendMedia, 'productVariantAppendMedia');
   }
 
-  const firstMediaByColor = new Map();
-  for (const asset of preparedMedia) {
-    for (const colorId of asset.colorIds || []) {
-      if (!firstMediaByColor.has(colorId)) firstMediaByColor.set(colorId, mediaIdsByAsset[asset.checkpointKey]);
-    }
-  }
-  const changedVariantIds = new Set(variantMedia.map(item => item.variantId));
-  const featured = new Map();
+  const firstMediaByVariant = new Map();
   for (const item of Object.values(catalogMediaAssignments)) {
-    const mediaId = firstMediaByColor.get(item.colorId) || item.mediaId;
     for (const variantId of item.variantIds) {
-      if (changedVariantIds.has(variantId)) featured.set(variantId, mediaId);
+      if (!firstMediaByVariant.has(variantId)) firstMediaByVariant.set(variantId, item.mediaId);
     }
   }
+  const changedVariantIds = new Set([...variantMedia, ...detachMedia].map(item => item.variantId));
+  const featured = new Map([...firstMediaByVariant].filter(([variantId]) => changedVariantIds.has(variantId)));
   for (const batch of chunks([...featured].map(([id, mediaId]) => ({id, mediaId})))) {
     const data = await graphql(storeRecord, storage, `
       mutation PodStudioCatalogFeaturedMedia($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {

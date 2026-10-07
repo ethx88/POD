@@ -412,6 +412,10 @@ export function validateProductType(type) {
   if (type.status === 'ready') {
     if (!colorIds.size || !sizeIds.size || !surfaceIds.size) fail('Ready type requires colors, sizes, and surfaces');
     if (!type.combinations.some(combination => combination.enabled)) fail('Ready type requires an enabled combination');
+    for (const combination of type.combinations.filter(item => item.enabled)) {
+      const size = type.sizes.find(item => item.id === combination.sizeId);
+      if ((combination.price ?? size.price) <= 0) fail('Ready type requires a positive sale price for every enabled combination');
+    }
   }
   return type;
 }
