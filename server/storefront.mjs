@@ -182,6 +182,9 @@ function validateTemplateProduct(product) {
     ids.add(slot.id);
     for (const surface of slotSurfaces) assertSlotPrintable(slot, surface);
     if (slot.type === 'text') {
+      if (slot.color !== undefined && (typeof slot.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(slot.color))) {
+        throw Object.assign(new Error('Invalid slot color'), { status: 400 });
+      }
       if (!Number.isInteger(slot.maxLength) || slot.maxLength < 1 || slot.maxLength > 500 ||
         !Number.isFinite(slot.fontSize) || slot.fontSize < 6 || slot.fontSize > 240) {
         throw Object.assign(new Error(`Quy tắc chữ của slot ${slot.label} không hợp lệ.`), { status: 400 });
@@ -430,7 +433,7 @@ export async function renderPrintArtworkView(store, template, values, view = 'fr
     const composite = await clippedComposite(pixels, layer.rotation || 0, (layer.x + layer.width / 2) * width, (layer.y + layer.height / 2) * height, width, height);
     if (composite) composites.push(composite);
   }
-  const artworkUrl = catalog ? (stack ? '' : resolveLayoutArtwork(layout, catalog.selectedColorId)) : view === 'back' ? product.backArtworkUrl : product.artworkUrl;
+  const artworkUrl = layout ? (stack ? '' : resolveLayoutArtwork(layout, catalog.selectedColorId)) : view === 'back' ? product.backArtworkUrl : product.artworkUrl;
   const artwork = await loadProductArtwork(store, artworkUrl);
   if (artworkUrl && !artwork) throw Object.assign(new Error('Không đọc được ảnh của vùng in.'), {status: 400});
   if (artwork) {
@@ -515,7 +518,7 @@ export async function renderArtwork(store, template, values) {
     for (const surface of visible) {
       const layout = catalog.layouts.find(item => item.surfaceId === surface.id);
       const selected = surface.id === target.surface?.id;
-      if (!selected && !layoutDrawsInk(layout, surface, catalog.selectedColorId)) continue;
+      if (!selected && !(layout ? layoutDrawsInk(layout, surface, catalog.selectedColorId) : !!(view === 'back' ? product.backArtworkUrl : product.artworkUrl))) continue;
       // A wrap is one physical print canvas seen from both angles. Slots belong to it once.
       if (!flatBySurface.has(surface.id)) flatBySurface.set(surface.id, await renderPrintArtworkView(store, template, selected ? values : {}, view, surface.id));
       panels.push({surface, artwork: flatBySurface.get(surface.id)});
@@ -536,6 +539,7 @@ async function concatenateNativeViews(views) {
     return {input, left, top: 0};
   });
   return sharp({ create: { width, height: Math.max(...sizes.map(size => size.height)), channels: 4, background: '#e8e6e2' } }).composite(composites).png().toBuffer();
+
 }
 
 // Activation and snapshot commits share a binding lock in the single storefront process.

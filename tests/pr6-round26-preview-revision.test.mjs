@@ -11,7 +11,7 @@ import {createServer} from 'vite';
 import ts from 'typescript';
 import sharp from 'sharp';
 import {startServer} from '../server/index.mjs';
-import {createProductType, createCatalogProduct, validateCatalogProduct, validateStoreOverrides} from '../shared/catalog.mjs';
+import {createProductType, createCatalogProduct, variantSku, validateCatalogProduct, validateStoreOverrides} from '../shared/catalog.mjs';
 import {fitLayerToSurfaces, constrainSurfacePlacement, resolvePrintSurface} from '../shared/print-layout.mjs';
 import {createCalendarLayers, normalizeCalendarYear} from '../shared/calendar.mjs';
 
@@ -23,7 +23,7 @@ const modal = find(ast, node => ts.isFunctionDeclaration(node) && node.name?.tex
 const apply = find(modal, node => ts.isFunctionDeclaration(node) && node.name?.text === 'apply');
 const projectTypeUpdateGroups = execute(find(ast, node => ts.isFunctionDeclaration(node) && node.name?.text === 'projectTypeUpdateGroups'), {});
 const stableSuffix = execute(find(ast, node => ts.isFunctionDeclaration(node) && node.name?.text === 'stableSuffix'), {});
-const variantsForTypeUpdate = execute(find(ast, node => ts.isFunctionDeclaration(node) && node.name?.text === 'variantsForTypeUpdate'), {stableSuffix});
+const variantsForTypeUpdate = execute(find(ast, node => ts.isFunctionDeclaration(node) && node.name?.text === 'variantsForTypeUpdate'), {stableSuffix, variantSku});
 
 for (const kind of ['tshirt', 'pet-bowl']) test(`actual type-update callback saves ${kind} without stale legacy top-level revision and preserves approved bytes/history`, async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-round26-kind-'));

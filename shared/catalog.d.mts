@@ -6,6 +6,7 @@ export function mockupCompositor(product: Product | undefined, compositor?: stri
 export const MOCKUP_PROJECTION: 'cylinder-v2';
 export function mockupProjection(product: Product | undefined, projection?: string): string;
 
+export function variantSku(productId: string, typeId: string, colorCode: string, sizeId: string): string;
 export function createProductType(kind: ProductKind, id?: string, title?: string): ProductType;
 export function assertCatalogLabelLimits(type: ProductType): void;
 export function validateProductType(type: ProductType): ProductType;
