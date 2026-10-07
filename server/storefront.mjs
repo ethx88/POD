@@ -277,6 +277,20 @@ async function loadAssetBuffer(store, assetId) {
   throw Object.assign(new Error('Không đọc được ảnh đã lưu.'), { status: 500 });
 }
 
+async function boundedArtworkRaster(buffer) {
+  if (!Buffer.isBuffer(buffer) || !buffer.length || buffer.length > IMAGE_LIMIT) {
+    throw Object.assign(new Error('Artwork phải nhỏ hơn 12 MB.'), {status: 400});
+  }
+  try {
+    const metadata = await sharp(buffer, {limitInputPixels: 40_000_000}).metadata();
+    if (!['png', 'jpeg', 'webp'].includes(metadata.format) || !metadata.width || !metadata.height
+      || metadata.width * metadata.height > 40_000_000) throw new Error('Invalid raster dimensions');
+  } catch {
+    throw Object.assign(new Error('Artwork phải là PNG, JPEG hoặc WebP hợp lệ, tối đa 40 triệu pixel.'), {status: 400});
+  }
+  return buffer;
+}
+
 // Static artwork is read only from packaged public files, never fetched from a URL.
 export async function loadStaticArtwork(source, publicRoot = PUBLIC_ROOT) {
   if (typeof source !== 'string' || !source || source.trim() !== source || /[\\\x00-\x1f\x7f]/.test(source)
@@ -301,18 +315,15 @@ export async function loadStaticArtwork(source, publicRoot = PUBLIC_ROOT) {
       if (!info.isFile() || !info.size || info.size > IMAGE_LIMIT) return null;
       const buffer = await file.readFile();
       if (!buffer.length || buffer.length > IMAGE_LIMIT) return null;
-      const metadata = await sharp(buffer, {limitInputPixels: 40_000_000}).metadata();
-      if (!['png', 'jpeg', 'webp'].includes(metadata.format) || !metadata.width || !metadata.height
-        || metadata.width * metadata.height > 40_000_000) return null;
-      return buffer;
+      return await boundedArtworkRaster(buffer);
     } finally { await file.close(); }
   } catch { return null; }
 }
 
 async function loadProductArtwork(store, url) {
-  if (typeof url === 'string' && url.startsWith('data:')) return parseDataUrl(url).buffer;
+  if (typeof url === 'string' && url.startsWith('data:')) return boundedArtworkRaster(parseDataUrl(url).buffer);
   const assetId = internalAssetId(url);
-  if (assetId) return loadAssetBuffer(store, assetId);
+  if (assetId) return boundedArtworkRaster(await loadAssetBuffer(store, assetId));
   return loadStaticArtwork(url);
 }
 

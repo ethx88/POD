@@ -424,12 +424,31 @@ function legacyTypeNeedsDraft(type) {
     && Number((combination.price ?? type.sizes.find(size => size.id === combination.sizeId).price).toFixed(2)) <= 0);
 }
 
+function invalidSurfaceResolution(surface) {
+  if (!['widthMm', 'heightMm', 'dpi'].every(field => typeof surface?.[field] === 'number' && Number.isFinite(surface[field]) && surface[field] > 0)) return null;
+  const width = surface.widthMm * surface.dpi / 25.4;
+  const height = surface.heightMm * surface.dpi / 25.4;
+  const aspect = surface.widthMm / surface.heightMm;
+  const rect = getPrintableRect(surface);
+  const printableAspect = (surface.widthMm * rect.width) / (surface.heightMm * rect.height);
+  // Mirror the compositor arithmetic, including the smallest storefront raster viewport.
+  const scale = Math.min(1, 320 / Math.max(width, height));
+  if (![width, height, aspect, printableAspect, scale, width * scale, height * scale].every(value => Number.isFinite(value) && value > 0)) return 'Invalid surface resolution: derived pixel edges, printable aspect and render scale must be finite and positive';
+  return null;
+}
+
 function invalidTypeRenderingContract(type) {
   if (PRODUCT_KIND_SET.has(type.kind) && PRODUCT_KIND_SET.has(type.templateKind) && type.kind !== type.templateKind) return 'Product kind must match its template kind';
   for (const [field, max] of [['description', 50000], ['material', 1000]]) {
     if (type[field] !== undefined && (typeof type[field] !== 'string' || type[field].length > max)) return `Invalid type ${field}: use a string of at most ${max} characters`;
   }
   for (const surface of Array.isArray(type.surfaces) ? type.surfaces : []) {
+    const resolutionError = invalidSurfaceResolution(surface);
+    if (resolutionError) return resolutionError;
+    for (const size of Array.isArray(type.sizes) ? type.sizes : []) {
+      const override = size?.surfaceOverrides?.[surface?.id];
+      if (override && invalidSurfaceResolution({...surface, ...override})) return 'Invalid size surface override resolution: derived pixel edges, aspect and render scale must be finite and positive';
+    }
     if (!surface || surface.zone === undefined) continue;
     if (surface.quad != null) return 'Surface must define either quad or zone, not both';
     const zone = surface.zone;
@@ -929,7 +948,7 @@ export async function migrateCatalog(store) {
   const products = await store.list('products');
   const designs = await store.list('designs');
   const legacyProducts = products.filter(product => !product.catalog);
-  const existingBackup = await store.get('catalogBackups', 'catalog-v1');
+  let existingBackup = await store.get('catalogBackups', 'catalog-v1');
   if (!existingBackup && legacyProducts.length) {
     const [productTypes, mockups, remoteMaps, customizations] = await Promise.all([
       store.list('productTypes'), store.list('mockups'), store.list('remoteMaps'), store.list('customizations'),
@@ -937,6 +956,32 @@ export async function migrateCatalog(store) {
     await store.upsert('catalogBackups', {
       id: 'catalog-v1', createdAt: new Date().toISOString(), products, productTypes, designs, mockups, remoteMaps, customizations,
     });
+  }
+  if (existingBackup && legacyProducts.length) {
+    const backedUpIds = new Set((existingBackup.products || []).map(product => product.id));
+    const additions = legacyProducts.filter(product => !backedUpIds.has(product.id));
+    if (additions.length) {
+      const productIds = new Set(additions.map(product => product.id));
+      const designIds = new Set(additions.map(product => product.designId).filter(Boolean));
+      const [productTypes, mockups, remoteMaps, customizations] = await Promise.all([
+        store.list('productTypes'), store.list('mockups'), store.list('remoteMaps'), store.list('customizations'),
+      ]);
+      const appendMissing = (original, rows) => {
+        const saved = original || [];
+        const ids = new Set(saved.map(row => row.id));
+        return [...saved, ...rows.filter(row => !ids.has(row.id)).map(clone)];
+      };
+      // Evidence is append-only by record ID. Never replace an earlier product or approved image recipe.
+      existingBackup = {...existingBackup,
+        products: appendMissing(existingBackup.products, additions),
+        productTypes: appendMissing(existingBackup.productTypes, productTypes.filter(type => productIds.has(type.legacyProductId))),
+        designs: appendMissing(existingBackup.designs, designs.filter(design => designIds.has(design.id))),
+        mockups: appendMissing(existingBackup.mockups, mockups.filter(mockup => productIds.has(mockup.productId))),
+        remoteMaps: appendMissing(existingBackup.remoteMaps, remoteMaps.filter(mapping => productIds.has(mapping.productId))),
+        customizations: appendMissing(existingBackup.customizations, customizations.filter(record => productIds.has(record.productId))),
+      };
+      await store.upsert('catalogBackups', existingBackup);
+    }
   }
   const existingTypes = new Map((await store.list('productTypes')).map(type => [type.id, type]));
   for (const seed of createSeedProductTypes()) {
