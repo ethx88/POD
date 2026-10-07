@@ -11,6 +11,7 @@ COPY container/package.json container/package-lock.json ./
 RUN npm ci --omit=dev
 
 COPY container/server ./server
+COPY container/shared ./shared
 COPY container/public ./public
 
 USER node

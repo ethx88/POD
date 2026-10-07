@@ -227,7 +227,8 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
           return next;
         });
       }
-      snapshot = {...snapshot, revision: target.revision, updatedAt: target.updatedAt}; const selected = variants.find((variant) => variant.colorId === product.catalog!.selectedColorId && variant.sizeId === product.catalog!.selectedSizeId) ?? variants[0]; const enabledPrices = variants.filter((variant) => variant.enabled).map((variant) => variant.price);
+      const appliedRevision = palette && prices && surfaces ? target.revision : product.catalog!.typeRevision;
+      snapshot = {...snapshot, revision: appliedRevision, updatedAt: appliedRevision === target.revision ? target.updatedAt : current.updatedAt}; const selected = variants.find((variant) => variant.colorId === product.catalog!.selectedColorId && variant.sizeId === product.catalog!.selectedSizeId) ?? variants[0]; const enabledPrices = variants.filter((variant) => variant.enabled).map((variant) => variant.price);
       const retainedVariantIds = new Set(variants.map((variant) => variant.id));
       const storeOverrides = product.storeOverrides && Object.fromEntries(Object.entries(product.storeOverrides).map(([storeId, override]) => [storeId, {...override, prices: {...Object.fromEntries(Object.entries(override.prices).filter(([variantId]) => retainedVariantIds.has(variantId))), ...Object.fromEntries(missingForeignPrices.filter((item) => item.storeId === storeId).map((item) => [item.variant.id, Number(storePrices[item.key])]))}}]));
       if (storeOverrides) {
@@ -239,7 +240,7 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
         }
       }
       const selectedSurfaceId=snapshot.surfaces.some(surface=>surface.id===product.catalog!.selectedSurfaceId)?product.catalog!.selectedSurfaceId:snapshot.surfaces[0]?.id;
-      const catalog={...product.catalog!, typeRevision: target.revision, typeSnapshot: snapshot, variants, layouts, selectedSurfaceId, selectedColorId: selected.colorId, selectedSizeId: selected.sizeId};
+      const catalog={...product.catalog!, typeRevision: appliedRevision, typeSnapshot: snapshot, variants, layouts, selectedSurfaceId, selectedColorId: selected.colorId, selectedSizeId: selected.sizeId};
       const frontSurface=resolvePrintSurface(catalog,'front')??snapshot.surfaces[0];
       const backSurface=resolvePrintSurface(catalog,'back');
       const frontLayout=layouts.find(layout=>layout.surfaceId===frontSurface?.id);
@@ -251,7 +252,7 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
       };
       validateCatalogProduct(next);
       validateStoreOverrides(next, studio.state.stores.map((store) => store.id));
-      await saveRecord('products', next); studio.notify(`Đã cập nhật “${product.title}” lên revision ${target.revision}${adjustedLayouts ? ` và căn lại ${adjustedLayouts} layout theo vùng an toàn` : ''}.`); onSaved();
+      await saveRecord('products', next); studio.notify(`Đã áp dụng các nhóm đã chọn từ revision ${target.revision} cho “${product.title}”${appliedRevision < target.revision ? '; các nhóm bỏ qua vẫn chờ cập nhật' : ''}${adjustedLayouts ? ` và căn lại ${adjustedLayouts} layout theo vùng an toàn` : ''}.`); onSaved();
     } catch (cause) {studio.notify((cause as Error).message, {error: true});} finally {setBusy(false);}
   }
   return <Modal title="Cập nhật từ Product Type" width={760} onClose={onClose}>

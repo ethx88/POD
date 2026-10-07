@@ -1117,7 +1117,7 @@ test('catalog sync keeps an approved mockup after a nonvisual size selection', a
   assert.ok(operations.length > 1, 'a size that repaints nothing leaves the fingerprint');
 });
 
-test('catalog sync blocks an approved mockup once the selected size resizes the print zone', async t => {
+test('catalog sync blocks an approved mockup when no enabled size retains its print zone', async t => {
   const media = await mediaFixture(t);
   const sizes = [
     {id: 's', name: 'Small', cost: 8, price: 20},
@@ -1125,8 +1125,12 @@ test('catalog sync blocks an approved mockup once the selected size resizes the 
   ];
   const approved = media['mockups:mockup-red'].templateRecipe.product;
   approved.catalog.typeSnapshot.sizes = sizes;
-  // The medium size does widen the printable surface, so its mockup carries a different print zone.
-  const product = withCatalog({catalog: {selectedSizeId: 'm', typeSnapshot: {sizes}}});
+  // Only Medium remains enabled, so the Small approval has no compatible variant to represent.
+  const product = withCatalog({catalog: {
+    selectedSizeId: 'm',
+    variants: [{id: 'variant-red-m', colorId: 'red', sizeId: 'm', colorName: 'Red', colorHex: '#ff0000', sizeName: 'Medium', sku: 'RED-M', enabled: true, cost: 8, price: 22}],
+    typeSnapshot: {sizes, combinations: [{colorId: 'red', sizeId: 'm', enabled: true}]}
+  }});
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
   globalThis.fetch = shopFetch([]);
 
@@ -1452,4 +1456,129 @@ test('catalog sync retires an image a color override reached after the composito
     syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
     /older visual layout/
   );
+});
+
+
+async function sizeMediaSyncFixture(t, {sameGeometry = false, mediumMockup = false, sharedAsset = false, staleAssignment = false} = {}) {
+  const media = await mediaFixture(t);
+  const variants = [
+    {id: 'variant-red-s', colorId: 'red', sizeId: 's', colorName: 'Red', colorHex: '#ff0000', sizeName: 'Small', sku: 'RED-S', enabled: true, cost: 8, price: 20},
+    {id: 'variant-red-m', colorId: 'red', sizeId: 'm', colorName: 'Red', colorHex: '#ff0000', sizeName: 'Medium', sku: 'RED-M', enabled: true, cost: 8, price: 22},
+    {id: 'variant-red-l', colorId: 'red', sizeId: 'l', colorName: 'Red', colorHex: '#ff0000', sizeName: 'Large', sku: 'RED-L', enabled: false, cost: 8, price: 24}
+  ];
+  const sizes = [
+    {id: 's', name: 'Small', cost: 8, price: 20},
+    {id: 'm', name: 'Medium', cost: 8, price: 22, ...(sameGeometry ? {} : {surfaceOverrides: {front: {widthMm: 360, heightMm: 460}}})},
+    {id: 'l', name: 'Large', cost: 8, price: 24}
+  ];
+  const product = withCatalog({catalog: {selectedSizeId: 'm', variants, typeSnapshot: {
+    sizes, combinations: variants.map(({colorId, sizeId, enabled}) => ({colorId, sizeId, enabled}))
+  }}});
+  const smallSnapshot = structuredClone(product);
+  smallSnapshot.catalog.selectedSizeId = 's';
+  media['mockups:mockup-red'].templateRecipe.product = smallSnapshot;
+  if (mediumMockup) {
+    const medium = structuredClone(media['mockups:mockup-red']);
+    medium.id = 'mockup-medium';
+    medium.imageUrl = sharedAsset ? '/assets/a55' : '/assets/a66';
+    medium.templateRecipe.product = structuredClone(product);
+    media['mockups:mockup-medium'] = medium;
+    media['asset:a66'] = {...media['asset:a55'], id: 'a66', name: 'medium.webp'};
+    product.mockupIds.push(medium.id);
+  }
+  const mapId = 'store-1:catalog-product';
+  const remoteIds = Object.fromEntries(variants.filter(variant => variant.enabled).map(variant => [variant.id, `gid://shopify/ProductVariant/${variant.sizeId}`]));
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media, [`remoteMaps:${mapId}`]: {
+    id: mapId, storeId: 'store-1', productId: product.id, remoteId: 'gid://shopify/Product/1',
+    remoteUpdatedAt: '2026-09-13T00:00:00Z',
+    mediaAssetIds: ['webp-v1:a55', 'webp-v1:a66'],
+    mediaIdsByAsset: {'webp-v1:a55': 'gid://shopify/MediaImage/s', 'webp-v1:a66': 'gid://shopify/MediaImage/m'},
+    catalogVariantIds: remoteIds,
+    ...(staleAssignment ? {catalogMediaAssignments: {'webp-v1:a55': {
+      mediaId: 'gid://shopify/MediaImage/s', colorId: 'red', variantIds: Object.values(remoteIds)
+    }}} : {})
+  }});
+  const operations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'USD'}}});
+    if (body.query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {
+      id: 'gid://shopify/Product/1', title: product.title, descriptionHtml: '', tags: [], status: 'DRAFT',
+      handle: 'pod-studio-catalog-product', updatedAt: '2026-09-13T00:00:00Z',
+      options: [{id: 'color', name: 'Color', optionValues: [{id: 'red', name: 'Red'}]},
+        {id: 'size', name: 'Size', optionValues: [{id: 's', name: 'Small'}, {id: 'm', name: 'Medium'}]}],
+      variants: {nodes: variants.filter(variant => variant.enabled).map(variant => ({
+        id: remoteIds[variant.id], price: String(variant.price), inventoryPolicy: 'DENY',
+        selectedOptions: [{name: 'Color', value: 'Red'}, {name: 'Size', value: variant.sizeName}]
+      })), pageInfo: {hasNextPage: false, endCursor: 'end'}}
+    }}});
+    if (body.query.includes('PodStudioProductUpdate')) return Response.json({data: {productUpdate: {product: {id: 'gid://shopify/Product/1', title: product.title, status: 'DRAFT'}, userErrors: []}}});
+    if (body.query.includes('PodStudioCatalogDetachMedia')) return Response.json({data: {productVariantDetachMedia: {userErrors: []}}});
+    if (body.query.includes('PodStudioCatalogAppendMedia')) return Response.json({data: {productVariantAppendMedia: {userErrors: []}}});
+    if (body.query.includes('PodStudioCatalogVariantUpdate') || body.query.includes('PodStudioCatalogFeaturedMedia')) return Response.json({data: {productVariantsBulkUpdate: {productVariants: Object.values(remoteIds).map(id => ({id})), userErrors: []}}});
+    throw new Error(`Unexpected operation: ${body.query}`);
+  };
+  return {product, storage, operations, mapId};
+}
+
+test('catalog sync limits selected-size media to matching enabled geometry', async t => {
+  const {product, storage, operations, mapId} = await sizeMediaSyncFixture(t);
+  await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage);
+  const assignments = (await storage.get('remoteMaps', mapId)).catalogMediaAssignments;
+  assert.deepEqual(assignments['webp-v1:a55'].variantIds, ['gid://shopify/ProductVariant/s']);
+  assert.deepEqual(operations.find(item => item.query.includes('PodStudioCatalogFeaturedMedia')).variables.variants,
+    [{id: 'gid://shopify/ProductVariant/s', mediaId: 'gid://shopify/MediaImage/s'}]);
+  assert.equal(operations.some(item => item.query.includes('PodStudioCatalogAppendMedia') && JSON.stringify(item.variables).includes('ProductVariant/m')), false);
+});
+
+test('catalog sync shares media across enabled sizes with identical geometry and excludes disabled sizes', async t => {
+  const {product, storage, operations, mapId} = await sizeMediaSyncFixture(t, {sameGeometry: true});
+  await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage);
+  assert.deepEqual((await storage.get('remoteMaps', mapId)).catalogMediaAssignments['webp-v1:a55'].variantIds,
+    ['gid://shopify/ProductVariant/m', 'gid://shopify/ProductVariant/s']);
+  assert.deepEqual(operations.find(item => item.query.includes('PodStudioCatalogFeaturedMedia')).variables.variants,
+    [{id: 'gid://shopify/ProductVariant/m', mediaId: 'gid://shopify/MediaImage/s'}, {id: 'gid://shopify/ProductVariant/s', mediaId: 'gid://shopify/MediaImage/s'}]);
+});
+
+test('catalog sync replaces stale cross-size media and features the matching size image on retry', async t => {
+  const {product, storage, operations, mapId} = await sizeMediaSyncFixture(t, {mediumMockup: true, staleAssignment: true});
+  await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage);
+  assert.deepEqual(operations.filter(item => /PodStudioCatalog(?:Detach|Append|Featured)Media/.test(item.query)).map(item => item.variables), [
+    {productId: 'gid://shopify/Product/1', variantMedia: [{variantId: 'gid://shopify/ProductVariant/m', mediaIds: ['gid://shopify/MediaImage/s']}]},
+    {productId: 'gid://shopify/Product/1', variantMedia: [{variantId: 'gid://shopify/ProductVariant/m', mediaIds: ['gid://shopify/MediaImage/m']}]},
+    {productId: 'gid://shopify/Product/1', variants: [{id: 'gid://shopify/ProductVariant/m', mediaId: 'gid://shopify/MediaImage/m'}]}
+  ]);
+  assert.deepEqual((await storage.get('remoteMaps', mapId)).catalogMediaAssignments['webp-v1:a66'].variantIds, ['gid://shopify/ProductVariant/m']);
+  operations.length = 0;
+  await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage);
+  assert.equal(operations.some(item => /PodStudioCatalog(?:Detach|Append|Featured)Media/.test(item.query)), false);
+});
+
+test('catalog sync rejects one image asset claiming incompatible size snapshots before transport', async t => {
+  const {product, storage, operations} = await sizeMediaSyncFixture(t, {mediumMockup: true, sharedAsset: true});
+  await assert.rejects(syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage),
+    error => error.status === 400 && /incompatible catalog visual snapshots/.test(error.message));
+  assert.deepEqual(operations, []);
+});
+
+test('catalog sync deduplicates one asset approved for compatible sizes without duplicate media writes', async t => {
+  const {product, storage, operations, mapId} = await sizeMediaSyncFixture(t, {sameGeometry: true, mediumMockup: true, sharedAsset: true});
+  await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage);
+  assert.deepEqual(Object.keys((await storage.get('remoteMaps', mapId)).catalogMediaAssignments), ['webp-v1:a55']);
+  assert.deepEqual(operations.find(item => item.query.includes('PodStudioCatalogAppendMedia')).variables.variantMedia,
+    [{variantId: 'gid://shopify/ProductVariant/m', mediaIds: ['gid://shopify/MediaImage/s']}, {variantId: 'gid://shopify/ProductVariant/s', mediaIds: ['gid://shopify/MediaImage/s']}]);
+});
+
+test('catalog sync restores compatible featured media when only a stale size association is detached', async t => {
+  const {product, storage, operations, mapId} = await sizeMediaSyncFixture(t, {mediumMockup: true, staleAssignment: true});
+  const mapping = await storage.get('remoteMaps', mapId);
+  mapping.catalogMediaAssignments['webp-v1:a66'] = {
+    mediaId: 'gid://shopify/MediaImage/m', colorId: 'red', variantIds: ['gid://shopify/ProductVariant/m']
+  };
+  await storage.upsert('remoteMaps', mapping);
+  await syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage);
+  assert.equal(operations.some(item => item.query.includes('PodStudioCatalogAppendMedia')), false);
+  assert.deepEqual(operations.find(item => item.query.includes('PodStudioCatalogFeaturedMedia')).variables.variants,
+    [{id: 'gid://shopify/ProductVariant/m', mediaId: 'gid://shopify/MediaImage/m'}]);
 });

@@ -191,6 +191,8 @@ export function ProductEditor(props: ProductEditorProps) {
   }, [catalog, surface, updateLayout, draft, currentSide, applyDraft]);
 
   const patchLayer = useCallback((id: string, patch: Partial<Layer>, withHistory = true) => {
+    const target = layers.find((layer) => layer.id === id);
+    if (!target || (target.locked && !(Object.keys(patch).length === 1 && patch.locked === false))) return;
     writeLayers(layers.map((layer) => layer.id === id ? fitLayer({...layer, ...patch} as Layer, printAspect) : layer), withHistory);
   }, [writeLayers, layers, printAspect]);
 
@@ -210,7 +212,7 @@ export function ProductEditor(props: ProductEditorProps) {
 
   const removeLayer = useCallback((id: string) => {
     const index = layers.findIndex((layer) => layer.id === id);
-    if (index < 0) return;
+    if (index < 0 || layers[index].locked) return;
     writeLayers(layers.filter((layer) => layer.id !== id));
     if (selectedId === id) setSelectedId('');
     setUndoDelete({layer: layers[index], index});
@@ -230,7 +232,7 @@ export function ProductEditor(props: ProductEditorProps) {
   const moveLayer = useCallback((id: string, step: 1 | -1) => {
     const index = layers.findIndex((layer) => layer.id === id);
     const target = index + step;
-    if (index < 0 || target < 0 || target >= layers.length) return;
+    if (index < 0 || target < 0 || target >= layers.length || layers[index].locked || layers[target].locked) return;
     const next = [...layers];
     [next[index], next[target]] = [next[target], next[index]];
     writeLayers(next);
@@ -238,7 +240,7 @@ export function ProductEditor(props: ProductEditorProps) {
 
   const duplicateLayer = useCallback((id: string) => {
     const source = layers.find((layer) => layer.id === id);
-    if (!source) return;
+    if (!source || source.locked) return;
     const copy = fitLayer({...source, id: crypto.randomUUID(), name: `${source.name} (bản sao)`, x: source.x + .03, y: source.y + .03} as Layer, printAspect);
     writeLayers([...layers, copy]);
     setSelectedId(copy.id);
@@ -568,11 +570,11 @@ const LayerRow = memo(function LayerRow({layer, selected, zoneHeightMm, onSelect
       <span><strong>{layer.name}</strong><small>{meta}</small></span>
     </button>
     <span className="pod-layer-tools">
-      <button type="button" aria-label={layer.visible === false ? 'Hiện lớp' : 'Ẩn lớp'} title={layer.visible === false ? 'Hiện lớp' : 'Ẩn lớp'} onClick={() => onToggle(layer.id, {visible: layer.visible === false})}>{layer.visible === false ? <EyeOff size={13} /> : <Eye size={13} />}</button>
+      <button type="button" disabled={layer.locked} aria-label={layer.visible === false ? 'Hiện lớp' : 'Ẩn lớp'} title={layer.visible === false ? 'Hiện lớp' : 'Ẩn lớp'} onClick={() => onToggle(layer.id, {visible: layer.visible === false})}>{layer.visible === false ? <EyeOff size={13} /> : <Eye size={13} />}</button>
       <button type="button" aria-label={layer.locked ? 'Mở khóa lớp' : 'Khóa lớp'} title={layer.locked ? 'Mở khóa lớp' : 'Khóa lớp'} onClick={() => onToggle(layer.id, {locked: !layer.locked})}>{layer.locked ? <Lock size={13} /> : <Unlock size={13} />}</button>
-      <button type="button" aria-label="Đưa lớp lên" title="Đưa lên" onClick={() => onMove(layer.id, 1)}><ArrowUp size={13} /></button>
-      <button type="button" aria-label="Đưa lớp xuống" title="Đưa xuống" onClick={() => onMove(layer.id, -1)}><ArrowDown size={13} /></button>
-      <button type="button" className="is-danger" aria-label="Xóa lớp" title="Xóa lớp" onClick={() => onRemove(layer.id)}><Trash2 size={13} /></button>
+      <button type="button" disabled={layer.locked} aria-label="Đưa lớp lên" title="Đưa lên" onClick={() => onMove(layer.id, 1)}><ArrowUp size={13} /></button>
+      <button type="button" disabled={layer.locked} aria-label="Đưa lớp xuống" title="Đưa xuống" onClick={() => onMove(layer.id, -1)}><ArrowDown size={13} /></button>
+      <button type="button" className="is-danger" disabled={layer.locked} aria-label="Xóa lớp" title="Xóa lớp" onClick={() => onRemove(layer.id)}><Trash2 size={13} /></button>
     </span>
   </div>;
 });
@@ -647,6 +649,8 @@ function PropertiesPanel({layer, draft, catalog, surface, zoneWidthMm, zoneHeigh
     <div className="pod-panel-heading"><span>Thuộc tính</span><small>{layer ? layer.name : surface?.name ?? 'Sản phẩm'}</small></div>
     <div className="pod-editor-controls">
       {layer ? <>
+        {layer.locked && <p className="pod-helper-copy">Lớp đang khóa. Mở khóa trong danh sách lớp để chỉnh sửa.</p>}
+        <fieldset disabled={layer.locked} style={{border: 0, padding: 0, margin: 0, minWidth: 0}}>
         {layer.type === 'text' && <TextProperties layer={layer} onPatch={onPatch} />}
         <div className="pod-control-section">
           <div className="pod-control-title"><span>Vị trí trong vùng in</span></div>
@@ -664,6 +668,7 @@ function PropertiesPanel({layer, draft, catalog, surface, zoneWidthMm, zoneHeigh
           <p className="pod-helper-copy">Trên bản in: {widthMm} × {heightMm} mm, vẫn nằm trong vùng in.</p>
         </div>
         <div className="pod-danger-row"><button type="button" className="button" onClick={onDuplicate}><Copy size={15} />Nhân bản lớp</button><button type="button" className="button danger-outline" disabled={layer.locked} onClick={onRemove}><Trash2 size={15} />Xóa lớp</button></div>
+        </fieldset>
       </> : <>
         <p className="pod-empty-note">Chọn một lớp trên canvas hoặc trong panel bên trái để chỉnh sửa.</p>
         {catalog ? <>

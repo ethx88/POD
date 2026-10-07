@@ -191,6 +191,10 @@ function ProductTypeCatalog({onOpen}: {onOpen: (id: string) => void}) {
   }
 
   function remove(type: ProductType) {
+    if (type.id === `generic-${type.kind}`) {
+      studio.notify('Mẫu mặc định chỉ có thể lưu trữ. Dùng thao tác Lưu trữ để ẩn mẫu khỏi danh sách tạo sản phẩm.', {error: true});
+      return;
+    }
     const usage = usageOf(type.id);
     studio.ask({
       title: 'Xóa mẫu sản phẩm?',

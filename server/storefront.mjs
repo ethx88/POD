@@ -6,6 +6,8 @@ import path from 'node:path';
 
 import sharp from 'sharp';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
+import { validateCatalogProduct } from '../shared/catalog.mjs';
+import { constrainSurfacePlacement, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface } from '../shared/print-layout.mjs';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/storefront/', import.meta.url));
 const PUBLIC_ROOT = path.dirname(PUBLIC_DIR);
@@ -136,6 +138,10 @@ function validateTemplateProduct(product) {
   if (!product || typeof product.id !== 'string' || !Array.isArray(product.slots) || product.slots.length === 0) {
     throw Object.assign(new Error('Sản phẩm chưa có slot tùy chỉnh.'), { status: 400 });
   }
+  if (product.catalog) {
+    try { validateCatalogProduct(product); }
+    catch (error) { throw Object.assign(new Error(error.message), { status: 400 }); }
+  }
   const ids = new Set();
   for (const slot of product.slots) {
     if (!isNormalizedSlot(slot) || ids.has(slot.id)) {
@@ -233,6 +239,7 @@ async function loadAssetBuffer(store, assetId) {
 }
 
 async function loadProductArtwork(store, url) {
+  if (typeof url === 'string' && url.startsWith('data:')) return parseDataUrl(url).buffer;
   const assetId = internalAssetId(url);
   if (assetId) return loadAssetBuffer(store, assetId);
   const sample = typeof url === 'string' ? /^\/samples\/([A-Za-z0-9._/-]+)$/.exec(url)?.[1] : null;
@@ -272,11 +279,51 @@ function internalAssetId(url) {
   return match?.[1] || null;
 }
 
-async function renderArtwork(store, template, values) {
+async function clippedComposite(layer, rotation, centerX, centerY, width, height) {
+  const composite = await centeredComposite(layer, rotation, centerX, centerY);
+  const metadata = await sharp(composite.input).metadata();
+  const left = Math.max(0, composite.left), top = Math.max(0, composite.top);
+  const right = Math.min(width, composite.left + metadata.width), bottom = Math.min(height, composite.top + metadata.height);
+  if (right <= left || bottom <= top) return null;
+  return { input: await sharp(composite.input).extract({ left: left - composite.left, top: top - composite.top, width: right - left, height: bottom - top }).png().toBuffer(), left, top };
+}
+
+async function catalogTextLayer(layer, width, height, surface) {
+  const boxWidth = Math.max(1, Math.round(layer.width * width));
+  const boxHeight = Math.max(1, Math.round(layer.height * height));
+  const size = Math.max(1, Math.min(2400, layer.sizePt * 25.4 / 72 / surface.heightMm * height));
+  const spacing = Math.round(size * (layer.tracking || 0) / 100 * 1024);
+  const lines = await Promise.all(layer.text.split('\n').map(async line => {
+    if (!line.trim()) return null;
+    const markup = `<span font_family="${escapeXml(layer.font)}" weight="${layer.weight}" size="${Math.round(size * 1024)}" foreground="${escapeXml(layer.color)}" letter_spacing="${spacing}">${escapeXml(line)}</span>`;
+    return sharp({ text: { text: markup, rgba: true, dpi: 72 } }).png().toBuffer({ resolveWithObject: true });
+  }));
+  const blockWidth = Math.max(...lines.map(line => line?.info.width || 0), 1);
+  const scale = Math.min(1, boxWidth / blockWidth);
+  const lineHeight = size * 1.18 * scale;
+  const composites = [];
+  for (const [index, line] of lines.entries()) {
+    if (!line) continue;
+    const lineWidth = Math.max(1, Math.round(line.info.width * scale));
+    const linePixels = await sharp(line.data).resize({ width: lineWidth }).png().toBuffer();
+    const blockLeft = (boxWidth - blockWidth * scale) / 2;
+    const offset = layer.align === 'left' ? 0 : layer.align === 'right' ? blockWidth * scale - lineWidth : (blockWidth * scale - lineWidth) / 2;
+    const composite = await clippedComposite(linePixels, 0, blockLeft + offset + lineWidth / 2,
+      boxHeight / 2 + (index - (lines.length - 1) / 2) * lineHeight, boxWidth, boxHeight);
+    if (composite) composites.push(composite);
+  }
+  return sharp({ create: { width: boxWidth, height: boxHeight, channels: 4, background: '#00000000' } }).composite(composites).png().toBuffer();
+}
+
+async function renderArtworkView(store, template, values, view = 'front') {
   const product = template.product;
+  const catalog = product.catalog;
+  const surface = resolvePrintSurface(catalog, view);
+  const layout = catalog?.layouts.find(item => item.surfaceId === surface?.id);
   const width = Math.max(320, Math.min(2400, Number(product.exportWidth) || 1200));
   const height = Math.max(320, Math.min(2400, Number(product.exportHeight) || 1200));
-  const color = /^#[0-9a-f]{6}$/i.test(product.color || '') ? product.color : '#eee8df';
+  const selectedColor = catalog?.variants.find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId)?.colorHex || product.color;
+  const color = /^#[0-9a-f]{6}$/i.test(selectedColor || '') ? selectedColor : '#eee8df';
   const silhouette = Buffer.from(`<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
     <defs><filter id="s"><feDropShadow dx="0" dy="18" stdDeviation="24" flood-opacity=".16"/></filter></defs>
     <rect width="100%" height="100%" fill="#f7f4ef"/>
@@ -284,9 +331,22 @@ async function renderArtwork(store, template, values) {
     <path d="M ${width * .14} ${height * .2} Q ${width * .5} ${height * .08} ${width * .86} ${height * .2}" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="${Math.max(2, width * .006)}"/>
   </svg>`);
   const composites = [];
-  const artwork = await loadProductArtwork(store, product.artworkUrl);
+  const stack = layout?.layers?.length ? layersForColor(layout, catalog.selectedColorId) : null;
+  for (const layer of stack || []) {
+    if (!layerDrawsInk(layer)) continue;
+    let pixels;
+    if (layer.type === 'image') {
+      const input = await loadProductArtwork(store, layer.src);
+      if (!input) throw Object.assign(new Error('Không đọc được ảnh của lớp thiết kế.'), { status: 400 });
+      pixels = await sharp(input).resize(Math.max(1, Math.round(layer.width * width)), Math.max(1, Math.round(layer.height * height)), { fit: 'fill' }).png().toBuffer();
+    } else pixels = await catalogTextLayer(layer, width, height, surface);
+    const composite = await clippedComposite(pixels, layer.rotation || 0, (layer.x + layer.width / 2) * width, (layer.y + layer.height / 2) * height, width, height);
+    if (composite) composites.push(composite);
+  }
+  const artworkUrl = catalog ? (stack ? '' : resolveLayoutArtwork(layout, catalog.selectedColorId)) : view === 'back' ? product.backArtworkUrl : product.artworkUrl;
+  const artwork = await loadProductArtwork(store, artworkUrl);
   if (artwork) {
-    const placement = product.placement || { x: .2, y: .2, width: .6, height: .6, rotation: 0 };
+    const placement = layout?.placement || (view === 'back' ? product.backPlacement : product.placement) || { x: .2, y: .2, width: .6, height: .6, rotation: 0 };
     const layer = await sharp(artwork)
       .ensureAlpha()
       .resize(Math.round(placement.width * width), Math.round(placement.height * height), {
@@ -295,9 +355,27 @@ async function renderArtwork(store, template, values) {
       })
       .png()
       .toBuffer();
-    composites.push(await centeredComposite(layer, placement.rotation || 0, (placement.x + placement.width / 2) * width, (placement.y + placement.height / 2) * height));
+    const composite = await clippedComposite(layer, placement.rotation || 0, (placement.x + placement.width / 2) * width, (placement.y + placement.height / 2) * height, width, height);
+    if (composite) composites.push(composite);
   }
-  for (const slot of template.slots) {
+  if (surface?.kind === 'wrap' && layout?.mode === 'opposed') {
+    if (!layout.secondaryArtworkUrl && stack) {
+      const primary = await sharp({ create: { width, height, channels: 4, background: '#00000000' } }).composite(composites).png().toBuffer();
+      for (const shift of [Math.round(width / 2), Math.round(width / 2) - width]) {
+        const repeated = await clippedComposite(primary, 0, width / 2 + shift, height / 2, width, height);
+        if (repeated) composites.push(repeated);
+      }
+    } else {
+      const input = await loadProductArtwork(store, layout.secondaryArtworkUrl || artworkUrl);
+      if (input) {
+        const placement = constrainSurfacePlacement(layout.secondaryPlacement || { ...layout.placement, x: layout.placement.x + .5 }, surface);
+        const pixels = await sharp(input).resize(Math.max(1, Math.round(placement.width * width)), Math.max(1, Math.round(placement.height * height)), { fit: 'contain' }).png().toBuffer();
+        const composite = await clippedComposite(pixels, placement.rotation || 0, (placement.x + placement.width / 2) * width, (placement.y + placement.height / 2) * height, width, height);
+        if (composite) composites.push(composite);
+      } else if (layout.secondaryArtworkUrl) throw Object.assign(new Error('Không đọc được ảnh thứ hai của wrap.'), { status: 400 });
+    }
+  }
+  for (const slot of view === 'front' ? template.slots : []) {
     const current = values[slot.id];
     if (!current) continue;
     const left = Math.round(slot.x * width);
@@ -317,6 +395,19 @@ async function renderArtwork(store, template, values) {
     composites.push(await centeredComposite(layer, slot.rotation || 0, left + slotWidth / 2, top + slotHeight / 2));
   }
   return sharp(silhouette).composite(composites).png().toBuffer();
+}
+
+async function renderArtwork(store, template, values) {
+  const front = await renderArtworkView(store, template, values);
+  const catalog = template.product.catalog;
+  const backSurface = resolvePrintSurface(catalog, 'back');
+  const frontSurface = resolvePrintSurface(catalog, 'front');
+  const backLayout = catalog?.layouts.find(layout => layout.surfaceId === backSurface?.id);
+  if (!backSurface || backSurface.id === frontSurface?.id || !layoutDrawsInk(backLayout, backSurface, catalog.selectedColorId)) return front;
+  const back = await renderArtworkView(store, template, values, 'back');
+  const { width, height } = await sharp(front).metadata();
+  return sharp({ create: { width: width * 2, height, channels: 4, background: '#f7f4ef' } })
+    .composite([{ input: front, left: 0, top: 0 }, { input: back, left: width, top: 0 }]).png().toBuffer();
 }
 
 async function resolvePublished(store, token) {
@@ -348,8 +439,25 @@ function sanitizedSlots(slots) {
 }
 
 function bridgeProduct(product) {
-  const keys = ['id', 'title', 'kind', 'color', 'price', 'placement', 'createdAt', 'status', 'description', 'tags', 'sizes', 'slots', 'exportWidth', 'exportHeight', 'backPlacement'];
+  const keys = ['id', 'title', 'kind', 'color', 'price', 'placement', 'createdAt', 'status', 'description', 'tags', 'sizes', 'slots', 'exportWidth', 'exportHeight', 'backPlacement', 'revision', 'catalog'];
   return Object.fromEntries(keys.filter(key => product[key] !== undefined).map(key => [key, key === 'slots' ? sanitizedSlots(product.slots) : clone(product[key])]));
+}
+
+// All image-bearing fields travel as owned bytes, including inactive colors and back surfaces.
+function catalogSources(product) {
+  const sources = [];
+  for (const layout of product.catalog?.layouts || []) {
+    for (const key of ['artworkUrl', 'secondaryArtworkUrl']) {
+      if (layout[key]) sources.push([layout, key]);
+    }
+    for (const key of Object.keys(layout.colorArtworks || {})) {
+      if (layout.colorArtworks[key]) sources.push([layout.colorArtworks, key]);
+    }
+    for (const layer of layout.layers || []) {
+      if (layer.type === 'image' && layer.src) sources.push([layer, 'src']);
+    }
+  }
+  return sources;
 }
 
 function assertBridgeProduct(product) {
@@ -473,7 +581,18 @@ export async function publishRemoteTemplate(store, product, remote) {
   const backArtwork = await bridgeArtwork(store, product.backArtworkUrl, 'back-artwork');
   if (artwork) assets.artwork = artwork;
   if (backArtwork) assets.backArtwork = backArtwork;
-  const payload = JSON.stringify({ product: bridgeProduct(product), assets });
+  const bridgedProduct = bridgeProduct(product);
+  const references = new Map();
+  for (const [owner, key] of catalogSources(bridgedProduct)) {
+    const source = owner[key];
+    if (!references.has(source)) {
+      const assetKey = `catalog-${references.size}`;
+      assets[assetKey] = await bridgeArtwork(store, source, assetKey);
+      references.set(source, `/assets/${assetKey}`);
+    }
+    owner[key] = references.get(source);
+  }
+  const payload = JSON.stringify({ product: bridgedProduct, assets });
   if (Buffer.byteLength(payload) > JSON_LIMIT) throw Object.assign(new Error('Product snapshot vượt giới hạn bridge 18 MB.'), { status: 413 });
   const published = await remoteJson(remote, '/api/customize/admin/import-publish', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: payload,
@@ -649,7 +768,8 @@ export function createStorefrontHandler({
         assertJsonRequest(req);
         if (!adminAuthorized(req)) return sendError(res, 403, 'Import template chỉ dành cho quản trị viên.'), true;
         const body = await readJson(req);
-        if (!exactKeys(body, ['product', 'assets']) || !body.product || !exactKeys(body.assets, ['artwork', 'backArtwork'])) {
+        if (!exactKeys(body, ['product', 'assets']) || !body.product || !body.assets || typeof body.assets !== 'object' || Array.isArray(body.assets) ||
+          Object.keys(body.assets).some(key => !['artwork', 'backArtwork'].includes(key) && !/^catalog-\d+$/.test(key))) {
           return sendError(res, 400, 'Product bridge payload không hợp lệ.'), true;
         }
         if (!body.product || typeof body.product !== 'object' || Array.isArray(body.product) || !Array.isArray(body.product.slots)) {
@@ -658,6 +778,13 @@ export function createStorefrontHandler({
         if (body.product.artworkUrl || body.product.backArtworkUrl) return sendError(res, 400, 'Bridge không chấp nhận artwork URL.'), true;
         const product = bridgeProduct(body.product);
         assertBridgeProduct(product);
+        const sources = catalogSources(product);
+        for (const [owner, key] of sources) {
+          const assetKey = internalAssetId(owner[key]);
+          if (!assetKey || !/^catalog-\d+$/.test(assetKey) || !Object.hasOwn(body.assets, assetKey)) {
+            return sendError(res, 400, 'Bridge catalog chỉ chấp nhận asset đi kèm.'), true;
+          }
+        }
         const prepared = {};
         for (const [key, value] of Object.entries(body.assets)) {
           if (!exactKeys(value, ['name', 'dataUrl']) || typeof value.name !== 'string' || !value.name.trim() || value.name.length > 240) {
@@ -667,6 +794,12 @@ export function createStorefrontHandler({
           try { await sharp(parsed.buffer).metadata(); }
           catch { return sendError(res, 400, 'Bridge asset không đọc được.'), true; }
           prepared[key] = value;
+        }
+        const importedSources = new Map();
+        for (const [owner, key] of sources) {
+          const assetKey = internalAssetId(owner[key]);
+          if (!importedSources.has(assetKey)) importedSources.set(assetKey, (await store.saveAsset(prepared[assetKey])).url);
+          owner[key] = importedSources.get(assetKey);
         }
         if (prepared.artwork) {
           const asset = await store.saveAsset(prepared.artwork);
