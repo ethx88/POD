@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import net from 'node:net';
 import {createRequire} from 'node:module';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -97,9 +98,18 @@ function at(image,x,y) {return [...image.data.subarray((Math.round(y*image.info.
 test('real lifestyle PNG compositor retains full stack and immutable recipe through SQLite reopen', {timeout:60000}, async t => {
   const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'pod-lifestyle-fixture-'));
   let storage,vite;
-  t.after(async()=>{try{await vite?.close();}finally{try{await storage?.close();}finally{await fs.rm(tmp,{recursive:true,force:true});}}});
-  vite=await createServer({configFile:false,logLevel:'silent',cacheDir:path.join(tmp,'vite-cache'),
-    optimizeDeps:{noDiscovery:true,include:[]},server:{host:'127.0.0.1',port:0,strictPort:false,hmr:false,watch:null,preTransformRequests:false}});
+  t.after(async()=>{
+    try {vite?.httpServer?.closeAllConnections();await vite?.close();}
+    finally {await storage?.close();await fs.rm(tmp,{recursive:true,force:true});}
+  });
+  const reservation=net.createServer();
+  await new Promise((resolve,reject)=>{reservation.once('error',reject);reservation.listen(0,'127.0.0.1',resolve);});
+  const fixturePort=reservation.address().port;
+  await new Promise((resolve,reject)=>reservation.close(error=>error?reject(error):resolve()));
+  vite=await createServer({configFile:false,cacheDir:path.join(tmp,'vite-cache'),logLevel:'silent',
+    optimizeDeps:{noDiscovery:true,include:[]},
+    server:{host:'127.0.0.1',port:fixturePort,strictPort:false,watch:null,hmr:false,preTransformRequests:false}});
+
   vite.middlewares.use((request,response,next)=>{if(request.url==='/__lifestyle_fixture'){response.setHeader('content-type','text/html');response.end('<!doctype html><title>Lifestyle fixture</title>');}else next();});
   await vite.listen();
   const port=vite.httpServer.address().port;

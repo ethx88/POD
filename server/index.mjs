@@ -128,6 +128,7 @@ function validateRecord(collection, record) {
   if (record.id != null) assertId(record.id);
   if (collection === 'products') {
     assertString(record.title, 'title', { max: 240 });
+    if (record.mockupBackgroundColor !== undefined && (typeof record.mockupBackgroundColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(record.mockupBackgroundColor))) throw new HttpError(400, 'Invalid mockup background: use a 6-digit hex color');
     if (!PRODUCT_KIND_SET.has(record.kind)) throw new HttpError(400, 'Invalid product kind');
     assertFinite(record.price, 'price');
     if (record.price < 0) throw new HttpError(400, 'Invalid price');
@@ -259,6 +260,22 @@ async function withCustomizerAttachLock(key, operation) {
   await previous;
   try { return await operation(); }
   finally { release(); if (customizerAttachLocks.get(key) === tail) customizerAttachLocks.delete(key); }
+}
+
+async function activateAttachedPublication(remote, published) {
+  const body = JSON.stringify({token: published.token, shopifyBinding: published.shopifyBinding});
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const activation = await remoteJson(remote, '/api/customize/admin/activate-publication', {method: 'POST', headers: {'content-type': 'application/json'}, body});
+      if (activation.ok !== true || !Number.isInteger(activation.version) || activation.version < 1 ||
+        activation.shopifyBinding?.storeId !== published.shopifyBinding.storeId || activation.shopifyBinding?.remoteProductId !== published.shopifyBinding.remoteProductId) throw new Error('Invalid publication activation receipt');
+      return activation;
+    } catch (error) {
+      // Retry the same idempotent target after uncertain transport/server responses.
+      // A client rejection is definitive; never republish or roll back a newer activation.
+      if (attempt === 1 || (error.status >= 400 && error.status < 500)) throw error;
+    }
+  }
 }
 
 export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path.resolve('.pod-studio-data'), staticDir, encrypt, decrypt } = {}) {
@@ -717,9 +734,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const published = await publishRemoteTemplate(store, product, remote, {storeId: storeRecord.id, storefrontOrigins, expectedRemoteProductId: mapping.remoteId});
         const attached = await attachShopifyCustomizer(storeRecord, product, store, { endpoint: remote.origin, token: published.token, expectedRemoteProductId: published.shopifyBinding.remoteProductId });
         try {
-          const activation = await remoteJson(remote, '/api/customize/admin/activate-publication', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({token: published.token, shopifyBinding: published.shopifyBinding})});
-          if (activation.ok !== true || !Number.isInteger(activation.version) || activation.version < 1 ||
-            activation.shopifyBinding?.storeId !== published.shopifyBinding.storeId || activation.shopifyBinding?.remoteProductId !== published.shopifyBinding.remoteProductId) throw new Error('Invalid publication activation receipt');
+          await activateAttachedPublication(remote, published);
         } catch {
           throw new HttpError(409, 'Shopify đã nhận customizer nhưng activation chưa được xác nhận. Hãy reconcile publication trước khi thử lại.');
         }
