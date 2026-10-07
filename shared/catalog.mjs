@@ -4,6 +4,7 @@ import {createCalendarSurfaces, createCalendarLayers} from './calendar.mjs';
 
 const PRODUCT_KIND_SET = new Set(PRODUCT_KINDS);
 const WRAP_PRODUCT_KIND_SET = new Set(WRAP_PRODUCT_KINDS);
+const NONPRINTABLE_BACK_KINDS = new Set(['mousepad', 'doormat', 'canvas']);
 const STATUS_VALUES = new Set(['draft', 'ready', 'archived']);
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const DEFAULT_PLACEMENT = Object.freeze({ x: .2, y: .2, width: .6, height: .6, rotation: 0 });
@@ -436,6 +437,7 @@ export function validateProductType(type) {
       if (typeof surface[field] !== 'number' || !Number.isFinite(surface[field]) || surface[field] < 0) fail(`Invalid surface ${field}`);
     }
     if (!Array.isArray(surface.views) || !surface.views.length || surface.views.some(view => !['front', 'back'].includes(view))) fail('Invalid surface views');
+    if (surface.views.includes('back') && (NONPRINTABLE_BACK_KINDS.has(type.kind) || NONPRINTABLE_BACK_KINDS.has(type.templateKind))) fail('Back print surfaces are unsupported for mousepad, doormat, and canvas templates');
     // The editor has an explicit surface selector and the compositor renders all visible panels.
     // Multiple surfaces may share a view, while a single surface must not repeat its view entries.
     if (new Set(surface.views).size !== surface.views.length) fail('Surface views must be unique');
@@ -523,11 +525,20 @@ function createCatalogProductSnapshot(type, design, options, allowDraft = false)
   }
   if (!variants.length) fail('Selected color and size have no enabled combination');
   const typeSnapshot = clone(type);
+  const selectedSizeIds = new Set(variants.map(variant => variant.sizeId));
   const layouts = type.surfaces.map(surface => {
-    const isInitialSurface = surface.kind === 'wrap' || surface.views.includes('front');
+    const isInitialSurface = surface.kind === 'wrap' || surface.views.includes('front') || type.surfaces.length === 1;
+    // Initial artwork must fit every selected size, including narrower size-specific safe areas.
+    const placement = type.sizes.filter(size => selectedSizeIds.has(size.id)).reduce((placement, size) => {
+      const effectiveSurface = {...surface, ...size.surfaceOverrides?.[surface.id]};
+      const rect = getPrintableRect(effectiveSurface);
+      if (placement.rotation === 0 && placement.x >= rect.x && placement.y >= rect.y
+        && placement.x + placement.width <= rect.x + rect.width && placement.y + placement.height <= rect.y + rect.height) return placement;
+      return constrainSurfacePlacement(placement, effectiveSurface);
+    }, clone(surface.kind === 'wrap' ? MUG_PLACEMENT : DEFAULT_PLACEMENT));
     return {
       surfaceId: surface.id, artworkUrl: isInitialSurface ? design.imageUrl : '', designId: design.id,
-      placement: clone(surface.kind === 'wrap' ? MUG_PLACEMENT : DEFAULT_PLACEMENT),
+      placement,
       ...(surface.kind === 'wrap' ? { mode: 'single' } : {}),
       ...(type.kind==='calendar'?{layers:createCalendarLayers(surface,type.calendarYear,design.imageUrl,design.id)}:{}),
     };
@@ -549,7 +560,9 @@ function createCatalogProductSnapshot(type, design, options, allowDraft = false)
   };
   if (WRAP_PRODUCT_KIND_SET.has(type.kind)) {
     product.backArtworkUrl = design.imageUrl;
-    product.backPlacement = clone(MUG_PLACEMENT);
+    const backSurface = type.surfaces.find(surface => surface.views.includes('back'));
+    const backLayout = layouts.find(layout => layout.surfaceId === backSurface?.id) || layouts[0];
+    product.backPlacement = clone(backLayout?.placement || MUG_PLACEMENT);
   }
   return product;
 }
@@ -764,7 +777,7 @@ function createLegacyType(product) {
   type.combinations = type.sizes.map(size => ({ colorId: 'legacy-color', sizeId: size.id, enabled: true }));
   const widthMm = (product.exportWidth || 1800) * 25.4 / 300;
   const heightMm = (product.exportHeight || 2400) * 25.4 / 300;
-  const views = product.kind === 'poster' ? ['front'] : ['front', 'back'];
+  const views = product.kind === 'poster' || NONPRINTABLE_BACK_KINDS.has(type.kind) || NONPRINTABLE_BACK_KINDS.has(type.templateKind) ? ['front'] : ['front', 'back'];
   type.surfaces = views.map(view => ({
     id: view,
     name: view === 'front' ? 'Mặt trước legacy' : 'Mặt sau legacy',
@@ -781,6 +794,17 @@ function createLegacyType(product) {
   if (legacyTypeNeedsDraft(type)) type.status = 'draft';
   validateProductType(type);
   return type;
+}
+
+function provenSyntheticLegacyBack(type, product, backup) {
+  const original = backup?.products?.find(item => item.id === product.id && !item.catalog);
+  if (!original || JSON.stringify(original) !== JSON.stringify(product) || type.id !== legacyTypeId(product.id)
+    || type.legacyProductId !== product.id || type.kind !== product.kind || type.templateKind !== product.kind
+    || type.templateRevision !== 'native-alpha-v4') return false;
+  const front = createLegacyType(product).surfaces[0];
+  const back = {...front, id: 'back', name: 'Mặt sau legacy', views: ['back']};
+  return type.surfaces.length === 2 && type.surfaces.some(surface => JSON.stringify(surface) === JSON.stringify(front))
+    && type.surfaces.some(surface => JSON.stringify(surface) === JSON.stringify(back));
 }
 
 export async function migrateCatalog(store) {
@@ -807,9 +831,29 @@ export async function migrateCatalog(store) {
   for (const product of legacyProducts) {
     const typeId = legacyTypeId(product.id);
     let type = existingTypes.get(typeId);
+    let repaired = false;
+    if (type?.legacyProductId === product.id && (NONPRINTABLE_BACK_KINDS.has(type.kind) || NONPRINTABLE_BACK_KINDS.has(type.templateKind))
+      && type.surfaces.some(surface => surface.views.includes('back'))) {
+      const backup = existingBackup || await store.get('catalogBackups', 'catalog-v1');
+      if (!provenSyntheticLegacyBack(type, product, backup)) fail(`Legacy migration for ${product.id} has an unverified nonprintable back surface; repair its saved type explicitly before retrying migration`);
+      const repairBackupId = `catalog-legacy-back-${stableSuffix(product.id)}`;
+      if (!await store.get('catalogBackups', repairBackupId)) {
+        await store.upsert('catalogBackups', {id: repairBackupId, createdAt: new Date().toISOString(), productId: product.id,
+          sourceBackupId: 'catalog-v1', product: clone(product), productType: clone(type)});
+      }
+      type = {...type, surfaces: type.surfaces.filter(surface => !surface.views.includes('back')), sizes: type.sizes.map(size => {
+        if (!size.surfaceOverrides || !Object.hasOwn(size.surfaceOverrides, 'back')) return size;
+        const {back, ...surfaceOverrides} = size.surfaceOverrides;
+        return {...size, surfaceOverrides};
+      })};
+      repaired = true;
+    }
     if (type?.legacyProductId === product.id && type.status === 'ready' && legacyTypeNeedsDraft(type)) {
       // A previous startup may have saved the legacy type before product creation failed.
       type = {...type, status: 'draft'};
+      repaired = true;
+    }
+    if (repaired) {
       validateProductType(type);
       await store.upsert('productTypes', type);
       existingTypes.set(type.id, type);

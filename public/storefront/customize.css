@@ -17,7 +17,7 @@ body {
     #f6f1e9;
 }
 
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 
 .shell { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 64px 0 80px; }
 .intro { max-width: 850px; margin-bottom: 40px; }
@@ -39,9 +39,9 @@ h2 { margin: 7px 0 4px; font-family: Georgia, "Times New Roman", serif; font-siz
 .field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .field label { font-size: .87rem; font-weight: 750; }
 .counter { color: #857b71; font-size: .72rem; }
-.field input[type="text"], .file-control { width: 100%; border: 1px solid #d8cec4; border-radius: 12px; background: #fffefa; color: #27231f; }
-.field input[type="text"] { min-height: 48px; padding: 0 14px; outline: none; }
-.field input[type="text"]:focus { border-color: #9a6748; box-shadow: 0 0 0 3px rgba(154, 103, 72, .12); }
+.field input[type="text"], .field select, .file-control { width: 100%; border: 1px solid #d8cec4; border-radius: 12px; background: #fffefa; color: #27231f; }
+.field input[type="text"], .field select { min-height: 48px; padding: 0 14px; outline: none; }
+.field input[type="text"]:focus, .field select:focus { border-color: #9a6748; box-shadow: 0 0 0 3px rgba(154, 103, 72, .12); }
 .file-control { position: relative; display: flex; min-height: 82px; align-items: center; gap: 12px; padding: 14px; border-style: dashed; cursor: pointer; }
 .file-control input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .file-badge { display: grid; width: 44px; height: 44px; flex: 0 0 auto; place-items: center; border-radius: 10px; background: #f0e3d5; color: #8f5838; font-weight: 800; }

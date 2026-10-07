@@ -139,7 +139,7 @@ export async function renderProductMockup(product: Product, options: ProductMock
   return canvas;
 }
 
-async function renderCatalogArtwork(image:HTMLImageElement|undefined,layout:SurfaceLayout,surface:PrintSurface,colorId:string,strict?:boolean,preComposited?:boolean,productColor?:string) {
+export async function renderCatalogArtwork(image:HTMLImageElement|undefined,layout:SurfaceLayout,surface:PrintSurface,colorId:string,strict?:boolean,preComposited?:boolean,productColor?:string) {
  const scale=Math.min(1,1200/Math.max(surface.widthMm*surface.dpi/25.4,surface.heightMm*surface.dpi/25.4));
  const width=Math.max(1,Math.round(surface.widthMm*surface.dpi/25.4*scale));
  const height=Math.max(1,Math.round(surface.heightMm*surface.dpi/25.4*scale));

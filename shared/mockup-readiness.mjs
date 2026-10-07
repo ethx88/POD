@@ -2,6 +2,7 @@ import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection
 import {layersForColor, resolvePrintSurface, visualLayers} from './print-layout.mjs';
 
 export const CURRENT_MOCKUP_RECIPE_REVISION = 'native-alpha-v4';
+export const LIFESTYLE_PROJECTION = 'lifestyle-quad-v1';
 
 export function stableVisualValue(value) {
   if (Array.isArray(value)) return value.map(stableVisualValue);
@@ -96,15 +97,14 @@ export function legacyVisualState(product, recipeRevision, view, projection) {
 }
 
 export function catalogMockupVariants(mockup, product) {
+  if (mockup.lifestyleRecipe) return catalogLifestyleMockupVariants(mockup, product);
   const recipe = mockup.templateRecipe;
   const renderedProduct = recipe?.product;
   if (!recipe || !renderedProduct) throw preflightError(`Mockup ${mockup.id} is missing its visual snapshot.`);
+  if (!hasValidCalendarMockupPage(recipe, product)) {
+    throw preflightError(`Mockup ${mockup.id} was approved for an older calendar page. Render and approve a current mockup before Shopify sync.`);
+  }
   if (renderedProduct.catalog) {
-    const snapshot = product.catalog.typeSnapshot;
-    if ((snapshot.kind === 'calendar' || snapshot.templateKind === 'calendar') && recipe.surfaceId != null
-      && !snapshot.surfaces.some(surface => surface.id === recipe.surfaceId && surface.views.includes(recipe.view))) {
-      throw preflightError(`Mockup ${mockup.id} was approved for an older calendar page. Render and approve a current mockup before Shopify sync.`);
-    }
     const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupCompositor(renderedProduct, recipe.compositor, recipe.view, recipe.surfaceId), mockupProjection(renderedProduct, recipe.projection), recipe.surfaceId);
     const colorId = renderedProduct.catalog.selectedColorId;
     const visualKey = JSON.stringify(rendered);
@@ -136,6 +136,81 @@ export function catalogMockupVariants(mockup, product) {
   throw preflightError(`Mockup ${mockup.id} is missing a current catalog visual snapshot.`);
 }
 
+// Lifestyle projects the print stack onto a user photograph, not a native-alpha template.
+// Its identity binds its own photo, mask, mesh and effects to the selected print geometry.
+export function hasValidCalendarMockupPage(recipe, product) {
+  const isCalendar = item => item?.kind === 'calendar' || item?.catalog?.typeSnapshot?.kind === 'calendar' || item?.catalog?.typeSnapshot?.templateKind === 'calendar';
+  if (!isCalendar(recipe.product) && !isCalendar(product)) return true;
+  if (recipe.view !== 'front' || typeof recipe.surfaceId !== 'string' || !recipe.surfaceId) return false;
+  return [recipe.product, product].filter(Boolean).every(item => item.catalog?.typeSnapshot?.surfaces?.some(surface =>
+    surface.id === recipe.surfaceId && surface.views.includes('front') && (surface.pageRole === 'cover' || surface.pageRole === 'month')));
+}
+
+export function catalogLifestyleVisualState(product, recipe) {
+  if (!product.catalog || !hasValidCalendarMockupPage(recipe, product)) return null;
+  // Recipes saved before explicit panel IDs rendered the first surface of their frozen snapshot.
+  // Never borrow today's editor selection for an old saved image.
+  let surfaceId = recipe.surfaceId;
+  try { surfaceId ??= resolvePrintSurface(recipe.product?.catalog, recipe.view)?.id; }
+  catch { return null; }
+  let surface;
+  try { surface = resolvePrintSurface(product.catalog, recipe.view, surfaceId); }
+  catch { return null; }
+  if (!surface) return null;
+  const catalog = product.catalog;
+  const variant = catalog.variants.find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId);
+  const color = variant?.colorHex ?? product.color;
+  // One user quad depicts one print panel, even when the native renderer paints other panels of this view.
+  // Resolve automatic text ink with the exact variant color passed to the print compositor.
+  const scoped = {...product, catalog: {...catalog, selectedSurfaceId: surface.id,
+    typeSnapshot: {...catalog.typeSnapshot, surfaces: catalog.typeSnapshot.surfaces.filter(item => item.id === surface.id)},
+    layouts: catalog.layouts.filter(item => item.surfaceId === surface.id).map(layout => ({...layout,
+      ...(layout.layers?.length ? {layers: layersForColor(layout, catalog.selectedColorId, color)} : {})}))}};
+  const visual = catalogVisualState(scoped, LIFESTYLE_PROJECTION, recipe.view, MOCKUP_COMPOSITOR, LIFESTYLE_PROJECTION, surface.id);
+  const {templateRevision, mockupBackgroundColor, ...printed} = visual;
+  const {quad, zone, ...physicalSurface} = printed.surface;
+  printed.surface = physicalSurface;
+  return stableVisualValue({printed, surfaceId: surface.id,
+    ...(catalog.typeSnapshot.kind === 'calendar' || catalog.typeSnapshot.templateKind === 'calendar' ? {calendarYear: catalog.typeSnapshot.calendarYear} : {}),
+    backgroundUrl: recipe.backgroundUrl, maskUrl: recipe.maskUrl ?? '', quad: recipe.quad,
+    texture: recipe.texture, shadow: recipe.shadow, opacity: recipe.opacity, displacement: recipe.displacement});
+}
+
+function catalogLifestyleMockupVariants(mockup, product) {
+  const recipe = mockup.lifestyleRecipe;
+  if (recipe.version !== 1 || recipe.projection !== LIFESTYLE_PROJECTION || recipe.compositor !== MOCKUP_COMPOSITOR
+    || !['front', 'back'].includes(recipe.view) || !recipe.product?.catalog || recipe.product.id !== product.id
+    || !validLifestyleComposition(recipe)) {
+    throw preflightError(`Mockup ${mockup.id} is missing a current lifestyle visual snapshot.`);
+  }
+  const colorId = recipe.product.catalog.selectedColorId;
+  const rendered = catalogLifestyleVisualState(recipe.product, recipe);
+  if (!rendered) throw preflightError(`Mockup ${mockup.id} is missing a valid lifestyle print panel.`);
+  const visualKey = JSON.stringify(rendered);
+  const variantIds = (product.catalog?.variants || []).filter(variant => {
+    if (!variant.enabled || variant.colorId !== colorId) return false;
+    const candidate = {...product, catalog: {...product.catalog, selectedColorId: colorId, selectedSizeId: variant.sizeId}};
+    return visualKey === JSON.stringify(catalogLifestyleVisualState(candidate, recipe));
+  }).map(variant => variant.id);
+  if (!variantIds.length) throw preflightError(`Mockup ${mockup.id} was approved for an older lifestyle layout or no matching enabled size.`);
+  return {colorId, variantIds, visualKey};
+}
+
+function validLifestyleComposition(recipe) {
+  if (typeof recipe.backgroundUrl !== 'string' || !recipe.backgroundUrl
+    || (recipe.maskUrl !== undefined && typeof recipe.maskUrl !== 'string')
+    || !['texture', 'shadow', 'opacity', 'displacement'].every(key => Number.isFinite(recipe[key]) && recipe[key] >= 0 && recipe[key] <= 100)
+    || !Array.isArray(recipe.quad) || recipe.quad.length !== 4
+    || !recipe.quad.every(point => point && Number.isFinite(point.x) && Number.isFinite(point.y) && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1)) return false;
+  let area = 0;
+  const turns = recipe.quad.map((a, index) => {
+    const b = recipe.quad[(index + 1) % 4], c = recipe.quad[(index + 2) % 4];
+    area += a.x * b.y - b.x * a.y;
+    return (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+  });
+  return Math.abs(area) / 2 >= .002 && (turns.every(turn => turn > 1e-6) || turns.every(turn => turn < -1e-6));
+}
+
 function preflightError(message) {
   return Object.assign(new Error(message), {status: 400});
 }
@@ -149,6 +224,7 @@ export function isCurrentApprovedMockup(mockup, product) {
     catch (error) { if (error.status === 400) return false; throw error; }
   }
   if (!['approved', 'ready'].includes(mockup.status)) return false;
+  if (mockup.lifestyleRecipe) return false;
   if (mockup.templateRecipe) {
     const recipe = mockup.templateRecipe;
     return JSON.stringify(legacyVisualState(recipe.product, recipe.templateRevision, recipe.view, mockupProjection(recipe.product, recipe.projection)))

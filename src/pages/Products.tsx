@@ -173,7 +173,7 @@ function Readiness({blockers}: {blockers: string[]}) {return blockers.length ? <
 
 function ListingStatus({listings, stores, compact}: {listings: ListingSummary[]; stores: ReturnType<typeof useStudio>['state']['stores']; compact?: boolean}) {
   if (!listings.length) return compact ? null : <span className="pc-no-listing">Chưa có listing</span>;
-  return <div className={`pc-listings ${compact ? 'compact' : ''}`}>{listings.slice(0, compact ? 2 : 3).map((listing) => <span key={listing.storeId} className={listing.status === 'error' || listing.status === 'failed' ? 'error' : ''} title={listing.status}><i />{stores.find((store) => store.id === listing.storeId)?.name ?? listing.storeId}</span>)}{listings.length > (compact ? 2 : 3) && <small>+{listings.length - (compact ? 2 : 3)}</small>}</div>;
+  return <div className={`pc-listings ${compact ? 'compact' : ''}`}>{listings.slice(0, compact ? 2 : 3).map((listing) => <span key={listing.storeId} className={listing.status === 'error' || listing.status === 'failed' || listing.status === 'outdated' ? 'error' : ''} title={listing.status === 'outdated' ? 'Cần đồng bộ lại' : listing.status}><i />{stores.find((store) => store.id === listing.storeId)?.name ?? listing.storeId}</span>)}{listings.length > (compact ? 2 : 3) && <small>+{listings.length - (compact ? 2 : 3)}</small>}</div>;
 }
 
 function bulkPriceProduct(product: Product, transform: (price: number) => number): Product {
@@ -252,7 +252,12 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
           throw new Error(`Bổ sung giá ${missingStore[1].currency} cho mọi biến thể của ${storeName} trong Nội dung & cửa hàng trước khi cập nhật mẫu.`);
         }
       }
-      const selectedSurfaceId=snapshot.surfaces.some(surface=>surface.id===product.catalog!.selectedSurfaceId)?product.catalog!.selectedSurfaceId:snapshot.surfaces[0]?.id;
+      const previousSelectedSurface = current.surfaces.find(surface => surface.id === product.catalog!.selectedSurfaceId);
+      const selectedSurfaceId = snapshot.surfaces.find(surface => surface.id === product.catalog!.selectedSurfaceId)?.id
+        ?? (surfaces && current.kind === 'calendar' && target.kind === 'calendar' && previousSelectedSurface
+          ? snapshot.surfaces.find(surface => surface.pageRole === previousSelectedSurface.pageRole && (surface.pageRole === 'cover' || surface.month === previousSelectedSurface.month))?.id
+          : undefined)
+        ?? snapshot.surfaces[0]?.id;
       const catalog={...product.catalog!, typeRevision: appliedRevision, typeSnapshot: snapshot, variants, layouts, selectedSurfaceId, selectedColorId: selected.colorId, selectedSizeId: selected.sizeId};
       const frontSurface=resolvePrintSurface(catalog,'front')??snapshot.surfaces[0];
       const backSurface=resolvePrintSurface(catalog,'back');

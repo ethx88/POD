@@ -4,6 +4,7 @@ import test from 'node:test';
 import ts from 'typescript';
 import {createProductType, validateProductType} from '../shared/catalog.mjs';
 import {defaultPrintZone, resolveSurfaceZone} from '../shared/print-layout.mjs';
+import {PRODUCT_SURFACES} from '../src/lib/product-surfaces.mjs';
 
 const text = readFileSync(new URL('../src/pages/ProductTypes.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('ProductTypes.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -79,7 +80,7 @@ function renderHarness() {
   visit(ast);
   const bindings = Object.fromEntries([...components].map(name => [name, name]));
   return instantiate(['surfaceView', 'surfaceZone', 'SurfacesTab', 'ZoneStage', 'MockupsTab'], {
-    ...bindings,
+    ...bindings, PRODUCT_SURFACES,
     React: {createElement(type, props, ...children) {return {type: typeof type === 'function' ? type.name : type, props: {...props, children}};}},
     useState: initial => [initial, () => {}], useMemo: recipe => recipe(), useCallback: callback => callback, useRef: () => ({current: null}), useEffect() {},
     useDisplaySettings: () => ({snapPx: 8}), resolveSurfaceZone, defaultPrintZone,

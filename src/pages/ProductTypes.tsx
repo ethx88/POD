@@ -33,6 +33,7 @@ import {Chips, Empty, Modal, PageHeader, StatusPill, TableWrap, ViewToggle} from
 import type {ViewMode} from '../components/ui';
 import {ColorField, NumberField} from '../components/fields';
 import {ProductPreview} from '../editor/ProductPreview';
+import {PRODUCT_SURFACES} from '../lib/product-surfaces.mjs';
 import {matches, useStudio} from '../studio';
 import './product-types.css';
 
@@ -459,15 +460,16 @@ type Notify = (message: string, options?: {error?: boolean}) => void;
 
 function InfoTab({draft, issues, update, notify}: {draft: ProductType; issues: string[]; update: UpdateType; notify: Notify}) {
   function setKind(kind: ProductKind) {
-    const defaults=createProductType(kind);
-    update((type) => ({
-      ...type, kind, templateKind: kind,
-      templateRevision:defaults.templateRevision,
-      calendarYear:defaults.calendarYear,
-      surfaces:defaults.surfaces,
-      sizes:type.sizes.map(size=>({...size,surfaceOverrides:undefined})),
-    }));
-    notify(`Đã đặt lại vùng in mặc định theo nhóm ${PRODUCT_LABELS[kind]}`);
+    if (kind === draft.kind) return;
+    update((type) => {
+      const defaults = createProductType(kind, type.id, type.title);
+      return {
+        ...type, kind, templateKind: kind, templateRevision: defaults.templateRevision, calendarYear: defaults.calendarYear,
+        surfaces: clone(defaults.surfaces),
+        sizes: type.sizes.map((size) => {const next = {...size}; delete next.surfaceOverrides; return next;}),
+      };
+    });
+    notify(`Đã đặt lại toàn bộ thông số vùng in theo nhóm ${PRODUCT_LABELS[kind]} và bỏ kích thước ghi đè cũ. Nhấn Lưu để áp dụng cho mẫu.`);
   }
   function setStatus(status: ProductType['status']) {
     update((type) => ({...type, status}));
@@ -573,6 +575,9 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
   const surface = draft.surfaces.find((item) => item.id === selectedId) ?? draft.surfaces[0];
   const view = surfaceView(surface);
   const zone = surfaceZone(draft, surface);
+  const backSupported = ![draft.kind, draft.templateKind].some((kind) => PRODUCT_SURFACES[kind]?.back?.preserveSourceColor);
+  const addingBack = draft.surfaces.length > 0 && draft.surfaces.every((item) => item.views.includes('front'));
+  const backNotice = 'Template hiện tại không hỗ trợ in mặt sau. Mặt sau chỉ dùng để xem chất liệu và kết cấu sản phẩm.';
   const patch = useCallback((changes: Partial<PrintSurface>) => {
     if (!surface) return;
     update((type) => ({...type, surfaces: type.surfaces.map((item) => item.id === surface.id ? {...item, ...changes, ...(changes.zone ? {quad: undefined} : {})} : item)}));
@@ -592,7 +597,9 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
   }, [surface, zone]);
 
   function addSurface() {
-    const isBack = draft.surfaces.every((item) => item.views.includes('front'));
+    if (draft.kind === 'calendar') {notify('Bộ lịch giữ một bìa và đủ 12 tháng, không thêm trang tùy ý.', {error: true}); return;}
+    const isBack = draft.surfaces.length > 0 && draft.surfaces.every((item) => item.views.includes('front'));
+    if (isBack && !backSupported) {notify(backNotice, {error: true}); return;}
     const created: PrintSurface = {
       id: uid(), name: isBack ? 'Mặt sau' : `Vùng in ${draft.surfaces.length + 1}`, kind: 'flat',
       widthMm: 300, heightMm: 400, dpi: 300, safeInsetMm: 5, handleGapMm: 0,
@@ -603,7 +610,7 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
   }
 
   function removeSurface() {
-    if (!surface || draft.surfaces.length === 1) return;
+    if (!surface || draft.surfaces.length === 1 || draft.kind === 'calendar') return;
     const surfaceId = surface.id;
     update((type) => ({
       ...type,
@@ -619,7 +626,8 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
   }
 
   function toggleView(target: 'front' | 'back') {
-    if (!surface) return;
+    if (!surface || draft.kind === 'calendar') return;
+    if (target === 'back' && !backSupported && !surface.views.includes('back')) {notify(backNotice, {error: true}); return;}
     const next = surface.views.includes(target) ? surface.views.filter((item) => item !== target) : [...surface.views, target];
     if (!next.length) { notify('Cần ít nhất một góc xem', {error: true}); return; }
     patch({views: next});
@@ -653,7 +661,7 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
       {draft.surfaces.map((item) => <button type="button" key={item.id} className={item.id === surface.id ? 'active' : ''} onClick={() => setSelectedId(item.id)}>
         <strong>{item.name}</strong><small>{item.widthMm} × {item.heightMm} mm · {item.dpi} DPI</small>
       </button>)}
-      {draft.kind!=='calendar'&&<button type="button" className="pt-add-surface" onClick={addSurface}><Plus size={15} />Thêm vùng in</button>}
+      {draft.kind !== 'calendar' && <button type="button" className="pt-add-surface" disabled={addingBack && !backSupported} title={addingBack && !backSupported ? backNotice : undefined} onClick={addSurface}><Plus size={15} />Thêm vùng in</button>}
     </div>
     <div className="pt-surface-layout">
       <div className="pt-zone-column">
@@ -679,8 +687,8 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
           <NumberField label="Lề an toàn" value={surface.safeInsetMm} min={0} max={60} suffix="mm" onChange={(safeInsetMm) => patch({safeInsetMm})} />
         </div>
         {surface.kind === 'wrap' && <NumberField label="Khoảng chừa quai" value={surface.handleGapMm} min={0} max={120} suffix="mm" onChange={(handleGapMm) => patch({handleGapMm})} />}
-        {draft.kind!=='calendar'&&<div className="field"><span>Góc xem</span><div className="pt-view-chips">{(['front', 'back'] as const).map((target) => <button type="button" key={target} className={surface.views.includes(target) ? 'active' : ''} aria-pressed={surface.views.includes(target)} onClick={() => toggleView(target)}>{target === 'front' ? 'Mặt trước' : 'Mặt sau'}</button>)}</div></div>}
-        {draft.kind==='calendar'?<p>Bộ lịch giữ một bìa và đủ 12 tháng.</p>:<button type="button" className="button danger-outline small" disabled={draft.surfaces.length === 1} onClick={removeSurface}><Trash2 size={14} />Xóa vùng in</button>}
+        {draft.kind !== 'calendar' && <div className="field"><span>Góc xem</span><div className="pt-view-chips">{(['front', 'back'] as const).map((target) => <button type="button" key={target} disabled={target === 'back' && !backSupported && !surface.views.includes('back')} title={target === 'back' && !backSupported ? backNotice : undefined} className={surface.views.includes(target) ? 'active' : ''} aria-pressed={surface.views.includes(target)} onClick={() => toggleView(target)}>{target === 'front' ? 'Mặt trước' : 'Mặt sau'}</button>)}</div>{!backSupported && <p className="subtle">{backNotice}</p>}</div>}
+        {draft.kind === 'calendar' ? <p>Bộ lịch giữ một bìa và đủ 12 tháng.</p> : <button type="button" className="button danger-outline small" disabled={draft.surfaces.length === 1} onClick={removeSurface}><Trash2 size={14} />Xóa vùng in</button>}
         <button type="button" className={`pt-advanced-toggle ${advanced ? 'open' : ''}`} onClick={() => setAdvanced(!advanced)}><ChevronRight size={15} />Tọa độ nâng cao</button>
         {advanced && <QuadFields zone={zone} onChange={(next) => patch({zone: next})} />}
       </div>

@@ -21,7 +21,14 @@ class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-export async function completeProductSync(store, submitted) {
+export function catalogSyncFingerprint(product) {
+  const {revision, status, createdAt, updatedAt, ...content} = product;
+  const canonical = value => Array.isArray(value) ? value.map(canonical)
+    : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
+  return crypto.createHash('sha256').update(JSON.stringify(canonical(content))).digest('hex');
+}
+
+export async function completeProductSync(store, submitted, storeId) {
   const current = await store.get('products', submitted.id);
   const revisioned = Boolean(submitted.catalog);
   const unchanged = current && (revisioned
@@ -31,8 +38,13 @@ export async function completeProductSync(store, submitted) {
   if (!unchanged) throw conflict();
   const next = {...current, status: 'synced', ...(revisioned ? {revision: current.revision + 1} : {})};
   try {
-    return revisioned ? await store.upsertRevision('products', next, current.revision)
+    const saved = revisioned ? await store.upsertRevision('products', next, current.revision)
       : await store.upsertSnapshot('products', next, current);
+    if (revisioned && storeId) {
+      const mapping = await store.get('remoteMaps', `${storeId}:${submitted.id}`);
+      if (mapping) await store.upsert('remoteMaps', {...mapping, localProductFingerprint: catalogSyncFingerprint(submitted)});
+    }
+    return saved;
   }
   catch (error) { if (error.code === 'REVISION_CONFLICT') throw conflict(); throw error; }
 }
@@ -279,11 +291,15 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           if (!currentStoreIds.has(mapping.storeId)) return [];
           if (typeof mapping.productId !== 'string' || typeof mapping.storeId !== 'string') return [];
           const hasError = Boolean(mapping.needsReconcile || mapping.lastError);
+          const localProduct = state.products.find(product => product.id === mapping.productId);
+          const outdated = localProduct?.catalog && mapping.remoteId && mapping.localProductFingerprint !== catalogSyncFingerprint(localProduct);
           const status = mapping.syncInProgress
             ? 'syncing'
             : hasError
               ? 'error'
-              : typeof mapping.status === 'string' && mapping.status
+              : outdated
+                ? 'outdated'
+                : typeof mapping.status === 'string' && mapping.status
                 ? mapping.status
                 : mapping.remoteId
                   ? 'synced'
@@ -293,7 +309,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
             storeId: mapping.storeId,
             ...(typeof mapping.remoteId === 'string' ? { remoteProductId: mapping.remoteId } : {}),
             status,
-            ...(!mapping.syncInProgress && !hasError && typeof mapping.updatedAt === 'string' ? { syncedAt: mapping.updatedAt } : {}),
+            ...(!mapping.syncInProgress && !hasError && !outdated && typeof mapping.updatedAt === 'string' ? { syncedAt: mapping.updatedAt } : {}),
           }];
         });
         return sendJson(res, 200, state, origin);
@@ -349,8 +365,10 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           if (existing?.catalog) {
             if (!Number.isInteger(body.revision) || body.revision !== existing.revision) throw new HttpError(409, 'Product revision conflict');
             record = { ...record, revision: existing.revision + 1, createdAt: existing.createdAt };
+            if (record.status === 'synced') record.status = 'draft';
           } else {
             record = { ...record, revision: Number.isInteger(record.revision) && record.revision >= 1 ? record.revision : 1 };
+            if (record.status === 'synced') record.status = 'draft';
           }
         }
         const secret = record.secret;
@@ -620,7 +638,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const now = new Date().toISOString();
         const currentStore = await store.get('stores', storeRecord.id);
         if (currentStore) await store.upsert('stores', { ...currentStore, connected: true, error: undefined, lastSync: now });
-        await completeProductSync(store, product);
+        await completeProductSync(store, product, storeRecord.id);
         return sendJson(res, 200, { ok: true, publish: body.publish === true, product: result }, origin);
       }
 
@@ -636,6 +654,9 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         if (!remote || !remote.origin.startsWith('https://')) throw new HttpError(400, 'Cần cấu hình dịch vụ cá nhân hóa HTTPS trước khi gắn lên Shopify.');
         const mapping = await store.get('remoteMaps', `${storeRecord.id}:${product.id}`);
         if (!/^gid:\/\/shopify\/Product\/\d+$/.test(mapping?.remoteId || '')) throw new HttpError(409, 'Cần đồng bộ sản phẩm tới cửa hàng này trước khi gắn cá nhân hóa.');
+        if (product.catalog && (product.status !== 'synced' || mapping.syncInProgress || mapping.needsReconcile || mapping.lastError || ['failed', 'error'].includes(mapping.status) || mapping.localProductFingerprint !== catalogSyncFingerprint(product))) {
+          throw new HttpError(409, 'Sản phẩm đã thay đổi hoặc chưa có bằng chứng đồng bộ hiện tại cho cửa hàng này. Hãy đồng bộ lại trước khi gắn cá nhân hóa.');
+        }
         const published = await publishRemoteTemplate(store, product, remote, {storeId: storeRecord.id});
         const { attachShopifyCustomizer } = await import('./shopify.mjs');
         const attached = await attachShopifyCustomizer(storeRecord, product, store, { endpoint: remote.origin, token: published.token });

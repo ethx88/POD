@@ -187,7 +187,8 @@ test('actual product type update retains calendar pages by semantic month and va
   const revised=await applyUpdate(current,randomTarget);
   assert.equal(JSON.stringify(current),original);
   assert.equal(revised.catalog.typeSnapshot.calendarYear,2028);
-  assert.equal(revised.catalog.selectedSurfaceId,randomTarget.surfaces[0].id);
+  assert.equal(revised.catalog.selectedSurfaceId,randomTarget.surfaces.find(page=>page.pageRole==='month'&&page.month===12).id);
+  assert.equal(revised.catalog.typeSnapshot.surfaces.find(page=>page.id===revised.catalog.selectedSurfaceId).month,12);
   for(const page of revised.catalog.typeSnapshot.surfaces) {
    const key=page.pageRole==='cover'?'cover':`month-${page.month}`;
    const layout=revised.catalog.layouts.find(item=>item.surfaceId===page.id);
