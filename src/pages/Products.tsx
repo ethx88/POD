@@ -3,7 +3,7 @@ import {AlertTriangle, Check, CheckCircle2, Copy, ExternalLink, Layers3, Plus, R
 import type {CatalogVariant, ProductType} from '../../shared/catalog-types';
 import type {Product} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
-import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, duplicateCatalogProduct, variantSku, productHasInk, validateCatalogProduct, validateStoreOverrides} from '../../shared/catalog.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, createCatalogProduct, duplicateCatalogProduct, variantSku, productHasInk, validateCatalogProduct, validateStoreOverrides} from '../../shared/catalog.mjs';
 import {constrainSurfacePlacement, fitLayerToSurfaces, resolvePrintSurface} from '../../shared/print-layout.mjs';
 import {createCalendarLayers, normalizeCalendarYear} from '../../shared/calendar.mjs';
 import {CURRENT_MOCKUP_RECIPE_REVISION, catalogVisualState, countCurrentApprovedMockups} from '../../shared/mockup-readiness.mjs';
@@ -202,7 +202,16 @@ export function ProductsPage() {
 
 export function CreateProductModal({onClose}: {onClose: () => void}) {
   const studio = useStudio(); const types = studio.state.productTypes.filter((type) => type.status === 'ready');
-  return <Modal title="Chọn mẫu sản phẩm" width={820} onClose={onClose}><p className="subtle">Mỗi mẫu có bảng màu, kích cỡ và vùng in riêng. Chọn design ở bước tiếp theo.</p><div className="pc-create-grid">{types.map((type) => <button type="button" className="pc-create-card" key={type.id} onClick={() => {onClose(); studio.applyDesign(undefined, type.id);}}><span><ProductPreview templateAssetRevision={type.templateAssetRevision} kind={type.templateKind} color={type.colors[0]?.hex ?? '#ddd'} artworkUrl="" placement={{x: .2, y: .2, width: .6, height: .6, rotation: 0}} /></span><div><small>{PRODUCT_LABELS[type.kind]}</small><strong>{type.title}</strong><p>{type.colors.length} màu · {type.sizes.length} {type.sizeLabel.toLowerCase()}</p></div><Plus size={16} /></button>)}</div>{!types.length && <div className="pc-create-empty"><p>Chưa có Product Type sẵn sàng.</p><button type="button" className="button primary" onClick={() => {onClose(); studio.goto('product-types');}}>Cấu hình mẫu sản phẩm</button></div>}</Modal>;
+  return <Modal title="Chọn mẫu sản phẩm" width={820} onClose={onClose}><p className="subtle">Mỗi mẫu có bảng màu, kích cỡ và vùng in riêng. Chọn design ở bước tiếp theo.</p><div className="pc-create-grid">{types.map((type) => {
+    try {
+      const first = type.combinations.find(combination => combination.enabled);
+      if (!first) throw new Error('No enabled combination');
+      const preview = createCatalogProduct(type, {id: 'preview-design', title: 'Preview', imageUrl: '', createdAt: '', tags: []}, {id: 'preview', colorIds: [first.colorId], sizeIds: [first.sizeId]});
+      return <button type="button" className="pc-create-card" key={type.id} onClick={() => {onClose(); studio.applyDesign(undefined, type.id);}}><span><ProductPreview catalog={preview.catalog} surfaceId={preview.catalog?.selectedSurfaceId} kind={preview.kind} color={preview.color} mockupBackgroundColor={preview.mockupBackgroundColor} artworkUrl={preview.artworkUrl} placement={preview.placement} /></span><div><small>{PRODUCT_LABELS[type.kind]}</small><strong>{type.title}</strong><p>{type.colors.length} màu · {type.sizes.length} {type.sizeLabel.toLowerCase()}</p></div><Plus size={16} /></button>;
+    } catch {
+      return <button type="button" className="pc-create-card" key={type.id} disabled title="Mẫu cần cập nhật trước khi dùng."><span aria-hidden="true"><AlertTriangle size={20} /></span><div><small>Chưa thể sử dụng</small><strong>{type.title}</strong><p>Mở Loại sản phẩm để cập nhật mẫu.</p></div></button>;
+    }
+  })}</div>{!types.length && <div className="pc-create-empty"><p>Chưa có Product Type sẵn sàng.</p><button type="button" className="button primary" onClick={() => {onClose(); studio.goto('product-types');}}>Cấu hình mẫu sản phẩm</button></div>}</Modal>;
 }
 
 type ListingSummary = NonNullable<ReturnType<typeof useStudio>['state']['listingSummaries']>[number];

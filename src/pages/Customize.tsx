@@ -350,8 +350,11 @@ function customizationArtwork(product: Product) {
   const layout = surface ? catalog?.layouts.find((item) => item.surfaceId === surface.id) : undefined;
   const width = surface ? Math.max(1, Math.round(surface.widthMm * surface.dpi / 25.4)) : product.exportWidth ?? 1800;
   const height = surface ? Math.max(1, Math.round(surface.heightMm * surface.dpi / 25.4)) : product.exportHeight ?? 2400;
-  const fallback: Layer[] = product.artworkUrl ? [{id: 'legacy-front', type: 'image', name: 'Thiết kế', visible: true, locked: false, src: product.artworkUrl, ...product.placement}] : [];
-  const primary = layout ? (layout.layers?.length ? layersForColor(layout, catalog!.selectedColorId, catalog!.variants.find((variant) => variant.colorId === catalog!.selectedColorId && variant.sizeId === catalog!.selectedSizeId)?.colorHex || product.color) : layersFromLayout({...layout, artworkUrl: resolveLayoutArtwork(layout, catalog!.selectedColorId)})) : catalog ? [] : fallback;
+  const fallbackArtwork = view === 'back' ? product.backArtworkUrl : product.artworkUrl;
+  const fallbackPlacement = view === 'back' ? product.backPlacement ?? product.placement : product.placement;
+  const ownsFallback = !catalog || catalog.selectedSurfaceId === undefined || catalog.selectedSurfaceId === surface?.id;
+  const fallback: Layer[] = ownsFallback && fallbackArtwork ? [{id: 'legacy-front', type: 'image', name: 'Thiết kế', visible: true, locked: false, src: fallbackArtwork, ...fallbackPlacement}] : [];
+  const primary = layout ? (layout.layers?.length ? layersForColor(layout, catalog!.selectedColorId, catalog!.variants.find((variant) => variant.colorId === catalog!.selectedColorId && variant.sizeId === catalog!.selectedSizeId)?.colorHex || product.color) : layersFromLayout({...layout, artworkUrl: resolveLayoutArtwork(layout, catalog!.selectedColorId)})) : fallback;
   let layers = primary;
   const flat = !layout?.layers?.length;
   let imageFit: CompositeOptions['imageFit'] = flat ? 'contain' : 'fill';

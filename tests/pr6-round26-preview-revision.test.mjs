@@ -92,7 +92,7 @@ test('actual ProductPreview canvas honors legacy captured r2, refreshes revision
 
 test('all captured product and type preview callers forward the optional revision, including both LivePreview levels', async () => {
   const expected = [
-    ['src/pages/Products.tsx', 'ProductPreview', ['type.templateAssetRevision', 'product.templateAssetRevision']],
+    ['src/pages/Products.tsx', 'ProductPreview', ['catalog:preview.catalog', 'product.templateAssetRevision']],
     ['src/pages/Mockups.tsx', 'ProductPreview', ['templateProduct.templateAssetRevision']],
     ['src/pages/ApplyDesign.tsx', 'ProductPreview', ['preview.templateAssetRevision']],
     ['src/editor/ProductEditor.tsx', 'LivePreview', ['draft.templateAssetRevision']],
@@ -105,7 +105,8 @@ test('all captured product and type preview callers forward the optional revisio
     function visit(node) {
       if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(tree) === tag) {
         const revision = node.attributes.properties.find(attr => ts.isJsxAttribute(attr) && attr.name.getText(tree) === 'templateAssetRevision');
-        actual.push(revision?.initializer?.expression?.getText(tree));
+        const catalog = node.attributes.properties.find(attr => ts.isJsxAttribute(attr) && attr.name.getText(tree) === 'catalog');
+        actual.push(revision?.initializer?.expression?.getText(tree) ?? (catalog ? `catalog:${catalog.initializer?.expression?.getText(tree)}` : undefined));
       }
       ts.forEachChild(node, visit);
     }

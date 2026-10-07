@@ -189,6 +189,16 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return clone(value);
   }
 
+  async function readOrderRefreshBatch(after = '', limit = 14) {
+    if (typeof after !== 'string' || !Number.isInteger(limit) || limit < 1 || limit > 14) throw new Error('Invalid order retry scan');
+    const statement = db.prepare("SELECT data FROM records WHERE collection = 'orders' AND id > ? ORDER BY id LIMIT ?");
+    statement.bind([after, limit]);
+    const records = [];
+    while (statement.step()) records.push(JSON.parse(statement.getAsObject().data));
+    statement.free();
+    return clone(records);
+  }
+
   function assertWriteActive(writeId) {
     if (writeId === undefined) return;
     if (typeof writeId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(writeId)) throw new Error('Invalid snapshot write id');
@@ -632,13 +642,13 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     }
     // Guards and synchronous SQL reads/writes run without yielding. Epochs also reject an A -> B -> A replacement.
     const scoped = {...storage, assertStoreIdentity: assertIdentity};
-    for (const method of ['get', 'list', 'upsert', 'upsertRevision', 'upsertSnapshot', 'commitProductSync', 'commitOrderRefresh', 'updateCredentialStatus', 'getSecret']) {
+    for (const method of ['get', 'list', 'readOrderRefreshBatch', 'upsert', 'upsertRevision', 'upsertSnapshot', 'commitProductSync', 'commitOrderRefresh', 'updateCredentialStatus', 'getSecret']) {
       scoped[method] = (...args) => {assertIdentity(); return storage[method](...args);};
     }
     assertIdentity();
     return scoped;
   }
 
-  const storage = { list, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductSync, commitMockupMutation, commitOrderRefresh, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
+  const storage = { list, readOrderRefreshBatch, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductSync, commitMockupMutation, commitOrderRefresh, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
   return storage;
 }

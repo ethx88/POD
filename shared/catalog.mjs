@@ -1004,13 +1004,13 @@ function createLegacyType(product) {
   return type;
 }
 
-function provenSyntheticLegacyBack(type, product, backup) {
+function provenSyntheticLegacyBack(type, product, backup, validationSource = product) {
   const original = backup?.products?.find(item => item.id === product.id && !item.catalog);
   if (!original || JSON.stringify(original) !== JSON.stringify(product) || type.id !== legacyTypeId(product.id)
     || type.legacyProductId !== product.id || type.kind !== product.kind || type.templateKind !== product.kind
     || type.templateRevision !== 'native-alpha-v4') return false;
   if (Array.isArray(product.sizes) && product.sizes.some(name => typeof name !== 'string')) return false;
-  const front = createLegacyType(product).surfaces[0];
+  const front = createLegacyType(validationSource).surfaces[0];
   const back = {...front, id: 'back', name: 'Mặt sau legacy', views: ['back']};
   return type.surfaces.length === 2 && type.surfaces.some(surface => JSON.stringify(surface) === JSON.stringify(front))
     && type.surfaces.some(surface => JSON.stringify(surface) === JSON.stringify(back));
@@ -1067,7 +1067,11 @@ export async function migrateCatalog(store) {
     const typeId = legacyTypeId(product.id);
     let type = existingTypes.get(typeId);
     const invalidSourceSizes = Array.isArray(product.sizes) && product.sizes.some(name => typeof name !== 'string');
-    const validationSource = invalidSourceSizes ? {...product, sizes: ['Default']} : product;
+    const invalidSourceTimestamp = Boolean(product.createdAt) && (typeof product.createdAt !== 'string' || !product.createdAt.trim());
+    const validationSource = invalidSourceSizes || invalidSourceTimestamp ? {...product,
+      ...(invalidSourceSizes ? {sizes: ['Default']} : {}),
+      ...(invalidSourceTimestamp ? {createdAt: undefined} : {}),
+    } : product;
     if (type && type.legacyProductId !== product.id) {
       // A merchant-authored type owns this ID. Validate the source contract, then preserve both records.
       createLegacyType(validationSource);
@@ -1077,7 +1081,7 @@ export async function migrateCatalog(store) {
     if (type?.legacyProductId === product.id && (NONPRINTABLE_BACK_KINDS.has(type.kind) || NONPRINTABLE_BACK_KINDS.has(type.templateKind))
       && type.surfaces.some(surface => surface.views.includes('back'))) {
       const backup = existingBackup || await store.get('catalogBackups', 'catalog-v1');
-      if (!provenSyntheticLegacyBack(type, product, backup)) fail(`Legacy migration for ${product.id} has an unverified nonprintable back surface; repair its saved type explicitly before retrying migration`);
+      if (!provenSyntheticLegacyBack(type, product, backup, validationSource)) fail(`Legacy migration for ${product.id} has an unverified nonprintable back surface; repair its saved type explicitly before retrying migration`);
       const repairBackupId = `catalog-legacy-back-${stableSuffix(product.id)}`;
       if (!await store.get('catalogBackups', repairBackupId)) {
         await store.upsert('catalogBackups', {id: repairBackupId, createdAt: new Date().toISOString(), productId: product.id,
@@ -1103,10 +1107,15 @@ export async function migrateCatalog(store) {
       type = {...type, status: 'draft'};
       repaired = true;
     }
-    if (invalidSourceSizes) {
-      // Historical labels cannot be guessed. Ephemeral labels verify old geometry without persisting substitutes.
+    if (invalidSourceSizes || invalidSourceTimestamp) {
+      // Invalid historical labels or timestamps need explicit repair. Ephemeral values
+      // verify the old geometry contract without persisting replacements.
       createLegacyType(validationSource);
       if (type) validateProductType(type);
+      if (repaired) {
+        await store.upsert('productTypes', type);
+        existingTypes.set(type.id, type);
+      }
       continue;
     }
     if (repaired) {

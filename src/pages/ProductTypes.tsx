@@ -507,11 +507,14 @@ function InfoTab({draft, issues, update, notify}: {draft: ProductType; issues: s
     if (kind === draft.kind) return;
     update((type) => {
       const defaults = createProductType(kind, type.id, type.title);
-      return {
-        ...type, kind, templateKind: kind, status: 'draft', templateRevision: defaults.templateRevision, templateAssetRevision: defaults.templateAssetRevision, calendarYear: defaults.calendarYear,
+      const next = {
+        ...type, kind, templateKind: kind, status: 'draft' as const, templateRevision: defaults.templateRevision, templateAssetRevision: defaults.templateAssetRevision, calendarYear: defaults.calendarYear,
         surfaces: clone(defaults.surfaces),
         sizes: type.sizes.map((size) => {const next = {...size}; delete next.surfaceOverrides; return next;}),
       };
+      if (defaults.templateAssetRevision === undefined) delete next.templateAssetRevision;
+      if (defaults.calendarYear === undefined) delete next.calendarYear;
+      return next;
     });
     notify(`Đã đặt lại toàn bộ thông số vùng in theo nhóm ${PRODUCT_LABELS[kind]} và bỏ kích thước ghi đè cũ. Nhấn Lưu để áp dụng cho mẫu.`);
   }
