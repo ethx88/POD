@@ -394,7 +394,28 @@ export function MockupsPage() {
     }
   }
 
-  const removeMockup = (mockup: Mockup) => studio.removeWithUndo('mockups', mockup, `Đã xóa “${mockup.title}”`);
+  async function removeMockup(mockup: Mockup) {
+    setBusy(true);
+    try {
+      await studio.removeWithUndo('mockups', mockup, `Đã xóa “${mockup.title}”`);
+      // The generic undo action reports deletion errors itself. Confirm deletion before changing readiness.
+      const nextState = await api<typeof state>('/api/state');
+      if (nextState.mockups.some(item => item.id === mockup.id)) return;
+      for (const product of nextState.products) {
+        if (product.id !== mockup.productId || !['ready', 'synced'].includes(product.status)) continue;
+        const previous = products.find(item => item.id === product.id);
+        if (previous && countCurrentApprovedMockups(previous, state.mockups, state.mockupApprovals) > 0
+          && countCurrentApprovedMockups(product, nextState.mockups, nextState.mockupApprovals) === 0) {
+          await saveRecord('products', {...product, status: 'draft'});
+        }
+      }
+      await studio.refresh();
+    } catch (error) {
+      studio.notify((error as Error).message, {error: true});
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function moveHandle(event: ReactPointerEvent<HTMLCanvasElement>) {
     if (dragging === null) return;
@@ -726,7 +747,7 @@ export function MockupsPage() {
                       <span className="spacer" />
                       <IconButton label="Tải WebP" disabled={busy} onClick={() => downloadSavedWebp(mockup)}><Download size={15} /></IconButton>
                       <IconButton label="Mở lại recipe" onClick={() => openRecipe(mockup)}><Pencil size={15} /></IconButton>
-                      <IconButton label="Xóa" danger onClick={() => removeMockup(mockup)}><Trash2 size={15} /></IconButton>
+                      <IconButton label="Xóa" danger disabled={busy} onClick={() => removeMockup(mockup)}><Trash2 size={15} /></IconButton>
                     </div>
                   </article>
                 );
@@ -751,7 +772,7 @@ export function MockupsPage() {
                       <button type="button" className={`button small ${approved ? '' : 'dark'}`} disabled={busy} onClick={() => toggleApproval(mockup)}>{approved ? 'Bỏ duyệt' : 'Duyệt'}</button>
                       <IconButton label="Tải WebP" disabled={busy} onClick={() => downloadSavedWebp(mockup)}><Download size={15} /></IconButton>
                       <IconButton label="Mở lại recipe" onClick={() => openRecipe(mockup)}><Pencil size={15} /></IconButton>
-                      <IconButton label="Xóa" danger onClick={() => removeMockup(mockup)}><Trash2 size={15} /></IconButton>
+                      <IconButton label="Xóa" danger disabled={busy} onClick={() => removeMockup(mockup)}><Trash2 size={15} /></IconButton>
                     </td>
                   </tr>
                 );

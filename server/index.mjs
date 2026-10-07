@@ -8,7 +8,7 @@ import { migrateCatalog } from './catalog.mjs';
 import { createStorage } from './storage.mjs';
 import { createCatalogProduct, validateCatalogProduct, validateProductType, validateStoreOverrides } from '../shared/catalog.mjs';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
-import { storeCredentialIdentity, normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore, deriveMockupApprovals } from './shopify.mjs';
+import { readShopifyMapping, storeCredentialIdentity, normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore, deriveMockupApprovals } from './shopify.mjs';
 import { createStorefrontHandler, normalizeRemote, remoteJson, publishRemoteTemplate } from './storefront.mjs';
 
 const PUBLIC_COLLECTIONS = new Set(['productTypes', 'designs', 'products', 'templates', 'stores', 'connections', 'orders', 'jobs', 'mockups']);
@@ -54,7 +54,7 @@ export async function completeProductSync(store, submitted, storeId) {
   const next = {...current, status: 'synced', ...(revisioned ? {revision: current.revision + 1} : {})};
   try {
     if (storeId) {
-      const mapping = await store.get('remoteMaps', `${storeId}:${submitted.id}`);
+      const mapping = await readShopifyMapping(store, storeId, submitted.id);
       return await store.commitProductSync(next, current, {storeId, expectedMapping: mapping,
         ...(revisioned ? {fingerprint: catalogSyncFingerprint(submitted)} : {})});
     }
@@ -173,6 +173,9 @@ function validateRecord(collection, record) {
   } else if (collection === 'designs') {
     assertString(record.title, 'title', { max: 240 });
     safeAssetUrl(record.imageUrl, 'imageUrl');
+    if (record.tags === undefined) record.tags = [];
+    if (!Array.isArray(record.tags) || record.tags.length > 100) throw new HttpError(400, 'Invalid design tags');
+    for (const tag of record.tags) assertString(tag, 'design tag', {max: 240});
   } else if (collection === 'templates') {
     assertString(record.title, 'title', { max: 240 });
     assertString(record.prompt, 'prompt', { max: 50000 });
@@ -737,7 +740,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const storeId = decodeURIComponent(match[1]);
         const [initialStore, initialProduct] = await Promise.all([store.get('stores', storeId), store.get('products', body.productId)]);
         if (!initialStore || !initialProduct) throw new HttpError(404, 'Không tìm thấy cửa hàng hoặc sản phẩm.');
-        const initialMapping = await store.get('remoteMaps', `${storeId}:${body.productId}`);
+        const initialMapping = await readShopifyMapping(store, storeId, body.productId);
         if (!/^gid:\/\/shopify\/Product\/\d+$/.test(initialMapping?.remoteId || '')) throw new HttpError(409, 'Cần đồng bộ sản phẩm tới cửa hàng này trước khi gắn cá nhân hóa.');
         return await withCustomizerAttachLock(JSON.stringify([storeId, initialMapping.remoteId]), async () => {
         const storeRecord = await store.get('stores', storeId);
@@ -745,7 +748,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         if (!storeRecord || !product) throw new HttpError(404, 'Không tìm thấy cửa hàng hoặc sản phẩm.');
         const { remote } = await storefrontConnection();
         if (!remote || !remote.origin.startsWith('https://')) throw new HttpError(400, 'Cần cấu hình dịch vụ cá nhân hóa HTTPS trước khi gắn lên Shopify.');
-        const mapping = await store.get('remoteMaps', `${storeRecord.id}:${product.id}`);
+        const mapping = await readShopifyMapping(store, storeRecord.id, product.id);
         if (mapping?.remoteId !== initialMapping.remoteId) throw new HttpError(409, 'Shopify listing đã đổi trong lúc chờ gắn cá nhân hóa. Hãy reconcile trước khi thử lại.');
         if (!/^gid:\/\/shopify\/Product\/\d+$/.test(mapping?.remoteId || '')) throw new HttpError(409, 'Cần đồng bộ sản phẩm tới cửa hàng này trước khi gắn cá nhân hóa.');
         if (product.catalog && (product.status !== 'synced' || mapping.syncInProgress || mapping.needsReconcile || mapping.lastError || ['failed', 'error'].includes(mapping.status) || mapping.localProductFingerprint !== catalogSyncFingerprint(product))) {
@@ -767,7 +770,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           const version = identityStore.mutationVersion();
           const [currentProduct, currentMapping] = await Promise.all([
             identityStore.get('products', product.id),
-            identityStore.get('remoteMaps', `${storeRecord.id}:${product.id}`),
+            readShopifyMapping(identityStore, storeRecord.id, product.id),
           ]);
           if (!currentProduct || currentProduct.revision !== product.revision || currentProduct.status !== product.status
             || catalogSyncFingerprint(currentProduct) !== expectedFingerprint

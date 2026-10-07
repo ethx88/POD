@@ -90,9 +90,16 @@ export async function publishProductTemplate({
   };
   const nextManifestBytes = Buffer.from(`${JSON.stringify(nextManifest, null, 2)}\n`);
 
-  await fs.mkdir(path.join(destination, 'layers'), { recursive: true });
-  const staging = await fs.mkdtemp(path.join(destination, '.publish-'));
+  let revisionCreated = false;
+  let staging;
   try {
+    if (assetRevision) {
+      await fs.mkdir(path.dirname(destination), {recursive: true});
+      await fs.mkdir(destination);
+      revisionCreated = true;
+    }
+    await fs.mkdir(path.join(destination, 'layers'), { recursive: true });
+    staging = await fs.mkdtemp(path.join(destination, '.publish-'));
     for (const [relativeOutput, bytes] of Object.entries(assembled)) {
       const stagedPath = path.join(staging, relativeOutput);
       await fs.mkdir(path.dirname(stagedPath), { recursive: true });
@@ -109,8 +116,12 @@ export async function publishProductTemplate({
       { relativeOutput: 'manifest.json', stagedPath: stagedManifestPath, targetPath: publicManifestPath },
     ];
     await promoteWithRollback({ promotions, staging, renameFile });
+  } catch (error) {
+    // Only this invocation's new immutable root can be removed after a failed publish.
+    if (revisionCreated) await fs.rm(destination, {recursive: true, force: true});
+    throw error;
   } finally {
-    await fs.rm(staging, { recursive: true, force: true });
+    if (staging) await fs.rm(staging, { recursive: true, force: true });
   }
 
   return {

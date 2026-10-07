@@ -251,6 +251,7 @@ test('prepared Cloudflare container carries the complete storefront module depen
   const container = path.join(sandbox, 'deploy/cloudflare/container');
   const module = await import(path.join(container, 'server/storefront.mjs'));
   assert.equal(typeof module.createStorefrontHandler, 'function');
+  assert.deepEqual(await readFile(path.join(container, 'server/shopify-mapping.mjs')), await readFile(path.join(repo, 'server/shopify-mapping.mjs')));
   for (const name of ['catalog.mjs', 'fonts.mjs', 'print-layout.mjs', 'product-kinds.mjs', 'product-print-calibration.mjs', 'calendar.mjs']) {
     assert.deepEqual(await readFile(path.join(container, 'shared', name)), await readFile(path.join(repo, 'shared', name)));
   }

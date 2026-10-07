@@ -417,6 +417,7 @@ export function validateProductType(type) {
   assertId(type.id, 'type id');
   assertText(type.title, 'type title');
   if (!PRODUCT_KIND_SET.has(type.kind) || !PRODUCT_KIND_SET.has(type.templateKind)) fail('Invalid product kind');
+  if ((type.kind === 'calendar') !== (type.templateKind === 'calendar')) fail('Calendar type and template kind must both select calendar');
   if (type.templateRevision !== 'native-alpha-v4' && !(type.kind === 'poster' && type.templateRevision === 'canvas-v1')) fail('Unsupported template revision');
   if (type.templateAssetRevision !== undefined && !(type.templateKind === 'pet-bowl' && type.templateAssetRevision === 'pet-bowl-r2')) fail('Unsupported template asset revision');
   if (!STATUS_VALUES.has(type.status)) fail('Invalid type status');

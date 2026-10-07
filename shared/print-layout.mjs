@@ -346,7 +346,7 @@ export function layersForColor(layout,colorId,productColor) {
 export function visualLayer(layer) {
  const box={type:layer.type,x:layer.x,y:layer.y,width:layer.width,height:layer.height,rotation:layer.rotation};
  return layer.type==='text'
-  ?{...box,text:layer.text,font:layer.font,weight:layer.weight,sizePt:layer.sizePt,fill:layer.color,...(layer.autoContrast===true?{autoContrast:true}:{}),align:layer.align,tracking:layer.tracking}
+  ?{...box,text:layer.text,font:layer.font,weight:layer.weight,sizePt:layer.sizePt,fill:layer.color,align:layer.align,tracking:layer.tracking}
   :{...box,src:layer.src};
 }
 
