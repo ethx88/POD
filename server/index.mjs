@@ -618,7 +618,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         if (!remote || !remote.origin.startsWith('https://')) throw new HttpError(400, 'Cần cấu hình dịch vụ cá nhân hóa HTTPS trước khi gắn lên Shopify.');
         const mapping = await store.get('remoteMaps', `${storeRecord.id}:${product.id}`);
         if (!/^gid:\/\/shopify\/Product\/\d+$/.test(mapping?.remoteId || '')) throw new HttpError(409, 'Cần đồng bộ sản phẩm tới cửa hàng này trước khi gắn cá nhân hóa.');
-        const published = await publishRemoteTemplate(store, product, remote);
+        const published = await publishRemoteTemplate(store, product, remote, {storeId: storeRecord.id});
         const { attachShopifyCustomizer } = await import('./shopify.mjs');
         const attached = await attachShopifyCustomizer(storeRecord, product, store, { endpoint: remote.origin, token: published.token });
         return sendJson(res, 200, { ok: true, ...published, attached }, origin);

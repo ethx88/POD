@@ -29,7 +29,9 @@ npx wrangler secret put POD_STORAGE_ENCRYPTION_KEY
 
 Deploy đầu tiên tạo Worker/Container binding. Không gửi request vào URL cho đến khi cả hai secret đã được đặt; mỗi lệnh `secret put` tạo version Worker mới với secret tương ứng.
 
-`prepare:container` sao chép đúng ba module server cùng `public/storefront` và `public/samples` vào build context bị git-ignore. Image cài Sharp production và font DejaVu có glyph tiếng Việt. `max_instances` được khóa ở `1`; D1/R2 vẫn là nguồn dữ liệu khi Container sleep, restart hoặc được thay image.
+`prepare:container` sao chép ba module server, các module shared cần thiết, `public/storefront`, `public/samples` và `assets/storefront-fonts` vào build context bị git-ignore. Image cài Sharp production, Fontconfig và các font/weight của editor; alias ánh xạ tên editor tới bản TTF có glyph giữ nguyên. Provenance và license nằm trong `assets/storefront-fonts`. `max_instances` được khóa ở `1`; D1/R2 vẫn là nguồn dữ liệu khi Container sleep, restart hoặc được thay image.
+
+Sau khi cập nhật widget/server có snapshot theo variant, các token Shopify cũ chưa có mapping variant cần gắn lại cá nhân hóa cho đúng cửa hàng. Đồng bộ listing trước nếu mapping cũ chưa có `catalogVariantIds`, sau đó gắn lại để publish token mới ràng buộc mapping của listing đó. Token cũ nhận variant từ widget sẽ trả `409` kèm hướng dẫn gắn lại, vì server chưa đủ dữ liệu để chọn đúng màu hoặc geometry. Trang preview standalone không gửi variant vẫn dùng contract cũ. Kiểm khách chọn nhiều màu/size, đổi variant sau khi duyệt và lưu lại trước khi thêm giỏ khi nghiệm thu triển khai.
 
 ## Kiểm tra sau deploy
 

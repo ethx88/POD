@@ -87,6 +87,9 @@
     let hidden = productForm?.querySelector('input[name="properties[_pod_customization_token]"]');
     let revision = 0;
     let attemptId = '';
+    const selectedVariantId = () => String(productForm?.querySelector('[name="id"]')?.value || '');
+    let currentVariantId = selectedVariantId();
+    let savedVariantId = '';
     if (productForm && !hidden) {
       hidden = document.createElement('input');
       hidden.type = 'hidden';
@@ -95,14 +98,24 @@
     }
     hideAcceleratedCheckout(productForm);
     save.disabled = true;
-    root.addEventListener('input', () => {
+    const invalidate = () => {
       revision += 1;
       attemptId = '';
       if (hidden) hidden.value = '';
       root.querySelector('[data-pod-preview]').hidden = true;
-    });
+      savedVariantId = '';
+    };
+    root.addEventListener('input', invalidate);
+    const checkVariant = () => {
+      const variantId = selectedVariantId();
+      if (variantId !== currentVariantId) { currentVariantId = variantId; invalidate(); }
+      return variantId;
+    };
+    productForm?.addEventListener('change', checkVariant);
+    productForm?.addEventListener('input', checkVariant);
     productForm?.addEventListener('submit', event => {
-      if (!hidden?.value) {
+      checkVariant();
+      if (!hidden?.value || savedVariantId !== selectedVariantId()) {
         event.preventDefault();
         event.stopImmediatePropagation();
         showMessage(root, 'Vui lòng lưu tùy chỉnh trước khi thêm sản phẩm vào giỏ.', true);
@@ -128,6 +141,7 @@
     }
 
     save.addEventListener('click', async () => {
+      const submittedVariantId = checkVariant();
       if (hidden) hidden.value = '';
       const inputs = [...root.querySelectorAll('[data-slot-id]')];
       if (inputs.some(input => !input.reportValidity())) return;
@@ -146,13 +160,15 @@
           }
         }
         const response = await fetch(`${endpoint}/api/customize/snapshots`, {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, values, attemptId: submittedAttemptId }),
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, values, attemptId: submittedAttemptId, ...(submittedVariantId ? { variantId: submittedVariantId } : {}) }),
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'Không lưu được bản tùy chỉnh.');
+        checkVariant();
         if (submittedRevision !== revision) throw new Error('Nội dung đã thay đổi trong lúc lưu. Vui lòng lưu lại tùy chỉnh mới.');
         if (!hidden) throw new Error('Không tìm thấy product form Shopify để gắn bản tùy chỉnh.');
         hidden.value = result.customizationToken;
+        savedVariantId = submittedVariantId;
         const previewWrap = root.querySelector('[data-pod-preview]');
         root.querySelector('[data-pod-preview-image]').src = result.previewUrl;
         previewWrap.hidden = false;

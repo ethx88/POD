@@ -202,6 +202,7 @@ test('prepared Cloudflare container carries the complete storefront module depen
   await mkdir(path.join(sandbox, 'public/samples'), { recursive: true });
   await cp(path.join(repo, 'shared'), path.join(sandbox, 'shared'), { recursive: true });
   await cp(path.join(repo, 'server'), path.join(sandbox, 'server'), { recursive: true });
+  await cp(path.join(repo, 'assets/storefront-fonts'), path.join(sandbox, 'assets/storefront-fonts'), { recursive: true });
   const script = path.join(sandbox, 'deploy/cloudflare/scripts/prepare-container.mjs');
   await writeFile(script, await readFile(path.join(repo, 'deploy/cloudflare/scripts/prepare-container.mjs')));
   execFileSync(process.execPath, [script]);
@@ -209,8 +210,12 @@ test('prepared Cloudflare container carries the complete storefront module depen
   const container = path.join(sandbox, 'deploy/cloudflare/container');
   const module = await import(path.join(container, 'server/storefront.mjs'));
   assert.equal(typeof module.createStorefrontHandler, 'function');
-  for (const name of ['catalog.mjs', 'print-layout.mjs', 'product-kinds.mjs', 'product-print-calibration.mjs']) {
+  for (const name of ['catalog.mjs', 'fonts.mjs', 'print-layout.mjs', 'product-kinds.mjs', 'product-print-calibration.mjs']) {
     assert.deepEqual(await readFile(path.join(container, 'shared', name)), await readFile(path.join(repo, 'shared', name)));
   }
   assert.match(await readFile(path.join(repo, 'deploy/cloudflare/Dockerfile'), 'utf8'), /^COPY container\/shared \.\/shared$/m);
+  const fontManifest = JSON.parse(await readFile(path.join(repo, 'assets/storefront-fonts/manifest.json'), 'utf8'));
+  for (const name of ['manifest.json', '99-pod-storefront.conf', ...fontManifest.fonts.flatMap(font => [font.license, ...font.files.map(file => file.file)])]) {
+    assert.deepEqual(await readFile(path.join(container, 'fonts', name)), await readFile(path.join(repo, 'assets/storefront-fonts', name)));
+  }
 });

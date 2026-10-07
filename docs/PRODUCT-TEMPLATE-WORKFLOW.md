@@ -153,6 +153,8 @@ CLI chỉ build asset và manifest để review. Product kind mới chưa xuất
 
 Một `kind` hiện đại diện cho một hình dáng và một bộ asset duy nhất. Nếu thêm nhiều template hoặc style cho cùng kind, cần bổ sung catalog identity như `templateId` và ánh xạ surface theo identity trước khi publish. Không ghi đè asset của style cũ dưới cùng tên kind. Việc thêm view thứ ba cũng cần thay schema `front | back`, editor state, placement, export recipe, storefront snapshot và test; không nhét view mới vào một trong hai key cũ.
 
+`scripts/product-templates/publish.mjs` chỉ publish kind chưa tồn tại. Publisher từ chối ghi đè kind đã có, kể cả khi truyền flag cũ `--replace`, để giữ nguyên asset và ảnh đã duyệt của sản phẩm cũ. Thay nguồn của một kind cần tích hợp identity/revision bất biến và migration recipe rõ ràng trước; publisher hiện chưa cung cấp luồng thay template đó.
+
 `materialType` hiện chỉ có `cloth` và `ceramic`. Product mới phải chọn profile theo vật liệu thực tế. Nếu cần metal, glass, wood hoặc vật liệu khác, hãy thiết kế và nghiệm thu profile mới; không gán mọi sản phẩm mới vào một trong hai profile chỉ để compiler chạy.
 
 Catalog Shopify tạo option `Color` và nhãn option của Product Type (`sizeLabel`, ví dụ Size hoặc Dung tích), chỉ xuất tổ hợp được bật. Legacy chưa có catalog vẫn dùng `Size`. Thêm option thứ ba hoặc finish cần mở rộng contract và adapter có chủ ý; không ghép tên vào size để che thiếu model.

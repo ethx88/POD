@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import sharp from 'sharp';
-import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, createCatalogProduct, createProductType} from '../shared/catalog.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, createCatalogProduct, createProductType, migrateCatalog} from '../shared/catalog.mjs';
 import {layoutWithLayers} from '../shared/print-layout.mjs';
 import {syncShopifyProduct} from '../server/shopify.mjs';
 
@@ -1582,3 +1582,48 @@ test('catalog sync restores compatible featured media when only a stale size ass
   assert.deepEqual(operations.find(item => item.query.includes('PodStudioCatalogFeaturedMedia')).variables.variants,
     [{id: 'gid://shopify/ProductVariant/m', mediaId: 'gid://shopify/MediaImage/m'}]);
 });
+
+async function migratedLifestyleFixture(t) {
+  const media = await mediaFixture(t);
+  const original = {...catalogProduct(), id: 'catalog-product', revision: 1, sizes: ['S', 'M'], exportWidth: 1800, exportHeight: 2400};
+  delete original.catalog;
+  const mockup = media['mockups:mockup-red'];
+  delete mockup.templateRecipe;
+  mockup.recipe = {version: 2, backgroundUrl: '/assets/photo', quad: [{x: 0, y: 0}, {x: 1, y: 0}, {x: 1, y: 1}, {x: 0, y: 1}], productSnapshot: {title: original.title, artworkUrl: original.artworkUrl, placement: {...original.placement}, exportWidth: 1800, exportHeight: 2400}};
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media, 'products:catalog-product': original});
+  await migrateCatalog(storage);
+  await storage.upsert('catalogBackups', structuredClone(await storage.get('catalogBackups', 'catalog-v1')));
+  return {storage, product: await storage.get('products', original.id), mockup};
+}
+
+test('approved saved lifestyle mockup survives actual single-color catalog migration without replacing its image', async t => {
+  const {storage, product, mockup} = await migratedLifestyleFixture(t);
+  const operations = [];
+  const originalMockup = structuredClone(mockup);
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'CAD'}}});
+    throw new Error('Unexpected mutation');
+  };
+  await assert.rejects(syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage), error => error.status === 400 && /USD/.test(error.message) && /CAD/.test(error.message));
+  assert.equal(operations.length, 1, 'verified migrated lifestyle media reaches currency preflight');
+  assert.deepEqual(await storage.get('mockups', mockup.id), originalMockup);
+});
+
+for (const change of ['color', 'size', 'artwork', 'image', 'recipe', 'missing-backup']) {
+  test(`migrated lifestyle compatibility rejects changed ${change} before remote transport`, async t => {
+    const {storage, product, mockup} = await migratedLifestyleFixture(t);
+    if (change === 'color') {
+      product.catalog.typeSnapshot.colors[0].hex = '#0000ff';
+      product.catalog.variants.forEach(variant => {variant.colorHex = '#0000ff';});
+    }
+    if (change === 'size') product.catalog.typeSnapshot.sizes.forEach(size => {size.surfaceOverrides = {front: {widthMm: 100, heightMm: 100}};});
+    if (change === 'artwork') product.catalog.layouts[0].artworkUrl = '/assets/changed';
+    if (change === 'image') mockup.imageUrl = '/assets/changed';
+    if (change === 'recipe') mockup.recipe.quad[0].x = .1;
+    if (change === 'missing-backup') await storage.upsert('catalogBackups', {id: 'catalog-v1', products: [], mockups: []});
+    globalThis.fetch = async () => {throw new Error('Transport must not run');};
+    await assert.rejects(syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage), error => error.status === 400);
+  });
+}

@@ -47,19 +47,21 @@ test('publisher merges one reviewed kind and preserves existing products', async
       reviewed: true,
       repoRoot: fixture.repoRoot,
     }),
-    /already exists.*--replace/,
+    /already exists.*immutable template replacement/,
   );
   assert.deepEqual(await fs.readFile(fixture.publicManifestPath), manifestAfterFirstPublish);
   assert.deepEqual(await fs.readFile(path.join(fixture.publicRoot, 'fixture-product.png')), photoAfterFirstPublish);
 
-  const replacement = await publishProductTemplate({
+  await replaceCompiledOptical(fixture, 'front', { r: 210, g: 210, b: 210, alpha: 0.62 });
+  const beforeReplacement = await snapshotTree(fixture.publicRoot);
+  await assert.rejects(publishProductTemplate({
     manifestPath: fixture.productManifestRelative,
     reviewed: true,
     replace: true,
     repoRoot: fixture.repoRoot,
-  });
-  assert.equal(replacement.replaced, true);
-  assert.deepEqual((await readJson(fixture.publicManifestPath)).products.existing, publicManifestBefore.products.existing);
+  }), /immutable template replacement is not supported/);
+  assert.deepEqual(await snapshotTree(fixture.publicRoot), beforeReplacement);
+
 });
 
 test('publisher requires reviewed confirmation before reading or writing artifacts', async t => {
@@ -101,11 +103,6 @@ test('publisher rejects a hash mismatch without changing public files', async t 
 test('publisher rolls back promoted rasters when the final manifest rename fails', async t => {
   const fixture = await createRepositoryFixture();
   t.after(() => fs.rm(fixture.repoRoot, { recursive: true, force: true }));
-  await publishProductTemplate({
-    manifestPath: fixture.productManifestRelative,
-    reviewed: true,
-    repoRoot: fixture.repoRoot,
-  });
   await replaceCompiledOptical(fixture, 'front', { r: 210, g: 210, b: 210, alpha: 0.62 });
   const before = await snapshotTree(fixture.publicRoot);
   let renameCount = 0;
@@ -114,7 +111,6 @@ test('publisher rolls back promoted rasters when the final manifest rename fails
     publishProductTemplate({
       manifestPath: fixture.productManifestRelative,
       reviewed: true,
-      replace: true,
       repoRoot: fixture.repoRoot,
       renameFile: async (from, to) => {
         renameCount += 1;

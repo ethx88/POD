@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import crypto from 'node:crypto';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -169,6 +170,11 @@ test('snapshot attempt replay returns the completed result without adding record
   });
   assert.equal(first.status, 201);
   const firstResult = await first.json();
+  const oldPath = new URL(firstResult.previewUrl).pathname;
+  const grantKey = crypto.createHash('sha256').update(oldPath.split('/').pop()).digest('hex');
+  const oldGrant = JSON.parse(await fixture.store.getSecret('storefront-asset-access', grantKey));
+  await fixture.store.setSecret('storefront-asset-access', grantKey, JSON.stringify({...oldGrant, expiresAt: Date.now() - 1}));
+  assert.equal((await fetch(fixture.base + oldPath)).status, 410, 'old preview grant is expired');
   const recordCount = (await fixture.store.list('customizations')).length;
   const assetCount = fixture.store.assetCount();
 
@@ -176,7 +182,16 @@ test('snapshot attempt replay returns the completed result without adding record
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   });
   assert.equal(replay.status, 201);
-  assert.deepEqual(await replay.json(), firstResult);
+  const replayResult = await replay.json();
+  assert.equal(replayResult.customizationToken, firstResult.customizationToken);
+  assert.notEqual(replayResult.previewUrl, firstResult.previewUrl);
+  assert.ok(replayResult.expiresIn > 1790 && replayResult.expiresIn <= 1800);
+  const newPath = new URL(replayResult.previewUrl).pathname;
+  const newGrantKey = crypto.createHash('sha256').update(newPath.split('/').pop()).digest('hex');
+  const newGrant = JSON.parse(await fixture.store.getSecret('storefront-asset-access', newGrantKey));
+  assert.equal(newGrant.assetId, oldGrant.assetId);
+  assert.ok(newGrant.expiresAt > Date.now() + 1790_000, 'reported TTL has a fresh persisted expiry');
+  assert.equal((await fetch(fixture.base + newPath)).status, 200);
   assert.equal((await fixture.store.list('customizations')).length, recordCount);
   assert.equal(fixture.store.assetCount(), assetCount);
 
