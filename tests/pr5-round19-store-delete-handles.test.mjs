@@ -131,15 +131,18 @@ test('legacy mapped listings preserve their established handles and remote IDs w
   } finally {mock.restore();}
 });
 
-test('store deletion preserves ambiguous legacy ownership and stores with colon IDs', async t => {
+test('store deletion clears unambiguous legacy ownership and preserves ambiguous keys and stores with colon IDs', async t => {
   const f = await fixture(t);
   const legacy = {id: 'shop:legacy', remoteId: 'gid://shopify/Product/123'};
+  const ambiguous = {id: 'shop:legacy:product', remoteId: 'gid://shopify/Product/789'};
   assert.equal((await f.api('/api/records/stores', {...shop, id: 'shop:two', secret: 'other-key'})).status, 200);
   const similar = {id: 'shop:two:legacy:product', storeId: 'shop:two', productId: 'legacy:product', remoteId: 'gid://shopify/Product/456'};
   await f.app.store.upsert('remoteMaps', legacy);
+  await f.app.store.upsert('remoteMaps', ambiguous);
   await f.app.store.upsert('remoteMaps', similar);
   assert.equal((await f.api('/api/records/stores/shop', undefined, 'DELETE')).status, 200);
-  assert.deepEqual(await f.app.store.get('remoteMaps', legacy.id), legacy);
+  assert.equal(await f.app.store.get('remoteMaps', legacy.id), null);
+  assert.deepEqual(await f.app.store.get('remoteMaps', ambiguous.id), ambiguous);
   assert.deepEqual(await f.app.store.get('remoteMaps', similar.id), similar);
 });
 
