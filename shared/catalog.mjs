@@ -467,6 +467,7 @@ export function validateProductType(type) {
     }
   }
   if (type.status === 'ready') {
+    if (type.sizeLabel.trim().toLowerCase() === 'color') fail('Ready type size option label must be different from Color');
     if (!colorIds.size || !sizeIds.size || !surfaceIds.size) fail('Ready type requires colors, sizes, and surfaces');
     if (!type.combinations.some(combination => combination.enabled)) fail('Ready type requires an enabled combination');
     const duplicateLabel = duplicateEnabledOptionLabel(type);

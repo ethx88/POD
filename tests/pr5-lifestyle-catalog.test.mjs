@@ -96,14 +96,15 @@ function at(image,x,y) {return [...image.data.subarray((Math.round(y*image.info.
 
 test('real lifestyle PNG compositor retains full stack and immutable recipe through SQLite reopen', {timeout:60000}, async t => {
   const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'pod-lifestyle-fixture-'));
-  let storage;
-  t.after(async()=>{await storage?.close();await fs.rm(tmp,{recursive:true,force:true});});
-  const vite=await createServer({logLevel:'silent',server:{host:'127.0.0.1',port:0}});
+  let storage,vite;
+  t.after(async()=>{try{await vite?.close();}finally{try{await storage?.close();}finally{await fs.rm(tmp,{recursive:true,force:true});}}});
+  vite=await createServer({configFile:false,logLevel:'silent',cacheDir:path.join(tmp,'vite-cache'),
+    optimizeDeps:{noDiscovery:true,include:[]},server:{host:'127.0.0.1',port:0,strictPort:false,hmr:false,watch:null,preTransformRequests:false}});
   vite.middlewares.use((request,response,next)=>{if(request.url==='/__lifestyle_fixture'){response.setHeader('content-type','text/html');response.end('<!doctype html><title>Lifestyle fixture</title>');}else next();});
-  await vite.listen();t.after(()=>vite.close());
+  await vite.listen();
   const port=vite.httpServer.address().port;
   const env={...process.env,POD_LIFESTYLE_QA_URL:`http://127.0.0.1:${port}/__lifestyle_fixture`,POD_LIFESTYLE_QA_RESULT:path.join(tmp,'result.json')};delete env.ELECTRON_RUN_AS_NODE;
-  await promisify(execFile)(require('electron'),['scripts/qa/lifestyle-catalog.cjs'],{env,timeout:45000,maxBuffer:1024*1024});
+  await promisify(execFile)(require('electron'),['scripts/qa/lifestyle-catalog.cjs'],{env,timeout:45000,killSignal:'SIGKILL',maxBuffer:1024*1024});
   const result=JSON.parse(await fs.readFile(env.POD_LIFESTYLE_QA_RESULT,'utf8'));
   const front=await pixels(result.images.front),back=await pixels(result.images.back);
   assert.deepEqual(at(front,.2,.2),[255,255,0],'selected color overrides only the first image');

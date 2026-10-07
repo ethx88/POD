@@ -215,10 +215,16 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
       if (surfaces) {
         const calendarYear=target.kind==='calendar'?normalizeCalendarYear(current.kind==='calendar'?current.calendarYear:target.calendarYear):undefined;
         snapshot = {...snapshot, kind:target.kind, calendarYear, surfaces: structuredClone(target.surfaces), sizes: snapshot.sizes.map((size) => ({...size, surfaceOverrides: target.sizes.find((item) => item.id === size.id)?.surfaceOverrides ? structuredClone(target.sizes.find((item) => item.id === size.id)!.surfaceOverrides) : undefined})), templateKind: target.templateKind, templateRevision: target.templateRevision, defaultBackground: target.defaultBackground};
+        const initialSurface = current.surfaces.find(surface => surface.kind === 'wrap' || surface.views.includes('front')) ?? current.surfaces[0];
+        const initialLayout = layouts.find(layout => layout.surfaceId === initialSurface?.id);
+        const targetInitialSurface = target.surfaces.find(surface => surface.kind === 'wrap' || surface.views.includes('front')) ?? (target.surfaces.length === 1 ? target.surfaces[0] : undefined);
         layouts = target.surfaces.map((surface) => {
           const previousSurface=calendarYear&&current.kind==='calendar'?current.surfaces.find(item=>item.pageRole===surface.pageRole&&(surface.pageRole==='cover'||item.month===surface.month)):current.surfaces.find(item=>item.id===surface.id);
           const retained=layouts.find(layout=>layout.surfaceId===previousSurface?.id);
-          return retained?{...retained,surfaceId:surface.id}:{surfaceId: surface.id, artworkUrl: product.artworkUrl, designId: product.designId, placement: constrainSurfacePlacement({x: .2, y: .2, width: .6, height: .6, rotation: 0},surface), ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {}), ...(calendarYear?{layers:createCalendarLayers(surface,calendarYear,product.artworkUrl,product.designId)}:{})};
+          if (retained) return {...retained, surfaceId: surface.id};
+          const isInitialSurface = surface.id === targetInitialSurface?.id;
+          if (!calendarYear && isInitialSurface && initialLayout) return {...structuredClone(initialLayout), surfaceId: surface.id, ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {})};
+          return {surfaceId: surface.id, artworkUrl: calendarYear || isInitialSurface ? product.artworkUrl : '', designId: product.designId, placement: constrainSurfacePlacement({x: .2, y: .2, width: .6, height: .6, rotation: 0},surface), ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {}), ...(calendarYear?{layers:createCalendarLayers(surface,calendarYear,product.artworkUrl,product.designId)}:{})};
         });
       }
       if (surfaces) {
@@ -263,11 +269,12 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
       const backSurface=resolvePrintSurface(catalog,'back');
       const frontLayout=layouts.find(layout=>layout.surfaceId===frontSurface?.id);
       const backLayout=backSurface&&backSurface.id!==frontSurface?.id?layouts.find(layout=>layout.surfaceId===backSurface.id):undefined;
-      const next: Product = {...product, kind:snapshot.templateKind, storeOverrides, color: selected.colorHex, price: enabledPrices.length ? Math.min(...enabledPrices) : product.price, sizes: [...new Set(variants.map((variant) => variant.sizeName))], catalog,
+      const next: Product = {...product, kind:snapshot.kind, storeOverrides, color: selected.colorHex, price: enabledPrices.length ? Math.min(...enabledPrices) : product.price, sizes: [...new Set(variants.map((variant) => variant.sizeName))], catalog,
         artworkUrl:frontLayout?.artworkUrl??product.artworkUrl,designId:frontLayout?.designId??product.designId,placement:frontLayout?.placement??product.placement,
         backArtworkUrl:backLayout?.artworkUrl,backPlacement:backLayout?.placement,
         ...(frontSurface?{exportWidth:Math.round(frontSurface.widthMm*frontSurface.dpi/25.4),exportHeight:Math.round(frontSurface.heightMm*frontSurface.dpi/25.4)}:{}),
       };
+
       validateCatalogProduct(next);
       validateStoreOverrides(next, studio.state.stores.map((store) => store.id));
       await saveRecord('products', next); studio.notify(`Đã áp dụng các nhóm đã chọn từ revision ${target.revision} cho “${product.title}”${appliedRevision < target.revision ? '; các nhóm bỏ qua vẫn chờ cập nhật' : ''}${adjustedLayouts ? ` và căn lại ${adjustedLayouts} layout theo vùng an toàn` : ''}.`); onSaved();

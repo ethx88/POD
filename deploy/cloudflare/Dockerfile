@@ -12,6 +12,7 @@ RUN npm ci --omit=dev
 
 COPY container/server ./server
 COPY container/shared ./shared
+COPY container/src ./src
 COPY container/public ./public
 COPY container/fonts /usr/local/share/fonts/pod-storefront
 RUN cp /usr/local/share/fonts/pod-storefront/99-pod-storefront.conf /etc/fonts/conf.d/99-pod-storefront.conf \

@@ -35,7 +35,12 @@ export function CustomizePage() {
   }, [selected]);
 
   const product = draft ?? state.products.find((item) => item.id === selected) ?? null;
-  const preview = useMemo(() => product ? customizationArtwork(product) : null, [product?.catalog, product?.color, product?.artworkUrl, product?.placement, product?.exportWidth, product?.exportHeight]);
+  const previewState = useMemo(() => {
+    try {return {preview: product ? customizationArtwork(product) : null, error: ''};}
+    catch (cause) {return {preview: null, error: (cause as Error).message};}
+  }, [product?.catalog, product?.color, product?.artworkUrl, product?.placement, product?.exportWidth, product?.exportHeight]);
+  const preview = previewState.preview;
+  const previewError = previewState.error;
   const [artwork, setArtwork] = useState<{source: typeof preview; url: string} | null>(null);
   useEffect(() => {
     if (!preview) return;
@@ -100,7 +105,7 @@ export function CustomizePage() {
   }
 
   async function save(openPreview = false) {
-    if (!product) return;
+    if (!product || (openPreview && !preview)) return;
     setBusy(true);
     try {
       const saved = await saveRecord('products', {...product, slots});
@@ -124,7 +129,7 @@ export function CustomizePage() {
   }
 
   async function attachToShopify() {
-    if (!product || !storeId || !slots.length || product.status !== 'synced') return;
+    if (!product || !preview || !storeId || !slots.length || product.status !== 'synced') return;
     setBusy(true);
     try {
       const saved = await saveRecord('products', {...product, slots});
@@ -151,7 +156,7 @@ export function CustomizePage() {
         actions={product && (
           <>
             <button type="button" className="button" disabled={busy} onClick={() => save()}><Save size={16} />Lưu template</button>
-            <button type="button" className="button primary" disabled={busy || !slots.length} onClick={() => save(true)}>
+            <button type="button" className="button primary" disabled={busy || !slots.length || !preview} onClick={() => save(true)}>
               <ExternalLink size={16} />Preview khách hàng
             </button>
           </>
@@ -183,7 +188,7 @@ export function CustomizePage() {
             <button
               type="button"
               className="button primary"
-              disabled={busy || !slots.length || !storeId || product?.status !== 'synced'}
+              disabled={busy || !preview || !slots.length || !storeId || product?.status !== 'synced'}
               onClick={attachToShopify}
             ><ExternalLink size={15} />Gắn lên Shopify</button>
             <span className="lock"><Lock size={13} />Khách chỉ thay nội dung, bố cục được khóa</span>
@@ -219,10 +224,11 @@ export function CustomizePage() {
 
               <div className="canvas-stage">
                 <div className="canvas-caption">
-                  <span>Mặt thiết kế</span>
-                  <span>{preview?.width ?? 1800} × {preview?.height ?? 2400} px</span>
+                  <span>{preview ? (preview.view === 'back' ? 'Mặt sau' : 'Mặt trước') : 'Chưa có vùng in hợp lệ'}</span>
+                  {preview && <span>{preview.width} × {preview.height} px</span>}
                 </div>
-                <div className="customize-canvas checker" style={{aspectRatio: `${preview?.width ?? 1800} / ${preview?.height ?? 2400}`}}>
+                {previewError && <p className="message error" role="alert">{previewError} Chỉnh trang lịch trong editor sản phẩm rồi mở lại Cá nhân hóa.</p>}
+                {preview && <div className="customize-canvas checker" style={{aspectRatio: `${preview?.width ?? 1800} / ${preview?.height ?? 2400}`}}>
                   {artwork?.source === preview && <img className="base-artwork" src={artwork.url} alt="Toàn bộ lớp thiết kế" style={{left: 0, top: 0, width: '100%', height: '100%'}} />}
                   {slots.map((item, index) => (
                     <button
@@ -242,7 +248,7 @@ export function CustomizePage() {
                       <i>{index + 1}</i>
                     </button>
                   ))}
-                </div>
+                </div>}
                 <p className="canvas-hint">Các khung đánh dấu chỉ hiển thị trong editor.</p>
               </div>
 
@@ -322,12 +328,17 @@ export function CustomizePage() {
   );
 }
 
-// Slots share the normalized coordinates of the customer's selected front print surface.
+// Slots share the customer's front print surface, or the sole back surface when no front exists.
 function customizationArtwork(product: Product) {
   const catalog = product.catalog;
   const frontSurfaces = catalog?.typeSnapshot.surfaces.filter((item) => item.views.includes('front'));
-  const slotSurface = frontSurfaces?.find((item) => item.id === catalog?.selectedSurfaceId) ?? frontSurfaces?.[0];
-  const surface = resolvePrintSurface(catalog, 'front', slotSurface?.id);
+  const selectedFront = frontSurfaces?.find((item) => item.id === catalog?.selectedSurfaceId);
+  const calendar = catalog?.typeSnapshot.kind === 'calendar' || catalog?.typeSnapshot.templateKind === 'calendar';
+  if (calendar && !selectedFront) throw new Error('Chọn trang lịch hợp lệ trước khi cá nhân hóa.');
+  const slotSurface = selectedFront ?? frontSurfaces?.[0];
+  const frontSurface = slotSurface ? resolvePrintSurface(catalog, 'front', slotSurface.id) : undefined;
+  const surface = frontSurface ?? resolvePrintSurface(catalog, 'back');
+  const view = frontSurface || !surface ? 'front' : 'back';
   const layout = surface ? catalog?.layouts.find((item) => item.surfaceId === surface.id) : undefined;
   const width = surface ? Math.max(1, Math.round(surface.widthMm * surface.dpi / 25.4)) : product.exportWidth ?? 1800;
   const height = surface ? Math.max(1, Math.round(surface.heightMm * surface.dpi / 25.4)) : product.exportHeight ?? 2400;
@@ -348,5 +359,5 @@ function customizationArtwork(product: Product) {
       layers = [...primary, ...[.5, -.5].flatMap((shift) => primary.map((layer) => ({...layer, id: `${layer.id}-${shift}`, x: layer.x + shift})))];
     }
   }
-  return {layers, imageFit, width, height, zoneHeightMm: surface?.heightMm ?? height / 300 * 25.4};
+  return {layers, imageFit, width, height, view, zoneHeightMm: surface?.heightMm ?? height / 300 * 25.4};
 }

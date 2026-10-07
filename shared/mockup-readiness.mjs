@@ -1,5 +1,5 @@
 import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection} from './catalog.mjs';
-import {layersForColor, resolvePrintSurface, visualLayers} from './print-layout.mjs';
+import {layersForColor, layoutDrawsInk, resolvePrintSurface, visualLayers} from './print-layout.mjs';
 
 export const CURRENT_MOCKUP_RECIPE_REVISION = 'native-alpha-v4';
 export const LIFESTYLE_PROJECTION = 'lifestyle-quad-v1';
@@ -19,16 +19,24 @@ export function catalogVisualState(product, recipeRevision, view, compositor, pr
   // The renderer reads the size through the resolved print zone. Sizes that paint the same pixels may share
   // approved media; syncCatalogMedia assigns different geometry only to its matching variants.
   const variant = (catalog.variants || []).find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId);
-  // A recipe renders one surface, the one resolvePrintSurface picks for its view, with the print zone the
-  // selected size overrides. The layouts of the other surfaces reach their own mockups, never this image.
-  const surface = resolvePrintSurface(catalog, view,snapshot.kind==='calendar'?surfaceId:undefined);
-  const visibleSurfaces=snapshot.kind==='calendar'?(surface?[surface]:[]):(snapshot.surfaces||[]).filter(item=>item.views.includes(view)).map(item=>resolvePrintSurface(catalog,view,item.id));
-  const layouts = (catalog.layouts || []).filter(layout => visibleSurfaces.some(item=>item.id===layout.surfaceId)).map(layout => {
-    const surface=visibleSurfaces.find(item=>item.id===layout.surfaceId);
+  if (surfaceId && !(snapshot.surfaces || []).some(panel => panel.id === surfaceId && panel.views.includes(view))) {
+    throw preflightError('Mockup is missing its selected print panel.');
+  }
+  const selected = resolvePrintSurface(catalog, view, surfaceId);
+  const panels = nativePrintPanels(product, view, surfaceId);
+  // The renderer skips panels that put no ink on the product. Keep the single-panel
+  // signature shape when an added peer is blank, and retain the draw order of inked peers.
+  const drawn = panels.filter(panel => panelDrawsInk(product, panel, selected, view));
+  const visibleSurfaces = drawn.length ? drawn : (selected ? [selected] : []);
+  const surface = visibleSurfaces[0];
+  const layouts = visibleSurfaces.flatMap(panel => {
+    const layout = (catalog.layouts || []).find(item => item.surfaceId === panel.id);
+    if (!layout) return [];
+    const surface = panel;
     // Once a layout carries layers the compositor draws those and never reads the artwork URL of the layout,
     // which layoutWithLayers keeps in sync with the first image layer even when that layer draws nothing.
     const layered = !!layout.layers?.length;
-    const layers = visualLayers(layersForColor(layout, catalog.selectedColorId));
+    const layers = visualLayers(layersForColor(layout, catalog.selectedColorId, variant?.colorHex ?? product.color));
     const artworkUrl = layered ? '' : (layout.colorArtworks?.[catalog.selectedColorId] ?? layout.artworkUrl ?? '');
     const drawsPrimary = layered ? layers.length > 0 : !!artworkUrl;
     // An opposed wrap repeats what the layout draws half a turn away unless it carries a second artwork of its
@@ -48,13 +56,12 @@ export function catalogVisualState(product, recipeRevision, view, compositor, pr
       layers
     };
   });
-  // renderProductMockup takes the export size from the print surface it resolves for the view whenever that surface
-  // carries a layout, and reads the fields of the product only without one. Those fields hold the size of the front
-  // surface, which syncCatalogProduct rewrites whenever a size override moves it, so reading them for a back mockup
-  // retired an approved image whose own surface never moved a pixel. Without a layout the renderer draws the flat
-  // artwork of the product and its placement as well, so they decide every pixel of that mockup and travel with the
-  // size: leaving them out let an artwork swapped after an approval hand Shopify the image of the artwork before it.
-  const flat = surface && layouts.length
+  // Each inked catalog panel uses its own physical export size. Blank peers cannot
+  // affect these pixels. A selected layoutless panel instead reads the product's
+  // flat artwork, placement and export size, so retain those fallback fields.
+  const selectedLayout = (catalog.layouts || []).find(item => item.surfaceId === selected?.id);
+  const drawsFlatFallback = selected && !selectedLayout && panelDrawsInk(product, selected, selected, view);
+  const flat = surface && !drawsFlatFallback
     ? {exportWidth: Math.max(1, Math.round(surface.widthMm * surface.dpi / 25.4)), exportHeight: Math.max(1, Math.round(surface.heightMm * surface.dpi / 25.4))}
     : {
       exportWidth: product.exportWidth,
@@ -240,6 +247,53 @@ export function isCurrentApprovedMockup(mockup, product) {
   return true;
 }
 
+// Native photos draw every visible panel; calendars and Lifestyle draw one pinned page/panel.
+function nativePrintPanels(product, view, surfaceId) {
+  const catalog = product.catalog;
+  if (!catalog || !['front', 'back'].includes(view)) return [];
+  const selected = resolvePrintSurface(catalog, view, surfaceId);
+  if (!selected) return [];
+  const snapshot = catalog.typeSnapshot || {};
+  if (snapshot.kind === 'calendar' || snapshot.templateKind === 'calendar') return [selected];
+  return (snapshot.surfaces || []).filter(panel => panel.views.includes(view))
+    .map(panel => resolvePrintSurface(catalog, view, panel.id)).filter(Boolean);
+}
+
+function panelDrawsInk(product, panel, selected, view) {
+  const catalog = product.catalog;
+  const layout = (catalog.layouts || []).find(item => item.surfaceId === panel.id);
+  if (layout) return layoutDrawsInk(layout, panel, catalog.selectedColorId);
+  // Only the selected layoutless panel can read the legacy flat artwork fallback.
+  return panel.id === selected?.id && !!(view === 'back' ? product.backArtworkUrl : product.artworkUrl);
+}
+
+export function mockupDrawsInk(mockup, product) {
+  const recipe = mockup.lifestyleRecipe ?? mockup.templateRecipe;
+  if (recipe && product.catalog) {
+    if (!['front', 'back'].includes(recipe.view) || !hasValidCalendarMockupPage(recipe, product)) return false;
+    const frozen = recipe.product ?? product;
+    const rendered = frozen.catalog ? frozen : {...frozen, catalog: product.catalog};
+    const catalog = rendered.catalog;
+    const pinned = mockup.lifestyleRecipe
+      ? recipe.surfaceId ?? resolvePrintSurface(recipe.product?.catalog, recipe.view)?.id
+      : recipe.surfaceId;
+    const exists = candidate => (candidate?.typeSnapshot?.surfaces || []).some(panel => panel.views.includes(recipe.view) && (pinned == null || panel.id === pinned));
+    if (!exists(catalog) || !exists(product.catalog)) return false;
+    const selected = resolvePrintSurface(catalog, recipe.view, pinned);
+    if (!selected) return false;
+    if (mockup.lifestyleRecipe) {
+      // A Lifestyle recipe never borrows ink from a peer outside its user quad.
+      const layout = (catalog.layouts || []).find(item => item.surfaceId === selected.id);
+      return !!layout && layoutDrawsInk(layout, selected, catalog.selectedColorId);
+    }
+    return nativePrintPanels(rendered, recipe.view, pinned)
+      .some(panel => panelDrawsInk(rendered, panel, selected, recipe.view));
+  }
+  if (mockup.recipe) return !!mockup.recipe.productSnapshot?.artworkUrl;
+  if (recipe?.product) return !!(recipe.view === 'back' ? recipe.product.backArtworkUrl : recipe.product.artworkUrl);
+  return !!product.artworkUrl;
+}
+
 export function countCurrentApprovedMockups(product, mockups, approvals) {
   const approval = approvals?.find(item => item.productId === product.id);
   if (approval) {
@@ -249,5 +303,5 @@ export function countCurrentApprovedMockups(product, mockups, approvals) {
       && !!mockup.imageUrl && (!Array.isArray(product.mockupIds) || product.mockupIds.includes(mockup.id))).length;
   }
   if (Array.isArray(approvals) && product.catalog) return 0;
-  return mockups.filter(mockup => isCurrentApprovedMockup(mockup, product)).length;
+  return mockups.filter(mockup => isCurrentApprovedMockup(mockup, product) && mockupDrawsInk(mockup, product)).length;
 }

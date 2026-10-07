@@ -378,6 +378,10 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           if (Object.hasOwn(body, field)) delete record[field];
         }
         validateRecord(collection, record);
+        if (collection === 'products' && record.catalog && record.status === 'ready') {
+          const approval = await deriveMockupApprovals(record, await store.list('mockups'), store);
+          if (!approval.mockupIds.length) throw new HttpError(400, 'Hãy duyệt ít nhất một mockup có thiết kế hiện tại trước khi lưu sản phẩm sẵn sàng.');
+        }
         if (collection === 'products' && record.storeOverrides) {
           const storeIds = (await store.list('stores')).map(storeRecord => storeRecord.id);
           try { validateStoreOverrides(record, storeIds); } catch (error) { throw new HttpError(400, error.message); }

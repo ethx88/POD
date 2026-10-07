@@ -5,6 +5,7 @@ import { isIP } from 'node:net';
 import path from 'node:path';
 
 import sharp from 'sharp';
+import { renderNativeSnapshotView } from './native-snapshot.mjs';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
 import { validateCatalogProduct } from '../shared/catalog.mjs';
 import { constrainSurfacePlacement, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface, resolvePrintSurfaces } from '../shared/print-layout.mjs';
@@ -324,7 +325,7 @@ async function catalogTextLayer(layer, width, height, surface) {
   return sharp({ create: { width: boxWidth, height: boxHeight, channels: 4, background: '#00000000' } }).composite(composites).png().toBuffer();
 }
 
-async function renderArtworkView(store, template, values, view = 'front', surfaceId) {
+export async function renderPrintArtworkView(store, template, values, view = 'front', surfaceId) {
   const product = template.product;
   const catalog = product.catalog;
   const surface = resolvePrintSurface(catalog, view, surfaceId);
@@ -340,13 +341,7 @@ async function renderArtworkView(store, template, values, view = 'front', surfac
     height = Math.max(1, Math.round(physicalHeight * scale));
   }
   const selectedColor = catalog?.variants.find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId)?.colorHex || product.color;
-  const color = /^#[0-9a-f]{6}$/i.test(selectedColor || '') ? selectedColor : '#eee8df';
-  const silhouette = Buffer.from(`<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
-    <defs><filter id="s"><feDropShadow dx="0" dy="18" stdDeviation="24" flood-opacity=".16"/></filter></defs>
-    <rect width="100%" height="100%" fill="#f7f4ef"/>
-    <rect x="${width * .09}" y="${height * .07}" width="${width * .82}" height="${height * .86}" rx="${Math.min(width, height) * .08}" fill="${color}" filter="url(#s)"/>
-    <path d="M ${width * .14} ${height * .2} Q ${width * .5} ${height * .08} ${width * .86} ${height * .2}" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="${Math.max(2, width * .006)}"/>
-  </svg>`);
+  const color = /^#[0-9a-f]{6}$/i.test(selectedColor || '') ? selectedColor : '#e8e4db';
   const composites = [];
   const stack = layout?.layers?.length ? layersForColor(layout, catalog.selectedColorId, color) : null;
   for (const layer of stack || []) {
@@ -392,7 +387,9 @@ async function renderArtworkView(store, template, values, view = 'front', surfac
       } else if (layout.secondaryArtworkUrl) throw Object.assign(new Error('Không đọc được ảnh thứ hai của wrap.'), { status: 400 });
     }
   }
-  for (const slot of view === 'front' ? template.slots : []) {
+  const slotTarget = customizationSlotTarget(catalog);
+  const carriesSlots = view === slotTarget.view && (!catalog || surface?.id === slotTarget.surface?.id);
+  for (const slot of carriesSlots ? template.slots : []) {
     const current = values[slot.id];
     if (!current) continue;
     const left = Math.round(slot.x * width);
@@ -411,42 +408,56 @@ async function renderArtworkView(store, template, values, view = 'front', surfac
     }
     composites.push(await centeredComposite(layer, slot.rotation || 0, left + slotWidth / 2, top + slotHeight / 2));
   }
-  return sharp(silhouette).composite(composites).png().toBuffer();
+  return sharp({ create: { width, height, channels: 4, background: '#00000000' } }).composite(composites).png().toBuffer();
 }
 
-async function renderArtwork(store, template, values) {
-  const catalog = template.product.catalog;
-  if (!catalog) return renderArtworkView(store, template, values);
-  const calendar = catalog.typeSnapshot.kind === 'calendar';
-  const allFrontSurfaces = resolvePrintSurfaces(catalog, 'front');
-  const slotSurface = allFrontSurfaces.find(surface => surface.id === catalog.selectedSurfaceId) || allFrontSurfaces[0];
-  const frontSurfaces = calendar ? [slotSurface].filter(Boolean) : allFrontSurfaces;
-  const panels = [];
-  const renderedIds = new Set();
-  for (const surface of frontSurfaces) {
-    const layout = catalog.layouts.find(item => item.surfaceId === surface.id);
-    const carriesSlots = surface.id === slotSurface?.id;
-    if (!carriesSlots && !layoutDrawsInk(layout, surface, catalog.selectedColorId)) continue;
-    panels.push(await renderArtworkView(store, template, carriesSlots ? values : {}, 'front', surface.id));
-    renderedIds.add(surface.id);
+function customizationSlotTarget(catalog) {
+  const front = resolvePrintSurfaces(catalog, 'front');
+  const view = catalog && !front.length ? 'back' : 'front';
+  const surfaces = view === 'front' ? front : resolvePrintSurfaces(catalog, 'back');
+  return { view, surface: surfaces.find(surface => surface.id === catalog?.selectedSurfaceId) || surfaces[0] };
+}
+
+export async function renderArtwork(store, template, values) {
+  const product = template.product;
+  const catalog = product.catalog;
+  if (!catalog) {
+    const front = await renderNativeSnapshotView(product, 'front', await renderPrintArtworkView(store, template, values));
+    if (!product.backArtworkUrl) return front;
+    const back = await renderNativeSnapshotView(product, 'back', await renderPrintArtworkView(store, template, {}, 'back'));
+    return concatenateNativeViews([front, back]);
   }
-  if (!panels.length) panels.push(await renderArtworkView(store, template, values));
-  for (const surface of resolvePrintSurfaces(catalog, 'back')) {
-    const layout = catalog.layouts.find(item => item.surfaceId === surface.id);
-    if (renderedIds.has(surface.id) || !layoutDrawsInk(layout, surface, catalog.selectedColorId)) continue;
-    panels.push(await renderArtworkView(store, template, {}, 'back', surface.id));
-    renderedIds.add(surface.id);
+  const target = customizationSlotTarget(catalog);
+  const calendar = catalog.typeSnapshot.kind === 'calendar' || catalog.typeSnapshot.templateKind === 'calendar';
+  const rendered = [];
+  const flatBySurface = new Map();
+  for (const view of [target.view, ...(target.view === 'front' ? ['back'] : [])]) {
+    const visible = calendar ? (target.surface && view === target.view ? [target.surface] : []) : resolvePrintSurfaces(catalog, view);
+    const panels = [];
+    for (const surface of visible) {
+      const layout = catalog.layouts.find(item => item.surfaceId === surface.id);
+      const selected = surface.id === target.surface?.id;
+      if (!selected && !layoutDrawsInk(layout, surface, catalog.selectedColorId)) continue;
+      // A wrap is one physical print canvas seen from both angles. Slots belong to it once.
+      if (!flatBySurface.has(surface.id)) flatBySurface.set(surface.id, await renderPrintArtworkView(store, template, selected ? values : {}, view, surface.id));
+      panels.push({surface, artwork: flatBySurface.get(surface.id)});
+    }
+    if (!panels.length && view !== target.view) continue;
+    rendered.push(await renderNativeSnapshotView(product, view, panels));
   }
-  if (panels.length === 1) return panels[0];
-  const sizes = await Promise.all(panels.map(input => sharp(input).metadata()));
-  let left = 0;
-  const composites = panels.map((input, index) => {
-    const item = {input, left, top: 0};
-    left += sizes[index].width;
-    return item;
+  return concatenateNativeViews(rendered);
+}
+
+async function concatenateNativeViews(views) {
+  if (views.length === 1) return views[0];
+  const sizes = await Promise.all(views.map(input => sharp(input).metadata()));
+  let width = 0;
+  const composites = views.map((input, index) => {
+    const left = width;
+    width += sizes[index].width;
+    return {input, left, top: 0};
   });
-  return sharp({ create: { width: left, height: Math.max(...sizes.map(size => size.height)), channels: 4, background: '#f7f4ef' } })
-    .composite(composites).png().toBuffer();
+  return sharp({ create: { width, height: Math.max(...sizes.map(size => size.height)), channels: 4, background: '#e8e6e2' } }).composite(composites).png().toBuffer();
 }
 
 async function resolvePublished(store, token) {

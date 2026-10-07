@@ -139,6 +139,7 @@ function duplicateOf(type: ProductType): ProductType {
 function validation(type: ProductType) {
   const issues: string[] = [];
   if (!type.title.trim()) issues.push('Tên mẫu đang trống.');
+  if (type.sizeLabel.trim().toLowerCase() === 'color') issues.push('Nhãn option phải khác Color, vì Color đã dành cho màu sản phẩm.');
   if (!type.colors.length) issues.push('Cần ít nhất một màu.');
   if (!type.sizes.length) issues.push(`Cần ít nhất một ${type.sizeLabel.toLowerCase()}.`);
   if (!type.combinations.some((item) => item.enabled)) issues.push('Cần bật ít nhất một tổ hợp.');
@@ -464,7 +465,7 @@ function InfoTab({draft, issues, update, notify}: {draft: ProductType; issues: s
     update((type) => {
       const defaults = createProductType(kind, type.id, type.title);
       return {
-        ...type, kind, templateKind: kind, templateRevision: defaults.templateRevision, calendarYear: defaults.calendarYear,
+        ...type, kind, templateKind: kind, status: 'draft', templateRevision: defaults.templateRevision, calendarYear: defaults.calendarYear,
         surfaces: clone(defaults.surfaces),
         sizes: type.sizes.map((size) => {const next = {...size}; delete next.surfaceOverrides; return next;}),
       };
@@ -472,6 +473,7 @@ function InfoTab({draft, issues, update, notify}: {draft: ProductType; issues: s
     notify(`Đã đặt lại toàn bộ thông số vùng in theo nhóm ${PRODUCT_LABELS[kind]} và bỏ kích thước ghi đè cũ. Nhấn Lưu để áp dụng cho mẫu.`);
   }
   function setStatus(status: ProductType['status']) {
+    if (status === 'ready' && draft.sizeLabel.trim().toLowerCase() === 'color') {notify('Nhãn option phải khác Color, vì Color đã dành cho màu sản phẩm.', {error: true}); return;}
     update((type) => ({...type, status}));
     if (status === 'ready' && issues.length) notify(`Còn ${issues.length} mục cần hoàn thiện`, {error: true});
   }
@@ -633,6 +635,15 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
     patch({views: next});
   }
 
+  function resetCalibration() {
+    if (!surface) return;
+    const defaults = createProductType(draft.templateKind, draft.id);
+    const defaultSurface = defaults.surfaces.find((item) => item.id === surface.id);
+    const quad = defaultSurface?.quad ?? (draft.templateKind === 'calendar' ? undefined : PRODUCT_SURFACES[draft.templateKind]?.[view]?.quad);
+    if (quad) patch({zone: undefined, quad: quad.map((point) => ({...point}))});
+    else patch({zone: [...(defaultSurface?.zone ?? defaultPrintZone(draft.templateKind, view))] as PrintZone, quad: undefined});
+  }
+
   function center() {
     const width = zone[2] - zone[0], height = zone[3] - zone[1];
     patch({zone: [(1 - width) / 2, zone[1], (1 + width) / 2, zone[3]] as PrintZone});
@@ -670,7 +681,7 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
         <div className="pt-zone-tools">
           <button type="button" className="button small" onClick={center}><Move size={14} />Căn giữa</button>
           <button type="button" className="button small" onClick={matchRatio}><Maximize2 size={14} />Khớp tỉ lệ mm</button>
-          <button type="button" className="button small" onClick={() => patch({zone: [...defaultPrintZone(draft.templateKind, view)] as PrintZone})}><RotateCcw size={14} />Đặt lại</button>
+          <button type="button" className="button small" onClick={resetCalibration}><RotateCcw size={14} />Đặt lại</button>
         </div>
         {stats && <p className="pt-zone-stats">Xuất {stats.pixels} · khung chiếm {stats.coverage}% ảnh mẫu · tỉ lệ khung {stats.zoneRatio.toFixed(2)}:1 so với mm {stats.mmRatio.toFixed(2)}:1
           {stats.drift > .06 && <span className="pt-drift"><AlertTriangle size={13} />Lệch tỉ lệ {Math.round(stats.drift * 100)}%, bấm Khớp tỉ lệ mm</span>}</p>}

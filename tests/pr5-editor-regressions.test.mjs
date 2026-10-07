@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
+import {constrainSurfacePlacement, layersForColor, layersFromLayout, resolveLayoutArtwork, resolvePrintSurface} from '../shared/print-layout.mjs';
 
 // Execute the actual component callbacks with controlled state and I/O.
 function callback(file, name, bindings) {
@@ -31,7 +32,11 @@ function customizeHarness() {
   return {
     get current() { return current; }, submissions, calls, notices, controls,
     action(name, ...args) {
+      const preview = callback('../src/pages/Customize.tsx', 'customizationArtwork', {
+        constrainSurfacePlacement, layersForColor, layersFromLayout, resolveLayoutArtwork, resolvePrintSurface,
+      })(current);
       return callback('../src/pages/Customize.tsx', name, {
+        preview,
         product: current, slots: current.slots, storeId: 'store',
         setBusy() {}, setPublished() {},
         setDraft(update) { current = typeof update === 'function' ? update(current) : update; },

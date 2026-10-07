@@ -4,7 +4,7 @@ import test from 'node:test';
 import sharp from 'sharp';
 import { createCatalogProduct, createProductType } from '../shared/catalog.mjs';
 import { resolvePrintSurface } from '../shared/print-layout.mjs';
-import { createStorefrontHandler } from '../server/storefront.mjs';
+import { createStorefrontHandler, renderPrintArtworkView } from '../server/storefront.mjs';
 
 const ADMIN_TOKEN = 'catalog-bridge-test-admin-secret-123456';
 const clone = value => value == null ? value : structuredClone(value);
@@ -113,12 +113,15 @@ test('bound remote snapshots select mapped color and size and reject other listi
   assert.equal(snapshot.template.product.catalog.selectedSizeId, selected.sizeId);
   assert.equal(snapshot.template.product.color, selected.colorHex);
   assert.equal(snapshot.template.shopifyVariantId, '102');
-  const pixels = await fetch(snapshotResult.previewUrl).then(response => response.arrayBuffer()).then(bytes => sharp(Buffer.from(bytes)).ensureAlpha().raw().toBuffer({resolveWithObject: true}));
-  assert.equal(pixels.info.width, 360, 'selected 300 mm width resolves to 360 preview pixels');
-  assert.equal(pixels.info.height, 600, 'selected 500 mm height resolves to 600 preview pixels');
-  assert.equal(pixels.info.width / pixels.info.height, 300 / 500, 'preview preserves physical print-surface aspect ratio');
+  const nativePixels = await fetch(snapshotResult.previewUrl).then(response => response.arrayBuffer()).then(bytes => sharp(Buffer.from(bytes)).ensureAlpha().raw().toBuffer({resolveWithObject: true}));
+  assert.equal(nativePixels.info.width, 600);
+  assert.equal(nativePixels.info.height, 600);
+  const pixels = await sharp(await renderPrintArtworkView(remote.store, snapshot.template, snapshot.values)).ensureAlpha().raw().toBuffer({resolveWithObject: true});
+  assert.equal(pixels.info.width, 360, 'selected 300 mm width resolves to 360 print pixels');
+  assert.equal(pixels.info.height, 600, 'selected 500 mm height resolves to 600 print pixels');
+  assert.equal(pixels.info.width / pixels.info.height, 300 / 500, 'print artwork preserves physical surface aspect ratio');
   const color = selected.colorHex.slice(1).match(/../g).map(channel => parseInt(channel, 16));
-  assert.ok(countColor(pixels, color) > 10000, 'selected variant product color is rendered');
+  assert.ok(countColor(nativePixels, color) > 1000, 'selected variant product color reaches the native material');
   assert.equal(countColor(pixels, [0, 255, 0]), 0, 'published default color artwork must not leak into selected color');
   for (const variantId of ['202', '103', '999', undefined]) {
     const response = await post(remote.base, '/api/customize/snapshots', { token, values, ...(variantId ? {variantId} : {}) });
@@ -132,7 +135,9 @@ test('bound remote snapshots select mapped color and size and reject other listi
   assert.equal((await remote.store.list('customizations')).filter(record => record.kind === 'snapshot').length, 1);
   const otherSize = await post(remote.base, '/api/customize/snapshots', { token, values, variantId: '104' });
   assert.equal(otherSize.status, 201);
-  const otherPixels = await fetch((await otherSize.json()).previewUrl).then(response => response.arrayBuffer()).then(bytes => sharp(Buffer.from(bytes)).ensureAlpha().raw().toBuffer({resolveWithObject: true}));
+  await otherSize.json();
+  const otherSnapshot = (await remote.store.list('customizations')).filter(record => record.kind === 'snapshot').at(-1);
+  const otherPixels = await sharp(await renderPrintArtworkView(remote.store, otherSnapshot.template, otherSnapshot.values)).ensureAlpha().raw().toBuffer({resolveWithObject: true});
   assert.ok(countColor(otherPixels, [0, 17, 255]) > countColor(pixels, [0, 17, 255]) * 1.4, 'text uses selected size surface height rather than published default geometry');
   assert.equal(product.catalog.selectedColorId, first.colorId, 'published product stays unchanged');
   back.artworkUrl = assets.back.url;
@@ -144,7 +149,10 @@ test('bound remote snapshots select mapped color and size and reject other listi
   const twoSidePixels = await fetch((await twoSide.json()).previewUrl).then(response => response.arrayBuffer()).then(bytes => sharp(Buffer.from(bytes)).metadata());
   const backSurface = resolvePrintSurface({...product.catalog, selectedSizeId: selected.sizeId}, 'back');
   const backWidth = Math.round(600 * backSurface.widthMm / Math.max(backSurface.widthMm, backSurface.heightMm));
-  assert.equal(twoSidePixels.width, 360 + backWidth, 'front and back keep their own physical aspect ratios when assembled');
+  assert.equal(twoSidePixels.width, 1200, 'native preview assembles two calibrated product views');
+  const twoSideSnapshot = (await remote.store.list('customizations')).filter(record => record.kind === 'snapshot').at(-1);
+  const backPrint = await sharp(await renderPrintArtworkView(remote.store, twoSideSnapshot.template, twoSideSnapshot.values, 'back')).metadata();
+  assert.equal(backPrint.width, backWidth, 'back artwork retains its own physical aspect');
   assert.equal(twoSidePixels.height, 600);
   const extraSurface = {...product.catalog.typeSnapshot.surfaces[0], id: 'second-front', name: 'Extra front'};
   product.catalog.typeSnapshot.surfaces.push(extraSurface);
@@ -156,9 +164,14 @@ test('bound remote snapshots select mapped color and size and reject other listi
   const panelSnapshot = await post(remote.base, '/api/customize/snapshots', {token: (await panelPublish.json()).token, values, variantId: '102'});
   assert.equal(panelSnapshot.status, 201);
   const panelPixels = await fetch((await panelSnapshot.json()).previewUrl).then(response => response.arrayBuffer()).then(bytes => sharp(Buffer.from(bytes)).ensureAlpha().raw().toBuffer({resolveWithObject: true}));
-  assert.equal(panelPixels.info.width, 360 + 120 + backWidth, 'additional front panels retain their selected-size aspect');
+  assert.equal(panelPixels.info.width, 1200, 'additional front panel shares the native front view, followed by back');
+  const panelRecord = (await remote.store.list('customizations')).filter(record => record.kind === 'snapshot').at(-1);
+  const extraPrint = await sharp(await renderPrintArtworkView(remote.store, panelRecord.template, panelRecord.values, 'front', extraSurface.id)).ensureAlpha().raw().toBuffer({resolveWithObject: true});
+  assert.equal(extraPrint.info.width, 120, 'extra panel retains selected-size physical width');
+  assert.equal(extraPrint.info.height, 600);
+  assert.ok(countColor(extraPrint, [0,255,255]) > 100, 'additional artwork reaches the independent physical panel');
   assert.equal(panelPixels.info.height, 600);
-  assert.ok(countColor(panelPixels, [0, 255, 255], [360, 0, 480, 600]) > 100, 'additional front artwork survives selected-size assembly');
+  assert.ok(countColor(panelPixels, [0, 255, 255], [0, 0, 600, 600]) > 10, 'additional front artwork reaches its calibrated native quad');
 });
 
 test('unbound standalone templates preserve omission while refusing arbitrary Shopify identity', async t => {

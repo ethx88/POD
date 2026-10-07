@@ -32,10 +32,12 @@ test('calendar catalog validates year, exactly thirteen pages and semantic metad
  assert.throws(()=>validateCatalogProduct(missing),/layout|Layout/);
 });
 
-test('actual ProductTypes duplication randomizes surface IDs while retaining calendar order and dates',async()=>{
+test('actual ProductTypes duplication randomizes surface IDs while retaining calendar order and dates',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-10-07T12:00:00.000Z')});
  const {createServer}=await import('vite');
  // Expose the existing UI action to the test loader without changing its production module or reimplementing it.
- const server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',optimizeDeps:{noDiscovery:true,include:[]},plugins:[{name:'test-product-type-duplicate',enforce:'pre',transform(code,id){if(id.endsWith('/src/pages/ProductTypes.tsx'))return `${code}\nexport {duplicateOf,InfoTab};`;}}]});
+ const cache=await mkdtemp(join(tmpdir(),'pod-hard-catalog-vite-'));t.after(()=>rm(cache,{recursive:true,force:true}));
+ const server=await createServer({configFile:false,cacheDir:cache,server:{middlewareMode:true,strictPort:false,watch:null,hmr:false,ws:false},appType:'custom',optimizeDeps:{noDiscovery:true,include:[]},plugins:[{name:'test-product-type-duplicate',enforce:'pre',transform(code,id){if(id.endsWith('/src/pages/ProductTypes.tsx'))return `${code}\nexport {duplicateOf,InfoTab};`;}}]});
  try {
   const {duplicateOf,InfoTab}=await server.ssrLoadModule('/src/pages/ProductTypes.tsx');
   const original=createProductType('calendar','original-calendar');original.calendarYear=2028;
@@ -123,6 +125,9 @@ test('approved calendar recipe scopes its visual fingerprint to the recorded pag
  await checkApprovedVisual(t,snapshot,otherPage,selected.id,false);
  const selectedPage=structuredClone(snapshot);
  selectedPage.catalog.layouts.find(layout=>layout.surfaceId===selected.id).layers.find(layer=>layer.id==='calendar-date-1').color='#ff0000';
+ // An automatic contrast layer ignores its stored manual color until the user opts out.
+ await checkApprovedVisual(t,snapshot,selectedPage,selected.id,false);
+ selectedPage.catalog.layouts.find(layout=>layout.surfaceId===selected.id).layers.find(layer=>layer.id==='calendar-date-1').autoContrast=false;
  await checkApprovedVisual(t,snapshot,selectedPage,selected.id,true);
 });
 
@@ -136,11 +141,12 @@ test('approved backpack front recipe includes the pocket even when the main pane
  await checkApprovedVisual(t,snapshot,edited,main.id,true);
 });
 
-test('actual product type update retains calendar pages by semantic month and validates kind transitions',async()=>{
+test('actual product type update retains calendar pages by semantic month and validates kind transitions',async t=>{
  const {createServer}=await import('vite');
  const {createElement}=await import('react');
  const {renderToStaticMarkup}=await import('react-dom/server');
- const server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',optimizeDeps:{noDiscovery:true,include:[]},plugins:[{name:'test-capture-type-update',enforce:'pre',transform(code,id){if(id.endsWith('/src/pages/Products.tsx'))return `${code}\nexport function TestUpdateTypeModal(props) {const element=UpdateTypeModal(props); props.capture(element); return null;}`;}}]});
+ const cache=await mkdtemp(join(tmpdir(),'pod-hard-catalog-vite-'));t.after(()=>rm(cache,{recursive:true,force:true}));
+ const server=await createServer({configFile:false,cacheDir:cache,server:{middlewareMode:true,strictPort:false,watch:null,hmr:false,ws:false},appType:'custom',optimizeDeps:{noDiscovery:true,include:[]},plugins:[{name:'test-capture-type-update',enforce:'pre',transform(code,id){if(id.endsWith('/src/pages/Products.tsx'))return `${code}\nexport function TestUpdateTypeModal(props) {const element=UpdateTypeModal(props); props.capture(element); return null;}`;}}]});
  const nativeFetch=globalThis.fetch;
  try {
   const {TestUpdateTypeModal}=await server.ssrLoadModule('/src/pages/Products.tsx');
