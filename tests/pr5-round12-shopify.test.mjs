@@ -174,7 +174,7 @@ test('remote binding-only lookup authorizes legitimate remote orders, memoizes t
   assert.equal(lookups, 1);
   assert.ok(failed[0].lineItems.every(item => item.customizationReviewReason === 'snapshot_resolution_failed' && !item.customizationSnapshotId));
   const malicious = [...remoteToken].join('/') + '?query=private';
-  globalThis.fetch = async () => Response.json({data: {orders: {nodes: [{id: 'gid://shopify/Order/1', lineItems: {nodes: [{...remoteLine('invalid'), customAttributes: [{key: '_pod_customization_token', value: malicious}]}]}}], pageInfo: {hasNextPage: false}}}});
+  globalThis.fetch = async () => Response.json({data: {orders: {nodes: [{id: 'gid://shopify/Order/1', lineItems: {nodes: [{...remoteLine('invalid'), customAttributes: [{key: '_pod_customization_token', value: malicious}]}], pageInfo: {hasNextPage: false}}}], pageInfo: {hasNextPage: false}}}});
   await readShopifyOrders(shop, store, undefined, {resolveSnapshot: async () => {throw new Error('Invalid tokens must not reach remote resolver');}});
   assert.equal((await store.get('orders', 'shop:1')).lineItems[0].customizationReviewReason, 'snapshot_not_found');
 });

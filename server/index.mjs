@@ -1013,7 +1013,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           try { return await remoteJson(remote, `/api/customize/admin/snapshot-binding/${encodeURIComponent(token)}`); }
           catch (error) { if (error.status === 404) return null; throw error; }
         } : undefined;
-        const orders = await readShopifyOrders(storeRecord, store, undefined, {resolveSnapshot});
+        const orders = await readShopifyOrders(storeRecord, store.forStoreIdentity(storeRecord), undefined, {resolveSnapshot});
         return sendJson(res, 200, { orders }, origin);
       }
 

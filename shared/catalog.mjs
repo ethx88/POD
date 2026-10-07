@@ -953,6 +953,18 @@ function legacyTypeId(productId) {
   return candidate.length <= 128 ? candidate : `legacy-${productId.slice(0, 108)}-${stableSuffix(productId)}`;
 }
 
+function implicitLegacyDesignId(productId, designs) {
+  const base = `legacy-design-${stableSuffix(productId)}`;
+  const alternate = `${base}-${skuDigest(productId).toLowerCase()}`;
+  // Bound retries even when a merchant already owns every deterministic candidate.
+  for (let attempt = 0; attempt <= 64; attempt++) {
+    const id = attempt === 0 ? base : attempt === 1 ? alternate : `${alternate}-${attempt - 1}`;
+    const existing = designs.get(id);
+    if (!existing || (existing.source === 'catalog-migration' && existing.legacyProductId === productId)) return id;
+  }
+  fail(`Legacy migration for ${productId} could not allocate a design ID without overwriting an existing design; repair its saved designs explicitly before retrying migration`);
+}
+
 function createLegacyType(product) {
   const type = createProductType(product.kind, legacyTypeId(product.id), `${shortenGeneratedLabel(product.title, PRODUCT_TITLE_LIMIT - ' (legacy)'.length)} (legacy)`);
   // Migration preserves the asset identity of the saved legacy product.
@@ -1107,7 +1119,7 @@ export async function migrateCatalog(store) {
       await store.upsert('productTypes', type);
       existingTypes.set(type.id, type);
     }
-    const designId = product.designId || `legacy-design-${stableSuffix(product.id)}`;
+    const designId = product.designId || implicitLegacyDesignId(product.id, existingDesigns);
     let design = existingDesigns.get(designId);
     if (!design) {
       design = {
@@ -1117,6 +1129,7 @@ export async function migrateCatalog(store) {
         createdAt: product.createdAt || new Date().toISOString(),
         tags: [],
         source: 'catalog-migration',
+        legacyProductId: product.id,
         version: 1,
       };
       await store.upsert('designs', design);

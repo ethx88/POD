@@ -144,11 +144,11 @@ async function accessToken(storeRecord, storage, signal) {
   return value.access_token;
 }
 
-async function graphql(storeRecord, storage, query, variables = {}, signal, beforeDispatch) {
+async function graphql(storeRecord, storage, query, variables = {}, signal, beforeDispatch, requestPolicy = {}) {
   const domain = normalizeShopDomain(storeRecord.domain);
   const token = await accessToken(storeRecord, storage, signal);
   if (beforeDispatch) beforeDispatch();
-  const retryable = !/^\s*mutation\b/.test(query);
+  const retryable = requestPolicy.retryable ?? !/^\s*mutation\b/.test(query);
   const value = await jsonRequest(`https://${domain}/admin/api/${API_VERSION}/graphql.json`, {
     method: 'POST', signal,
     headers: { 'content-type': 'application/json', 'x-shopify-access-token': token },
@@ -1403,103 +1403,193 @@ export async function attachShopifyCustomizer(storeRecord, product, storage, { e
   return { id: metafieldId, productId: mapping.remoteId };
 }
 
-async function orderLineItems(storeRecord, storage, order, signal) {
-  const lineItems = [...(order.lineItems?.nodes || [])];
-  let pageInfo = order.lineItems?.pageInfo || {};
-  const seenCursors = new Set();
-  while (pageInfo.hasNextPage) {
-    const after = pageInfo.endCursor;
-    if (!after || seenCursors.has(after)) throw new Error(`Shopify returned an invalid line-item cursor for order ${order.id}`);
-    seenCursors.add(after);
-    const data = await graphql(storeRecord, storage, `
-      query PodStudioOrderLineItems($id: ID!, $after: String) {
-        order: node(id: $id) {
-          ... on Order {
-            lineItems(first: 100, after: $after) {
-              nodes { id title quantity sku product { id } variant { id } customAttributes { key value } }
-              pageInfo { hasNextPage endCursor }
-            }
-          }
-        }
-      }`, { id: order.id, after }, signal);
-    if (!data.order) throw new Error(`Shopify order ${order.id} disappeared while reading line items`);
-    lineItems.push(...(data.order.lineItems?.nodes || []));
-    pageInfo = data.order.lineItems?.pageInfo || {};
+const ORDER_REFRESH_LIMITS = {graphql: 4, resolutions: 32, completed: 20, associations: 500};
+const ORDER_FIELDS = `id name createdAt updatedAt displayFinancialStatus displayFulfillmentStatus
+  currentTotalPriceSet { shopMoney { amount currencyCode } }
+  lineItems(first: 100) { nodes { id title quantity sku product { id } variant { id } customAttributes { key value } } pageInfo { hasNextPage endCursor } }`;
+function checkedPage(connection, field, limit) {
+  if (!connection || !Array.isArray(connection.nodes) || connection.nodes.length > limit ||
+    typeof connection.pageInfo?.hasNextPage !== 'boolean' ||
+    (field === 'line-item' && connection.nodes.some(node => !node || typeof node.id !== 'string' || !node.id ||
+      (node.customAttributes != null && (!Array.isArray(node.customAttributes) || node.customAttributes.some(attribute => !attribute || typeof attribute.key !== 'string'))))) ||
+    (connection.pageInfo.hasNextPage && (typeof connection.pageInfo.endCursor !== 'string' || !connection.pageInfo.endCursor))) {
+    throw Object.assign(new Error(`Shopify returned an invalid ${field} page`), {invalidOrderPage: true});
   }
-  return lineItems;
+  return connection;
 }
 
 export async function readShopifyOrders(storeRecord, storage, signal, {resolveSnapshot} = {}) {
-  const snapshots = new Map();
-  function customizationSnapshot(token) {
-    if (typeof token !== 'string' || token.length > 4096 || !/^[A-Za-z0-9_-]{32,}$/.test(token)) return Promise.resolve(null);
-    if (!snapshots.has(token)) snapshots.set(token, (async () => {
-      const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-      const snapshotId = await storage.getSecret('storefront-snapshot', tokenHash);
-      const local = snapshotId ? await storage.get('customizations', snapshotId) : null;
-      return local || (resolveSnapshot ? await resolveSnapshot(token) : null);
-    })());
-    return snapshots.get(token);
+  const identity = storeCredentialIdentity(storeRecord);
+  const digest = crypto.createHash('sha256').update(identity).digest('hex');
+  const key = `orders:${storeRecord.id}:${digest}`;
+  if (storage.forStoreIdentity && !storage.assertStoreIdentity) storage = storage.forStoreIdentity(storeRecord);
+  // The queue is shared with listing operations but keyed separately by captured store identity.
+  return withSyncLock(key, () => readOrderWindow(storeRecord, storage, signal, resolveSnapshot, identity, digest));
+}
+
+async function readOrderWindow(storeRecord, storage, signal, resolveSnapshot, identity, digest) {
+  const id = `orders:${storeRecord.id}:${digest}`;
+  let expected = await storage.get('orderRefreshes', id);
+  const start = new Date().toISOString();
+  let checkpoint = expected ? structuredClone(expected) : {id, version: 1, storeId: storeRecord.id, identity,
+    highWatermark: start, turn: 'history', history: {upper: start, after: null, done: false, cursors: []}, recent: null};
+  if (checkpoint.identity !== identity || checkpoint.version !== 1) throw new Error('Invalid order refresh checkpoint');
+  const laneName = checkpoint.history.done ? 'recent' : checkpoint.turn;
+  checkpoint.turn = laneName === 'history' ? 'recent' : 'history';
+  if (laneName === 'recent' && !checkpoint.recent) checkpoint.recent = {
+    lower: new Date(Date.parse(checkpoint.highWatermark) - 5 * 60 * 1000).toISOString(), upper: start, after: null, done: false, cursors: [],
+  };
+  const lane = checkpoint[laneName];
+  const budget = {...ORDER_REFRESH_LIMITS}, orders = [], snapshots = new Map();
+  let commitFailed = false;
+  async function persist(order, expectedOrder) {
+    if (!order && lane.pending) lane.pending.staged = true;
+    checkpoint.revision = (expected?.revision || 0) + 1;
+    try {const saved = await storage.commitOrderRefresh(checkpoint, expected, order, expectedOrder); expected = structuredClone(saved);}
+    catch (error) {commitFailed = true; throw error;}
   }
-  const orders = [];
-  let after = null;
-  const seenCursors = new Set();
-  while (true) {
-    const data = await graphql(storeRecord, storage, `
-      query PodStudioOrders($after: String) {
-        orders(first: 50, after: $after, sortKey: CREATED_AT, reverse: true) {
-          nodes {
-            id name createdAt displayFinancialStatus displayFulfillmentStatus
-            currentTotalPriceSet { shopMoney { amount currencyCode } }
-            lineItems(first: 100) { nodes { id title quantity sku product { id } variant { id } customAttributes { key value } } pageInfo { hasNextPage endCursor } }
-          }
-          pageInfo { hasNextPage endCursor }
+  async function query(text, variables) {
+    budget.graphql--;
+    return graphql(storeRecord, storage, text, variables, signal, storage.assertStoreIdentity, {retryable: false});
+  }
+  async function resolveLine(line) {
+    const token = line.customAttributes?.find(attribute => attribute.key === '_pod_customization_token')?.value;
+    if (!token) return line;
+    let snapshot, reason;
+    try {
+      if (typeof token === 'string' && token.length <= 4096 && /^[A-Za-z0-9_-]{32,}$/.test(token)) {
+        if (!snapshots.has(token)) {
+          if (!budget.resolutions) return null;
+          budget.resolutions--;
+          snapshots.set(token, (async () => {
+            const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+            const snapshotId = await storage.getSecret('storefront-snapshot', tokenHash);
+            return (snapshotId ? await storage.get('customizations', snapshotId) : null) || (resolveSnapshot ? await resolveSnapshot(token) : null);
+          })());
         }
-      }`, { after }, signal);
-    for (const item of data.orders.nodes || []) {
-      const lineItems = [];
-      for (const line of await orderLineItems(storeRecord, storage, item, signal)) {
-        const customizationToken = line.customAttributes?.find(attribute => attribute.key === '_pod_customization_token')?.value;
-        let customizationSnapshotId, customizationReviewReason;
-        if (customizationToken) {
-          let snapshot;
-          try {snapshot = await customizationSnapshot(customizationToken);}
-          catch {customizationReviewReason = 'snapshot_resolution_failed';}
-          const binding = snapshot?.template?.shopifyBinding;
-          const orderedVariant = /^gid:\/\/shopify\/ProductVariant\/([1-9]\d*)$/.exec(line.variant?.id || '')?.[1];
-          const selectedVariant = /^(?:gid:\/\/shopify\/ProductVariant\/)?([1-9]\d*)$/.exec(snapshot?.template?.shopifyVariantId || '')?.[1];
-          if (!customizationReviewReason) {
-            if (snapshot?.kind !== 'snapshot' || typeof snapshot.id !== 'string' || !snapshot.id) customizationReviewReason = 'snapshot_not_found';
-            else if (!binding?.storeId || !binding?.remoteProductId || !selectedVariant || !snapshot.template.shopifyVariants?.[selectedVariant]) customizationReviewReason = 'snapshot_binding_missing';
-            else if (!line.product?.id || !orderedVariant) customizationReviewReason = 'order_identity_missing';
-            else if (binding.storeId !== storeRecord.id) customizationReviewReason = 'snapshot_store_mismatch';
-            else if (binding.remoteProductId !== line.product.id) customizationReviewReason = 'snapshot_product_mismatch';
-            else if (selectedVariant !== orderedVariant) customizationReviewReason = 'snapshot_variant_mismatch';
-            else customizationSnapshotId = snapshot.id;
-          }
-        }
-        lineItems.push({ ...line, ...(customizationSnapshotId ? { customizationSnapshotId } : {}), ...(customizationReviewReason ? {customizationReviewReason} : {}) });
+        snapshot = await snapshots.get(token);
       }
-      const localId = `${storeRecord.id}:${String(item.id).split('/').pop()}`;
-      const existingOrder = await storage.get('orders', localId);
-      const order = {
-        id: localId, remoteId: item.id, name: item.name, storeId: storeRecord.id, createdAt: item.createdAt,
-        total: item.currentTotalPriceSet?.shopMoney?.amount,
-        currency: item.currentTotalPriceSet?.shopMoney?.currencyCode,
-        financialStatus: item.displayFinancialStatus,
-        fulfillmentStatus: item.displayFulfillmentStatus,
-        lineItems,
-        lineItemsIncomplete: false,
-        ...(existingOrder?.reviewStatus ? { reviewStatus: existingOrder.reviewStatus } : {})
-      };
-      orders.push(await storage.upsert('orders', order));
+    } catch {reason = 'snapshot_resolution_failed';}
+    const binding = snapshot?.template?.shopifyBinding;
+    const orderedVariant = /^gid:\/\/shopify\/ProductVariant\/([1-9]\d*)$/.exec(line.variant?.id || '')?.[1];
+    const selectedVariant = /^(?:gid:\/\/shopify\/ProductVariant\/)?([1-9]\d*)$/.exec(snapshot?.template?.shopifyVariantId || '')?.[1];
+    if (!reason) {
+      if (snapshot?.kind !== 'snapshot' || typeof snapshot.id !== 'string' || !snapshot.id) reason = 'snapshot_not_found';
+      else if (!binding?.storeId || !binding?.remoteProductId || !selectedVariant || !snapshot.template.shopifyVariants?.[selectedVariant]) reason = 'snapshot_binding_missing';
+      else if (!line.product?.id || !orderedVariant) reason = 'order_identity_missing';
+      else if (binding.storeId !== storeRecord.id) reason = 'snapshot_store_mismatch';
+      else if (binding.remoteProductId !== line.product.id) reason = 'snapshot_product_mismatch';
+      else if (selectedVariant !== orderedVariant) reason = 'snapshot_variant_mismatch';
     }
-    if (!data.orders.pageInfo?.hasNextPage) break;
-    after = data.orders.pageInfo.endCursor;
-    if (!after || seenCursors.has(after)) throw new Error('Shopify returned an invalid orders cursor');
-    seenCursors.add(after);
+    return {...line, ...(reason ? {customizationReviewReason: reason} : {customizationSnapshotId: snapshot.id})};
   }
-  return orders;
+  try {
+    while (budget.completed && budget.associations) {
+      if (!lane.page) {
+        if (!budget.graphql || lane.done) break;
+        const filter = laneName === 'history' ? `created_at:<='${lane.upper}'`
+          : `updated_at:>='${lane.lower}' updated_at:<='${lane.upper}'`;
+        const data = await query(`query PodStudioOrders($after: String, $filter: String) {
+          orders(first: 20, after: $after, query: $filter, sortKey: ${laneName === 'history' ? 'CREATED_AT' : 'UPDATED_AT'}, reverse: ${laneName === 'history'}) {
+            nodes { ${ORDER_FIELDS} } pageInfo { hasNextPage endCursor }
+          }
+        }`, {after: lane.after, filter});
+        lane.page = {...checkedPage(data?.orders, 'orders', 20), index: 0};
+      }
+      if (lane.page.index >= lane.page.nodes.length) {
+        const pageInfo = lane.page.pageInfo;
+        if (pageInfo.hasNextPage) {
+          if (pageInfo.endCursor === lane.after || lane.cursors.includes(pageInfo.endCursor)) throw Object.assign(new Error('Shopify returned an invalid orders cursor'), {invalidOrderPage: true});
+          lane.after = pageInfo.endCursor;
+          lane.cursors = [...lane.cursors.slice(-31), lane.after];
+        } else lane.done = true;
+        delete lane.page;
+        if (lane.done) break;
+        continue;
+      }
+      if (!lane.pending) {
+        const node = lane.page.nodes[lane.page.index];
+        if (!/^gid:\/\/shopify\/Order\/[1-9]\d*$/.test(node?.id || '')) throw Object.assign(new Error('Shopify returned an invalid order identity'), {invalidOrderPage: true});
+        const lines = checkedPage(node.lineItems, 'line-item', 100);
+        lane.pending = {node, lines: [...lines.nodes], pageInfo: lines.pageInfo, cursors: [], associationIndex: 0, resolved: []};
+      }
+      const pending = lane.pending;
+      if (pending.pageInfo.hasNextPage) {
+        if (!budget.graphql) break;
+        const after = pending.pageInfo.endCursor;
+        if (pending.cursors.includes(after)) throw Object.assign(new Error(`Shopify returned an invalid line-item cursor for order ${pending.node.id}`), {invalidOrderPage: true});
+        const data = await query(`query PodStudioOrderLineItems($id: ID!, $after: String) {
+          order: node(id: $id) { ... on Order { updatedAt lineItems(first: 100, after: $after) {
+            nodes { id title quantity sku product { id } variant { id } customAttributes { key value } } pageInfo { hasNextPage endCursor }
+          } } }
+        }`, {id: pending.node.id, after});
+        if (!data?.order) throw Object.assign(new Error(`Shopify order ${pending.node.id} disappeared while reading line items`), {invalidOrderPage: true});
+        if (data.order.updatedAt && pending.node.updatedAt && data.order.updatedAt !== pending.node.updatedAt) {
+          delete lane.pending; delete lane.page; lane.after = null; lane.cursors = [];
+          throw Object.assign(new Error('Shopify order changed during pagination. Retry the current window.'), {status: 409});
+        }
+        const page = checkedPage(data.order.lineItems, 'line-item', 100);
+        pending.lines.push(...page.nodes); pending.pageInfo = page.pageInfo; pending.cursors.push(after);
+        continue;
+      }
+      while (pending.associationIndex < pending.lines.length && budget.associations) {
+        const resolved = await resolveLine(pending.lines[pending.associationIndex]);
+        if (!resolved) break;
+        budget.associations--; pending.resolved.push(resolved); pending.associationIndex++;
+      }
+      if (pending.associationIndex < pending.lines.length) break;
+      if (pending.staged && pending.node.updatedAt) {
+        if (!budget.graphql) break;
+        const fresh = await query(`query PodStudioOrderResume($id: ID!) {
+          order: node(id: $id) { ... on Order { ${ORDER_FIELDS} } }
+        }`, {id: pending.node.id});
+        if (!fresh?.order || fresh.order.id !== pending.node.id) throw Object.assign(new Error('Shopify order disappeared before completing its refresh'), {invalidOrderPage: true});
+        if (fresh.order.updatedAt !== pending.node.updatedAt) {
+          checkedPage(fresh.order.lineItems, 'line-item', 100);
+          lane.page.nodes[lane.page.index] = fresh.order; delete lane.pending;
+          continue;
+        }
+        pending.staged = false;
+      }
+      const item = pending.node, domain = normalizeShopDomain(storeRecord.domain);
+      const legacyId = `${storeRecord.id}:${item.id.split('/').pop()}`;
+      const scopedId = `${storeRecord.id}:${digest}:${item.id.split('/').pop()}`;
+      let localId, existingOrder;
+      for (const candidate of [legacyId, scopedId, ...Array.from({length: 63}, (_, index) => `${scopedId}:${index + 1}`)]) {
+        const existing = await storage.get('orders', candidate);
+        if (!existing || (existing.storeId === storeRecord.id && existing.remoteId === item.id && existing.remoteStoreDomain === domain)) {
+          localId = candidate; existingOrder = existing; break;
+        }
+      }
+      if (!localId) throw Object.assign(new Error('Order identity slots are occupied. Review local history before retrying.'), {status: 409});
+      const order = {id: localId, remoteId: item.id, remoteStoreDomain: domain, name: item.name, storeId: storeRecord.id,
+        createdAt: item.createdAt, remoteUpdatedAt: item.updatedAt, total: item.currentTotalPriceSet?.shopMoney?.amount,
+        currency: item.currentTotalPriceSet?.shopMoney?.currencyCode, financialStatus: item.displayFinancialStatus,
+        fulfillmentStatus: item.displayFulfillmentStatus, lineItems: pending.resolved, lineItemsIncomplete: false,
+        ...(existingOrder?.reviewStatus ? {reviewStatus: existingOrder.reviewStatus} : {})};
+      lane.page.index++; delete lane.pending;
+      if (existingOrder?.remoteUpdatedAt && item.updatedAt && Date.parse(existingOrder.remoteUpdatedAt) > Date.parse(item.updatedAt)) {
+        await persist(); budget.completed--; continue;
+      }
+      await persist(order, existingOrder); orders.push(order); budget.completed--;
+    }
+    // A full page can finish exactly at the completion budget boundary.
+    if (lane.page && lane.page.index === lane.page.nodes.length) {
+      const info = lane.page.pageInfo;
+      if (info.hasNextPage) {
+        if (info.endCursor === lane.after || lane.cursors.includes(info.endCursor)) throw Object.assign(new Error('Shopify returned an invalid orders cursor'), {invalidOrderPage: true});
+        lane.after = info.endCursor; lane.cursors = [...lane.cursors.slice(-31), lane.after];
+      } else lane.done = true;
+      delete lane.page;
+    }
+    if (laneName === 'recent' && lane.done) {checkpoint.highWatermark = lane.upper; checkpoint.recent = null;}
+    await persist();
+    return orders;
+  } catch (error) {
+    if (error.invalidOrderPage) {delete lane.page; delete lane.pending;}
+    if (!commitFailed && error.code !== 'REVISION_CONFLICT') await persist();
+    throw error;
+  }
 }
 
 export { API_VERSION };
