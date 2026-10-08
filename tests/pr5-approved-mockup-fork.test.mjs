@@ -8,7 +8,7 @@ import {randomUUID} from 'node:crypto';
 import sharp from 'sharp';
 import ts from 'typescript';
 import {startServer} from '../server/index.mjs';
-import {createCatalogProduct, createProductType, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection} from '../shared/catalog.mjs';
+import {createCatalogProduct, createProductType, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection, hasCatalogSnapshot} from '../shared/catalog.mjs';
 import {catalogLifestyleVisualState, LIFESTYLE_PROJECTION} from '../shared/mockup-readiness.mjs';
 
 function callback(name, bindings, file = '../src/pages/Mockups.tsx') {
@@ -60,7 +60,7 @@ for (const mode of ['template', 'lifestyle', 'legacy-lifestyle']) {
       await app.store.upsert('mockups', original);
       const frozen = freeze(await app.store.get('mockups', original.id));
       const savedProduct = await app.store.get('products', product.id);
-      const env = {products: [product], product, state: {mockups: [frozen]}, api, newId: randomUUID, saveRecord: (collection, record) => api(`/api/records/${collection}`, record), isApproved, createCatalogLifestyleRecipe, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, LIFESTYLE_PROJECTION, mockupCompositor, mockupProjection, catalogLifestyleVisualState,
+      const env = {products: [product], product, state: {mockups: [frozen]}, api, newId: randomUUID, saveRecord: (collection, record) => api(`/api/records/${collection}`, record), isApproved, createCatalogLifestyleRecipe, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, LIFESTYLE_PROJECTION, mockupCompositor, mockupProjection, catalogLifestyleVisualState, hasCatalogSnapshot,
         assetIdFromUrl: callback('assetIdFromUrl', {}), fileTitle: callback('fileTitle', {}), validateQuad: () => '', normalizeQuad: value => structuredClone(value), isRecipeOutdated: () => false,
         window: {scrollTo() {}}, File, finalCanvas: async () => ({width: 8, height: 8}), renderProductMockup: async () => ({width: 8, height: 8}), canvasToBlob: async () => new Blob([editedBytes], {type: 'image/webp'}), fileDataUrl: async file => 'data:image/webp;base64,' + Buffer.from(await file.arrayBuffer()).toString('base64')};
       const notices = [];

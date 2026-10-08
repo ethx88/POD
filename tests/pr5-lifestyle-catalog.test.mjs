@@ -11,7 +11,7 @@ import sharp from 'sharp';
 import ts from 'typescript';
 import {normalizeQuad, validateQuad, isRecipeOutdated} from '../src/lib/mockup-renderer.ts';
 import {createServer} from 'vite';
-import {createProductType, createCatalogProduct, migrateCatalog, MOCKUP_COMPOSITOR} from '../shared/catalog.mjs';
+import {createProductType, createCatalogProduct, migrateCatalog, MOCKUP_COMPOSITOR, hasCatalogSnapshot} from '../shared/catalog.mjs';
 import {catalogLifestyleVisualState, catalogMockupVariants, isCurrentApprovedMockup, LIFESTYLE_PROJECTION} from '../shared/mockup-readiness.mjs';
 import {createStorage} from '../server/storage.mjs';
 import {deriveMockupApprovals, syncShopifyProduct} from '../server/shopify.mjs';
@@ -71,7 +71,7 @@ test('actual Lifestyle reopen restores immutable catalog recipe and leaves old r
   visit(ast);assert.ok(method);
   const captured = {};
   const bindings = {products:[], studio:{notify(message) {throw new Error(message);}}, window:{scrollTo(){}},
-    MOCKUP_COMPOSITOR,LIFESTYLE_PROJECTION,normalizeQuad,validateQuad,catalogLifestyleVisualState,isRecipeOutdated,
+    MOCKUP_COMPOSITOR,LIFESTYLE_PROJECTION,normalizeQuad,validateQuad,catalogLifestyleVisualState,isRecipeOutdated,hasCatalogSnapshot,
     assetIdFromUrl(url){return url.split('/').at(-1);}};
   for(const name of ['ProductId','Background','MaskUrl','Quad','Texture','Shadow','Opacity','Displacement','Snapshot','LifestyleSnapshot','LifestyleView','EditingMockupId','ShowComposite','Tab','RecipeWarning','RecipeVersion']) {
     bindings['set'+name]=value=>{captured[name]=value;};

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs/promises';
 import ts from 'typescript';
-import {createCatalogProduct,createProductType,hasCatalogSnapshot} from '../shared/catalog.mjs';
+import {countCurrentApprovedMockups,isCurrentApprovedMockup,mockupDrawsInk} from '../shared/mockup-readiness.mjs';
+import {createCatalogProduct,createProductType,hasCatalogSnapshot,MOCKUP_COMPOSITOR,MOCKUP_PROJECTION} from '../shared/catalog.mjs';
 
 const source=await fs.readFile(new URL('../src/pages/Connections.tsx',import.meta.url),'utf8');const ast=ts.createSourceFile('Connections.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 const functions=new Set(['StoresPage','SyncDraftModal','normalizeOrderDomain','orderStoreScope']);
@@ -15,10 +16,10 @@ function tree(node){return !node||typeof node!=='object'?[]:[node,...(node.child
 function text(node){return node==null||typeof node==='boolean'?'':typeof node==='object'?(node.children||[]).flat(Infinity).map(text).join(''):String(node);}
 function product(id,status='ready'){const p=createCatalogProduct(createProductType('tshirt'),{id:'design',title:'Design',imageUrl:''},{id});p.status=status;return p;}
 function harness(products,mockups,view='grid',hash=''){
- const state={products,mockups,stores:[shop],orders:[]},notices=[],setters=[],calls=[];let cursor=0;
+ const state={products,mockups,stores:[shop],orders:[],mockupApprovals:products.filter(p=>p.catalog).map(p=>({productId:p.id,productRevision:p.revision??0,mockupIds:mockups.filter(m=>isCurrentApprovedMockup(m,p)&&mockupDrawsInk(m,p)).map(m=>m.id)}))},notices=[],setters=[],calls=[];let cursor=0;
  const React={Fragment:'Fragment',createElement:(type,props,...children)=>({type,props:props||{},children})};
  const studio={state,search:'',view,setView(){},refresh:async()=>{},notify:(...args)=>notices.push(args)};
- const values=Object.fromEntries(names.map(name=>[name,name]));Object.assign(values,{hasCatalogSnapshot,useStudio:()=>studio,matches:()=>true,useState:initial=>{const index=cursor++;return [typeof initial==='function'?initial():initial,next=>setters.push({index,next})];},api:async(route,body)=>{calls.push({route,body});return {remoteTitle:'Remote',remoteUpdatedAt:'2026-10-08T00:00:00Z',status:'DRAFT',localTitle:'Local'};},dateLabel:x=>x,dateTimeLabel:x=>x});
+ const values=Object.fromEntries(names.map(name=>[name,name]));Object.assign(values,{hasCatalogSnapshot,countCurrentApprovedMockups,useStudio:()=>studio,matches:()=>true,useState:initial=>{const index=cursor++;return [typeof initial==='function'?initial():initial,next=>setters.push({index,next})];},api:async(route,body)=>{calls.push({route,body});return {remoteTitle:'Remote',remoteUpdatedAt:'2026-10-08T00:00:00Z',status:'DRAFT',localTitle:'Local'};},dateLabel:x=>x,dateTimeLabel:x=>x});
  const component=Function('React','window',...names,code+';return {StoresPage,SyncDraftModal};')(React,{location:{hash}},...names.map(name=>values[name]));
  return {state,notices,setters,calls,renderStores(){cursor=0;return component.StoresPage();},renderModal(){cursor=0;return component.SyncDraftModal({store:shop,onClose(){calls.push({closed:true});}});}};
 }
@@ -29,8 +30,9 @@ test('actual store cards and table reject preserved Ready malformed catalogs and
  for(const view of ['grid','table']){const h=harness([bad],mockups,view),nodes=tree(h.renderStores()),sync=syncAction(nodes,view);assert.ok(sync);assert.equal(sync.props.disabled,true);assert.ok(nodes.some(node=>node.props.role==='alert'&&/catalog/i.test(text(node))));sync.props.onClick();assert.ok(!h.setters.some(item=>item.index===3),'disabled action also gates its callback');assert.ok(h.notices.some(args=>/catalog/i.test(args[0])));if(view==='grid'){const counts=nodes.filter(node=>node.type==='div'&&text(node).startsWith('Sản phẩm đủ điều kiện'));assert.ok(counts.some(node=>text(node)==='Sản phẩm đủ điều kiện0'));}assert.deepEqual(bad,before);assert.deepEqual(h.state.mockups,mockups);}
 });
 test('actual store count, action and modal use the same eligibility for valid Ready, Synced and catalog-less legacy records',async()=>{
- const ready=product('ready'),synced=product('synced','synced'),bad=product('bad'),legacy={id:'legacy',title:'Legacy',status:'ready',price:20},draft=product('draft','draft');delete bad.catalog.layouts;
- const products=[ready,synced,bad,legacy,draft],before=structuredClone(products),mockups=products.map(p=>({id:`proof-${p.id}`,productId:p.id,status:p.id==='legacy'?'ready':'approved'}));
+ const ready=product('ready'),synced=product('synced','synced'),bad=product('bad'),legacy={id:'legacy',title:'Legacy',status:'ready',price:20,artworkUrl:'/samples/ink.png'},draft=product('draft','draft');delete bad.catalog.layouts;
+ for(const p of [ready,synced,draft]){p.artworkUrl='/samples/ink.png';p.catalog.layouts[0].artworkUrl=p.artworkUrl;}
+ const products=[ready,synced,bad,legacy,draft],before=structuredClone(products),mockups=products.map(p=>({id:`proof-${p.id}`,productId:p.id,imageUrl:'/samples/proof.webp',status:p.id==='legacy'?'ready':'approved',...(hasCatalogSnapshot(p)?{templateRecipe:{version:2,templateRevision:'native-alpha-v4',compositor:MOCKUP_COMPOSITOR,projection:MOCKUP_PROJECTION,view:'front',product:structuredClone({...p,artworkUrl:'/samples/ink.png',catalog:{...p.catalog,layouts:p.catalog.layouts.map((l,i)=>i===0?{...l,artworkUrl:'/samples/ink.png'}:l)}})}}:{})}));
  for(const view of ['grid','table']){const h=harness(products,mockups,view),nodes=tree(h.renderStores()),sync=syncAction(nodes,view);assert.equal(sync.props.disabled,false);sync.props.onClick();assert.deepEqual(h.setters.find(item=>item.index===3).next,shop);if(view==='grid')assert.ok(nodes.some(node=>node.type==='div'&&text(node)==='Sản phẩm đủ điều kiện3'));const modal=tree(h.renderModal());const select=modal.find(node=>node.type==='select');assert.equal(select.props.value,'ready');assert.equal(modal.find(node=>node.type==='option'&&node.props.value==='bad').props.disabled,true);
  const submit=modal.find(node=>node.type==='form');await submit.props.onSubmit({preventDefault(){}});assert.deepEqual(h.calls[0],{route:'/api/stores/shop/sync',body:{productId:'ready',publish:false}});const reconcile=modal.find(node=>node.type==='button'&&text(node)==='Kiểm tra thay đổi trên Shopify');assert.equal(reconcile.props.disabled,false);await reconcile.props.onClick();assert.ok(h.calls.some(call=>call.route==='/api/stores/shop/reconcile'&&call.body.productId==='ready'));assert.deepEqual(products,before);}
 });
