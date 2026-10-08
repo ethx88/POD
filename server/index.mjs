@@ -9,8 +9,8 @@ import { migrateCatalog } from './catalog.mjs';
 import { createStorage } from './storage.mjs';
 import { createCatalogProduct, validateCatalogProduct, validateProductType, validateStoreOverrides, hasCatalogSnapshot } from '../shared/catalog.mjs';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
-import { readShopifyMapping, storeCredentialIdentity, normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore, deriveMockupApprovals, validateProductTags, validateProductDescription, validateShopifyProductCatalog } from './shopify.mjs';
-import { createStorefrontHandler, normalizeRemote, remoteJson, publishRemoteTemplate, discardRemoteStagedPublication } from './storefront.mjs';
+import { readShopifyMapping, storeCredentialIdentity, normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore, deriveMockupApprovals, deriveApprovedMockupMediaState, validateProductTags, validateProductDescription, validateShopifyProductCatalog } from './shopify.mjs';
+import { createStorefrontHandler, normalizeRemote, remoteJson, publishRemoteTemplate, discardRemoteStagedPublication, reconcileRemoteImportAttempt } from './storefront.mjs';
 
 const PUBLIC_COLLECTIONS = new Set(['productTypes', 'designs', 'products', 'templates', 'stores', 'connections', 'orders', 'jobs', 'mockups']);
 const STATE_COLLECTIONS = [...PUBLIC_COLLECTIONS];
@@ -547,14 +547,17 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
   if (!LOOPBACK_HOSTS.has(host)) throw new Error('Admin server must bind to a loopback host');
   const store = await createStorage({ dataDir, encrypt, decrypt });
   async function mutateMockup(id, record, existing, expectedMutationVersion) {
-    const mockups = (await store.list('mockups')).filter(mockup => mockup.id !== id);
+    const previousMockups = await store.list('mockups');
+    const mockups = previousMockups.filter(mockup => mockup.id !== id);
     if (record) mockups.push(record);
     const products = [];
     for (const productId of new Set([existing?.productId, record?.productId].filter(Boolean))) {
       const product = await store.get('products', productId);
       if (!product || !['ready', 'synced'].includes(product.status)) continue;
       const approval = await deriveMockupApprovals(product, mockups, store);
-      if (!approval.mockupIds.length) products.push({...product, status: 'draft', ...(product.catalog ? {
+      const previousMedia = product.status === 'synced' ? await deriveApprovedMockupMediaState(product, previousMockups, store) : undefined;
+      const mediaChanged = previousMedia && JSON.stringify(previousMedia) !== JSON.stringify(await deriveApprovedMockupMediaState(product, mockups, store));
+      if (!approval.mockupIds.length || mediaChanged) products.push({...product, status: 'draft', ...(product.catalog ? {
         revision: product.revision + 1, updatedAt: new Date().toISOString(),
       } : {})});
     }
@@ -739,7 +742,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         if (collection === 'mockups') {
           return sendJson(res, 200, await mutateMockup(id, record, existing, recordMutationVersion), origin);
         }
-        if (collection === 'products' && record.catalog && record.status === 'ready') {
+        if (collection === 'products' && record.status === 'ready') {
           const approval = await deriveMockupApprovals(record, await store.list('mockups'), store);
           if (!approval.mockupIds.length) throw new HttpError(400, 'Hãy duyệt ít nhất một mockup có thiết kế hiện tại trước khi lưu sản phẩm sẵn sàng.');
         }
@@ -1058,6 +1061,38 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         if (!await identityStore.updateCredentialStatus('stores', storeRecord.id, storeCredentialIdentity(storeRecord), {connected: true, error: undefined, lastSync: now})) throw new HttpError(409, 'Store identity changed while syncing. Reconcile before retrying.');
         await completeProductSync(identityStore, product, storeRecord.id);
         return sendJson(res, 200, { ok: true, publish: body.publish === true, product: result }, origin);
+      }
+
+      match = /^\/api\/stores\/([^/]+)\/customize\/reconcile$/.exec(url.pathname);
+      if (req.method === 'POST' && match) {
+        const body = await readJson(req);
+        assertObject(body); assertId(body.productId);
+        if (Object.keys(body).some(key => key !== 'productId')) throw new HttpError(400, 'Import recovery payload không hợp lệ.');
+        const storeId = decodeURIComponent(match[1]);
+        const entryVersion = store.mutationVersion();
+        const [initialStore, product, mapping] = await Promise.all([store.get('stores', storeId), store.get('products', body.productId), readShopifyMapping(store, storeId, body.productId)]);
+        if (!initialStore || !product || !mapping?.remoteId) throw new HttpError(404, 'Không tìm thấy cửa hàng, sản phẩm hoặc listing.');
+        const identityStore = store.forStoreIdentity(initialStore);
+        return await withCustomizerAttachLock(JSON.stringify([storeId, mapping.remoteId]), async () => {
+          const {remote} = await storefrontConnection();
+          if (!remote || !remote.origin.startsWith('https://')) throw new HttpError(400, 'Cần backend customize HTTPS để reconcile.');
+          let dispatchVersion;
+          async function assertRecoveryCurrent() {
+            if (identityStore.mutationVersion() !== entryVersion) throw new HttpError(409, 'Dữ liệu recovery đã đổi từ lúc tiếp nhận request.');
+            identityStore.assertStoreIdentity();
+            const version = identityStore.mutationVersion();
+            const [currentProduct, currentMapping, connection] = await Promise.all([identityStore.get('products', product.id), readShopifyMapping(identityStore, storeId, product.id), storefrontConnection()]);
+            if (JSON.stringify(currentProduct) !== JSON.stringify(product) || JSON.stringify(currentMapping) !== JSON.stringify(mapping) ||
+              connection.remote?.origin !== remote.origin || connection.remote?.token !== remote.token || version !== identityStore.mutationVersion()) throw new HttpError(409, 'Dữ liệu recovery đã đổi. Giữ pending import để reconcile.');
+            dispatchVersion = version;
+            return version;
+          }
+          await assertRecoveryCurrent();
+          const result = await reconcileRemoteImportAttempt(identityStore, product.id, remote, {storeId, currentProduct: product, expectedRemoteProductId: mapping.remoteId,
+            beforeDispatch: async () => {await assertRecoveryCurrent(); identityStore.assertStoreIdentity(); if (dispatchVersion !== identityStore.mutationVersion()) throw new HttpError(409, 'Dữ liệu recovery đã đổi trước dispatch.');},
+            beforeClear: assertRecoveryCurrent});
+          return sendJson(res, 200, result, origin);
+        });
       }
 
       match = /^\/api\/stores\/([^/]+)\/customize$/.exec(url.pathname);

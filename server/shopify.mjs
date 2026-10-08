@@ -910,10 +910,14 @@ function preflightError(message) {
   return Object.assign(new Error(message), { status: 400 });
 }
 
-async function normalizeMockupAsset(asset, mockupId) {
+async function normalizeMockupAsset(asset, mockupId, propagateStorageErrors = false) {
   let bytes;
   try { bytes = await fs.readFile(asset.path); }
-  catch { throw preflightError(`Không tìm thấy tệp ảnh của mockup ${mockupId}.`); }
+  catch (error) {
+    // Mutation evidence must not disguise a storage outage as absent media.
+    if (propagateStorageErrors && !['ENOENT', 'EACCES', 'EISDIR'].includes(error.code)) throw error;
+    throw preflightError(`Không tìm thấy tệp ảnh của mockup ${mockupId}.`);
+  }
   let metadata;
   try { metadata = await sharp(bytes).metadata(); }
   catch { throw preflightError(`Mockup ${mockupId} phải là ảnh PNG, JPEG hoặc WebP hợp lệ.`); }
@@ -981,11 +985,7 @@ export async function deriveMockupApprovals(product, mockups, storage) {
   return {productId: product.id, productRevision: product.revision ?? 0, mockupIds};
 }
 
-async function prepareMockupMedia(product, storage) {
-  if (!['ready', 'synced'].includes(product.status)) {
-    throw preflightError('Sản phẩm phải ở trạng thái sẵn sàng trước khi đồng bộ Shopify.');
-  }
-  const allMockups = await storage.list('mockups');
+async function collectMockupMedia(product, storage, allMockups, strict) {
   const isApproved = mockup => product.catalog
     ? mockup.status === 'approved'
     : APPROVED_MOCKUP_STATUSES.has(mockup.status);
@@ -995,58 +995,77 @@ async function prepareMockupMedia(product, storage) {
     const currentCanonical = product.catalog?.typeSnapshot?.legacyProductId === product.id
       ? allMockups.filter(mockup => !!(mockup.templateRecipe || mockup.lifestyleRecipe) && isCurrentApprovedMockup(mockup, product) && mockupDrawsInk(mockup, product))
       : [];
-    if (!selectedIds.length && !currentCanonical.length) throw preflightError('Hãy chọn ít nhất một mockup đã duyệt hoặc sẵn sàng trước khi đồng bộ Shopify.');
+    if (strict && !selectedIds.length && !currentCanonical.length) throw preflightError('Hãy chọn ít nhất một mockup đã duyệt hoặc sẵn sàng trước khi đồng bộ Shopify.');
     mockups = selectedIds.map(id => {
       const mockup = allMockups.find(candidate => candidate.id === id && candidate.productId === product.id);
+      if (!mockup && !strict) return undefined;
       if (!mockup) throw preflightError(`Không tìm thấy mockup đã chọn ${String(id)} trong sản phẩm này.`);
+      if (!isApproved(mockup) && !strict) return undefined;
       if (!isApproved(mockup)) {
         throw preflightError(product.catalog
           ? `Mockup ${mockup.id} must be explicitly approved before catalog sync.`
           : `Mockup ${mockup.id} chưa được duyệt hoặc chưa sẵn sàng.`);
       }
       return mockup;
-    });
+    }).filter(Boolean);
     mockups = [...new Map([...mockups, ...currentCanonical].map(mockup => [mockup.id, mockup])).values()];
   } else {
     mockups = allMockups.filter(mockup => mockup.productId === product.id && isApproved(mockup));
   }
-  if (!mockups.length) throw preflightError('Hãy chọn ít nhất một mockup đã duyệt hoặc sẵn sàng trước khi đồng bộ Shopify.');
+  if (strict && !mockups.length) throw preflightError('Hãy chọn ít nhất một mockup đã duyệt hoặc sẵn sàng trước khi đồng bộ Shopify.');
 
   const prepared = new Map();
   const currentMockups = [];
   let supersededError;
   for (const mockup of mockups) {
-    const assetId = assetIdFromUrl(mockup.imageUrl);
-    if (!assetId) throw preflightError(`Mockup ${mockup.id} không tham chiếu đến ảnh cục bộ hợp lệ.`);
-    const evidence = product.catalog ? await currentMockupVariantEvidence(mockup, product, storage) : undefined;
-    if (product.catalog && !evidence.variantIds.length) {
-      supersededError ??= evidence.supersededError;
-      continue;
-    }
-    const asset = await storage.assetById(assetId);
-    if (!asset) throw preflightError(`Không tìm thấy tệp ảnh của mockup ${mockup.id}.`);
-    const normalized = await normalizeMockupAsset(asset, mockup.id);
-    const colorId = evidence?.colorId;
-    if (product.catalog) {
-      const validColor = product.catalog.variants?.some(variant => variant.enabled && variant.colorId === colorId);
-      if (!colorId || !validColor) {
-        throw preflightError(`Mockup ${mockup.id} needs a snapshot catalog color that matches an enabled variant before Shopify sync.`);
+    try {
+      const assetId = assetIdFromUrl(mockup.imageUrl);
+      if (!assetId) throw preflightError(`Mockup ${mockup.id} không tham chiếu đến ảnh cục bộ hợp lệ.`);
+      const evidence = product.catalog ? await currentMockupVariantEvidence(mockup, product, storage) : undefined;
+      if (product.catalog && !evidence.variantIds.length) {
+        supersededError ??= evidence.supersededError;
+        continue;
       }
+      const asset = await storage.assetById(assetId);
+      if (!asset) throw preflightError(`Không tìm thấy tệp ảnh của mockup ${mockup.id}.`);
+      const normalized = await normalizeMockupAsset(asset, mockup.id, !strict);
+      const colorId = evidence?.colorId;
+      if (product.catalog) {
+        const validColor = product.catalog.variants?.some(variant => variant.enabled && variant.colorId === colorId);
+        if (!colorId || !validColor) {
+          throw preflightError(`Mockup ${mockup.id} needs a snapshot catalog color that matches an enabled variant before Shopify sync.`);
+        }
+      }
+      const existing = prepared.get(normalized.checkpointKey);
+      if (existing && evidence && existing.visualKey !== evidence.visualKey) {
+        throw preflightError(`Mockup ${mockup.id} reuses an image asset with incompatible catalog visual snapshots. Render separate assets before Shopify sync.`);
+      }
+      const colorIds = [...new Set([...(existing?.colorIds || []), ...(colorId ? [colorId] : [])])];
+      const variantIds = [...new Set([...(existing?.variantIds || []), ...(evidence?.variantIds || [])])];
+      const media = strict ? normalized : {checkpointKey: normalized.checkpointKey, markerFilename: normalized.markerFilename};
+      prepared.set(normalized.checkpointKey, {...media, colorIds, variantIds, visualKey: evidence?.visualKey});
+      currentMockups.push(mockup);
+    } catch (error) {
+      if (strict || error.status !== 400) throw error;
     }
-    const existing = prepared.get(normalized.checkpointKey);
-    if (existing && evidence && existing.visualKey !== evidence.visualKey) {
-      throw preflightError(`Mockup ${mockup.id} reuses an image asset with incompatible catalog visual snapshots. Render separate assets before Shopify sync.`);
-    }
-    const colorIds = [...new Set([...(existing?.colorIds || []), ...(colorId ? [colorId] : [])])];
-    const variantIds = [...new Set([...(existing?.variantIds || []), ...(evidence?.variantIds || [])])];
-    prepared.set(normalized.checkpointKey, {...normalized, colorIds, variantIds, visualKey: evidence?.visualKey});
-    currentMockups.push(mockup);
   }
-  if (product.catalog && !currentMockups.some(mockup => mockupDrawsInk(mockup, product))) {
+  if (strict && product.catalog && !currentMockups.some(mockup => mockupDrawsInk(mockup, product))) {
     if (supersededError) throw supersededError;
     throw preflightError('Hãy duyệt ít nhất một mockup có thiết kế trên mặt in hiện tại trước khi đồng bộ Shopify. Ảnh mặt trống chỉ là ảnh bổ sung.');
   }
   return [...prepared.values()];
+}
+
+async function prepareMockupMedia(product, storage) {
+  if (!['ready', 'synced'].includes(product.status)) throw preflightError('Sản phẩm phải ở trạng thái sẵn sàng trước khi đồng bộ Shopify.');
+  return collectMockupMedia(product, storage, await storage.list('mockups'), true);
+}
+
+export async function deriveApprovedMockupMediaState(product, mockups, storage) {
+  const media = await collectMockupMedia(product, storage, mockups, false);
+  return media.map(asset => ({checkpointKey: asset.checkpointKey, markerFilename: asset.markerFilename, visualKey: asset.visualKey,
+    colorIds: [...asset.colorIds].sort(), variantIds: [...asset.variantIds].sort(),
+  })).sort((left, right) => left.checkpointKey.localeCompare(right.checkpointKey));
 }
 
 async function syncCatalogMedia(storeRecord, storage, productId, catalog, preparedMedia, mapping, signal) {

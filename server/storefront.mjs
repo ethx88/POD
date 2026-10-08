@@ -773,7 +773,7 @@ async function publishTemplate(store, product, origin, shopifyVariants, storefro
   const persistTemplate = async () => {
     const active = await activePublication(store, shopifyBinding);
     const publication = shopifyBinding ? {expectedTemplateId: active?.templateId || null, expectedVersion: active?.version || 0} : undefined;
-    await store.upsert('customizations', { id, kind: 'template', productId: product.id, template, ...(publication ? {publication} : {}), ...(ownedWrite.writeId ? {importOwnership: {writeId: ownedWrite.writeId, ownedAssetIds: clone(ownedWrite.ownedAssetIds)}} : {}), createdAt: now }, {writeId: ownedWrite.writeId});
+    await store.upsert('customizations', { id, kind: 'template', productId: product.id, template, ...(publication ? {publication} : {}), ...(ownedWrite.writeId ? {importOwnership: {writeId: ownedWrite.writeId, ownedAssetIds: clone(ownedWrite.ownedAssetIds), ...(ownedWrite.importAttemptId ? {importAttemptId: ownedWrite.importAttemptId} : {})}} : {}), createdAt: now }, {writeId: ownedWrite.writeId});
   };
   if (ownedWrite.lockHeld) await persistTemplate();
   else await withPublicationLock(store, bindingKey(shopifyBinding), persistTemplate);
@@ -850,7 +850,93 @@ async function compatibleBridgePayload(remote, body, modernPayload) {
   return modernPayload;
 }
 
-export async function publishRemoteTemplate(store, product, remote, { storeId, storefrontOrigins = [], expectedRemoteProductId, beforeDispatch } = {}) {
+function importPayloadHash(body) {
+  const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object'
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
+  return tokenKey(JSON.stringify(canonical(body)));
+}
+function importAttemptKey(attemptId) {return `bridge-import-attempt-${attemptId}`;}
+function importIdentity(remote) {return tokenKey(JSON.stringify([remote.origin, tokenKey(remote.token)]));}
+function importConflict(message = 'Import attempt chưa được xác nhận. Hãy reconcile trước khi thử lại.') {
+  return Object.assign(new Error(message), {status: 409});
+}
+async function importAttemptProtocol(remote) {
+  let capability;
+  try {capability = await remoteJson(remote, '/api/customize/admin/import-attempt-capabilities', {method: 'GET'});}
+  catch (error) {if ([404, 405].includes(error.status)) return 'legacy'; throw error;}
+  if (!exactKeys(capability, ['version', 'idempotentImport']) || capability.version !== 1 || capability.idempotentImport !== true) {
+    throw Object.assign(new Error('Backend customize trả import capabilities không hợp lệ.'), {status: 502});
+  }
+  return 'attempt';
+}
+async function verifiedImportReceipt(store, attempt) {
+  if (attempt.state !== 'committed' || !attempt.receipt) throw importConflict();
+  const receipt = attempt.receipt, published = await resolvePublished(store, receipt.token);
+  if (!published || published.id !== attempt.ownerId || published.id !== receipt.templateId ||
+    published.importOwnership?.writeId !== attempt.ownerId || published.importOwnership?.importAttemptId !== attempt.attemptId ||
+    JSON.stringify(published.importOwnership.ownedAssetIds) !== JSON.stringify(attempt.assetIds) ||
+    !sameBinding(published.template.shopifyBinding, attempt.shopifyBinding)) throw importConflict('Import receipt không còn ownership hợp lệ. Hãy reconcile.');
+  for (const id of attempt.assetIds) if (!await store.assetById(id)) throw importConflict('Import receipt thiếu asset được sở hữu. Hãy reconcile.');
+  return clone(receipt);
+}
+async function prepareLocalImportAttempt(store, product, remote, body, protocol, storeId) {
+  const id = `bridge-import-intent-${tokenKey(JSON.stringify([product.id, storeId || null]))}`;
+  const previous = await store.get('customizations', id), identity = importIdentity(remote), payloadHash = importPayloadHash(body);
+  if (previous?.state === 'pending') {
+    if (previous.remoteIdentity !== identity || previous.payloadHash !== payloadHash || previous.protocol !== protocol) throw importConflict('Publication pending khác credential hoặc nội dung. Hãy reconcile trước khi phát hành lại.');
+    if (protocol === 'legacy' && previous.dispatched) throw importConflict('Backend cũ chưa xác nhận import. Không thể retry an toàn; cần nâng cấp và reconcile.');
+    return previous;
+  }
+  const intent = {id, kind: 'bridge-import-intent', state: 'pending', attemptId: crypto.randomUUID(), remoteIdentity: identity,
+    payloadHash, protocol, dispatched: false, productId: product.id, storefrontOrigins: clone(body.storefrontOrigins), ...(body.shopifyBinding ? {shopifyBinding: clone(body.shopifyBinding)} : {}), createdAt: new Date().toISOString()};
+  return store.compareImportAttempt(intent, previous);
+}
+async function abandonImportAttempt(store, attempt) {
+  if (!attempt || !['pending', 'failed', 'committed', 'abandoned'].includes(attempt.state)) throw importConflict();
+  if (attempt.state === 'abandoned' && attempt.cleanupComplete) return attempt;
+  const published = await store.get('customizations', attempt.ownerId);
+  if (published) {
+    if (published.importOwnership?.writeId !== attempt.ownerId || published.importOwnership?.importAttemptId !== attempt.attemptId ||
+      JSON.stringify(published.importOwnership.ownedAssetIds) !== JSON.stringify(attempt.assetIds) || !sameBinding(published.template?.shopifyBinding, attempt.shopifyBinding)) throw importConflict('Import ownership không khớp.');
+    const active = await activePublication(store, attempt.shopifyBinding);
+    if (active?.templateId === attempt.ownerId || published.publication?.activationAttempted ||
+      await store.hasSnapshotReferences({templateId: published.id, templateVersion: published.template.version, productId: published.productId})) {
+      throw importConflict('Import đã có activation hoặc snapshot; giữ lịch sử để reconcile.');
+    }
+  }
+  let terminal = attempt;
+  if (terminal.state !== 'abandoned') terminal = await store.fenceImportAttempt({...attempt, state: 'abandoned', cleanupComplete: false}, attempt);
+  const journal = {id: `template-import-write-${attempt.ownerId}`, kind: 'template-import-write', state: 'pending', scopeKey: attempt.scopeKey,
+    snapshotId: attempt.ownerId, assets: clone(attempt.assetIds), secrets: [{scope: 'storefront-publish', id: tokenKey(attempt.token)}], createdAt: attempt.createdAt, importAttemptId: attempt.attemptId};
+  await store.upsert('customizations', journal);
+  await rollbackSnapshotWrites(store, journal);
+  return store.compareImportAttempt({...terminal, cleanupComplete: true}, terminal);
+}
+
+export async function reconcileRemoteImportAttempt(store, productId, remote, {storeId, currentProduct, expectedRemoteProductId, beforeDispatch, beforeClear} = {}) {
+  const id = `bridge-import-intent-${tokenKey(JSON.stringify([productId, storeId || null]))}`, intent = await store.get('customizations', id);
+  if (!intent || intent.state !== 'pending' || intent.remoteIdentity !== importIdentity(remote)) throw importConflict('Không có pending import thuộc credential hiện tại.');
+  if (currentProduct) {
+    if (currentProduct.id !== productId) throw importConflict();
+    const currentBody = await remoteImportBody(store, currentProduct, {storeId, storefrontOrigins: intent.storefrontOrigins, expectedRemoteProductId});
+    if (importPayloadHash(currentBody) !== intent.payloadHash) throw importConflict('Nội dung hiện tại khác pending import. Giữ ownership để reconcile.');
+  }
+  if (!intent.dispatched) {
+    const expectedMutationVersion = await beforeClear?.();
+    await store.compareImportAttempt({...intent, state: 'reconciled'}, intent, {expectedMutationVersion});
+    return {ok: true, attemptId: intent.attemptId, state: 'undispatched'};
+  }
+  await beforeDispatch?.();
+  if (intent.protocol !== 'attempt') throw importConflict('Backend cũ không có receipt idempotent. Cần nâng cấp và reconcile thủ công; không gửi lại import.');
+  const receipt = await remoteJson(remote, '/api/customize/admin/reconcile-import-attempt', {method: 'POST', headers: {'content-type': 'application/json'},
+    body: JSON.stringify({attemptId: intent.attemptId, payloadHash: intent.payloadHash, ...(intent.shopifyBinding ? {shopifyBinding: intent.shopifyBinding} : {})})});
+  if (receipt?.ok !== true || receipt.attemptId !== intent.attemptId || !['abandoned', 'failed'].includes(receipt.state)) throw importConflict('Backend chưa xác nhận cleanup import; giữ pending intent.');
+  const expectedMutationVersion = await beforeClear?.();
+  await store.compareImportAttempt({...intent, state: 'reconciled'}, intent, {expectedMutationVersion});
+  return {ok: true, attemptId: intent.attemptId, state: receipt.state};
+}
+
+async function remoteImportBody(store, product, {storeId, storefrontOrigins = [], expectedRemoteProductId} = {}) {
   validateTemplateProduct(product);
   const origins = registeredOrigins(storefrontOrigins);
   const assets = {};
@@ -873,10 +959,27 @@ export async function publishRemoteTemplate(store, product, remote, { storeId, s
   const {shopifyVariants, shopifyBinding} = await listingMetadata(store, product, storeId) || {};
   if (expectedRemoteProductId !== undefined && shopifyBinding?.remoteProductId !== expectedRemoteProductId) throw Object.assign(new Error('Shopify listing mapping changed before publication. Reconcile before retrying.'), {status: 409});
   const body = { product: bridgedProduct, assets, storefrontOrigins: origins, ...(shopifyBinding ? {shopifyBinding} : {}), ...(shopifyVariants ? { shopifyVariants } : {}) };
+  return body;
+}
+
+export async function publishRemoteTemplate(store, product, remote, { storeId, storefrontOrigins = [], expectedRemoteProductId, beforeDispatch } = {}) {
+  const body = await remoteImportBody(store, product, {storeId, storefrontOrigins, expectedRemoteProductId});
+  const {storefrontOrigins: origins, shopifyVariants, shopifyBinding} = body;
   const modernPayload = JSON.stringify(body);
   let payload = modernPayload;
   if (Buffer.byteLength(payload) > JSON_LIMIT) throw Object.assign(new Error('Product snapshot vượt giới hạn bridge 18 MB.'), { status: 413 });
+  const localAnchor = `bridge-import-intent-${tokenKey(JSON.stringify([product.id, storeId || null]))}`;
+  const pendingIntent = await store.get('customizations', localAnchor);
+  if (pendingIntent?.state === 'pending' && (pendingIntent.remoteIdentity !== importIdentity(remote) || pendingIntent.payloadHash !== importPayloadHash(body))) {
+    throw importConflict('Publication pending khác credential hoặc nội dung. Hãy reconcile trước khi phát hành lại.');
+  }
   payload = await compatibleBridgePayload(remote, body, modernPayload);
+  const protocol = await importAttemptProtocol(remote);
+  let intent = await prepareLocalImportAttempt(store, product, remote, body, protocol, storeId);
+  if (protocol === 'attempt') payload = JSON.stringify({...JSON.parse(payload), attemptId: intent.attemptId});
+  if (Buffer.byteLength(payload) > JSON_LIMIT) throw Object.assign(new Error('Product snapshot vượt giới hạn bridge 18 MB.'), {status: 413});
+  beforeDispatch?.();
+  if (!intent.dispatched) intent = await store.compareImportAttempt({...intent, dispatched: true}, intent);
   beforeDispatch?.();
   const published = await remoteJson(remote, '/api/customize/admin/import-publish', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: payload,
@@ -888,6 +991,7 @@ export async function publishRemoteTemplate(store, product, remote, { storeId, s
     throw Object.assign(new Error('Backend customize chưa xác nhận origin cửa hàng. Hãy nâng cấp backend rồi gắn cá nhân hóa lại.'), {status: 502});
   }
   if (shopifyBinding && (published.activationRequired !== true || !sameBinding(published.shopifyBinding, shopifyBinding))) throw Object.assign(new Error('Backend customize chưa hỗ trợ activation cho listing. Hãy nâng cấp backend.'), {status: 502});
+  await store.compareImportAttempt({...intent, state: 'known', receipt: clone(published)}, intent);
   return { ...(shopifyBinding ? {shopifyBinding, activationRequired: true} : {}), registeredOrigins: origins, ...(typeof published.templateId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(published.templateId) ? {templateId: published.templateId} : {}), token: published.token, url: published.url, mode: 'remote', notice: 'Template đã được sao chép tới backend customize luôn bật.' };
 }
 
@@ -1017,6 +1121,15 @@ async function recoverSnapshotWrites(store, scopeKey) {
   // Recovery runs under the same publication lock as commits. Other bindings remain independent.
   const journals = await store.listSnapshotWriteJournals(scopeKey);
   for (const journal of journals.slice(0, 16)) {
+    if (journal.importAttemptId) {
+      const attempt = await store.get('customizations', importAttemptKey(journal.importAttemptId));
+      if (attempt?.state === 'pending' && attempt.ownerId === journal.snapshotId) throw importConflict('Pending import cần explicit reconcile; không tự hủy owner đang hoạt động.');
+      if (attempt?.state === 'committed' && attempt.ownerId === journal.snapshotId) {
+        await verifiedImportReceipt(store, attempt);
+        await store.delete('customizations', journal.id);
+        continue;
+      }
+    }
     if (journal.state === 'committed') {
       try { await store.delete('customizations', journal.id); }
       catch (cause) { throw snapshotCleanupError(cause); }
@@ -1104,7 +1217,7 @@ export function createStorefrontHandler({
   };
   return async function storefrontHandler(req, res, url) {
     const pathname = url.pathname;
-    const relevant = pathname === '/api/customize/admin/bridge-capabilities' || pathname === '/api/customize/admin/activate-publication' || pathname === '/api/customize/admin/abandon-publication' || pathname === '/api/customize/admin/status' || pathname === '/api/customize/publish' || pathname === '/api/customize/admin/import-publish' || pathname === '/api/customize/snapshots' || pathname.startsWith('/api/customize/snapshots/') ||
+    const relevant = pathname === '/api/customize/admin/import-attempt-capabilities' || pathname === '/api/customize/admin/reconcile-import-attempt' || pathname === '/api/customize/admin/bridge-capabilities' || pathname === '/api/customize/admin/activate-publication' || pathname === '/api/customize/admin/abandon-publication' || pathname === '/api/customize/admin/status' || pathname === '/api/customize/publish' || pathname === '/api/customize/admin/import-publish' || pathname === '/api/customize/snapshots' || pathname.startsWith('/api/customize/snapshots/') ||
       pathname.startsWith('/api/customize/admin/snapshot-binding/') || pathname.startsWith('/api/customize/template/') || pathname.startsWith('/api/customize/assets/') ||
       pathname.startsWith('/customize/') || pathname.startsWith('/storefront/');
     if (!relevant) return false;
@@ -1140,8 +1253,8 @@ export function createStorefrontHandler({
             throw Object.assign(new Error('Publication đã thay đổi. Hãy reconcile Shopify trước khi phát hành lại.'), {status: 409});
           }
           // Mark before the pointer write: any lost acknowledgement conservatively prevents abandonment.
-          if (published.importOwnership) await store.upsert('customizations', {...published, publication: {...published.publication, activationAttempted: true}});
-          return store.upsert('customizations', {id: bindingKey(body.shopifyBinding), kind: 'publication', shopifyBinding: body.shopifyBinding, templateId: published.id, version: (active?.version || 0) + 1, activatedAt: new Date().toISOString()});
+          if (published.importOwnership) await store.upsert('customizations', {...published, publication: {...published.publication, activationAttempted: true}}, {writeId: published.importOwnership.writeId});
+          return store.upsert('customizations', {id: bindingKey(body.shopifyBinding), kind: 'publication', shopifyBinding: body.shopifyBinding, templateId: published.id, version: (active?.version || 0) + 1, activatedAt: new Date().toISOString()}, {writeId: published.importOwnership?.writeId});
         });
         return sendJson(res, 200, {ok: true, templateId: result.templateId, version: result.version, shopifyBinding: result.shopifyBinding}), true;
       }
@@ -1171,6 +1284,12 @@ export function createStorefrontHandler({
           const referenced = await store.hasSnapshotReferences({templateId: published.id, templateVersion: published.template.version, productId: published.productId});
           if (active?.templateId === published.id || published.publication.activationAttempted || referenced) {
             throw Object.assign(new Error('Template đã có activation hoặc snapshot; giữ lịch sử để reconcile.'), {status: 409});
+          }
+          if (ownership.importAttemptId) {
+            const attempt = await store.get('customizations', importAttemptKey(ownership.importAttemptId));
+            if (!attempt || attempt.ownerId !== published.id || attempt.token !== body.token || attempt.authIdentity !== tokenKey(adminToken)) throw importConflict('Import receipt không có ownership khớp.');
+            await abandonImportAttempt(store, attempt);
+            return true;
           }
           const journal = {id: `template-import-write-${published.id}`, kind: 'template-import-write', state: 'pending', scopeKey,
             snapshotId: ownership.writeId, assets: clone(ownership.ownedAssetIds), secrets: [{scope: 'storefront-publish', id: tokenKey(body.token)}], createdAt: published.createdAt};
@@ -1217,6 +1336,28 @@ export function createStorefrontHandler({
         }), true;
       }
 
+      if (req.method === 'POST' && pathname === '/api/customize/admin/reconcile-import-attempt') {
+        assertJsonRequest(req);
+        if (!secretMatches(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), adminToken)) return sendError(res, 403, 'Reconcile import chỉ dành cho quản trị viên.'), true;
+        const body = await readJson(req);
+        if (!exactKeys(body, ['attemptId', 'payloadHash', 'shopifyBinding']) || typeof body.attemptId !== 'string' ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.attemptId) || typeof body.payloadHash !== 'string' || !/^[a-f0-9]{64}$/.test(body.payloadHash)) return sendError(res, 400, 'Import reconcile không hợp lệ.'), true;
+        if (body.shopifyBinding !== undefined) validateShopifyBinding(body.shopifyBinding);
+        const key = importAttemptKey(body.attemptId), initial = await store.get('customizations', key);
+        if (!initial || initial.authIdentity !== tokenKey(adminToken) || initial.payloadHash !== body.payloadHash || !sameBinding(initial.shopifyBinding, body.shopifyBinding)) throw importConflict('Import attempt không thuộc request hiện tại.');
+        const result = await withPublicationLock(store, initial.scopeKey, async () => {
+          const current = await store.get('customizations', key);
+          if (!current || current.authIdentity !== initial.authIdentity || current.payloadHash !== initial.payloadHash || current.ownerId !== initial.ownerId) throw importConflict();
+          return abandonImportAttempt(store, current);
+        });
+        return sendJson(res, 200, {ok: true, attemptId: result.attemptId, state: result.state}), true;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/customize/admin/import-attempt-capabilities') {
+        if (!secretMatches(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), adminToken)) return sendError(res, 403, 'Import capabilities chỉ dành cho quản trị viên.'), true;
+        return sendJson(res, 200, {version: 1, idempotentImport: true}), true;
+      }
+
       if (req.method === 'GET' && pathname === '/api/customize/admin/bridge-capabilities') {
         if (!adminAuthorized(req)) return sendError(res, 403, 'Bridge capabilities chỉ dành cho quản trị viên.'), true;
         return sendJson(res, 200, {version: 2, topArtworkReferences: true}), true;
@@ -1226,13 +1367,15 @@ export function createStorefrontHandler({
         assertJsonRequest(req);
         if (!adminAuthorized(req)) return sendError(res, 403, 'Import template chỉ dành cho quản trị viên.'), true;
         const body = await readJson(req);
-        if (!exactKeys(body, ['product', 'assets', 'shopifyVariants', 'storefrontOrigins', 'shopifyBinding']) || !body.product || !body.assets || typeof body.assets !== 'object' || Array.isArray(body.assets) ||
+        if (!exactKeys(body, ['product', 'assets', 'shopifyVariants', 'storefrontOrigins', 'shopifyBinding', 'attemptId']) || !body.product || !body.assets || typeof body.assets !== 'object' || Array.isArray(body.assets) ||
           Object.keys(body.assets).some(key => !['artwork', 'backArtwork'].includes(key) && !/^catalog-\d+$/.test(key))) {
           return sendError(res, 400, 'Product bridge payload không hợp lệ.'), true;
         }
         if (!body.product || typeof body.product !== 'object' || Array.isArray(body.product) || !Array.isArray(body.product.slots)) {
           return sendError(res, 400, 'Product bridge payload không hợp lệ.'), true;
         }
+        if (body.attemptId !== undefined && (typeof body.attemptId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.attemptId))) return sendError(res, 400, 'Import attempt ID không hợp lệ.'), true;
+        if (body.attemptId && !secretMatches(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), adminToken)) return sendError(res, 403, 'Import attempt chỉ dành cho quản trị viên.'), true;
         const topReferences = {};
         for (const [field, legacyKey] of [['artworkUrl', 'artwork'], ['backArtworkUrl', 'backArtwork']]) {
           if (body.product[field] === undefined || body.product[field] === '') continue;
@@ -1270,13 +1413,35 @@ export function createStorefrontHandler({
         const origin = baseUrl || `http://${req.headers.host || '127.0.0.1'}`;
         const scopeKey = bindingKey(body.shopifyBinding) || `template-import-${tokenKey(product.id)}`;
         const published = await withPublicationLock(store, scopeKey, async () => {
-          await recoverSnapshotWrites(store, scopeKey);
+          let attempt;
+          const payloadHash = importPayloadHash(Object.fromEntries(Object.entries(body).filter(([key]) => key !== 'attemptId')));
+          const authIdentity = tokenKey(adminToken || 'local-preview');
+          if (body.attemptId) {
+            const prior = await store.get('customizations', importAttemptKey(body.attemptId));
+            if (prior) {
+              if (prior.authIdentity !== authIdentity || prior.payloadHash !== payloadHash || !sameBinding(prior.shopifyBinding, body.shopifyBinding)) throw importConflict('Import attempt thuộc credential hoặc nội dung khác.');
+              return verifiedImportReceipt(store, prior);
+            }
+          }
           const id = crypto.randomUUID(), token = randomToken(), createdAt = new Date().toISOString();
           const requiredKeys = new Set([...sources.map(([owner, key]) => internalAssetId(owner[key])), ...Object.values(topReferences)]);
           for (const key of ['artwork', 'backArtwork']) if (prepared[key]) requiredKeys.add(key);
           const assetIds = Object.fromEntries([...requiredKeys].map(key => [key, crypto.randomUUID()]));
+          if (body.attemptId) {
+            attempt = {id: importAttemptKey(body.attemptId), kind: 'bridge-import-attempt', attemptId: body.attemptId, state: 'pending', authIdentity, payloadHash, productId: product.id,
+              ownerId: id, token, assetIds: Object.values(assetIds), scopeKey, ...(body.shopifyBinding ? {shopifyBinding: clone(body.shopifyBinding)} : {}), createdAt};
+            try {await store.compareImportAttempt(attempt, null);}
+            catch (error) {
+              if (error.code !== 'REVISION_CONFLICT') throw error;
+              const winner = await store.get('customizations', attempt.id);
+              if (winner?.authIdentity !== authIdentity || winner?.payloadHash !== payloadHash || !sameBinding(winner?.shopifyBinding, body.shopifyBinding)) throw importConflict();
+              return verifiedImportReceipt(store, winner);
+            }
+          }
+          await recoverSnapshotWrites(store, scopeKey);
           const journal = {id: `template-import-write-${id}`, kind: 'template-import-write', state: 'pending', scopeKey, snapshotId: id,
-            assets: Object.values(assetIds), secrets: [{scope: 'storefront-publish', id: tokenKey(token)}], createdAt};
+            assets: Object.values(assetIds), secrets: [{scope: 'storefront-publish', id: tokenKey(token)}], createdAt,
+            ...(attempt ? {importAttemptId: attempt.attemptId} : {})};
           let rollbackAllowed = true;
           try {
             await store.upsert('customizations', journal, {writeId: id});
@@ -1292,9 +1457,21 @@ export function createStorefrontHandler({
             product.artworkUrl = topReferences.artworkUrl ? await importSource(topReferences.artworkUrl)
               : prepared.artwork ? await importSource('artwork') : '';
             if (topReferences.backArtworkUrl || prepared.backArtwork) product.backArtworkUrl = await importSource(topReferences.backArtworkUrl || 'backArtwork');
-            const result = await publishTemplate(store, product, origin, body.shopifyVariants, origins, body.shopifyBinding, {id, token, writeId: id, ownedAssetIds: journal.assets, createdAt, lockHeld: true});
+            const result = await publishTemplate(store, product, origin, body.shopifyVariants, origins, body.shopifyBinding, {id, token, writeId: id, ownedAssetIds: journal.assets, createdAt, lockHeld: true, ...(attempt ? {importAttemptId: attempt.attemptId} : {})});
+            if (attempt) {
+              try {await store.compareImportAttempt({...attempt, state: 'committed', receipt: clone(result)}, attempt);}
+              catch (error) {
+                rollbackAllowed = false;
+                const savedAttempt = await store.get('customizations', attempt.id);
+                if (savedAttempt?.state !== 'committed' || savedAttempt.ownerId !== id) throw snapshotCleanupError(error);
+                await verifiedImportReceipt(store, savedAttempt);
+              }
+              // A durable receipt owns the committed publication even if journal acknowledgement is lost.
+              rollbackAllowed = false;
+            }
             try { await store.upsert('customizations', {...journal, state: 'committed'}, {writeId: id}); }
             catch (cause) {
+              if (attempt) throw snapshotCleanupError(cause);
               // Do not trust an in-memory marker after a failed local disk acknowledgement.
               try { await store.upsert('customizations', journal, {writeId: id}); }
               catch (resetError) { rollbackAllowed = false; throw snapshotCleanupError(resetError); }
@@ -1303,7 +1480,10 @@ export function createStorefrontHandler({
             try { await store.delete('customizations', journal.id); } catch {}
             return result;
           } catch (cause) {
-            if (rollbackAllowed) await rollbackSnapshotWrites(store, journal);
+            if (rollbackAllowed) {
+              await rollbackSnapshotWrites(store, journal);
+              if (attempt) await store.compareImportAttempt({...attempt, state: 'failed'}, attempt);
+            }
             throw cause;
           }
         });
@@ -1389,16 +1569,18 @@ export function createStorefrontHandler({
               const previewAssetId = crypto.randomUUID();
               const expiresAt = Date.now() + ACCESS_TTL_MS;
               const accessToken = `g1_${expiresAt}_${randomToken()}`;
+              const parentWriteId = published.importOwnership?.writeId;
               const journal = {id: `snapshot-write-${id}`, kind: 'snapshot-write', state: 'pending', scopeKey, snapshotId: id,
+                ...(parentWriteId ? {templateId: published.id, parentWriteId} : {}),
                 assets: [...Object.values(assetIds), previewAssetId], createdAt,
                 secrets: [{scope: 'storefront-snapshot', id: tokenKey(customizationToken)}, {scope: 'storefront-asset-access', id: tokenKey(accessToken)},
                   ...(attemptKey ? [{scope: 'storefront-attempt', id: attemptKey}] : [])]};
               let rollbackAllowed = true;
               try {
-                await store.upsert('customizations', journal, {writeId: id});
+                await store.upsert('customizations', journal, {writeId: id, parentWriteId});
                 const values = await persistSnapshotValues(store, prepared, assetIds, id);
                 const previewAsset = await store.saveAsset({ id: previewAssetId, writeId: id, name: 'customization-preview.png', dataUrl: `data:image/png;base64,${preview.toString('base64')}` });
-                await store.upsert('customizations', { id, kind: 'snapshot', productId: template.product.id, templateId: published.id, template, values, previewAssetId: previewAsset.id, createdAt }, {writeId: id});
+                await store.upsert('customizations', { id, kind: 'snapshot', productId: template.product.id, templateId: published.id, template, values, previewAssetId: previewAsset.id, createdAt, ...(parentWriteId ? {parentWriteId} : {}) }, {writeId: id, parentWriteId});
                 await store.setSecret('storefront-snapshot', tokenKey(customizationToken), id, {writeId: id});
                 const previewGrant = await grantAssetAccess(store, { assetId: previewAsset.id, snapshotId: id, origin, expiresAt, accessToken, writeId: id });
                 const result = { customizationToken, previewUrl: previewGrant.url, expiresIn: ACCESS_TTL_MS / 1000 };
@@ -1408,7 +1590,7 @@ export function createStorefrontHandler({
                 catch (cause) {
                   // Reassert pending durably before deleting anything: local get() may expose
                   // an in-memory committed marker whose disk persistence actually failed.
-                  try { await store.upsert('customizations', journal, {writeId: id}); }
+                  try { await store.upsert('customizations', journal, {writeId: id, parentWriteId}); }
                   catch (resetError) { rollbackAllowed = false; throw snapshotCleanupError(resetError); }
                   throw cause;
                 }

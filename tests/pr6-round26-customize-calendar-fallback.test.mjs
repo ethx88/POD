@@ -172,10 +172,11 @@ test('actual attach callback succeeds with current calendar proof and still fail
     const url = new URL(String(input));
     const body = JSON.parse(options?.body || '{}');
     if (url.hostname === 'round26-storefront.example') {
-      if (url.pathname === '/api/customize/admin/bridge-capabilities') {
+      if (['/api/customize/admin/bridge-capabilities', '/api/customize/admin/import-attempt-capabilities'].includes(url.pathname)) {
         assert.equal(options.method, 'GET');
         assert.equal(options.headers.authorization, 'Bearer disposable-admin-token-for-local-tests-only');
-        return Response.json({version: 2, topArtworkReferences: true});
+        assert.equal(options.body, undefined);
+        return Response.json(url.pathname.endsWith('/import-attempt-capabilities') ? {version: 1, idempotentImport: true} : {version: 2, topArtworkReferences: true});
       }
       external.push(url.pathname);
       if (url.pathname.endsWith('activate-publication')) return Response.json({ok: true, version: 1, shopifyBinding: body.shopifyBinding});

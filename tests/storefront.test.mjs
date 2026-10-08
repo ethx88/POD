@@ -10,6 +10,7 @@ import sharp from 'sharp';
 
 import { createStorefrontHandler, renderPrintArtworkView } from '../server/storefront.mjs';
 import { startServer } from '../server/index.mjs';
+import { createStorage } from '../server/storage.mjs';
 import { startStorefrontServer } from '../server/storefront-cli.mjs';
 
 const pixel = `data:image/png;base64,${(await sharp({ create: { width: 2, height: 2, channels: 4, background: '#ef7c46' } }).png().toBuffer()).toString('base64')}`;
@@ -93,9 +94,9 @@ function createMemoryStore(root) {
   };
 }
 
-async function startFixture(handlerOptions = {}) {
+async function startFixture(handlerOptions = {}, {actualStorage = false} = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'pod-storefront-'));
-  const store = createMemoryStore(root);
+  const store = actualStorage ? await createStorage({dataDir: root, encrypt: value => Buffer.from(value), decrypt: value => Buffer.from(value).toString()}) : createMemoryStore(root);
   await store.upsert('products', {
     id: 'product-1', title: 'Áo kỷ niệm', kind: 'tshirt', color: '#f4eee4',
     artworkUrl: '', placement: { x: .2, y: .2, width: .6, height: .6, rotation: 0 },
@@ -112,7 +113,7 @@ async function startFixture(handlerOptions = {}) {
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
-  return { base, store, close: () => new Promise(resolve => server.close(resolve)) };
+  return { base, store, close: async () => {await new Promise(resolve => server.close(resolve)); if (actualStorage) {await store.close(); await import('node:fs/promises').then(({rm}) => rm(root, {recursive: true, force: true}));}} };
 }
 
 async function publish(base) {
@@ -654,10 +655,10 @@ test('standalone storefront persists encrypted publish tokens and exposes no adm
 });
 
 test('desktop bridge imports internal artwork and proxies remote order snapshots', async t => {
-  const remote = await startFixture();
+  const remote = await startFixture({}, {actualStorage: true});
   const local = await startFixture({
     publicBaseUrl: '', adminToken: '', remoteUrl: remote.base, remoteToken: ADMIN_TOKEN,
-  });
+  }, {actualStorage: true});
   t.after(local.close);
   t.after(remote.close);
   const localArtwork = await local.store.saveAsset({ name: 'local-artwork.png', dataUrl: cyanPixel });
@@ -673,7 +674,12 @@ test('desktop bridge imports internal artwork and proxies remote order snapshots
   assert.equal(published.mode, 'remote');
   assert.match(published.url, /^https:\/\/custom\.example\/customize\//);
   assert.doesNotMatch(JSON.stringify(published), /fixture-admin-token/);
-  assert.equal((await local.store.list('customizations')).length, 0);
+  const localPrivate = await local.store.list('customizations');
+  assert.equal(localPrivate.length, 1);
+  assert.equal(localPrivate[0].kind, 'bridge-import-intent');
+  assert.equal(localPrivate[0].state, 'known');
+  assert.equal(localPrivate[0].receipt.token, published.token);
+  assert.equal(localPrivate.filter(record => ['template', 'snapshot'].includes(record.kind)).length, 0);
 
   const templates = await remote.store.list('customizations');
   const imported = templates.find(record => record.kind === 'template');

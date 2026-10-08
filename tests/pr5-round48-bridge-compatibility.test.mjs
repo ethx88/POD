@@ -38,6 +38,6 @@ test('only definitive missing capability statuses permit bounded legacy payload;
 test('capability transport failure fails closed, and publication lost acknowledgement never retries or falls back',async t=>{
  const f=await fixture(t,false),{p}=await product(f),original=globalThis.fetch;let calls=[];try{
  globalThis.fetch=async(url,options)=>{calls.push({url:String(url),method:options.method});throw new Error('Injected connection timeout');};await assert.rejects(publishRemoteTemplate(f.local,p,f.remote),error=>error.status===502);assert.deepEqual(calls.map(call=>call.method),['GET']);
- calls=[];globalThis.fetch=async(url,options)=>{calls.push({url:String(url),method:options.method});return options.method==='GET'?Response.json({version:2,topArtworkReferences:true}):Response.json({error:'Injected lost publication acknowledgement'},{status:503});};await assert.rejects(publishRemoteTemplate(f.local,p,f.remote),error=>error.status===502);assert.deepEqual(calls.map(call=>call.method),['GET','POST']);
+ calls=[];globalThis.fetch=async(url,options)=>{calls.push({url:String(url),method:options.method});return options.method==='GET'?Response.json(String(url).endsWith('/import-attempt-capabilities')?{version:1,idempotentImport:true}:{version:2,topArtworkReferences:true}):Response.json({error:'Injected lost publication acknowledgement'},{status:503});};await assert.rejects(publishRemoteTemplate(f.local,p,f.remote),error=>error.status===502);assert.deepEqual(calls.map(call=>call.method),['GET','GET','POST']);
  }finally{globalThis.fetch=original;}
 });

@@ -100,6 +100,51 @@ async function storageRequest(request: Request, bindings: Bindings) {
   const url = new URL(request.url);
   const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
 
+  if (parts[0] === 'import-attempt-fences' && parts.length === 1) {
+    if (request.method !== 'POST') return error(405, 'Method not allowed');
+    let body: {record: Record<string, unknown>; expectedRecord: Record<string, unknown>};
+    try {body = JSON.parse(new TextDecoder().decode(await limitedBytes(request, 100000)));}
+    catch {return error(400, 'Invalid import fence');}
+    const record = body?.record, expected = body?.expectedRecord;
+    if (!expected || !record || record.id !== expected.id || record.kind !== 'bridge-import-attempt' || expected.kind !== record.kind || record.state !== 'abandoned' ||
+      record.ownerId !== expected.ownerId || typeof record.ownerId !== 'string' || !SNAPSHOT_WRITE_ID.test(record.ownerId) ||
+      JSON.stringify(record.assetIds) !== JSON.stringify(expected.assetIds) || !Array.isArray(record.assetIds) || record.assetIds.some(id => typeof id !== 'string' || !SNAPSHOT_WRITE_ID.test(id)) ||
+      typeof record.scopeKey !== 'string' || !validPart(record.scopeKey) || JSON.stringify(record).length > 50000) return error(400, 'Invalid import fence');
+    const snapshotScope = expected.shopifyBinding ? expected.scopeKey : `snapshot-template-${expected.ownerId}`;
+    const data = JSON.stringify(record), now = new Date().toISOString();
+    // Receipt admission facts and owner cancellation share one D1 transaction. R2 cleanup follows acknowledgement.
+    const guard = `NOT EXISTS (SELECT 1 FROM records WHERE collection='customizations' AND id=? AND CASE WHEN json_valid(data) THEN json_extract(data,'$.publication.activationAttempted') END=1)
+      AND NOT EXISTS (SELECT 1 FROM records WHERE collection='customizations' AND id=? AND CASE WHEN json_valid(data) THEN json_extract(data,'$.kind') END='publication' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.templateId') END=?)
+      AND NOT EXISTS (SELECT 1 FROM records WHERE collection='customizations' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.kind') END='snapshot' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.templateId') END=?)
+      AND NOT EXISTS (SELECT 1 FROM records AS snapshot WHERE collection='customizations' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.kind') END='snapshot' AND CASE WHEN json_valid(data) THEN COALESCE(json_extract(data,'$.templateId'),'') END IN ('',0) AND CASE WHEN json_valid(data) THEN json_extract(data,'$.productId') END=? AND CASE WHEN json_valid(data) THEN json_extract(data,'$.template.version') END=(SELECT CASE WHEN json_valid(data) THEN json_extract(data,'$.template.version') END FROM records WHERE collection='customizations' AND id=?))
+      AND NOT EXISTS (SELECT 1 FROM records WHERE collection='customizations' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.kind') END IN ('snapshot-write','template-import-write') AND CASE WHEN json_valid(data) THEN json_extract(data,'$.scopeKey') END=? AND CASE WHEN json_valid(data) THEN json_extract(data,'$.kind') END='snapshot-write' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.state') END='pending' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.templateId') END=? AND CASE WHEN json_valid(data) THEN json_extract(data,'$.parentWriteId') END=?)`;
+    const admitted = await bindings.DB.batch([
+      bindings.DB.prepare(`UPDATE records SET data=?,updated_at=? WHERE collection='customizations' AND id=? AND data=? AND ${guard}`)
+        .bind(data, now, record.id, JSON.stringify(expected), expected.ownerId, expected.scopeKey, expected.ownerId, expected.ownerId, expected.productId || '', expected.ownerId, snapshotScope, expected.ownerId, expected.ownerId),
+      bindings.DB.prepare("INSERT OR IGNORE INTO snapshot_write_cancellations(write_id,canceled_at,scope_key,asset_ids) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM records WHERE collection='customizations' AND id=? AND data=?)")
+        .bind(record.ownerId, now, record.scopeKey, JSON.stringify(record.assetIds), record.id, data),
+    ]);
+    if (admitted[0].meta.changes !== 1) return error(409, 'Import has activation, snapshot history, or changed ownership');
+    return json({record});
+  }
+
+  if (parts[0] === 'import-attempts' && parts.length === 1) {
+    if (request.method !== 'POST') return error(405, 'Method not allowed');
+    let body: {record: Record<string, unknown>; expectedRecord: Record<string, unknown> | null};
+    try {body = JSON.parse(new TextDecoder().decode(await limitedBytes(request, 100000)));}
+    catch {return error(400, 'Invalid private import attempt');}
+    const record = body?.record, expected = body?.expectedRecord;
+    if (!record || !/^bridge-import-(?:intent|attempt)-[a-z0-9-]+$/i.test(String(record.id || '')) ||
+      !['bridge-import-intent', 'bridge-import-attempt'].includes(String(record.kind)) || JSON.stringify(record).length > 50000 ||
+      expected !== null && (!expected || expected.id !== record.id || expected.kind !== record.kind)) return error(400, 'Invalid private import attempt');
+    const data = JSON.stringify(record), now = new Date().toISOString();
+    const stored = expected === null
+      ? await bindings.DB.prepare("INSERT OR IGNORE INTO records(collection,id,data,updated_at) VALUES('customizations',?,?,?)").bind(record.id, data, now).run()
+      : await bindings.DB.prepare("UPDATE records SET data=?,updated_at=? WHERE collection='customizations' AND id=? AND data=?").bind(data, now, record.id, JSON.stringify(expected)).run();
+    if (stored.meta.changes !== 1) return error(409, 'Import attempt changed. Reconcile before retrying.');
+    return json({record});
+  }
+
   if (parts[0] === 'snapshot-write-cancellations') {
     if (parts.length === 2) {
       if (!SNAPSHOT_WRITE_ID.test(parts[1])) return error(400, 'Invalid snapshot write id');
@@ -171,14 +216,17 @@ async function storageRequest(request: Request, bindings: Bindings) {
       let record: Record<string, unknown>;
       try { record = JSON.parse(new TextDecoder().decode(bytes)); } catch { return error(400, 'Invalid JSON'); }
       if (!record || Array.isArray(record) || record.id !== id) return error(400, 'Record id does not match path');
+      const parentWriteId = request.headers.get('x-pod-parent-write-id');
+      if (parentWriteId !== null && (!SNAPSHOT_WRITE_ID.test(parentWriteId) || collection !== 'customizations' || !['snapshot-write','snapshot'].includes(String(record.kind)) || record.templateId !== parentWriteId || record.parentWriteId !== parentWriteId)) return error(400, 'Invalid parent import fence');
       const data = JSON.stringify(record);
       const now = new Date().toISOString();
       // This condition and the write execute atomically after all body-reading awaits.
-      const values = writeId === null ? 'VALUES(?,?,?,?)' : 'SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM snapshot_write_cancellations WHERE write_id = ?)';
-      const args = writeId === null ? [collection, id, data, now] : [collection, id, data, now, writeId];
+      const fences = [writeId, parentWriteId].filter((value): value is string => value !== null);
+      const values = fences.length ? 'SELECT ?,?,?,? WHERE ' + fences.map(() => 'NOT EXISTS (SELECT 1 FROM snapshot_write_cancellations WHERE write_id = ?)').join(' AND ') : 'VALUES(?,?,?,?)';
+      const args = [collection, id, data, now, ...fences];
       const stored = await bindings.DB.prepare(`INSERT INTO records(collection,id,data,updated_at) ${values}
         ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`).bind(...args).run();
-      if (writeId !== null && stored.meta.changes !== 1) return error(409, 'Snapshot write was canceled');
+      if (fences.length && stored.meta.changes !== 1) return error(409, 'Snapshot write was canceled');
       return json({ record });
     }
     if (request.method === 'DELETE' && id !== undefined) {
