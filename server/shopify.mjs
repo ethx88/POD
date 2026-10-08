@@ -722,11 +722,11 @@ async function syncVariants(storeRecord, storage, remoteProduct, product, signal
       }] }, signal);
     assertNoUserErrors(data.productVariantsBulkUpdate, 'productVariantsBulkUpdate');
     const staleIds = existing.slice(1).map(variant => variant.id);
-    if (staleIds.length) {
+    for (const batch of chunks(staleIds)) {
       const removed = await graphql(storeRecord, storage, `
         mutation PodStudioVariantDelete($productId: ID!, $variantIds: [ID!]!) {
           productVariantsBulkDelete(productId: $productId, variantsIds: $variantIds) { userErrors { field message } }
-        }`, { productId: remoteProduct.id, variantIds: staleIds }, signal);
+        }`, { productId: remoteProduct.id, variantIds: batch }, signal);
       assertNoUserErrors(removed.productVariantsBulkDelete, 'productVariantsBulkDelete');
     }
     const sizeOption = remoteProduct.options?.find(option => option.name === 'Size');
@@ -746,17 +746,18 @@ async function syncVariants(storeRecord, storage, remoteProduct, product, signal
         productOptionsCreate(productId: $productId, options: $options, variantStrategy: LEAVE_AS_IS) {
           userErrors { field message }
         }
-      }`, { productId: remoteProduct.id, options: [{ name: 'Size', values: sizes.map(name => ({ name })) }] }, signal);
+      }`, { productId: remoteProduct.id, options: [{ name: 'Size', values: sizes.slice(0, 250).map(name => ({ name })) }] }, signal);
     assertNoUserErrors(created.productOptionsCreate, 'productOptionsCreate');
-    remoteProduct = await remoteProductState(storeRecord, storage, { id: remoteProduct.id }, signal);
+    remoteProduct = await remoteProductState(storeRecord, storage, { id: remoteProduct.id }, signal, {paginateVariants: sizes.length > 100});
     if (!remoteProduct) throw new Error('Shopify product disappeared while creating its Size option');
     existing = remoteProduct.variants?.nodes || [];
     sizeOption = remoteProduct.options?.find(option => option.name === 'Size');
     if (!sizeOption) throw new Error('Shopify did not create the Size option');
-  } else {
+  }
+  {
     const knownValues = new Set((sizeOption.optionValues || []).map(value => value.name));
     const valuesToAdd = sizes.filter(size => !knownValues.has(size)).map(name => ({ name }));
-    if (valuesToAdd.length) {
+    for (const batch of chunks(valuesToAdd)) {
       const updated = await graphql(storeRecord, storage, `
         mutation PodStudioOptionValues($productId: ID!, $option: OptionUpdateInput!, $valuesToAdd: [OptionValueCreateInput!]) {
           productOptionUpdate(
@@ -765,9 +766,11 @@ async function syncVariants(storeRecord, storage, remoteProduct, product, signal
             optionValuesToAdd: $valuesToAdd
             variantStrategy: LEAVE_AS_IS
           ) { userErrors { field message } }
-        }`, { productId: remoteProduct.id, option: { id: sizeOption.id }, valuesToAdd }, signal);
+        }`, { productId: remoteProduct.id, option: { id: sizeOption.id }, valuesToAdd: batch }, signal);
       assertNoUserErrors(updated.productOptionUpdate, 'productOptionUpdate');
-      remoteProduct = await remoteProductState(storeRecord, storage, { id: remoteProduct.id }, signal);
+    }
+    if (valuesToAdd.length) {
+      remoteProduct = await remoteProductState(storeRecord, storage, { id: remoteProduct.id }, signal, {paginateVariants: sizes.length > 100});
       if (!remoteProduct) throw new Error('Shopify product disappeared while updating its Size values');
       existing = remoteProduct.variants?.nodes || [];
       sizeOption = remoteProduct.options?.find(option => option.name === 'Size');
@@ -779,19 +782,19 @@ async function syncVariants(storeRecord, storage, remoteProduct, product, signal
     price,
     inventoryPolicy: bySize.get(size).inventoryPolicy
   }));
-  if (updates.length) {
+  for (const batch of chunks(updates)) {
     const data = await graphql(storeRecord, storage, `
       mutation PodStudioVariantPrices($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
         productVariantsBulkUpdate(productId: $productId, variants: $variants) { userErrors { field message } }
-      }`, { productId: remoteProduct.id, variants: updates }, signal);
+      }`, { productId: remoteProduct.id, variants: batch }, signal);
     assertNoUserErrors(data.productVariantsBulkUpdate, 'productVariantsBulkUpdate');
   }
   const creates = sizes.filter(size => !bySize.has(size)).map(size => ({ price, optionValues: [{ optionName: 'Size', name: size }] }));
-  if (creates.length) {
+  for (const batch of chunks(creates)) {
     const data = await graphql(storeRecord, storage, `
       mutation PodStudioVariantCreate($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
         productVariantsBulkCreate(productId: $productId, variants: $variants) { userErrors { field message } }
-      }`, { productId: remoteProduct.id, variants: creates }, signal);
+      }`, { productId: remoteProduct.id, variants: batch }, signal);
     assertNoUserErrors(data.productVariantsBulkCreate, 'productVariantsBulkCreate');
   }
   const desired = new Set(sizes);
@@ -799,17 +802,17 @@ async function syncVariants(storeRecord, storage, remoteProduct, product, signal
     const currentSize = variant.selectedOptions?.find(option => option.name === 'Size')?.value;
     return !desired.has(currentSize);
   }).map(variant => variant.id);
-  if (staleIds.length) {
+  for (const batch of chunks(staleIds)) {
     const data = await graphql(storeRecord, storage, `
       mutation PodStudioVariantDelete($productId: ID!, $variantIds: [ID!]!) {
         productVariantsBulkDelete(productId: $productId, variantsIds: $variantIds) { userErrors { field message } }
-      }`, { productId: remoteProduct.id, variantIds: staleIds }, signal);
+      }`, { productId: remoteProduct.id, variantIds: batch }, signal);
     assertNoUserErrors(data.productVariantsBulkDelete, 'productVariantsBulkDelete');
   }
   const staleValueIds = (sizeOption?.optionValues || [])
     .filter(value => value.id && !desired.has(value.name))
     .map(value => value.id);
-  if (staleValueIds.length) {
+  for (const batch of chunks(staleValueIds)) {
     const data = await graphql(storeRecord, storage, `
       mutation PodStudioOptionValueDelete($productId: ID!, $option: OptionUpdateInput!, $valueIdsToDelete: [ID!]) {
         productOptionUpdate(
@@ -818,7 +821,7 @@ async function syncVariants(storeRecord, storage, remoteProduct, product, signal
           optionValuesToDelete: $valueIdsToDelete
           variantStrategy: LEAVE_AS_IS
         ) { userErrors { field message } }
-      }`, { productId: remoteProduct.id, option: { id: sizeOption.id }, valueIdsToDelete: staleValueIds }, signal);
+      }`, { productId: remoteProduct.id, option: { id: sizeOption.id }, valueIdsToDelete: batch }, signal);
     assertNoUserErrors(data.productOptionUpdate, 'productOptionUpdate');
   }
 }
@@ -940,7 +943,8 @@ export async function deriveMockupApprovals(product, mockups, storage) {
   if (product.catalog && !hasCatalogSnapshot(product)) return {productId: product.id, productRevision: product.revision ?? 0, mockupIds};
   for (const mockup of mockups) {
     if (mockup.productId !== product.id || !mockup.imageUrl) continue;
-    if (Array.isArray(product.mockupIds) && !product.mockupIds.includes(mockup.id)) continue;
+    const migratedCanonical = product.catalog?.typeSnapshot?.legacyProductId === product.id && !!(mockup.templateRecipe || mockup.lifestyleRecipe);
+    if (!migratedCanonical && Array.isArray(product.mockupIds) && !product.mockupIds.includes(mockup.id)) continue;
     if (product.catalog ? mockup.status !== 'approved' : !APPROVED_MOCKUP_STATUSES.has(mockup.status)) continue;
     const assetId = assetIdFromUrl(mockup.imageUrl);
     if (!assetId) continue;
@@ -974,7 +978,10 @@ async function prepareMockupMedia(product, storage) {
   let mockups;
   if (Array.isArray(product.mockupIds)) {
     const selectedIds = [...new Set(product.mockupIds)];
-    if (!selectedIds.length) throw preflightError('Hãy chọn ít nhất một mockup đã duyệt hoặc sẵn sàng trước khi đồng bộ Shopify.');
+    const currentCanonical = product.catalog?.typeSnapshot?.legacyProductId === product.id
+      ? allMockups.filter(mockup => !!(mockup.templateRecipe || mockup.lifestyleRecipe) && isCurrentApprovedMockup(mockup, product) && mockupDrawsInk(mockup, product))
+      : [];
+    if (!selectedIds.length && !currentCanonical.length) throw preflightError('Hãy chọn ít nhất một mockup đã duyệt hoặc sẵn sàng trước khi đồng bộ Shopify.');
     mockups = selectedIds.map(id => {
       const mockup = allMockups.find(candidate => candidate.id === id && candidate.productId === product.id);
       if (!mockup) throw preflightError(`Không tìm thấy mockup đã chọn ${String(id)} trong sản phẩm này.`);
@@ -985,6 +992,7 @@ async function prepareMockupMedia(product, storage) {
       }
       return mockup;
     });
+    mockups = [...new Map([...mockups, ...currentCanonical].map(mockup => [mockup.id, mockup])).values()];
   } else {
     mockups = allMockups.filter(mockup => mockup.productId === product.id && isApproved(mockup));
   }
@@ -1204,7 +1212,7 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
     ...(catalog ? {productOptions: [
       {name: 'Color', values: catalog.colorValues.slice(0, 250).map(name => ({name}))},
       {name: catalog.sizeLabel, values: catalog.sizeValues.slice(0, 250).map(name => ({name}))}
-    ]} : sizes.length ? { productOptions: [{ name: 'Size', values: sizes.map(name => ({ name })) }] } : {})
+    ]} : sizes.length ? { productOptions: [{ name: 'Size', values: sizes.slice(0, 250).map(name => ({ name })) }] } : {})
   };
   let remoteProduct;
   let syncAttemptStarted = false;
@@ -1213,7 +1221,7 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
     if (mapping.syncInProgress) {
       throw Object.assign(new Error('The previous Shopify sync was interrupted. Review the remote product and reset the sync state before retrying.'), { status: 409 });
     }
-    const current = await remoteProductState(storeRecord, storage, { id: mapping.remoteId }, signal, {paginateVariants: Boolean(catalog)});
+    const current = await remoteProductState(storeRecord, storage, { id: mapping.remoteId }, signal, {paginateVariants: Boolean(catalog) || sizes.length > 100});
     if (!current) throw Object.assign(new Error('The mapped Shopify product no longer exists'), { status: 409 });
     assertCatalogRemoteShape(current, catalog);
     mapping = await preflightCatalogVariantMapping(storage, mapId, mapping, current, catalog);
@@ -1244,7 +1252,7 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
     }
     syncAttemptStarted = true;
     input.handle = handle;
-    remoteProduct = await remoteProductState(storeRecord, storage, { handle }, signal, {paginateVariants: Boolean(catalog)});
+    remoteProduct = await remoteProductState(storeRecord, storage, { handle }, signal, {paginateVariants: Boolean(catalog) || sizes.length > 100});
     if (remoteProduct) assertCatalogRemoteShape(remoteProduct, catalog);
     if (!remoteProduct) {
       const data = await graphql(storeRecord, storage, `
@@ -1258,7 +1266,7 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
     mapping = await storage.upsert('remoteMaps', mapping);
     syncAttemptStarted = true;
     }
-    const detailed = await remoteProductState(storeRecord, storage, { id: remoteProduct.id }, signal, {paginateVariants: Boolean(catalog)});
+    const detailed = await remoteProductState(storeRecord, storage, { id: remoteProduct.id }, signal, {paginateVariants: Boolean(catalog) || sizes.length > 100});
     if (catalog) {
       const catalogVariantIds = await syncCatalogVariants(storeRecord, storage, detailed, catalog, mapping, signal);
       mapping = {...(await storage.get('remoteMaps', mapId)), catalogVariantIds};
@@ -1357,7 +1365,7 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
     const pruned = await pruneObsoleteOwnedMedia(storeRecord, storage, remoteProduct.id, preparedMedia, await storage.get('remoteMaps', mapId), signal);
     ({mediaAssetIds, mediaIdsByAsset, pendingMedia} = pruned);
     const expectedFinalMapping = await storage.get('remoteMaps', mapId);
-    const finalRemote = await remoteProductState(storeRecord, storage, { id: remoteProduct.id }, signal, {paginateVariants: Boolean(catalog)});
+    const finalRemote = await remoteProductState(storeRecord, storage, { id: remoteProduct.id }, signal, {paginateVariants: Boolean(catalog) || sizes.length > 100});
     if (preparedMedia.length) {
       const liveMedia = await productMediaState(storeRecord, storage, remoteProduct.id, signal);
       for (const asset of preparedMedia) {
@@ -1392,7 +1400,7 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
     if (syncAttemptStarted && ownedCheckpoint && error.code !== 'REVISION_CONFLICT') {
       const failedMapping = ownedCheckpoint;
       let remoteUpdatedAt = failedMapping?.remoteUpdatedAt;
-      if (failedMapping.remoteId) try { remoteUpdatedAt = (await remoteProductState(storeRecord, storage, { id: failedMapping.remoteId }, signal, {paginateVariants: Boolean(catalog)}))?.updatedAt || remoteUpdatedAt; } catch {}
+      if (failedMapping.remoteId) try { remoteUpdatedAt = (await remoteProductState(storeRecord, storage, { id: failedMapping.remoteId }, signal, {paginateVariants: Boolean(catalog) || sizes.length > 100}))?.updatedAt || remoteUpdatedAt; } catch {}
       try {
         await storage.upsertSnapshot('remoteMaps', { ...failedMapping, remoteUpdatedAt, syncInProgress: false, needsReconcile: true, lastError: String(error?.message || error).slice(0, 500), updatedAt: new Date().toISOString() }, failedMapping);
       } catch (markError) {
@@ -1429,7 +1437,7 @@ export async function reconcileShopifyProduct(storeRecord, product, storage, { e
     if (!mapping?.remoteId) {
       throw Object.assign(new Error('No Shopify product mapping exists for this product.'), { status: 409 });
     }
-    const current = await remoteProductState(storeRecord, storage, { id: mapping.remoteId }, signal, {paginateVariants: Boolean(product.catalog)});
+    const current = await remoteProductState(storeRecord, storage, { id: mapping.remoteId }, signal, {paginateVariants: Boolean(product.catalog) || normalizedSizes(product).length > 100});
     if (!current) {
       throw Object.assign(new Error('The mapped Shopify product no longer exists.'), { status: 409 });
     }
@@ -1523,6 +1531,30 @@ function checkedPage(connection, field, limit) {
     throw Object.assign(new Error(`Shopify returned an invalid ${field} page`), {invalidOrderPage: true});
   }
   return connection;
+}
+
+function reviewedOrderLineContent(order) {
+  const lines = Array.isArray(order?.lineItems) ? order.lineItems : order?.lineItems?.nodes;
+  if (!Array.isArray(lines)) return null;
+  const content = [];
+  for (const line of lines) {
+    if (!line || typeof line !== 'object' || Array.isArray(line) || typeof line.id !== 'string' || !line.id ||
+      [line.product, line.variant].some(value => value != null && (typeof value !== 'object' || Array.isArray(value))) ||
+      [line.title, line.sku, line.product?.id, line.variant?.id].some(value => value != null && typeof value !== 'string') ||
+      (line.quantity != null && (!Number.isFinite(line.quantity) || line.quantity < 0))) return null;
+    const attributes = line.customAttributes ?? [];
+    if (!Array.isArray(attributes) || attributes.some(attribute => !attribute || Array.isArray(attribute) || typeof attribute.key !== 'string' ||
+      (attribute.value != null && typeof attribute.value !== 'string'))) return null;
+    const attributeContent = attributes.map(attribute => JSON.stringify([attribute.key, attribute.value ?? null])).sort();
+    // Positional tuples retain title and SKU, unlike the visual fingerprint's ignored metadata.
+    content.push(JSON.stringify([line.id, line.title ?? null, line.quantity ?? null, line.sku ?? null,
+      line.product?.id ?? null, line.variant?.id ?? null, attributeContent]));
+  }
+  return JSON.stringify(content.sort());
+}
+function preservesOrderReview(previous, incoming) {
+  const before = reviewedOrderLineContent(previous);
+  return before !== null && before === reviewedOrderLineContent(incoming);
 }
 
 export async function readShopifyOrders(storeRecord, storage, signal, {resolveSnapshot} = {}) {
@@ -1733,7 +1765,7 @@ async function readOrderWindow(storeRecord, storage, signal, resolveSnapshot, id
         createdAt: item.createdAt, remoteUpdatedAt: item.updatedAt, total: item.currentTotalPriceSet?.shopMoney?.amount,
         currency: item.currentTotalPriceSet?.shopMoney?.currencyCode, financialStatus: item.displayFinancialStatus,
         fulfillmentStatus: item.displayFulfillmentStatus, lineItems: pending.resolved, lineItemsIncomplete: false,
-        ...(existingOrder?.reviewStatus ? {reviewStatus: existingOrder.reviewStatus} : {})};
+        ...(existingOrder?.reviewStatus ? {reviewStatus: preservesOrderReview(existingOrder, {lineItems: pending.resolved}) ? existingOrder.reviewStatus : 'new'} : {})};
       lane.page.index++; delete lane.pending;
       if (existingOrder?.remoteUpdatedAt && item.updatedAt && Date.parse(existingOrder.remoteUpdatedAt) > Date.parse(item.updatedAt)) {
         await persist(); budget.completed--; continue;

@@ -803,6 +803,8 @@ export function productHasInk(product) {
     return surface && layoutDrawsInk(layout, surface, selectedColorId);
   });
   if (authoredInk) return true;
+  if ((typeSnapshot.kind === 'calendar' || typeSnapshot.templateKind === 'calendar') && product.catalog.selectedSurfaceId != null
+    && !typeSnapshot.surfaces.some(surface => surface.id === product.catalog.selectedSurfaceId && surface.views.includes('front'))) return false;
   return ['front', 'back'].some(view => {
     const selectedId = typeSnapshot.surfaces.find(surface => surface.id === product.catalog.selectedSurfaceId && surface.views.includes(view))?.id;
     const surface = resolvePrintSurface(product.catalog, view, selectedId);
