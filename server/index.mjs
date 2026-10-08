@@ -42,11 +42,11 @@ export function catalogSyncFingerprint(product, storeId) {
     const override = storeId === undefined ? undefined : storeOverrides?.[storeId];
     if (override) {
       content.title = override.title ?? product.title;
-      if (override.descriptionHtml || override.description) {
+      if (override.descriptionHtml != null || override.description != null) {
         delete content.description;
         delete content.descriptionHtml;
         if (override.descriptionHtml) content.descriptionHtml = override.descriptionHtml;
-        else content.description = override.description;
+        else content.description = override.description ?? '';
       }
       const currency = String(override.currency || '').trim().toUpperCase();
       const foreignCurrency = currency !== catalog.typeSnapshot?.currency;

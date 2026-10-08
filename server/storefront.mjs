@@ -782,13 +782,14 @@ export async function publishRemoteTemplate(store, product, remote, { storeId, s
   validateTemplateProduct(product);
   const origins = registeredOrigins(storefrontOrigins);
   const assets = {};
-  const artwork = await bridgeArtwork(store, product.artworkUrl, 'artwork');
-  const backArtwork = await bridgeArtwork(store, product.backArtworkUrl, 'back-artwork');
-  if (artwork) assets.artwork = artwork;
-  if (backArtwork) assets.backArtwork = backArtwork;
   const bridgedProduct = bridgeProduct(product);
   const references = new Map();
-  for (const [owner, key] of catalogSources(bridgedProduct)) {
+  // Exact source identities share one encoded asset across flat mirrors and catalog fields.
+  const sources = [...['artworkUrl', 'backArtworkUrl'].filter(key => product[key]).map(key => {
+    bridgedProduct[key] = product[key];
+    return [bridgedProduct, key];
+  }), ...catalogSources(bridgedProduct)];
+  for (const [owner, key] of sources) {
     const source = owner[key];
     if (!references.has(source)) {
       const assetKey = `catalog-${references.size}`;
@@ -1152,7 +1153,15 @@ export function createStorefrontHandler({
         if (!body.product || typeof body.product !== 'object' || Array.isArray(body.product) || !Array.isArray(body.product.slots)) {
           return sendError(res, 400, 'Product bridge payload không hợp lệ.'), true;
         }
-        if (body.product.artworkUrl || body.product.backArtworkUrl) return sendError(res, 400, 'Bridge không chấp nhận artwork URL.'), true;
+        const topReferences = {};
+        for (const [field, legacyKey] of [['artworkUrl', 'artwork'], ['backArtworkUrl', 'backArtwork']]) {
+          if (body.product[field] === undefined || body.product[field] === '') continue;
+          const key = internalAssetId(body.product[field]);
+          if (!key || body.product[field] !== `/assets/${key}` || !/^catalog-\d+$/.test(key) || !Object.hasOwn(body.assets, key) || Object.hasOwn(body.assets, legacyKey)) {
+            return sendError(res, 400, 'Bridge không chấp nhận artwork URL ngoài một reference asset đi kèm.'), true;
+          }
+          topReferences[field] = key;
+        }
         if (body.shopifyVariants !== undefined && (!body.shopifyVariants || typeof body.shopifyVariants !== 'object' || Array.isArray(body.shopifyVariants) ||
           Object.entries(body.shopifyVariants).some(([id, localId]) => normalizeVariantId(id) !== id || typeof localId !== 'string' || !body.product.catalog?.variants?.some(item => item.id === localId && item.enabled)))) {
           return sendError(res, 400, 'Ánh xạ variant không hợp lệ.'), true;
@@ -1183,7 +1192,7 @@ export function createStorefrontHandler({
         const published = await withPublicationLock(store, scopeKey, async () => {
           await recoverSnapshotWrites(store, scopeKey);
           const id = crypto.randomUUID(), token = randomToken(), createdAt = new Date().toISOString();
-          const requiredKeys = new Set(sources.map(([owner, key]) => internalAssetId(owner[key])));
+          const requiredKeys = new Set([...sources.map(([owner, key]) => internalAssetId(owner[key])), ...Object.values(topReferences)]);
           for (const key of ['artwork', 'backArtwork']) if (prepared[key]) requiredKeys.add(key);
           const assetIds = Object.fromEntries([...requiredKeys].map(key => [key, crypto.randomUUID()]));
           const journal = {id: `template-import-write-${id}`, kind: 'template-import-write', state: 'pending', scopeKey, snapshotId: id,
@@ -1192,16 +1201,17 @@ export function createStorefrontHandler({
           try {
             await store.upsert('customizations', journal, {writeId: id});
             const importedSources = new Map();
-            for (const [owner, key] of sources) {
-              const assetKey = internalAssetId(owner[key]);
+            const importSource = async (assetKey) => {
               if (!importedSources.has(assetKey)) {
                 const asset = await store.saveAsset({...prepared[assetKey], id: assetIds[assetKey], writeId: id});
                 importedSources.set(assetKey, asset.url);
               }
-              owner[key] = importedSources.get(assetKey);
-            }
-            product.artworkUrl = prepared.artwork ? (await store.saveAsset({...prepared.artwork, id: assetIds.artwork, writeId: id})).url : '';
-            if (prepared.backArtwork) product.backArtworkUrl = (await store.saveAsset({...prepared.backArtwork, id: assetIds.backArtwork, writeId: id})).url;
+              return importedSources.get(assetKey);
+            };
+            for (const [owner, key] of sources) owner[key] = await importSource(internalAssetId(owner[key]));
+            product.artworkUrl = topReferences.artworkUrl ? await importSource(topReferences.artworkUrl)
+              : prepared.artwork ? await importSource('artwork') : '';
+            if (topReferences.backArtworkUrl || prepared.backArtwork) product.backArtworkUrl = await importSource(topReferences.backArtworkUrl || 'backArtwork');
             const result = await publishTemplate(store, product, origin, body.shopifyVariants, origins, body.shopifyBinding, {id, token, writeId: id, ownedAssetIds: journal.assets, createdAt, lockHeld: true});
             try { await store.upsert('customizations', {...journal, state: 'committed'}, {writeId: id}); }
             catch (cause) {
