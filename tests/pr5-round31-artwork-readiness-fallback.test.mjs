@@ -62,6 +62,6 @@ test('unsupported back views cannot borrow top-level artwork; valid front layers
   p.artworkUrl = p.backArtworkUrl; assert.equal(productHasInk(p), true); assert.doesNotThrow(() => validateCatalogProduct(p));
   const wrap = createCatalogProduct(createProductType('mug'), {id: 'design', title: 'Design', imageUrl: ''}, {id: 'wrap'});
   wrap.catalog.layouts[0].mode = 'opposed'; wrap.catalog.layouts[0].secondaryArtworkUrl = p.artworkUrl; assert.equal(productHasInk(wrap), true);
-  wrap.catalog.layouts[0].secondaryArtworkUrl = ''; wrap.catalog.layouts[0].layers = [{id: 'text', type: 'text', text: 'Ink', visible: true}]; assert.equal(productHasInk(wrap), true);
+  wrap.catalog.layouts[0].secondaryArtworkUrl = ''; wrap.catalog.layouts[0].layers = [{id: 'text', type: 'text', text: 'Ink', visible: true, x: .2, y: .2, width: .4, height: .2, rotation: 0, sizePt: 18, font: 'Be Vietnam Pro', weight: 400, color: '#123456'}]; assert.equal(productHasInk(wrap), true);
   wrap.catalog.layouts[0].layers[0].visible = false; assert.equal(productHasInk(wrap), false);
 });

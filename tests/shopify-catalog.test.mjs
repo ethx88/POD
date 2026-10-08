@@ -657,7 +657,7 @@ test('catalog sync detaches only its prior variant media association before a co
 
 test('catalog sync blocks an approved mockup that was composited before the layer revision', async t => {
   const media = await mediaFixture(t);
-  const layers = [{id: 'layer-1', type: 'text', text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+  const layers = [{id: 'layer-1', type: 'text', text: 'Slow morning', font: 'Inter', weight: 600, sizePt: 24, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
   media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
   const product = withCatalog();
   product.catalog.layouts[0].layers = layers;
@@ -711,7 +711,7 @@ test('catalog sync accepts an approved mug mockup from the current cylinder proj
 
 test('catalog sync accepts a layered mockup once its recipe records the current compositor', async t => {
   const media = await mediaFixture(t);
-  const layers = [{id: 'layer-1', type: 'text', text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+  const layers = [{id: 'layer-1', type: 'text', text: 'Slow morning', font: 'Inter', weight: 600, sizePt: 24, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
   media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
   media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
   const product = withCatalog();
@@ -1714,7 +1714,7 @@ test('approved calendar page remains usable while its current surface ID is unch
   assert.equal(operations.length, 1, 'current approved calendar page reaches currency preflight');
 });
 
-test('renamed calendar page ID rejects the approved old page with stale preflight before transport', async t => {
+test('semantic calendar page rename retains proof while changed physical geometry rejects before transport', async t => {
   const {media, product, page} = await approvedCalendarPageFixture(t);
   const mockup = media['mockups:mockup-red'];
   const approvedMockup = structuredClone(mockup);
@@ -1730,8 +1730,20 @@ test('renamed calendar page ID rejects the approved old page with stale prefligh
   assert.ok(mockup.templateRecipe.product.catalog.typeSnapshot.surfaces.some(surface => surface.id === oldId), 'approved recipe has a valid old page in its original snapshot');
   const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
   let transportCalls = 0;
+  globalThis.fetch = async (_url, options) => {
+    transportCalls += 1;
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'CAD'}}});
+    throw new Error('Unexpected mutation');
+  };
+  await assert.rejects(syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage), error => error.status === 400 && /USD/.test(error.message) && /CAD/.test(error.message));
+  assert.equal(transportCalls, 1, 'same semantic page rename reaches currency preflight');
+  assert.deepEqual(await storage.get('mockups', mockup.id), approvedMockup);
+  assert.deepEqual(await fs.readFile(media['asset:a55'].path), approvedImage);
+  page.widthMm += 5;
+  transportCalls = 0;
   globalThis.fetch = async () => {transportCalls += 1; throw new Error('Transport must not run');};
-  await assert.rejects(syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage), error => error.status === 400 && /older calendar page/.test(error.message) && /Render and approve/.test(error.message));
+  await assert.rejects(syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage), error => error.status === 400 && /older visual layout/.test(error.message) && /Render and approve/.test(error.message));
   assert.equal(transportCalls, 0);
   assert.deepEqual(await storage.get('mockups', mockup.id), approvedMockup);
   assert.deepEqual(await fs.readFile(media['asset:a55'].path), approvedImage);

@@ -26,7 +26,7 @@ test('new blank native peers keep the approved scalar signature and immutable me
   const {original,expanded}=panelFixture();const mockup=native(original,'main-panel');const bytes=JSON.stringify(mockup);
   assert.deepEqual(state(expanded),state(original));assert.equal(state(expanded).surface.id,'main-panel');
   assert.ok(isCurrentApprovedMockup(mockup,expanded));assert.equal(countCurrentApprovedMockups(expanded,[mockup]),1);
-  for(const layers of [[],[{id:'hidden',type:'image',visible:false,src:'/hidden'}],[{id:'empty-image',type:'image',src:''}],[{id:'blank',type:'text',text:'  '}]] ) {
+  for(const layers of [[],[{id:'hidden',type:'image',visible:false,src:'/hidden',x:.2,y:.2,width:.4,height:.2,rotation:0}],[{id:'empty-image',type:'image',src:'',x:.2,y:.2,width:.4,height:.2,rotation:0}],[{id:'blank',type:'text',text:'  ',x:.2,y:.2,width:.4,height:.2,rotation:0,sizePt:18,font:'Be Vietnam Pro',weight:400,color:'#123456'}]] ) {
     const changed=structuredClone(expanded);changed.catalog.layouts[1].layers=layers;
     changed.catalog.typeSnapshot.surfaces[1].widthMm+=50;changed.catalog.typeSnapshot.surfaces[1].quad[0].x+=.05;
     assert.deepEqual(state(changed),state(original));assert.ok(isCurrentApprovedMockup(mockup,changed));

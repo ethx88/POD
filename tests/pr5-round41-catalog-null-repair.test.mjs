@@ -43,7 +43,7 @@ test('valid catalog cannot be cleared by partial POST or stale revision; normal 
 
 test('usable historical shape remains protected even when latest semantics require explicit repair', async t => {
   const f = await fixture(t), p = product('historic-catalog'); p.catalog.typeSnapshot.sizeLabel = 'Color';
-  p.catalog.layouts[0].layers = [{id: 'old-font', type: 'text', text: 'History', font: 'Retired font', weight: 999}];
+  p.catalog.layouts[0].layers = [{id: 'old-font', type: 'text', text: 'History', font: 'Retired font', weight: 999, sizePt: 18, color: '#123456', x: .2, y: .2, width: .4, height: .2, rotation: 0}];
   assert.equal(hasCatalogSnapshot(p), true); assert.throws(() => validateCatalogProduct(p));
   const h = await history(f, p); await f.app.store.upsert('products', p);
   const r = await f.post({id: p.id, catalog: null}); assert.equal(r.status, 400, await r.clone().text());

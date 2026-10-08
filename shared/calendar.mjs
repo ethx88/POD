@@ -38,7 +38,11 @@ export function updateCalendarYear(catalog,year,artworkUrl='',designId) {
   const sizeIds=[...new Set((catalog.variants??[]).filter(variant=>variant.enabled).map(variant=>variant.sizeId))];
   if(!sizeIds.length) sizeIds.push(catalog.selectedSizeId);
   const resolvedSurfaces=sizeIds.map(sizeId=>({...surface,...catalog.typeSnapshot.sizes?.find(size=>size.id===sizeId)?.surfaceOverrides?.[surface.id]}));
-  const generated=createCalendarLayers(surface,year,existing?.artworkUrl??artworkUrl,existing?.designId??designId).map(layer=>fitLayerToSurfaces(layer,resolvedSurfaces));
+  const generated=createCalendarLayers(surface,year,existing?.artworkUrl??artworkUrl,existing?.designId??designId).map(layer=> {
+   const seeded=layer.type==='image'&&layer.id==='calendar-photo'&&existing&&!Array.isArray(existing.layers)
+    ? {...layer,...Object.fromEntries(['x','y','width','height','rotation'].map(key=>[key,existing.placement[key]]))}:layer;
+   return fitLayerToSurfaces(seeded,resolvedSurfaces);
+  });
   if (!existing) {
    const placementSizeIds=[...new Set((catalog.variants??[]).map(variant=>variant.sizeId))];
    if(!placementSizeIds.length) placementSizeIds.push(catalog.selectedSizeId);

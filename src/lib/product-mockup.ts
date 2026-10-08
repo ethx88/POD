@@ -111,8 +111,8 @@ export async function renderProductMockup(product: Product, options: ProductMock
     const layered = !!panelLayout?.layers?.length && !preComposited;
     const artwork = artworkUrl && !layered ? await loadImage(artworkUrl) : undefined;
     const placement = view === 'front' ? product.placement : (product.backPlacement ?? product.placement);
-    const flat = panelLayout && panel
-      ? await renderCatalogArtwork(artwork, panelLayout, panel, catalog!.selectedColorId, options.strict, preComposited, product.color)
+    const flat = panel
+      ? await renderCatalogArtwork(artwork, panelLayout ?? {surfaceId: panel.id, artworkUrl, placement}, panel, catalog!.selectedColorId, options.strict, preComposited, product.color)
       : renderFlatArtwork(artwork!, placement, product.exportWidth ?? 1800, product.exportHeight ?? 2400);
     const nativeBounds = panel?.quad?.length === 4 ? [
       Math.min(...panel.quad.map(point => point.x)), Math.min(...panel.quad.map(point => point.y)),
