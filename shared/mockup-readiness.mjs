@@ -187,7 +187,8 @@ function preflightError(message) {
 export function isCurrentApprovedMockup(mockup, product) {
   if (product.catalog && !hasCatalogSnapshot(product)) return false;
   if (mockup.productId !== product.id || !mockup.imageUrl) return false;
-  if (Array.isArray(product.mockupIds) && !product.mockupIds.includes(mockup.id)) return false;
+  const migratedCanonical = product.catalog?.typeSnapshot?.legacyProductId === product.id && !!(mockup.templateRecipe || mockup.lifestyleRecipe);
+  if (!migratedCanonical && Array.isArray(product.mockupIds) && !product.mockupIds.includes(mockup.id)) return false;
   if (product.catalog) {
     if (mockup.status !== 'approved') return false;
     try { return catalogMockupVariants(mockup, product).variantIds.length > 0; }
@@ -233,7 +234,7 @@ export function countCurrentApprovedMockups(product, mockups, approvals) {
     if (approval.productRevision !== (product.revision ?? 0)) return 0;
     return mockups.filter(mockup => approval.mockupIds.includes(mockup.id) && mockup.productId === product.id
       && (product.catalog ? mockup.status === 'approved' : ['approved', 'ready'].includes(mockup.status))
-      && !!mockup.imageUrl && (!Array.isArray(product.mockupIds) || product.mockupIds.includes(mockup.id))).length;
+      && !!mockup.imageUrl && ((product.catalog?.typeSnapshot?.legacyProductId === product.id && !!(mockup.templateRecipe || mockup.lifestyleRecipe)) || !Array.isArray(product.mockupIds) || product.mockupIds.includes(mockup.id))).length;
   }
   if (Array.isArray(approvals) && product.catalog) return 0;
   return mockups.filter(mockup => isCurrentApprovedMockup(mockup, product) && mockupDrawsInk(mockup, product)).length;

@@ -654,7 +654,19 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
   assert.equal(orders.length, 2);
   assert.equal(orders[0].id, 'store-1:1');
   assert.equal(orders[0].remoteId, 'gid://shopify/Order/1');
-  assert.equal(orders[0].reviewStatus, 'reviewed');
+  assert.equal(orders[0].reviewStatus, 'new', 'a legacy reviewed order without raw line content cannot preserve approval');
+  const completeOrder = await app.store.get('orders', orders[0].id);
+  assert.deepEqual(completeOrder.lineItems, []);
+  response = await api(app, '/api/records/orders', { method: 'POST', body: JSON.stringify({id: completeOrder.id, reviewStatus: 'reviewed'}) });
+  assert.equal(response.status, 200);
+  response = await api(app, '/api/stores/store-1/orders', { method: 'POST', body: '{}' });
+  assert.equal(response.status, 200);
+  const unchangedOrders = (await response.json()).orders;
+  assert.equal(unchangedOrders.length, 2);
+  assert.equal(unchangedOrders[0].id, completeOrder.id);
+  assert.equal(unchangedOrders[0].remoteId, completeOrder.remoteId);
+  assert.equal(unchangedOrders[0].reviewStatus, 'reviewed', 'review of the complete unchanged raw content survives refresh');
+  assert.deepEqual(unchangedOrders[0].lineItems, completeOrder.lineItems);
 });
 
 test('Shopify media checkpoints reconcile processing media without duplicate uploads', async t => {
