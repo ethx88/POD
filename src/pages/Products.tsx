@@ -275,6 +275,15 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
   const studio = useStudio(); const current = product.catalog!.typeSnapshot; const [palette, setPalette] = useState(true); const [prices, setPrices] = useState(true); const [surfaces, setSurfaces] = useState(true); const [busy, setBusy] = useState(false); const [storePrices, setStorePrices] = useState<Record<string, string>>({});
   if (!latest) return <Modal title="Không tìm thấy Product Type" onClose={onClose}><p className="inline-error">Mẫu gốc không còn trong catalog hiện tại.</p></Modal>;
   const target = latest;
+  const isRecord = (value: unknown) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  const overrides = product.storeOverrides;
+  const overridesNeedRepair = overrides != null && (!isRecord(overrides) || Object.values(overrides).some(override => !isRecord(override)
+    || typeof override.currency !== 'string' || !isRecord(override.prices)
+    || [override.title, override.description, override.descriptionHtml].some(value => value != null && typeof value !== 'string')));
+  if (overridesNeedRepair) return <Modal title="Cần sửa cấu hình cửa hàng" onClose={onClose}>
+    <p className="inline-error" role="alert">Cấu hình cửa hàng đã lưu cần sửa trong Nội dung &amp; cửa hàng trước khi cập nhật mẫu. Dữ liệu và lịch sử được giữ nguyên cho tới khi bạn chọn sửa và lưu.</p>
+    <div className="modal-foot"><button type="button" className="button" onClick={onClose}>Đóng</button><button type="button" className="button primary" onClick={() => {onClose(); studio.openEditor(product);}}>Mở editor để sửa</button></div>
+  </Modal>;
   const projectedGroups = projectTypeUpdateGroups(current, target, palette, prices, surfaces);
   const prospectiveVariants = palette && !projectedGroups.error ? variantsForTypeUpdate(product, projectedGroups.snapshot, prices) : product.catalog!.variants;
   const prospectiveCurrency = prices ? target.currency : current.currency;
@@ -286,6 +295,13 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
     if (projection.error) {studio.notify(projection.error, {error: true}); return;}
     setBusy(true);
     try {
+      const isRecord = (value: unknown) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+      const overrides = product.storeOverrides;
+      if (overrides != null && (!isRecord(overrides) || Object.values(overrides).some(override => !isRecord(override)
+        || typeof override.currency !== 'string' || !isRecord(override.prices)
+        || [override.title, override.description, override.descriptionHtml].some(value => value != null && typeof value !== 'string')))) {
+        throw new Error('Cấu hình cửa hàng đã lưu cần sửa trong Nội dung & cửa hàng trước khi cập nhật mẫu.');
+      }
       let adjustedLayouts = 0;
       let snapshot = projection.snapshot; let variants = product.catalog!.variants.map((variant) => ({...variant})); let layouts = product.catalog!.layouts.map((layout) => structuredClone(layout));
       if (palette) {variants = variantsForTypeUpdate(product, snapshot, prices); if (!variants.length) throw new Error('Palette mới không có tổ hợp nào được bật.'); const colorIds = new Set(snapshot.colors.map(color => color.id)); layouts = layouts.map(layout => layout.colorArtworks ? {...layout, colorArtworks: Object.fromEntries(Object.entries(layout.colorArtworks).filter(([colorId]) => colorIds.has(colorId)))} : layout);}
@@ -307,7 +323,8 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
             const firstImage = personalLayers.find(layer => layer.type === 'image');
             const basePhoto = firstImage?.type === 'image' && firstImage.src === retained.artworkUrl && firstImage.designId === retained.designId ? firstImage : undefined;
             const generated = createCalendarLayers(surface, calendarYear, retained.artworkUrl, retained.designId)
-              .filter(layer => layer.type !== 'image' || !(basePhoto || personalLayers.some(personal => personal.type === 'image' && personal.id === 'calendar-photo')));
+              .filter(layer => layer.type !== 'image' || !(basePhoto || personalLayers.some(personal => personal.type === 'image' && personal.id === 'calendar-photo')))
+              .map(layer => layer.type === 'image' && layer.id === 'calendar-photo' ? {...layer, ...Object.fromEntries(['x', 'y', 'width', 'height', 'rotation'].map(key => [key, retained.placement[key as keyof typeof retained.placement]]))} : layer);
             const overlays = personalLayers.filter(layer => layer !== basePhoto);
             return {...retained, surfaceId: surface.id, layers: [...(basePhoto ? [basePhoto] : []), ...generated, ...overlays]};
           }

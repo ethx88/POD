@@ -1,4 +1,4 @@
-import {calendarPageOrder, createCalendarLayers, normalizeCalendarYear, updateCalendarYear} from '../../shared/calendar.mjs';
+import {calendarPageOrder, normalizeCalendarYear, updateCalendarYear} from '../../shared/calendar.mjs';
 import {createZip, type ZipEntry} from '../lib/zip-archive';
 import {duplicateCatalogProduct} from '../../shared/catalog.mjs';
 import {memo, startTransition, useCallback, useEffect, useMemo, useRef, useState} from 'react';
@@ -418,6 +418,7 @@ export function ProductEditor(props: ProductEditorProps) {
     setMessage('Đang tạo PNG…');
     try {
       // The PNG carries the print of the color on screen, so it composes the same resolved stack as the preview.
+      if (draft.kind === 'calendar' && (!Number.isSafeInteger(exportSize.width) || !Number.isSafeInteger(exportSize.height) || exportSize.width > 16384 || exportSize.height > 16384 || exportSize.width * exportSize.height > 32_000_000)) throw new Error('Trang lịch vượt giới hạn xuất PNG: cạnh tối đa 16384px và 32 triệu pixel mỗi trang. Hãy chọn kích thước hoặc DPI phù hợp.');
       await requireExportFonts(shownLayers);
       const blob = await composeBlob(shownLayers, {width: exportSize.width, height: exportSize.height, zoneHeightMm, strict: true});
       await onExport(blob, `${safeFileName(draft.title)}-${surface?.id ?? currentSide}.png`);
@@ -437,20 +438,31 @@ export function ProductEditor(props: ProductEditorProps) {
     try {
       const pages = calendarPageOrder(surfaces);
       if (pages.length !== 13 || pages[0]?.pageRole !== 'cover' || pages.slice(1).some((page, index) => page.pageRole !== 'month' || page.month !== index + 1)) throw new Error('Bộ lịch phải có bìa và đủ 12 tháng.');
+      const rasterPages = pages.map(page => {
+        const resolved = resolvePrintSurface(catalog, page.views[0] ?? 'front', page.id) ?? page;
+        const size = surfaceExportSize(resolved);
+        if (!Number.isSafeInteger(size.width) || !Number.isSafeInteger(size.height) || size.width > 16384 || size.height > 16384 || size.width * size.height > 32_000_000) throw new Error('Trang lịch vượt giới hạn xuất PNG: cạnh tối đa 16384px và 32 triệu pixel mỗi trang. Hãy chọn kích thước hoặc DPI phù hợp.');
+        return {page, resolved, size};
+      });
+      if (rasterPages.reduce((sum, item) => sum + item.size.width * item.size.height, 0) > 256_000_000) throw new Error('Bộ lịch vượt giới hạn 256 triệu pixel. Hãy chọn kích thước hoặc DPI phù hợp.');
+      const maxEncodedBytes = 128 * 1024 * 1024;
+      let encodedBytes = 0;
       const entries: ZipEntry[] = [];
       const manifestPages = [];
-      for (const [index, page] of pages.entries()) {
-        const resolved = resolvePrintSurface(catalog, page.views[0] ?? 'front', page.id) ?? page;
+      for (const [index, {page, resolved, size}] of rasterPages.entries()) {
         const pageLayout = getSurfaceLayout(catalog, page.id, draft);
         const pageLayers = layersForColor({...pageLayout, layers: layersFromLayout(pageLayout)}, catalog.selectedColorId, selectedColor?.hex ?? draft.color);
         await requireExportFonts(pageLayers);
-        const size = surfaceExportSize(resolved);
         const blob = await composeBlob(pageLayers, {...size, zoneHeightMm: resolved.heightMm, strict: true});
+        if (blob.size > maxEncodedBytes - encodedBytes) throw new Error('Bộ lịch vượt giới hạn 128 MiB dữ liệu PNG. Không có file ZIP nào được xuất.');
+        encodedBytes += blob.size;
         const name = `${String(index).padStart(2, '0')}-${page.pageRole === 'cover' ? 'cover' : `month-${String(page.month).padStart(2, '0')}`}.png`;
         entries.push({name, data: new Uint8Array(await blob.arrayBuffer())});
         manifestPages.push({order: index, surfaceId: page.id, pageRole: page.pageRole, month: page.month, file: name, ...size, widthMm: resolved.widthMm, heightMm: resolved.heightMm, dpi: resolved.dpi});
       }
-      entries.push({name: 'manifest.json', data: new TextEncoder().encode(JSON.stringify({version: 1, year: normalizeCalendarYear(catalog.typeSnapshot.calendarYear), pages: manifestPages}, null, 2))});
+      const manifest = new TextEncoder().encode(JSON.stringify({version: 1, year: normalizeCalendarYear(catalog.typeSnapshot.calendarYear), pages: manifestPages}, null, 2));
+      if (manifest.byteLength > maxEncodedBytes - encodedBytes) throw new Error('Bộ lịch vượt giới hạn 128 MiB dữ liệu ZIP. Không có file nào được xuất.');
+      entries.push({name: 'manifest.json', data: manifest});
       await onExport(createZip(entries), `${safeFileName(draft.title)}-${normalizeCalendarYear(catalog.typeSnapshot.calendarYear)}.zip`);
       setMessage('Đã xuất đủ 13 trang PNG và manifest trong ZIP.');
     } catch (error) {
@@ -814,7 +826,7 @@ function legacyLayers(product: Product, side: PrintSide): Layer[] {
 
 function round1(value: number) { return Math.round(value * 10) / 10; }
 function sanitizeProduct(product: Product): Product { const aspect = (product.exportWidth ?? 1800) / (product.exportHeight ?? 2400); return {...product, mockupBackgroundColor: normalizeHex(product.mockupBackgroundColor ?? '#e8e6e2'), placement: constrainPlacement(product.placement, aspect), backPlacement: product.backPlacement ? constrainPlacement(product.backPlacement, aspect) : undefined}; }
-function getSurfaceLayout(catalog: ProductCatalog, surfaceId: string, product: Product): SurfaceLayout { const existing = catalog.layouts.find((item) => item.surfaceId === surfaceId); const index = catalog.typeSnapshot.surfaces.findIndex((item) => item.id === surfaceId); const page = catalog.typeSnapshot.surfaces[index]; if (catalog.typeSnapshot.kind === 'calendar' && page && !Array.isArray(existing?.layers)) return {...existing, surfaceId, artworkUrl: existing?.artworkUrl ?? product.artworkUrl, designId: existing?.designId ?? product.designId, placement: constrainSurfacePlacement(existing?.placement ?? {...FULL_PLACEMENT}, page), layers: createCalendarLayers(page, catalog.typeSnapshot.calendarYear, existing?.artworkUrl ?? product.artworkUrl, existing?.designId ?? product.designId).map(layer => layer.type === 'image' && layer.id === 'calendar-photo' && existing ? {...layer, ...Object.fromEntries(['x', 'y', 'width', 'height', 'rotation'].map(key => [key, existing.placement[key as keyof typeof existing.placement]]))} : layer)}; if (existing) return existing; const useBack = Boolean(page?.views.includes('back') && !page.views.includes('front')); return {surfaceId, artworkUrl: useBack ? product.backArtworkUrl ?? '' : product.artworkUrl, designId: useBack ? undefined : product.designId, placement: useBack ? product.backPlacement ?? product.placement : product.placement, mode: catalog.typeSnapshot.surfaces[index]?.kind === 'wrap' ? 'single' : undefined}; }
+function getSurfaceLayout(catalog: ProductCatalog, surfaceId: string, product: Product): SurfaceLayout { const existing = catalog.layouts.find((item) => item.surfaceId === surfaceId); const index = catalog.typeSnapshot.surfaces.findIndex((item) => item.id === surfaceId); const page = catalog.typeSnapshot.surfaces[index]; if (existing) return existing; const useBack = Boolean(page?.views.includes('back') && !page.views.includes('front')); return {surfaceId, artworkUrl: useBack ? product.backArtworkUrl ?? '' : product.artworkUrl, designId: useBack ? undefined : product.designId, placement: useBack ? product.backPlacement ?? product.placement : product.placement, mode: catalog.typeSnapshot.surfaces[index]?.kind === 'wrap' ? 'single' : undefined}; }
 function syncCatalogProduct(product: Product, incomingCatalog: ProductCatalog): Product {
   const enabledVariants = incomingCatalog.variants.filter((item) => item.enabled);
   const currentVariant = incomingCatalog.variants.find((item) => item.colorId === incomingCatalog.selectedColorId && item.sizeId === incomingCatalog.selectedSizeId);

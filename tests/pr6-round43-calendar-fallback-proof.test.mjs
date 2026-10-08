@@ -16,14 +16,14 @@ const ast = ts.createSourceFile('ProductEditor.tsx', await fs.readFile(new URL('
 const node = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'getSurfaceLayout');
 const getSurfaceLayout = Function('createCalendarLayers','constrainSurfacePlacement','fitLayerToSurfaces','FULL_PLACEMENT', ts.transpileModule('const action='+node.getText(ast),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText+';return action;')(createCalendarLayers,constrainSurfacePlacement,fitLayerToSurfaces,{x:0,y:0,width:1,height:1,rotation:0});
 async function fixture(t) {const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),'round43-calendar-'));let app=await startServer({dataDir});t.after(async()=>{await app.close();await fs.rm(dataDir,{recursive:true,force:true});});return {get app(){return app;},async restart(){await app.close();app=await startServer({dataDir});},async post(p){return fetch(`http://127.0.0.1:${app.port}/api/records/products`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(p)});}};}
-test('layerless catalog calendar year/editor fallbacks preserve saved photo placement on every semantic page through API/restart/native PNG',async t=>{
+test('layerless calendar editor preserves stored flat artwork while explicit year authoring retains photo placement through API/restart/native PNG',async t=>{
  const f=await fixture(t),bytes=await sharp({create:{width:20,height:28,channels:4,background:'#cc3355'}}).png().toBuffer();
  const asset=await f.app.store.saveAsset({name:'photo.png',dataUrl:`data:image/png;base64,${bytes.toString('base64')}`});
  const p=createCatalogProduct(createProductType('calendar'),{id:'design',title:'Saved calendar',imageUrl:asset.url},{id:'saved-calendar'});
  const placement={x:.2,y:.15,width:.4,height:.25,rotation:11};
  for(const layout of p.catalog.layouts){delete layout.layers;layout.placement={...placement};}
  const before=structuredClone(p),next={...p,catalog:updateCalendarYear(p.catalog,2032,p.artworkUrl,p.designId)};
- for(const layout of next.catalog.layouts){assert.deepEqual(geometry(layout.layers.find(l=>l.id==='calendar-photo')),placement);assert.deepEqual(geometry(getSurfaceLayout(p.catalog,layout.surfaceId,p).layers.find(l=>l.id==='calendar-photo')),placement);}
+ for(const layout of next.catalog.layouts){assert.deepEqual(geometry(layout.layers.find(l=>l.id==='calendar-photo')),placement);const stored=p.catalog.layouts.find(item=>item.surfaceId===layout.surfaceId),editorLayout=getSurfaceLayout(p.catalog,layout.surfaceId,p);assert.deepEqual(editorLayout,stored,'editor reads saved flat layout without implicit date authoring');assert.equal(editorLayout.layers,undefined);assert.deepEqual(editorLayout.placement,placement);}
  validateCatalogProduct(next);const r=await f.post(next);assert.equal(r.status,200,await r.clone().text());const saved=await r.json();
  assert.equal(saved.catalog.layouts.find(l=>l.surfaceId==='month-02').layers.filter(l=>l.id.startsWith('calendar-date-')).length,29);
  const scoped=structuredClone(saved);for(const layout of scoped.catalog.layouts)layout.layers=layout.layers.filter(l=>l.id==='calendar-photo');

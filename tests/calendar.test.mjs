@@ -90,8 +90,13 @@ test('actual editor reopens a back-only selected surface and calendar missing la
   const calendar=createCatalogProduct(calendarType,design,{id:'editor-calendar'});
   calendar.catalog.layouts=[];
   calendar.catalog.selectedSurfaceId=calendarType.surfaces[12].id;
+  const beforeCalendar=structuredClone(calendar);
   const calendarMarkup=renderToStaticMarkup(createElement(ProductEditor,{...callbacks,product:calendar}));
-  assert.match(calendarMarkup,/THÁNG 12/);
+  assert.match(calendarMarkup,/<option value="month-12" selected="">Tháng 12<\/option>/);
+  assert.match(calendarMarkup,/class="pod-print-stage" style="aspect-ratio:210 \/ 297"/);
+  assert.match(calendarMarkup,/<div class="pod-layer-box[^>]*><img src="\/samples\/design\.png"/);
+  assert.doesNotMatch(calendarMarkup,/THÁNG 12/,'stored flat artwork has no implicitly authored date title');
+  assert.deepEqual(calendar,beforeCalendar,'whole editor read does not synthesize or persist missing layouts');
   const revised=updateCalendarYear(calendar.catalog,2028,design.imageUrl,design.id);
   assert.doesNotThrow(()=>validateCatalogProduct({...calendar,catalog:revised}));
  } finally {await server.close();}

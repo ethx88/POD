@@ -9,6 +9,7 @@ export function mockupProjection(product: Product | undefined, projection?: stri
 export function variantSku(productId: string, typeId: string, colorCode: string, sizeId: string): string;
 export function createProductType(kind: ProductKind, id?: string, title?: string): ProductType;
 export function assertCatalogLabelLimits(type: ProductType): void;
+export function assertPrintPanelBudget(type: ProductType, requestedViews?: ('front' | 'back')[]): void;
 export function validateProductType(type: ProductType): ProductType;
 export function createCatalogProduct(type: ProductType, design: Design, options: {
   id: string;

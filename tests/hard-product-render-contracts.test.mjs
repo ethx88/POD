@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as printLayout from '../shared/print-layout.mjs';
+import * as catalogHelpers from '../shared/catalog.mjs';
 import * as geometry from '../src/editor/geometry.mjs';
 import * as projection from '../src/lib/product-surfaces.mjs';
 
@@ -39,6 +40,7 @@ function harness(overrides = {}) {
   const base = {templateUrl: 'source', materialLayerUrl: 'optical', coverageLayerUrl: 'coverage', shadowLayerUrl: 'shadow', templateView: {x: 0, y: 0, width: .5, height: 1}, quad: printLayout.zoneToQuad([.1, .1, .9, .9]), displacement: 0, occlusions: [], ...overrides};
   const requires = {
     '../../shared/print-layout.mjs': printLayout,
+    '../../shared/catalog.mjs': catalogHelpers,
     '../editor/geometry.mjs': geometry,
     '../editor/layer-composite': {
       ensureFontsReady: async () => {},

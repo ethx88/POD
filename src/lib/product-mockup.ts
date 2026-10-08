@@ -1,4 +1,5 @@
 import {constrainSurfacePlacement, layersForColor, layoutDrawsInk, normalizeZone, resolveLayoutArtwork, resolvePrintSurface, resolvePrintSurfaces, zoneToQuad} from '../../shared/print-layout.mjs';
+import {assertPrintPanelBudget} from '../../shared/catalog.mjs';
 import type { Layer, Placement, PrintZone, Product, PrintSurface, SurfaceLayout } from '../../shared/types';
 import { constrainPlacement, drawFlatArtwork } from '../editor/geometry.mjs';
 import { composeLayers, ensureFontsReady } from '../editor/layer-composite';
@@ -30,6 +31,10 @@ const imageCache = new Map<string, Promise<HTMLImageElement>>();
 export async function renderProductMockup(product: Product, options: ProductMockupOptions = {}): Promise<HTMLCanvasElement> {
   const view = normalizeView(options.view);
   const catalog = product.catalog;
+  if (catalog) {
+    try { assertPrintPanelBudget(catalog.typeSnapshot, [view]); }
+    catch (error) { throw new Error('Catalog cần sửa cấu hình vùng in trước khi tạo mockup.', {cause: error}); }
+  }
   const printSurface = resolvePrintSurface(catalog, view, options.surfaceId);
   if (options.surfaceId && !printSurface) throw new Error('Vùng in đã chọn không tồn tại trên mặt này.');
   const printSurfaces = catalog?.typeSnapshot.templateKind === 'calendar'
