@@ -583,10 +583,25 @@ function sanitizedSlots(slots) {
   return slots.map(slot => Object.fromEntries(keys.filter(key => slot[key] !== undefined).map(key => [key, clone(slot[key])])));
 }
 
-function bridgeProduct(product) {
+function assertProductContent(product) {
   for (const field of ['description', 'descriptionHtml']) {
     if (product[field] != null && (typeof product[field] !== 'string' || product[field].length > 50000)) throw Object.assign(new Error(`Invalid product ${field}`), {status: 400});
   }
+}
+
+function resolveStoreTemplateProduct(product, storeId) {
+  const override = storeId === undefined ? undefined : product.storeOverrides?.[storeId];
+  // Match Shopify's selected-store source precedence, including explicit empty descriptions.
+  const descriptionSource = override && (override.descriptionHtml != null || override.description != null) ? override : product;
+  const selectedProduct = {...product, title: override?.title ?? product.title};
+  delete selectedProduct.description; delete selectedProduct.descriptionHtml;
+  for (const field of ['description', 'descriptionHtml']) if (descriptionSource[field] !== undefined) selectedProduct[field] = descriptionSource[field];
+  assertProductContent(selectedProduct);
+  return selectedProduct;
+}
+
+function bridgeProduct(product) {
+  assertProductContent(product);
   const keys = ['id', 'title', 'kind', 'color', 'mockupBackgroundColor', 'price', 'placement', 'createdAt', 'status', 'description', 'descriptionHtml', 'tags', 'sizes', 'slots', 'exportWidth', 'exportHeight', 'backPlacement', 'revision', 'catalog'];
   return Object.fromEntries(keys.filter(key => product[key] !== undefined).map(key => [key, key === 'slots' ? sanitizedSlots(product.slots) : clone(product[key])]));
 }
@@ -896,13 +911,7 @@ async function remoteImportBody(store, product, {storeId, storefrontOrigins = []
   validateTemplateProduct(product);
   const origins = registeredOrigins(storefrontOrigins);
   const assets = {};
-  const override = storeId === undefined ? undefined : product.storeOverrides?.[storeId];
-  // Match Shopify's selected-store source precedence, including explicit empty descriptions.
-  const descriptionSource = override && (override.descriptionHtml != null || override.description != null) ? override : product;
-  const selectedProduct = {...product, title: override?.title ?? product.title};
-  delete selectedProduct.description; delete selectedProduct.descriptionHtml;
-  for (const field of ['description', 'descriptionHtml']) if (descriptionSource[field] !== undefined) selectedProduct[field] = descriptionSource[field];
-  const bridgedProduct = bridgeProduct(selectedProduct);
+  const bridgedProduct = bridgeProduct(resolveStoreTemplateProduct(product, storeId));
   const references = new Map();
   // Exact source identities share one encoded asset across flat mirrors and catalog fields.
   const sources = [...['artworkUrl', 'backArtworkUrl'].filter(key => product[key]).map(key => {
@@ -1290,7 +1299,7 @@ export function createStorefrontHandler({
         const localOrigin = `http://${req.headers.host || '127.0.0.1'}`;
         const origin = baseUrl || localOrigin;
         const {shopifyVariants, shopifyBinding} = await listingMetadata(store, product, body.storeId) || {};
-        const published = await publishTemplate(store, product, origin, shopifyVariants, [], shopifyBinding);
+        const published = await publishTemplate(store, resolveStoreTemplateProduct(product, body.storeId), origin, shopifyVariants, [], shopifyBinding);
         return sendJson(res, 201, {
           ...published,
           mode: baseUrl ? 'configured' : 'local-preview',
