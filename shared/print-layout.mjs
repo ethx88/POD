@@ -51,7 +51,20 @@ export function normalizeZone(zone,kind,view) {
  const x0=clamp01(Math.min(zone[0],zone[2])),y0=clamp01(Math.min(zone[1],zone[3]));
  return [x0,y0,Math.max(x0+.02,clamp01(Math.max(zone[0],zone[2]))),Math.max(y0+.02,clamp01(Math.max(zone[1],zone[3])))];
 }
-export function resolveSurfaceZone(surface,kind,view) {return normalizeZone(surface?.zone,kind,view);}
+function validSurfaceQuad(quad) {
+ if(!Array.isArray(quad)||quad.length!==4||quad.some(p=>!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.x>1||p.y<0||p.y>1))return false;
+ let area=0;
+ const turns=quad.map((a,i)=>{const b=quad[(i+1)%4],c=quad[(i+2)%4];area+=a.x*b.y-b.x*a.y;return (b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x);});
+ return Math.abs(area)/2>=.002&&(turns.every(t=>t>1e-6)||turns.every(t=>t< -1e-6));
+}
+// Rectangle consumers use the quad's bounds; projection consumers retain its exact corners.
+export function resolveSurfaceZone(surface,kind,view) {
+ if(validSurfaceQuad(surface?.quad))return [Math.min(...surface.quad.map(p=>p.x)),Math.min(...surface.quad.map(p=>p.y)),Math.max(...surface.quad.map(p=>p.x)),Math.max(...surface.quad.map(p=>p.y))];
+ return normalizeZone(surface?.zone,kind,view);
+}
+export function resolveSurfaceProjection(surface,kind,view) {
+ return validSurfaceQuad(surface?.quad)?{quad:surface.quad}:{zone:resolveSurfaceZone(surface,kind,view)};
+}
 export function zoneToQuad(zone) {const [x0,y0,x1,y1]=zone;return [{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}];}
 export function zoneAspect(zone,imageWidth,imageHeight) {
  const w=(zone[2]-zone[0])*(imageWidth||1),h=(zone[3]-zone[1])*(imageHeight||1);

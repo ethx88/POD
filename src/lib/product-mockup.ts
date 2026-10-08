@@ -16,6 +16,7 @@ export type ProductMockupOptions = {
   view?: 'front' | 'back';
   maxDimension?: number;
   zone?: PrintZone;
+  quad?: PrintSurface['quad'];
   // The caller already flattened every layer into product.artworkUrl, so the stored layout artwork must not win.
   compositedArtwork?: boolean;
   // An export fails loudly when a layer source will not decode, so a saved file never quietly misses content.
@@ -50,10 +51,10 @@ export async function renderProductMockup(product: Product, options: ProductMock
   if (product.kind === 'poster') return renderPoster(product, view, maxDimension, layerArtwork ? await composeSurfaceLayers(layerArtwork, printSurface!, options.strict) : undefined);
 
   const baseSurface = getSurfaceConfig(product.kind, view);
-  const overrideQuad = options.zone ? zoneToQuad(normalizeZone(options.zone, product.kind, view))
-    : printSurface?.quad?.length===4 ? printSurface.quad
+  const overrideQuad = options.quad ?? (printSurface?.quad?.length===4 ? printSurface.quad
+    : options.zone ? zoneToQuad(normalizeZone(options.zone, product.kind, view))
     : printSurface?.zone ? zoneToQuad(normalizeZone(printSurface.zone, product.kind, view))
-    : undefined;
+    : undefined);
   const surface = overrideQuad ? {...baseSurface,quad:overrideQuad} : baseSurface;
   const [template, materialImage, coverageImage, shadowImage] = await Promise.all([
     loadImage(surface.templateUrl),

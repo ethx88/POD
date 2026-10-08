@@ -8,6 +8,7 @@ export const DEFAULT_PRINT_ZONES:Record<ProductKind,{front:PrintZone;back:PrintZ
 export function defaultPrintZone(kind:ProductKind,view:string):PrintZone;
 export function normalizeZone(zone:unknown,kind:ProductKind,view:string):PrintZone;
 export function resolveSurfaceZone(surface:PrintSurface|undefined,kind:ProductKind,view:string):PrintZone;
+export function resolveSurfaceProjection(surface:PrintSurface|undefined,kind:ProductKind,view:string):{quad:NonNullable<PrintSurface['quad']>;zone?:never}|{zone:PrintZone;quad?:never};
 export function zoneToQuad(zone:PrintZone):{x:number;y:number}[];
 export function zoneAspect(zone:PrintZone,imageWidth:number,imageHeight:number):number;
 export function fitLayer<T extends {x:number;y:number;width:number;height:number;rotation:number}>(layer:T,aspect:number):T;

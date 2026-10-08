@@ -26,7 +26,7 @@ import type {CatalogColor, CatalogCombination, CatalogSize, PrintSurface, Produc
 import type {PrintZone, ProductKind} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
 import {createProductType} from '../../shared/catalog.mjs';
-import {defaultPrintZone, resolveSurfaceZone} from '../../shared/print-layout.mjs';
+import {defaultPrintZone, resolveSurfaceZone, resolveSurfaceProjection} from '../../shared/print-layout.mjs';
 import {deleteRecord, saveRecord} from '../lib/api';
 import {useDisplaySettings} from '../lib/display-settings';
 import {Chips, Empty, Modal, PageHeader, StatusPill, TableWrap, ViewToggle} from '../components/ui';
@@ -270,7 +270,7 @@ function ProductTypeCard({type, usage, onOpen, duplicate, toggleArchive, remove}
   const surface = type.surfaces[0];
   return <article className="pt-card">
     <button type="button" className="pt-card-preview" onClick={() => onOpen(type.id)} aria-label={`Mở ${type.title}`}>
-      <ProductPreview kind={type.templateKind} color={type.colors[0]?.hex ?? '#e5e3da'} mockupBackgroundColor={type.defaultBackground} artworkUrl="" placement={SAMPLE_PLACEMENT} zone={surfaceZone(type)} view={surfaceView(surface)} />
+      <ProductPreview kind={type.templateKind} color={type.colors[0]?.hex ?? '#e5e3da'} mockupBackgroundColor={type.defaultBackground} artworkUrl="" placement={SAMPLE_PLACEMENT} {...resolveSurfaceProjection(surface, type.templateKind, surfaceView(surface))} view={surfaceView(surface)} />
       <span className="pt-card-status"><StatusPill tone={STATUS_TONE[type.status]}>{STATUS_LABEL[type.status]}</StatusPill></span>
       {surface && <span className="pt-card-size">{surface.widthMm} × {surface.heightMm} mm</span>}
     </button>
@@ -297,7 +297,7 @@ function ProductTypeRow({type, usage, onOpen, duplicate, toggleArchive, remove}:
   return <tr>
     <td>
       <button type="button" className="pt-row-title" onClick={() => onOpen(type.id)}>
-        <span className="pt-row-thumb"><ProductPreview kind={type.templateKind} color={type.colors[0]?.hex ?? '#e5e3da'} mockupBackgroundColor={type.defaultBackground} artworkUrl="" placement={SAMPLE_PLACEMENT} zone={surfaceZone(type)} view={surfaceView(surface)} width={44} height={44} /></span>
+        <span className="pt-row-thumb"><ProductPreview kind={type.templateKind} color={type.colors[0]?.hex ?? '#e5e3da'} mockupBackgroundColor={type.defaultBackground} artworkUrl="" placement={SAMPLE_PLACEMENT} {...resolveSurfaceProjection(surface, type.templateKind, surfaceView(surface))} view={surfaceView(surface)} width={44} height={44} /></span>
         <span><strong>{type.title || 'Mẫu chưa đặt tên'}</strong><small>{usage} sản phẩm</small></span>
       </button>
     </td>
@@ -462,7 +462,7 @@ function ProductTypeDetail({typeId, onBack, onOpen, onUse}: ProductTypesPageProp
       </main>
       <aside className="pt-preview-panel">
         <div className="pt-preview-head"><div><span>Live preview</span><strong>{PRODUCT_LABELS[draft.templateKind]}</strong></div><span className="pt-revision">revision {baseRevision}</span></div>
-        <div className="pt-preview-canvas"><ProductPreview kind={draft.templateKind} color={previewColor?.hex ?? '#e5e3da'} mockupBackgroundColor={draft.defaultBackground} artworkUrl={SAMPLE_ARTWORK} placement={SAMPLE_PLACEMENT} zone={surfaceZone(draft, previewSurface)} view={surfaceView(previewSurface)} /></div>
+        <div className="pt-preview-canvas"><ProductPreview kind={draft.templateKind} color={previewColor?.hex ?? '#e5e3da'} mockupBackgroundColor={draft.defaultBackground} artworkUrl={SAMPLE_ARTWORK} placement={SAMPLE_PLACEMENT} {...resolveSurfaceProjection(previewSurface, draft.templateKind, surfaceView(previewSurface))} view={surfaceView(previewSurface)} /></div>
         <div className="pt-preview-swatches">{draft.colors.map((color) => <button type="button" key={color.id} className={color.id === previewColor?.id ? 'active' : ''} title={`${color.name} · ${color.hex}`} aria-label={`Xem màu ${color.name}`} style={{background: color.hex}} onClick={() => setPreviewColorId(color.id)} />)}</div>
         <div className="pt-validation">
           <div className="pt-validation-title">{issues.length ? <><AlertTriangle size={16} />Cần hoàn thiện</> : <><Check size={16} />Đủ dữ liệu cơ bản</>}<b>{issues.length}</b></div>
@@ -614,6 +614,8 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
       const existing = type.surfaces.find(item => item.id === surface.id);
       if (!existing) return type;
       const next = {...existing, ...changes};
+      // Only an explicit rectangle edit replaces an authored quad. Other edits retain its calibration.
+      if (Object.hasOwn(changes, 'zone')) delete next.quad;
       const geometryChanged = (['kind', 'widthMm', 'heightMm', 'dpi', 'safeInsetMm', 'handleGapMm', 'views', 'zone', 'quad'] as const).some(key => JSON.stringify(existing[key]) !== JSON.stringify(next[key]));
       return {...type, status: type.status === 'ready' && geometryChanged ? 'draft' : type.status, surfaces: type.surfaces.map(item => item.id === surface.id ? next : item)};
     });
@@ -707,6 +709,7 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
     </div>
     <div className="pt-surface-layout">
       <div className="pt-zone-column">
+        {surface.quad && <p className="subtle" role="note">Vùng in đang dùng bốn góc phối cảnh. Chỉnh khung, tọa độ, căn giữa, khớp tỉ lệ hoặc đặt lại sẽ chuyển vùng in sang hình chữ nhật.</p>}
         <ZoneStage kind={draft.templateKind} view={view} color={previewColor} background={draft.defaultBackground} name={surface.name}
           widthMm={surface.widthMm} heightMm={surface.heightMm} zone={zone} onChange={(next) => patch({zone: next})} />
         <div className="pt-zone-tools">
@@ -836,7 +839,7 @@ function ZoneStage({kind, view, color, background, name, widthMm, heightMm, zone
     if (guideXRef.current) guideXRef.current.style.opacity = '0';
     if (guideYRef.current) guideYRef.current.style.opacity = '0';
     (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
-    onChange(drag.next.map((value) => Math.round(value * 1e4) / 1e4) as PrintZone);
+    if (drag.next.some((value, index) => value !== drag.start[index])) onChange(drag.next.map((value) => Math.round(value * 1e4) / 1e4) as PrintZone);
   }
 
   useEffect(() => () => { if (frameRaf.current) cancelAnimationFrame(frameRaf.current); }, []);
@@ -868,13 +871,12 @@ function QuadFields({zone, onChange}: {zone: PrintZone; onChange: (zone: PrintZo
 function MockupsTab({draft}: {draft: ProductType}) {
   const [surfaceId, setSurfaceId] = useState(draft.surfaces[0]?.id ?? '');
   const surface = draft.surfaces.find((item) => item.id === surfaceId) ?? draft.surfaces[0];
-  const zone = surfaceZone(draft, surface);
   const view = surfaceView(surface);
   return <section className="pt-section">
     <SectionHeading eyebrow="Mockup" title="Xem trước theo từng màu" note="Ảnh dùng artwork mẫu và vùng in hiện tại, không ảnh hưởng thiết kế thật." />
     {draft.surfaces.length > 1 && <div className="pt-surface-chips compact">{draft.surfaces.map((item) => <button type="button" key={item.id} className={item.id === surface?.id ? 'active' : ''} onClick={() => setSurfaceId(item.id)}><strong>{item.name}</strong></button>)}</div>}
     <div className="pt-mockup-grid">{draft.colors.map((color) => <figure key={color.id}>
-      <ProductPreview kind={draft.templateKind} color={color.hex} mockupBackgroundColor={draft.defaultBackground} artworkUrl={SAMPLE_ARTWORK} placement={SAMPLE_PLACEMENT} zone={zone} view={view} />
+      <ProductPreview kind={draft.templateKind} color={color.hex} mockupBackgroundColor={draft.defaultBackground} artworkUrl={SAMPLE_ARTWORK} placement={SAMPLE_PLACEMENT} {...resolveSurfaceProjection(surface, draft.templateKind, view)} view={view} />
       <figcaption><i style={{background: color.hex}} />{color.name}<small>{color.code} · {color.hex.toUpperCase()}</small></figcaption>
     </figure>)}</div>
   </section>;

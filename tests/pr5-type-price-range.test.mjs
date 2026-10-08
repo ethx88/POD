@@ -4,7 +4,7 @@ import test from 'node:test';
 import ts from 'typescript';
 import {createProductType} from '../shared/catalog.mjs';
 import {PRODUCT_LABELS} from '../shared/types.ts';
-import {resolveSurfaceZone} from '../shared/print-layout.mjs';
+import {resolveSurfaceZone, resolveSurfaceProjection} from '../shared/print-layout.mjs';
 
 const text = readFileSync(new URL('../src/pages/ProductTypes.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('ProductTypes.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -18,7 +18,7 @@ function actualFunctions() {
     ts.forEachChild(node, visit);
   }
   visit(ast); assert.equal(declarations.length, names.length); assert.ok(money);
-  const bindings = {...Object.fromEntries([...components].map(name => [name, name])), PRODUCT_LABELS, resolveSurfaceZone,
+  const bindings = {...Object.fromEntries([...components].map(name => [name, name])), PRODUCT_LABELS, resolveSurfaceZone, resolveSurfaceProjection,
     STATUS_TONE: {draft: 'draft', ready: 'ready'}, STATUS_LABEL: {draft: 'Nháp', ready: 'Sẵn sàng'}, SAMPLE_PLACEMENT: {},
     React: {createElement(type, props, ...children) {return {type, props: {...props, children}};}},
   };

@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { shopifyMappingKey, readShopifyMapping } from './shopify-mapping.mjs';
 export { shopifyMappingKey, shopifyMappingOwnsPair, readShopifyMapping } from './shopify-mapping.mjs';
 import {escapeToHtml, sanitizeRichHtml} from '../shared/html.mjs';
-import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, migrateCatalog, assertCatalogLabelLimits, hasCatalogSnapshot} from '../shared/catalog.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, migrateCatalog, assertCatalogLabelLimits, hasCatalogSnapshot, validateStoreOverrides} from '../shared/catalog.mjs';
 import {CURRENT_MOCKUP_RECIPE_REVISION, stableVisualValue, catalogVisualState, catalogMockupVariants, isCurrentApprovedMockup, mockupDrawsInk} from '../shared/mockup-readiness.mjs';
 
 const API_VERSION = '2026-07';
@@ -432,11 +432,20 @@ function catalogPreflight(product, storeId) {
 // Never trusts the client: the whitelist runs again here before descriptionHtml reaches Shopify.
 // Legacy records kept markup in the plain description field, so those keep flowing through as HTML.
 function resolveDescriptionHtml(override, product) {
-  const source = override && (override.descriptionHtml || override.description) ? override : product;
+  const source = override && (override.descriptionHtml != null || override.description != null) ? override : product;
   validateProductDescription(source);
   if (source.descriptionHtml) return sanitizeRichHtml(source.descriptionHtml);
   const text = source.description ?? '';
   return sanitizeRichHtml(LEGACY_HTML_DESCRIPTION.test(text) ? text : escapeToHtml(text));
+}
+
+function storeContent(product, storeId) {
+  const override = product.storeOverrides?.[storeId];
+  if (!product.catalog && override !== undefined) {
+    try { validateStoreOverrides({...product, storeOverrides: {[storeId]: override}}); }
+    catch (error) { throw preflightError(error.message); }
+  }
+  return {title: override?.title ?? product.title, descriptionHtml: resolveDescriptionHtml(override, product)};
 }
 
 async function assertCatalogStoreCurrency(storeRecord, storage, catalog, signal) {
@@ -1181,19 +1190,20 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
   };
   storage = {...storage, assertSyncCheckpoint, upsert: trackCheckpoint(checkpointUpsert), upsertSnapshot: trackCheckpoint(checkpointCompareAndSet)};
   const catalog = catalogPreflight(product, storeRecord.id);
+  const content = catalog ?? storeContent(product, storeRecord.id);
   const preparedMedia = await prepareMockupMedia(product, storage);
   await assertCatalogStoreCurrency(storeRecord, storage, catalog, signal);
   let handle = mapping?.handle || stableHandle(product.id);
   const sizes = normalizedSizes(product);
   const input = {
-    title: catalog?.title ?? product.title,
-    descriptionHtml: catalog?.descriptionHtml ?? resolveDescriptionHtml(undefined, product),
+    title: content.title,
+    descriptionHtml: content.descriptionHtml,
     tags: Array.isArray(product.tags) ? product.tags : [],
     status: publish === true ? 'ACTIVE' : 'DRAFT',
     handle,
     ...(catalog ? {productOptions: [
-      {name: 'Color', values: catalog.colorValues.map(name => ({name}))},
-      {name: catalog.sizeLabel, values: catalog.sizeValues.map(name => ({name}))}
+      {name: 'Color', values: catalog.colorValues.slice(0, 250).map(name => ({name}))},
+      {name: catalog.sizeLabel, values: catalog.sizeValues.slice(0, 250).map(name => ({name}))}
     ]} : sizes.length ? { productOptions: [{ name: 'Size', values: sizes.map(name => ({ name })) }] } : {})
   };
   let remoteProduct;
@@ -1434,7 +1444,9 @@ export async function reconcileShopifyProduct(storeRecord, product, storage, { e
     if (current.updatedAt !== expectedRemoteUpdatedAt) {
       throw Object.assign(new Error('The Shopify product changed after it was reviewed. Review the latest remote state before retrying.'), { status: 409 });
     }
-    const unmappedRemoteVariantIds = unmappedCatalogRemoteVariants(mapping, current, catalogPreflight(product, storeRecord.id), false);
+    const catalog = catalogPreflight(product, storeRecord.id);
+    assertCatalogRemoteShape(current, catalog);
+    const unmappedRemoteVariantIds = unmappedCatalogRemoteVariants(mapping, current, catalog, false);
     const pendingMedia = Object.fromEntries(Object.entries(mapping.pendingMedia || {})
       .filter(([, pending]) => !(pending && typeof pending === 'object' && pending.unresolved)));
     if (typeof storage.commitProductMapping !== 'function') throw Object.assign(new Error('Reconciliation storage requires atomic product mapping checkpoints.'), {status: 503});

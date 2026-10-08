@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
 import {createProductType, validateProductType} from '../shared/catalog.mjs';
-import {defaultPrintZone, resolveSurfaceZone} from '../shared/print-layout.mjs';
+import {defaultPrintZone, resolveSurfaceZone, resolveSurfaceProjection} from '../shared/print-layout.mjs';
 import {PRODUCT_SURFACES} from '../src/lib/product-surfaces.mjs';
 
 const text = readFileSync(new URL('../src/pages/ProductTypes.tsx', import.meta.url), 'utf8');
@@ -83,7 +83,7 @@ function renderHarness() {
     ...bindings, PRODUCT_SURFACES,
     React: {createElement(type, props, ...children) {return {type: typeof type === 'function' ? type.name : type, props: {...props, children}};}},
     useState: initial => [initial, () => {}], useMemo: recipe => recipe(), useCallback: callback => callback, useRef: () => ({current: null}), useEffect() {},
-    useDisplaySettings: () => ({snapPx: 8}), resolveSurfaceZone, defaultPrintZone,
+    useDisplaySettings: () => ({snapPx: 8}), resolveSurfaceZone, resolveSurfaceProjection, defaultPrintZone,
     SAMPLE_PLACEMENT: {x: .12, y: .12, width: .76, height: .76, rotation: 0}, SAMPLE_ARTWORK: 'sample-artwork', HANDLES: [],
   });
 }

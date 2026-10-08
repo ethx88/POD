@@ -41,7 +41,7 @@ test('API rejects an ambiguous quad and zone without changing its saved type, wh
   }
   const saved = await f.app.store.get('productTypes', type.id);
   const invalid = structuredClone(saved); Object.assign(invalid.surfaces[0], {quad, zone});
-  assert.deepEqual(resolveSurfaceZone(invalid.surfaces[0], type.kind, 'front'), zone);
+  assert.deepEqual(resolveSurfaceZone(invalid.surfaces[0], type.kind, 'front'), [Math.min(...quad.map(point => point.x)), Math.min(...quad.map(point => point.y)), Math.max(...quad.map(point => point.x)), Math.max(...quad.map(point => point.y))]);
   assert.notDeepEqual(quad, [{x: zone[0], y: zone[1]}, {x: zone[2], y: zone[1]}, {x: zone[2], y: zone[3]}, {x: zone[0], y: zone[3]}]);
   for (const status of ['draft', 'ready', 'archived']) {
     invalid.status = status;
