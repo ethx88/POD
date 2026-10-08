@@ -113,8 +113,12 @@ test('accepted replacement clears mappings written while encryption awaited, fro
 test('scoped storage rejects stale mapping and attachment after identity changes away and back', async t => {
   const f = await fixture(t);
   const record = await f.app.store.get('stores', original.id);
-  const captured = f.app.store.forStoreIdentity(record);
+  let captured = f.app.store.forStoreIdentity(record);
+  await f.api('/api/records/stores', {...original, name: 'Renamed'});
+  await captured.upsert('remoteMaps', mapping);
   await f.api('/api/records/stores', {...original, name: 'Renamed', secret: 'rotated'});
+  assert.throws(() => captured.upsert('remoteMaps', mapping), error => error.status === 409);
+  captured = f.app.store.forStoreIdentity(await f.app.store.get('stores', original.id));
   await captured.upsert('remoteMaps', mapping);
   await f.api('/api/records/stores', {...original, domain: 'new.myshopify.com', secret: 'fresh'});
   await f.api('/api/records/stores', {...original, secret: 'back'});

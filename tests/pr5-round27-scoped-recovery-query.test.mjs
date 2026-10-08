@@ -85,7 +85,7 @@ async function fixture(t, mode) {
     const database = db || new SQL.Database(await fs.readFile(path.join(root, 'pod-studio.sqlite')));
     try {return database.exec(query, args)[0]?.values || [];} finally {if (!db) database.close();}
   }, async publish() {
-    const response = await post('/api/customize/admin/import-publish', {product: product(), assets: {artwork: {name: 'artwork.png', dataUrl}}, shopifyBinding: binding});
+    const response = await post('/api/customize/admin/import-publish', {product: product(), assets: {artwork: {name: 'artwork.png', dataUrl}}, shopifyBinding: binding, shopifyVariants: {'1': 'legacy-default'}});
     assert.equal(response.status, 201, await response.clone().text()); return response.json();
   }};
 }
@@ -132,7 +132,7 @@ for (const mode of ['sqlite', 'cloud']) {
     assert.equal(typeof f.store.listSnapshotWriteJournals, 'function', 'storage provides a bounded query contract');
     assert.deepEqual((await f.store.listSnapshotWriteJournals(scopeKey)).map(row => row.id), journals.slice(0, 17).map(row => row.id));
     f.broadReads.length = 0;
-    const blocked = await f.post('/api/customize/admin/import-publish', {product: product(), assets: {artwork: {name: 'artwork.png', dataUrl}}, shopifyBinding: binding});
+    const blocked = await f.post('/api/customize/admin/import-publish', {product: product(), assets: {artwork: {name: 'artwork.png', dataUrl}}, shopifyBinding: binding, shopifyVariants: {'1': 'legacy-default'}});
     assert.equal(blocked.status, 503, await blocked.clone().text());
     assert.deepEqual((await f.store.listSnapshotWriteJournals(scopeKey)).map(row => row.id), journals.slice(16).map(row => row.id), 'one request drains exactly sixteen journal owners');
     assert.equal((await f.inspect('SELECT COUNT(*) FROM snapshot_write_cancellations WHERE scope_key=? AND last_checked_at>0', [scopeKey]))[0][0], 16);

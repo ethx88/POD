@@ -58,7 +58,7 @@ async function publicationFixture(t) {
   const nativeFetch = globalThis.fetch;
   const base = `http://127.0.0.1:${app.port}`, remoteBase = `http://127.0.0.1:${remote.port}`;
   let failMetafield = false, loseActivation = 0, failBeforeActivation = 0, drift = false, legacy = false, metafieldBarrier, activationResponse;
-  const operations = [], activationTokens = [], metafieldTokens = [];
+  const operations = [], attachmentReads = [], activationTokens = [], metafieldTokens = [];
   globalThis.fetch = async (url, options) => {
     if (String(url).startsWith('https://publication.example/')) {
       const isActivation = String(url).endsWith('/activate-publication');
@@ -79,6 +79,11 @@ async function publicationFixture(t) {
     if (String(url).startsWith('https://fixture.myshopify.com/')) {
       const {query} = JSON.parse(options.body);
       if (query.includes('PodStudioStorefrontOrigins')) return Response.json({data: {shop: {myshopifyDomain: 'fixture.myshopify.com', primaryDomain: {url: 'https://fixture.example'}}}});
+      if (query.includes('PodStudioRemoteProduct')) {
+        attachmentReads.push(query);
+        const variants = product.catalog.variants.filter(variant => variant.enabled);
+        return Response.json({data: {product: {id: binding.remoteProductId, options: [{name: 'Color'}, {name: product.catalog.typeSnapshot.sizeLabel}], variants: {nodes: variants.map((variant, index) => ({id: `gid://shopify/ProductVariant/${index + 1}`, selectedOptions: [{name: 'Color', value: variant.colorName}, {name: product.catalog.typeSnapshot.sizeLabel, value: variant.sizeName}]})), pageInfo: {hasNextPage: false}}}}});
+      }
       operations.push('metafield');
       metafieldTokens.push(JSON.parse(JSON.parse(options.body).variables.metafields[0].value).token);
       if (metafieldBarrier) {const barrier = metafieldBarrier; metafieldBarrier = undefined; await barrier();}
@@ -98,9 +103,9 @@ async function publicationFixture(t) {
   await app.store.upsert('products', product);
   await app.store.upsert('mockups', {id: 'approved', productId: product.id, imageUrl: asset.url, status: 'approved',
     templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: 'front', product: structuredClone(product)}});
-  await app.store.upsert('remoteMaps', {id: 'shop:product', remoteId: binding.remoteProductId, localProductFingerprint: catalogSyncFingerprint(product), catalogVariantIds: {[product.catalog.variants[0].id]: 'gid://shopify/ProductVariant/1'}});
+  await app.store.upsert('remoteMaps', {id: 'shop:product', remoteId: binding.remoteProductId, localProductFingerprint: catalogSyncFingerprint(product), catalogVariantIds: Object.fromEntries(product.catalog.variants.filter(variant => variant.enabled).map((variant, index) => [variant.id, `gid://shopify/ProductVariant/${index + 1}`]))});
   const post = (route, body, authorized = true) => fetch(remoteBase + route, {method: 'POST', headers: {'content-type': 'application/json', ...(authorized ? {authorization: `Bearer ${secret}`} : {})}, body: JSON.stringify(body)});
-  return {root, app, remote, product, remoteBase, operations, activationTokens, metafieldTokens, post,
+  return {root, app, remote, product, remoteBase, operations, attachmentReads, activationTokens, metafieldTokens, post,
     async publish() {return publishRemoteTemplate(app.store, product, {origin: 'https://publication.example', token: secret}, {storeId: 'shop'});},
     activate: token => post('/api/customize/admin/activate-publication', {token, shopifyBinding: {...binding}}),
     snapshot: (token, attemptId) => post('/api/customize/snapshots', {token, values: [], variantId: '1', ...(attemptId ? {attemptId} : {})}, false),

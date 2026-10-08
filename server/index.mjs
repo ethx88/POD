@@ -1090,11 +1090,13 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         assertObject(body);
         assertId(body.productId);
         const storeId = decodeURIComponent(match[1]);
+        const entryVersion = store.mutationVersion();
         const [initialStore, initialProduct] = await Promise.all([store.get('stores', storeId), store.get('products', body.productId)]);
         if (!initialStore || !initialProduct) throw new HttpError(404, 'Không tìm thấy cửa hàng hoặc sản phẩm.');
         const initialMapping = await readShopifyMapping(store, storeId, body.productId);
         if (!/^gid:\/\/shopify\/Product\/\d+$/.test(initialMapping?.remoteId || '')) throw new HttpError(409, 'Cần đồng bộ sản phẩm tới cửa hàng này trước khi gắn cá nhân hóa.');
         return await withCustomizerAttachLock(JSON.stringify([storeId, initialMapping.remoteId]), async () => {
+        if (store.mutationVersion() !== entryVersion) throw new HttpError(409, 'Dữ liệu attachment đã đổi từ lúc tiếp nhận request.');
         const storeRecord = await store.get('stores', storeId);
         const product = await store.get('products', body.productId);
         if (!storeRecord || !product) throw new HttpError(404, 'Không tìm thấy cửa hàng hoặc sản phẩm.');
@@ -1109,7 +1111,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         }
         const approval = await deriveMockupApprovals(product, await store.list('mockups'), store);
         if (!approval.mockupIds.length) throw new HttpError(409, 'Cần mockup đã duyệt có thiết kế hiện tại trước khi gắn cá nhân hóa.');
-        const identityStore = store.forStoreIdentity(storeRecord);
+        const identityStore = store.forStoreIdentity(initialStore);
         const expectedFingerprint = catalogSyncFingerprint(product, storeRecord.id);
         let attachmentVersion;
         function assertAttachmentDispatch() {
@@ -1121,11 +1123,13 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         async function assertCurrentAttachment() {
           identityStore.assertStoreIdentity();
           const version = identityStore.mutationVersion();
+          if (version !== entryVersion) throw new HttpError(409, 'Dữ liệu attachment đã đổi từ lúc tiếp nhận request.');
           const [currentProduct, currentMapping] = await Promise.all([
             identityStore.get('products', product.id),
             readShopifyMapping(identityStore, storeRecord.id, product.id),
           ]);
-          if (!currentProduct || currentProduct.revision !== product.revision || currentProduct.status !== product.status
+          if (!currentProduct || JSON.stringify(currentProduct) !== JSON.stringify(initialProduct) || JSON.stringify(currentMapping) !== JSON.stringify(initialMapping)
+            || currentProduct.revision !== product.revision || currentProduct.status !== product.status
             || catalogSyncFingerprint(currentProduct, storeRecord.id) !== expectedFingerprint
             || JSON.stringify(currentProduct.slots) !== JSON.stringify(product.slots)
             || currentMapping?.remoteId !== mapping.remoteId
@@ -1140,12 +1144,16 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           assertAttachmentDispatch();
           identityStore.assertStoreIdentity();
         }
-        const { attachShopifyCustomizer, shopifyStorefrontOrigins } = await import('./shopify.mjs');
+        const { attachShopifyCustomizer, shopifyStorefrontOrigins, assertShopifyCustomizerMapping } = await import('./shopify.mjs');
         const storefrontOrigins = await shopifyStorefrontOrigins(storeRecord, identityStore);
+        await assertCurrentAttachment();
+        await assertShopifyCustomizerMapping(storeRecord, product, identityStore, {expectedRemoteProductId: mapping.remoteId});
         await assertCurrentAttachment();
         const published = await publishRemoteTemplate(identityStore, product, remote, {storeId: storeRecord.id, storefrontOrigins, expectedRemoteProductId: mapping.remoteId, beforeDispatch: assertAttachmentDispatch});
         let metafieldDispatched = false;
         try {
+          await assertCurrentAttachment();
+          await assertShopifyCustomizerMapping(storeRecord, product, identityStore, {expectedRemoteProductId: mapping.remoteId});
           await assertCurrentAttachment();
           const attached = await attachShopifyCustomizer(storeRecord, product, identityStore, { endpoint: remote.origin, token: published.token, expectedRemoteProductId: published.shopifyBinding.remoteProductId, beforeDispatch: () => {
             assertAttachmentDispatch();

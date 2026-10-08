@@ -19,7 +19,7 @@ async function fixture(t) {
   const base = `http://127.0.0.1:${app.port}`;
   let remoteBase = `http://127.0.0.1:${remote.port}`;
   const nativeFetch = globalThis.fetch;
-  const calls = [];
+  const calls = [], attachmentReads = [];
   let legacy = false, primary = '';
   globalThis.fetch = async (url, options) => {
     if (String(url).startsWith('https://custom.example/')) {
@@ -29,6 +29,11 @@ async function fixture(t) {
     }
     if (/^https:\/\/shop[12]\.myshopify\.com\//.test(String(url))) {
       const query = JSON.parse(options.body).query, domain = new URL(url).hostname;
+      if (query.includes('PodStudioRemoteProduct')) {
+        attachmentReads.push(query);
+        const id = domain === 'shop1.myshopify.com' ? 1 : 2, variants = catalogProduct.catalog.variants.filter(variant => variant.enabled);
+        return Response.json({data: {product: {id: `gid://shopify/Product/${id}`, options: [{name: 'Color'}, {name: catalogProduct.catalog.typeSnapshot.sizeLabel}], variants: {nodes: variants.map((variant, index) => ({id: `gid://shopify/ProductVariant/${index ? id * 100 + index : id}`, selectedOptions: [{name: 'Color', value: variant.colorName}, {name: catalogProduct.catalog.typeSnapshot.sizeLabel, value: variant.sizeName}]})), pageInfo: {hasNextPage: false}}}}});
+      }
       calls.push(query.includes('PodStudioStorefrontOrigins') ? 'origins' : 'metafield');
       if (query.includes('PodStudioStorefrontOrigins')) return Response.json({data: {shop: {myshopifyDomain: domain, primaryDomain: {url: primary || `https://${domain.replace('.myshopify.com', '.example')}`}}}});
       return Response.json({data: {metafieldsSet: {metafields: [{id: 'gid://shopify/Metafield/1'}], userErrors: []}}});
@@ -48,9 +53,9 @@ async function fixture(t) {
   for (const id of [1, 2]) {
     await app.store.upsert('stores', {id: `shop${id}`, name: 'Fixture', domain: `shop${id}.myshopify.com`, authMode: 'token'});
     await app.store.setSecret('store', `shop${id}`, 'fixture-shop-key');
-    await app.store.upsert('remoteMaps', {id: `shop${id}:${product.id}`, remoteId: `gid://shopify/Product/${id}`, localProductFingerprint: catalogSyncFingerprint(catalogProduct), catalogVariantIds: {[catalogProduct.catalog.variants[0].id]: `gid://shopify/ProductVariant/${id}`} });
+    await app.store.upsert('remoteMaps', {id: `shop${id}:${product.id}`, remoteId: `gid://shopify/Product/${id}`, localProductFingerprint: catalogSyncFingerprint(catalogProduct), catalogVariantIds: Object.fromEntries(catalogProduct.catalog.variants.filter(variant => variant.enabled).map((variant, index) => [variant.id, `gid://shopify/ProductVariant/${index ? id * 100 + index : id}`])) });
   }
-  return {app, get remote() {return remote;}, base, get remoteBase() {return remoteBase;}, async restartRemote() {await remote.close(); remote = await startStorefrontServer({dataDir: path.join(root, 'remote'), port: 0, publicBaseUrl: 'https://custom.example', adminToken: secret, encryptionKey: 'ab'.repeat(32)}); remoteBase = `http://127.0.0.1:${remote.port}`;}, calls, setLegacy(value) {legacy = value;}, setPrimary(value) {primary = value;}, async attach(id) {return fetch(`${base}/api/stores/shop${id}/customize`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({productId: product.id})});}};
+  return {app, get remote() {return remote;}, base, get remoteBase() {return remoteBase;}, async restartRemote() {await remote.close(); remote = await startStorefrontServer({dataDir: path.join(root, 'remote'), port: 0, publicBaseUrl: 'https://custom.example', adminToken: secret, encryptionKey: 'ab'.repeat(32)}); remoteBase = `http://127.0.0.1:${remote.port}`;}, calls, attachmentReads, setLegacy(value) {legacy = value;}, setPrimary(value) {primary = value;}, async attach(id) {return fetch(`${base}/api/stores/shop${id}/customize`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({productId: product.id})});}};
 }
 
 test('verified attached shops and custom domains pass preflight and widget requests; unknown origins fail', async t => {

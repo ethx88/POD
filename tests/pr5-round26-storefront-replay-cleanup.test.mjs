@@ -55,14 +55,14 @@ async function fixture(t, mode) {
     try {return snapshot.exec(query)[0].values[0][0];} finally {snapshot.close();}
   };
   return {get store() {return store;}, remote: {origin: `http://127.0.0.1:${server.address().port}`, token: admin}, env, post, countGrants, advance() {clock += 1001;}, async restart() {if (mode === 'sqlite') {await store.close(); store = await createStorage({dataDir: root, ...secure});} handler = createHandler();}, async publish() {
-    const response = await post('/api/customize/admin/import-publish', {product: product(), assets: {artwork: {name: 'artwork.png', dataUrl}}, shopifyBinding: binding});
+    const response = await post('/api/customize/admin/import-publish', {product: product(), assets: {artwork: {name: 'artwork.png', dataUrl}}, shopifyBinding: binding, shopifyVariants: {'1': 'legacy-default'}});
     assert.equal(response.status, 201, await response.clone().text()); return response.json();
   }};
 }
 for (const mode of ['sqlite', 'cloud']) {
   test(`completed replay consumes client and template limits without mutating immutable snapshot (${mode})`, async t => {
     const f = await fixture(t, mode), published = await f.publish();
-    const body = {token: published.token, values: [{slotId: 'name', value: 'Saved text'}], attemptId: '11111111-1111-4111-8111-111111111111'};
+    const body = {token: published.token, variantId: '1', values: [{slotId: 'name', value: 'Saved text'}], attemptId: '11111111-1111-4111-8111-111111111111'};
     const create = await f.post('/api/customize/snapshots', body); assert.equal(create.status, 201, await create.clone().text()); const first = await create.json();
     const before = (await f.store.list('customizations')).filter(row => row.kind === 'snapshot');
     assert.equal(await f.countGrants(), 1);
@@ -126,7 +126,7 @@ for (const mode of ['sqlite', 'cloud']) {
     const f = await fixture(t, mode), old = await f.publish();
     const activate = published => f.post('/api/customize/admin/activate-publication', {token: published.token, shopifyBinding: binding});
     assert.equal((await activate(old)).status, 200);
-    const snapshotResponse = await f.post('/api/customize/snapshots', {token: old.token, values: [{slotId: 'name', value: 'Historic text'}]});
+    const snapshotResponse = await f.post('/api/customize/snapshots', {token: old.token, variantId: '1', values: [{slotId: 'name', value: 'Historic text'}]});
     assert.equal(snapshotResponse.status, 201, await snapshotResponse.clone().text());
     const snapshot = await snapshotResponse.json();
     const historical = (await f.store.list('customizations')).find(row => row.kind === 'snapshot');
@@ -150,7 +150,7 @@ for (const mode of ['sqlite', 'cloud']) {
 
   test(`snapshot references and unproven legacy ownership prevent abandonment (${mode})`, async t => {
     const f = await fixture(t, mode), published = await f.publish();
-    const snapshot = await f.post('/api/customize/snapshots', {token: published.token, values: [{slotId: 'name', value: 'Reference'}]}); assert.equal(snapshot.status, 201);
+    const snapshot = await f.post('/api/customize/snapshots', {token: published.token, variantId: '1', values: [{slotId: 'name', value: 'Reference'}]}); assert.equal(snapshot.status, 201);
     const before = await f.store.list('customizations');
     const request = {token: published.token, templateId: published.templateId, shopifyBinding: binding};
     assert.equal((await f.post('/api/customize/admin/abandon-publication', request)).status, 409);
@@ -192,7 +192,7 @@ for (const mode of ['sqlite', 'cloud']) {
       return asset;
     };
     t.after(() => release());
-    const pending = f.post('/api/customize/snapshots', {token: published.token, values: [{slotId: 'name', value: 'Delayed render'}]});
+    const pending = f.post('/api/customize/snapshots', {token: published.token, variantId: '1', values: [{slotId: 'name', value: 'Delayed render'}]});
     await entered;
     assert.equal((await f.post('/api/customize/admin/abandon-publication', {token: published.token, templateId: published.templateId, shopifyBinding: binding})).status, 200);
     release(); const response = await pending; assert.equal(response.status, 409, await response.clone().text());

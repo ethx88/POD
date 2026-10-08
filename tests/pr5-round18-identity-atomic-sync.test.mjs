@@ -28,7 +28,7 @@ async function fixture(t) {
   await app.store.upsert('products', product);
   await app.store.upsert('mockups', {id: 'approved', productId: product.id, imageUrl: asset.url, status: 'approved',
     templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: 'front', product: structuredClone(product)}});
-  const mapping = {id: 'shop:product', storeId: 'shop', productId: 'product', remoteId: 'gid://shopify/Product/1', localProductFingerprint: catalogSyncFingerprint(product), catalogVariantIds: {[product.catalog.variants[0].id]: 'gid://shopify/ProductVariant/1'}};
+  const mapping = {id: 'shop:product', storeId: 'shop', productId: 'product', remoteId: 'gid://shopify/Product/1', localProductFingerprint: catalogSyncFingerprint(product), catalogVariantIds: Object.fromEntries(product.catalog.variants.filter(v => v.enabled).map((v, i) => [v.id, `gid://shopify/ProductVariant/${i+1}`]))};
   await app.store.upsert('remoteMaps', mapping);
   return {root, api, remote, product, mapping, asset, get app() {return app;}, async restart() {await app.close(); app = await startServer({dataDir: path.join(root, 'local')});}};
 }
@@ -49,6 +49,7 @@ for (const stage of ['metafield', 'activation', 'activation-failure']) test(`ide
     }
     if (String(url).startsWith('https://old.myshopify.com/')) {
       const {query} = JSON.parse(options.body);
+      if (query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {id: f.mapping.remoteId, options: [{name: 'Color'}, {name: f.product.catalog.typeSnapshot.sizeLabel}], variants: {nodes: f.product.catalog.variants.filter(v => v.enabled).map((v, i) => ({id: `gid://shopify/ProductVariant/${i+1}`, selectedOptions: [{name: 'Color', value: v.colorName}, {name: f.product.catalog.typeSnapshot.sizeLabel, value: v.sizeName}]})), pageInfo: {hasNextPage: false}}}}});
       if (query.includes('PodStudioStorefrontOrigins')) return Response.json({data: {shop: {myshopifyDomain: oldStore.domain, primaryDomain: {url: 'https://shop.example'}}}});
       assert.ok(query.includes('PodStudioCustomizer'));
       operations.push('metafield');
