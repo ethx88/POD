@@ -1,24 +1,29 @@
-import {createSnapshotMemoryStore as memoryStore} from './helpers/snapshot-memory-store.mjs';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import {createHash} from 'node:crypto';
+import {mkdtemp, rm} from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import sharp from 'sharp';
 import { createCatalogProduct, createProductType } from '../shared/catalog.mjs';
 import { resolvePrintSurface } from '../shared/print-layout.mjs';
 import { createStorefrontHandler, renderPrintArtworkView } from '../server/storefront.mjs';
+import { createStorage } from '../server/storage.mjs';
 
 const ADMIN_TOKEN = 'catalog-bridge-test-admin-secret-123456';
 const dataUrl = async color => `data:image/png;base64,${(await sharp({ create: { width: 12, height: 8, channels: 4, background: color } }).png().toBuffer()).toString('base64')}`;
 
 
 async function fixture(t, options = {}) {
-  const store = memoryStore();
+  const root = await mkdtemp(path.join(os.tmpdir(), 'pod-variant-store-'));
+  const store = await createStorage({dataDir: root, encrypt: value => Buffer.from(value), decrypt: value => Buffer.from(value).toString()});
   const handler = createStorefrontHandler({ store, adminToken: ADMIN_TOKEN, ...options });
   const server = http.createServer(async (req, res) => {
     if (!await handler(req, res, new URL(req.url, 'http://localhost'))) res.writeHead(404).end();
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => new Promise(resolve => server.close(resolve)));
+  t.after(async () => {await new Promise(resolve => server.close(resolve)); await store.close(); await rm(root, {recursive: true, force: true});});
   return { store, base: `http://127.0.0.1:${server.address().port}` };
 }
 
@@ -114,8 +119,8 @@ test('bound remote snapshots select mapped color and size and reject other listi
   assert.equal((await remote.store.list('customizations')).filter(record => record.kind === 'snapshot').length, 1);
   const otherSize = await post(remote.base, '/api/customize/snapshots', { token, values, variantId: '104' });
   assert.equal(otherSize.status, 201);
-  await otherSize.json();
-  const otherSnapshot = (await remote.store.list('customizations')).filter(record => record.kind === 'snapshot').at(-1);
+  const otherResult = await otherSize.json();
+  const otherSnapshot = await remote.store.get('customizations', await remote.store.getSecret('storefront-snapshot', createHash('sha256').update(otherResult.customizationToken).digest('hex')));
   const otherPixels = await sharp(await renderPrintArtworkView(remote.store, otherSnapshot.template, otherSnapshot.values)).ensureAlpha().raw().toBuffer({resolveWithObject: true});
   assert.ok(countColor(otherPixels, [0, 17, 255]) > countColor(pixels, [0, 17, 255]) * 1.4, 'text uses selected size surface height rather than published default geometry');
   assert.equal(product.catalog.selectedColorId, first.colorId, 'published product stays unchanged');
@@ -125,11 +130,12 @@ test('bound remote snapshots select mapped color and size and reject other listi
   const twoSideToken = await post(local.base, '/api/customize/publish', {productId: product.id, storeId: 'store-a'}).then(response => response.json());
   const twoSide = await post(remote.base, '/api/customize/snapshots', {token: twoSideToken.token, values, variantId: '102'});
   assert.equal(twoSide.status, 201);
-  const twoSidePixels = await fetch((await twoSide.json()).previewUrl).then(response => response.arrayBuffer()).then(bytes => sharp(Buffer.from(bytes)).metadata());
+  const twoSideResult = await twoSide.json();
+  const twoSidePixels = await fetch(twoSideResult.previewUrl).then(response => response.arrayBuffer()).then(bytes => sharp(Buffer.from(bytes)).metadata());
   const backSurface = resolvePrintSurface({...product.catalog, selectedSizeId: selected.sizeId}, 'back');
   const backWidth = Math.round(600 * backSurface.widthMm / Math.max(backSurface.widthMm, backSurface.heightMm));
   assert.equal(twoSidePixels.width, 1200, 'native preview assembles two calibrated product views');
-  const twoSideSnapshot = (await remote.store.list('customizations')).filter(record => record.kind === 'snapshot').at(-1);
+  const twoSideSnapshot = await remote.store.get('customizations', await remote.store.getSecret('storefront-snapshot', createHash('sha256').update(twoSideResult.customizationToken).digest('hex')));
   const backPrint = await sharp(await renderPrintArtworkView(remote.store, twoSideSnapshot.template, twoSideSnapshot.values, 'back')).metadata();
   assert.equal(backPrint.width, backWidth, 'back artwork retains its own physical aspect');
   assert.equal(twoSidePixels.height, 600);

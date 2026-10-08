@@ -1,7 +1,8 @@
 import {createSnapshotMemoryStore as memoryStore} from './helpers/snapshot-memory-store.mjs';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mkdtemp, mkdir, readFile, writeFile, cp, rm, symlink } from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import { mkdtemp, mkdir, readFile, writeFile, cp, rm, symlink, readdir } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,6 +12,7 @@ import sharp from 'sharp';
 import { createCatalogProduct, createProductType } from '../shared/catalog.mjs';
 import { resolvePrintSurface } from '../shared/print-layout.mjs';
 import { createStorefrontHandler, renderPrintArtworkView } from '../server/storefront.mjs';
+import { createStorage } from '../server/storage.mjs';
 
 const ADMIN_TOKEN = 'catalog-bridge-test-admin-secret-123456';
 const clone = value => value == null ? value : structuredClone(value);
@@ -18,14 +20,15 @@ const dataUrl = async color => `data:image/png;base64,${(await sharp({ create: {
 
 
 async function fixture(t, options = {}) {
-  const store = memoryStore();
+  const root = await mkdtemp(path.join(os.tmpdir(), 'pod-layer-store-'));
+  const store = await createStorage({dataDir: root, encrypt: value => Buffer.from(value), decrypt: value => Buffer.from(value).toString()});
   const handler = createStorefrontHandler({ store, adminToken: ADMIN_TOKEN, ...options });
   const server = http.createServer(async (req, res) => {
     if (!await handler(req, res, new URL(req.url, 'http://localhost'))) res.writeHead(404).end();
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => new Promise(resolve => server.close(resolve)));
-  return { store, base: `http://127.0.0.1:${server.address().port}` };
+  t.after(async () => {await new Promise(resolve => server.close(resolve)); await store.close(); await rm(root, {recursive: true, force: true});});
+  return { store, base: `http://127.0.0.1:${server.address().port}`, assetCount: async () => (await readdir(path.join(root, 'assets'))).length };
 }
 
 async function post(base, pathname, body) {
@@ -68,7 +71,7 @@ async function publishAndSnapshot(remote, local, product) {
   const preview = await fetch(snapshot.previewUrl);
   assert.equal(preview.status, 200);
   const nativePixels = await sharp(Buffer.from(await preview.arrayBuffer())).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const record = (await remote.store.list('customizations')).filter(record => record.kind === 'snapshot').at(-1);
+  const record = await remote.store.get('customizations', await remote.store.getSecret('storefront-snapshot', createHash('sha256').update(snapshot.customizationToken).digest('hex')));
   const front = await renderPrintArtworkView(remote.store, record.template, record.values);
   const frontSurface = resolvePrintSurface(record.template.product.catalog, 'front');
   const backSurface = resolvePrintSurface(record.template.product.catalog, 'back');
@@ -166,7 +169,7 @@ test('catalog import rejects unowned sources and malformed layers before writing
   const invalid = clone(product);
   invalid.catalog.layouts[0].layers[0].width = 0;
   assert.equal((await post(remote.base, '/api/customize/admin/import-publish', { product: invalid, assets: {} })).status, 400);
-  assert.equal(remote.store.assetCount(), 0);
+  assert.equal(await remote.assetCount(), 0);
   assert.deepEqual(await remote.store.list('customizations'), []);
 });
 

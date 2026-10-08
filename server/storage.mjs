@@ -359,8 +359,12 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return true;
   }
 
-  async function upsert(collection, record, {writeId} = {}) {
+  async function upsert(collection, record, {writeId, parentWriteId} = {}) {
     assertWriteActive(writeId);
+    if (parentWriteId !== undefined) {
+      if (collection !== 'customizations' || !['snapshot-write', 'snapshot'].includes(record?.kind) || record.templateId !== parentWriteId || record.parentWriteId !== parentWriteId) throw new Error('Invalid parent import fence');
+      assertWriteActive(parentWriteId);
+    }
     assertCollection(collection);
     if (!record || typeof record !== 'object' || Array.isArray(record) || !record.id) {
       throw new Error('Record id is required');
@@ -561,6 +565,43 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     markMutation('products');
     await enqueuePersist();
     return clone(saved);
+  }
+
+  async function fenceImportAttempt(record, expectedRecord) {
+    if (!expectedRecord || record?.id !== expectedRecord.id || record.kind !== 'bridge-import-attempt' || record.state !== 'abandoned' ||
+      record.ownerId !== expectedRecord.ownerId || JSON.stringify(record.assetIds) !== JSON.stringify(expectedRecord.assetIds)) throw new Error('Invalid import owner fence');
+    const current = await get('customizations', expectedRecord.id);
+    if (JSON.stringify(current) !== JSON.stringify(expectedRecord)) throw Object.assign(new Error('Import attempt changed.'), {code: 'REVISION_CONFLICT', status: 409});
+    const owner = await get('customizations', expectedRecord.ownerId), active = await get('customizations', expectedRecord.scopeKey);
+    if (owner?.publication?.activationAttempted || active?.kind === 'publication' && active.templateId === expectedRecord.ownerId) throw Object.assign(new Error('Import has activation.'), {status: 409});
+    if (await hasSnapshotReferences({templateId: expectedRecord.ownerId, templateVersion: owner?.template?.version || '', productId: expectedRecord.productId || ''})) throw Object.assign(new Error('Import has snapshot history.'), {status: 409});
+    const snapshotScope = expectedRecord.shopifyBinding ? expectedRecord.scopeKey : `snapshot-template-${expectedRecord.ownerId}`;
+    const pending = db.prepare("SELECT 1 FROM records WHERE collection='customizations' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.kind') END IN ('snapshot-write','template-import-write') AND CASE WHEN json_valid(data) THEN json_extract(data,'$.scopeKey') END=? AND CASE WHEN json_valid(data) THEN json_extract(data,'$.kind') END='snapshot-write' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.state') END='pending' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.templateId') END=? AND CASE WHEN json_valid(data) THEN json_extract(data,'$.parentWriteId') END=? LIMIT 1");
+    pending.bind([snapshotScope, expectedRecord.ownerId, expectedRecord.ownerId]); const busy = pending.step(); pending.free();
+    if (busy) throw Object.assign(new Error('Import has an admitted snapshot write.'), {status: 409});
+    // No await separates the admission facts, receipt tombstone and durable owner fence.
+    db.run("UPDATE records SET data=?,updated_at=? WHERE collection='customizations' AND id=?", [JSON.stringify(record), new Date().toISOString(), record.id]);
+    db.run('INSERT OR IGNORE INTO snapshot_write_cancellations(write_id,canceled_at,scope_key,asset_ids) VALUES(?,?,?,?)', [record.ownerId, new Date().toISOString(), record.scopeKey, JSON.stringify(record.assetIds)]);
+    await enqueuePersist(); return clone(record);
+  }
+
+  async function compareImportAttempt(record, expectedRecord = null, {expectedMutationVersion} = {}) {
+    if (expectedMutationVersion !== undefined && expectedMutationVersion !== mutationVersion()) throw Object.assign(new Error('Import recovery state changed. Reload before retrying.'), {code: 'REVISION_CONFLICT', status: 409});
+    if (!record || !/^bridge-import-(?:intent|attempt)-[a-z0-9-]+$/i.test(record.id || '') ||
+      !['bridge-import-intent', 'bridge-import-attempt'].includes(record.kind) || JSON.stringify(record).length > 50000) {
+      throw new Error('Invalid private import attempt');
+    }
+    const statement = db.prepare("SELECT data FROM records WHERE collection = 'customizations' AND id = ?");
+    statement.bind([record.id]);
+    const current = statement.step() ? statement.getAsObject().data : null;
+    statement.free();
+    if (current !== (expectedRecord === null ? null : JSON.stringify(expectedRecord))) {
+      throw Object.assign(new Error('Import attempt changed. Reconcile before retrying.'), {code: 'REVISION_CONFLICT', status: 409});
+    }
+    db.run("INSERT INTO records(collection,id,data,updated_at) VALUES('customizations',?,?,?) ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at",
+      [record.id, JSON.stringify(record), new Date().toISOString()]);
+    await enqueuePersist();
+    return clone(record);
   }
 
   async function upsertSnapshot(collection, record, expectedRecord, {expectedMutationVersion, requiredStoreIds, requiredProductTypeId} = {}) {
@@ -903,7 +944,7 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     }
     // Guards and synchronous SQL reads/writes run without yielding. Epochs also reject an A -> B -> A replacement.
     const scoped = {...storage, assertStoreIdentity: assertIdentity};
-    for (const method of ['get', 'list', 'readOrderRefreshBatch', 'upsert', 'upsertRevision', 'upsertSnapshot', 'commitProductMapping', 'commitProductSync', 'commitOrderRecord', 'commitOrderRefresh', 'updateCredentialStatus', 'getSecret']) {
+    for (const method of ['get', 'list', 'readOrderRefreshBatch', 'upsert', 'upsertRevision', 'upsertSnapshot', 'compareImportAttempt', 'fenceImportAttempt', 'commitProductMapping', 'commitProductSync', 'commitOrderRecord', 'commitOrderRefresh', 'updateCredentialStatus', 'getSecret']) {
       scoped[method] = (...args) => {
         if (!activeMutation) assertIdentity();
         return mutators.has(method)
@@ -915,8 +956,8 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return scoped;
   }
 
-  const storage = { list, readOrderRefreshBatch, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, assertProductTypeReference, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductMapping, commitProductSync, commitMockupMutation, commitOrderRecord, commitOrderRefresh, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
-  const mutators = new Set(['upsert', 'upsertRevision', 'upsertSnapshot', 'assertProductTypeReference', 'commitProductMapping', 'commitProductSync', 'commitMockupMutation', 'commitOrderRecord', 'commitOrderRefresh', 'delete', 'clearSecret', 'updateCredentialStatus']);
+  const storage = { list, readOrderRefreshBatch, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, assertProductTypeReference, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, compareImportAttempt, fenceImportAttempt, commitProductMapping, commitProductSync, commitMockupMutation, commitOrderRecord, commitOrderRefresh, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
+  const mutators = new Set(['upsert', 'upsertRevision', 'upsertSnapshot', 'compareImportAttempt', 'fenceImportAttempt', 'assertProductTypeReference', 'commitProductMapping', 'commitProductSync', 'commitMockupMutation', 'commitOrderRecord', 'commitOrderRefresh', 'delete', 'clearSecret', 'updateCredentialStatus']);
   for (const method of mutators) {
     const operation = storage[method];
     storage[method] = (...args) => {

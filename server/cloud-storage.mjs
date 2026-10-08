@@ -103,14 +103,27 @@ export function createCloudStorage({
     return clone((await responseJson(response)).record);
   }
 
-  async function upsert(collection, record, {writeId} = {}) {
+  async function upsert(collection, record, {writeId, parentWriteId} = {}) {
     assertCollection(collection);
     if (!record || typeof record !== 'object' || Array.isArray(record) || !record.id) throw new Error('Record id is required');
     const response = await storageFetch(url(`/records/${encodeURIComponent(collection)}/${encodeURIComponent(record.id)}`), {
       method: 'PUT',
-      headers: { 'content-type': 'application/json', ...writeHeaders(writeId) },
+      headers: { 'content-type': 'application/json', ...writeHeaders(writeId), ...(parentWriteId ? {'x-pod-parent-write-id': parentWriteId} : {}) },
       body: JSON.stringify(record),
     });
+    if (response.status === 409) throw Object.assign(new Error('Snapshot write was canceled'), {status: 409, code: 'REVISION_CONFLICT'});
+    return clone((await responseJson(response)).record);
+  }
+
+  async function fenceImportAttempt(record, expectedRecord) {
+    const response = await storageFetch(url('/import-attempt-fences'), {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({record, expectedRecord})});
+    if (response.status === 409) throw Object.assign(new Error('Import has activation, snapshot history, or changed ownership.'), {code: 'REVISION_CONFLICT', status: 409});
+    return clone((await responseJson(response)).record);
+  }
+
+  async function compareImportAttempt(record, expectedRecord = null) {
+    const response = await storageFetch(url('/import-attempts'), {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({record, expectedRecord})});
+    if (response.status === 409) throw Object.assign(new Error('Import attempt changed. Reconcile before retrying.'), {code: 'REVISION_CONFLICT', status: 409});
     return clone((await responseJson(response)).record);
   }
 
@@ -203,5 +216,5 @@ export function createCloudStorage({
 
   async function close() {}
 
-  return { list, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, delete: remove, saveAsset, assetById, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close };
+  return { list, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, compareImportAttempt, fenceImportAttempt, delete: remove, saveAsset, assetById, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close };
 }

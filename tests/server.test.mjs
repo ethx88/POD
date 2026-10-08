@@ -488,8 +488,10 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
   });
   const pixel = await pngPixelFixture();
   const syncAsset = await (await api(app, '/api/assets', { method: 'POST', body: JSON.stringify({ name: 'sync.png', dataUrl: `data:image/png;base64,${pixel}` }) })).json();
-  await api(app, '/api/records/mockups', { method: 'POST', body: JSON.stringify({ id: 'sync-mockup', title: 'Sync', productId: 'product-1', imageUrl: syncAsset.url, createdAt: new Date().toISOString(), status: 'approved' }) });
-  await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(validProduct({ sizes: ['S', 'M'], mockupIds: ['sync-mockup'], status: 'ready' })) });
+  const syncProduct = validProduct({ artworkUrl: syncAsset.url, sizes: ['S', 'M'], mockupIds: ['sync-mockup'], status: 'ready' });
+  const syncRecipe = {version: 2, templateRevision: 'native-alpha-v4', view: 'front', product: structuredClone(syncProduct)};
+  await api(app, '/api/records/mockups', { method: 'POST', body: JSON.stringify({ id: 'sync-mockup', title: 'Sync', productId: 'product-1', imageUrl: syncAsset.url, createdAt: new Date().toISOString(), status: 'approved', templateRecipe: syncRecipe }) });
+  assert.equal((await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(validProduct({ artworkUrl: syncAsset.url, sizes: ['S', 'M'], mockupIds: ['sync-mockup'], status: 'ready' })) })).status, 200);
   const operations = [], gallery = [];
   let remoteExists = false;
   let remoteUpdatedAt = '2026-09-12T01:00:00Z';
@@ -592,7 +594,7 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
   assert.equal(variantCreate.query.includes('REMOVE_STANDALONE_VARIANT'), false);
   assert.equal(operations.some(item => item.query.includes('PodStudioVariantDelete') && item.variables.variantIds.includes('gid://shopify/ProductVariant/default')), false);
 
-  await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(validProduct({ sizes: [], mockupIds: ['sync-mockup'], status: 'ready' })) });
+  assert.equal((await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(validProduct({ artworkUrl: syncAsset.url, sizes: [], mockupIds: ['sync-mockup'], status: 'ready' })) })).status, 200);
   response = await api(app, '/api/stores/store-1/sync', { method: 'POST', body: JSON.stringify({ productId: 'product-1' }) });
   assert.equal(response.status, 200);
   assert.equal(operations.filter(item => item.query.includes('PodStudioVariantPrices')).at(-1)
@@ -600,10 +602,10 @@ test('Shopify fixture sync is idempotent, draft by default, and paginates orders
   assert.deepEqual(operations.filter(item => item.query.includes('PodStudioVariantDelete')).at(-1).variables.variantIds, ['gid://shopify/ProductVariant/M']);
   assert.equal(operations.filter(item => item.query.includes('PodStudioOptionDelete')).length, 1);
 
-  await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(validProduct({ sizes: ['S', 'M'], mockupIds: ['sync-mockup'], status: 'ready' })) });
+  assert.equal((await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(validProduct({ artworkUrl: syncAsset.url, sizes: ['S', 'M'], mockupIds: ['sync-mockup'], status: 'ready' })) })).status, 200);
   response = await api(app, '/api/stores/store-1/sync', { method: 'POST', body: JSON.stringify({ productId: 'product-1' }) });
   assert.equal(response.status, 200);
-  await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(validProduct({ sizes: ['S'], mockupIds: ['sync-mockup'], status: 'ready' })) });
+  assert.equal((await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(validProduct({ artworkUrl: syncAsset.url, sizes: ['S'], mockupIds: ['sync-mockup'], status: 'ready' })) })).status, 200);
   response = await api(app, '/api/stores/store-1/sync', { method: 'POST', body: JSON.stringify({ productId: 'product-1' }) });
   assert.equal(response.status, 200);
   assert.deepEqual(operations.filter(item => item.query.includes('PodStudioVariantDelete')).at(-1).variables.variantIds, ['gid://shopify/ProductVariant/M']);
@@ -681,10 +683,12 @@ test('Shopify media checkpoints reconcile processing media without duplicate upl
   const firstAsset = await (await api(app, '/api/assets', { method: 'POST', body: JSON.stringify({ name: 'first.png', dataUrl: `data:image/png;base64,${pixel}` }) })).json();
   const secondAsset = await (await api(app, '/api/assets', { method: 'POST', body: JSON.stringify({ name: 'second.jpg', dataUrl: `data:image/jpeg;base64,${jpegPixel}` }) })).json();
   const thirdAsset = await (await api(app, '/api/assets', { method: 'POST', body: JSON.stringify({ name: 'third.webp', dataUrl: `data:image/webp;base64,${webpPixel}` }) })).json();
-  await api(app, '/api/records/mockups', { method: 'POST', body: JSON.stringify({ id: 'mockup-1', title: 'First', productId: 'media-product', imageUrl: firstAsset.url, createdAt: new Date().toISOString(), status: 'approved' }) });
-  await api(app, '/api/records/mockups', { method: 'POST', body: JSON.stringify({ id: 'mockup-2', title: 'Second', productId: 'media-product', imageUrl: secondAsset.url, createdAt: new Date().toISOString(), status: 'approved' }) });
-  await api(app, '/api/records/mockups', { method: 'POST', body: JSON.stringify({ id: 'mockup-3', title: 'Third', productId: 'media-product', imageUrl: thirdAsset.url, createdAt: new Date().toISOString(), status: 'ready' }) });
-  await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(validProduct({ id: 'media-product', mockupIds: ['mockup-1', 'mockup-2', 'mockup-3'], status: 'ready' })) });
+  const mediaProduct = validProduct({ id: 'media-product', artworkUrl: firstAsset.url, mockupIds: ['mockup-1', 'mockup-2', 'mockup-3'], status: 'ready' });
+  const mediaRecipe = {version: 2, templateRevision: 'native-alpha-v4', view: 'front', product: structuredClone(mediaProduct)};
+  await api(app, '/api/records/mockups', { method: 'POST', body: JSON.stringify({ id: 'mockup-1', title: 'First', productId: 'media-product', imageUrl: firstAsset.url, createdAt: new Date().toISOString(), status: 'approved', templateRecipe: mediaRecipe }) });
+  await api(app, '/api/records/mockups', { method: 'POST', body: JSON.stringify({ id: 'mockup-2', title: 'Second', productId: 'media-product', imageUrl: secondAsset.url, createdAt: new Date().toISOString(), status: 'approved', templateRecipe: mediaRecipe }) });
+  await api(app, '/api/records/mockups', { method: 'POST', body: JSON.stringify({ id: 'mockup-3', title: 'Third', productId: 'media-product', imageUrl: thirdAsset.url, createdAt: new Date().toISOString(), status: 'ready', templateRecipe: mediaRecipe }) });
+  assert.equal((await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(mediaProduct) })).status, 200);
 
   let remoteExists = true;
   const mediaAttempts = new Map();
@@ -795,8 +799,10 @@ test('Shopify mockup preflight rejects draft products and invalid media before r
   await api(app, '/api/records/stores', { method: 'POST', body: JSON.stringify({ id: 'preflight-store', name: 'Preflight fixture', domain: 'preflight.myshopify.com', secret: 'fixture-token' }) });
   const pixel = await pngPixelFixture();
   const asset = await (await api(app, '/api/assets', { method: 'POST', body: JSON.stringify({ name: 'preview.png', dataUrl: `data:image/png;base64,${pixel}` }) })).json();
-  await api(app, '/api/records/mockups', { method: 'POST', body: JSON.stringify({ id: 'preflight-mockup', title: 'Preflight', productId: 'preflight-product', imageUrl: asset.url, createdAt: new Date().toISOString(), status: 'approved' }) });
-  await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(validProduct({ id: 'preflight-product', mockupIds: ['preflight-mockup'] })) });
+  const preflightProduct = validProduct({ id: 'preflight-product', artworkUrl: asset.url, mockupIds: ['preflight-mockup'] });
+  const preflightRecipe = {version: 2, templateRevision: 'native-alpha-v4', view: 'front', product: structuredClone(preflightProduct)};
+  await api(app, '/api/records/mockups', { method: 'POST', body: JSON.stringify({ id: 'preflight-mockup', title: 'Preflight', productId: 'preflight-product', imageUrl: asset.url, createdAt: new Date().toISOString(), status: 'approved', templateRecipe: preflightRecipe }) });
+  await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(preflightProduct) });
 
   let remoteRequests = 0;
   globalThis.fetch = async () => { remoteRequests += 1; throw new Error('Remote request must not run during preflight failure'); };
@@ -805,7 +811,7 @@ test('Shopify mockup preflight rejects draft products and invalid media before r
   assert.match((await response.json()).error, /trạng thái sẵn sàng/);
   assert.equal(remoteRequests, 0);
 
-  await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify(validProduct({ id: 'preflight-product', mockupIds: ['preflight-mockup'], status: 'ready' })) });
+  assert.equal((await api(app, '/api/records/products', { method: 'POST', body: JSON.stringify({...preflightProduct, status: 'ready'}) })).status, 200);
   await api(app, '/api/records/mockups', { method: 'POST', body: JSON.stringify({ id: 'preflight-mockup', title: 'Preflight', productId: 'preflight-product', imageUrl: asset.url, createdAt: new Date().toISOString(), status: 'draft' }) });
   assert.equal((await app.store.get('products', 'preflight-product')).status, 'draft');
   response = await api(app, '/api/stores/preflight-store/sync', { method: 'POST', body: JSON.stringify({ productId: 'preflight-product' }) });

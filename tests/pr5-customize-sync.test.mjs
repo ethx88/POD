@@ -31,11 +31,11 @@ async function fixture(t) {
   globalThis.fetch=async(input,options)=>{
     const u=new URL(String(input));
     if(u.hostname==='storefront.example') {
-      if(u.pathname==='/api/customize/admin/bridge-capabilities') {
+      if(['/api/customize/admin/bridge-capabilities', '/api/customize/admin/import-attempt-capabilities'].includes(u.pathname)) {
         assert.equal(options.method, 'GET');
         assert.equal(options.headers.authorization, 'Bearer disposable-admin-token-for-local-tests-only');
         assert.equal(options.body, undefined);
-        return Response.json({version:2,topArtworkReferences:true});
+        return Response.json(u.pathname.endsWith('/import-attempt-capabilities') ? {version:1,idempotentImport:true} : {version:2,topArtworkReferences:true});
       }
       const body=JSON.parse(options.body);
       if(u.pathname==='/api/customize/admin/activate-publication') {

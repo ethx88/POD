@@ -133,7 +133,27 @@ for (const reason of ['stale-before-dispatch', 'user-errors', 'http-400']) {
     else if (reason === 'user-errors') f.setFailure(true);
     else f.setShopifyMode(reason);
     await expectJson(await f.attach(), reason === 'stale-before-dispatch' ? 409 : 500);
-    assert.deepEqual(await f.remote.store.list('customizations'), oldRecords);
+    const currentRecords = await f.remote.store.list('customizations');
+    const oldIds = new Set(oldRecords.map(record => record.id));
+    assert.deepEqual(currentRecords.filter(record => oldIds.has(record.id)), oldRecords);
+    const additions = currentRecords.filter(record => !oldIds.has(record.id));
+    assert.equal(additions.length, 1);
+    const tombstone = additions[0];
+    assert.equal(tombstone.kind, 'bridge-import-attempt');
+    assert.equal(tombstone.state, 'abandoned');
+    assert.equal(tombstone.cleanupComplete, true);
+    assert.equal(tombstone.id, 'bridge-import-attempt-' + tombstone.attemptId);
+    assert.equal(tombstone.ownerId, tombstone.receipt.templateId);
+    assert.equal(tombstone.token, tombstone.receipt.token);
+    assert.deepEqual(tombstone.shopifyBinding, binding);
+    assert.equal(tombstone.productId, f.product.id);
+    assert.equal(await f.remote.store.get('customizations', tombstone.ownerId), null);
+    assert.ok(tombstone.assetIds.length > 0);
+    for (const id of tombstone.assetIds) {
+      assert.equal(oldAssetIds.includes(id), false);
+      assert.equal(await f.remote.store.assetById(id), null);
+    }
+    assert.equal((await fetch(f.remoteBase + '/api/customize/template/' + tombstone.token)).status, 404);
     assert.deepEqual(await assetIds(f), oldAssetIds);
     assert.equal((await fetch(f.remoteBase + '/api/customize/template/' + oldToken)).status, 200);
     assert.deepEqual(Buffer.from(await (await fetch(f.remoteBase + previewPath)).arrayBuffer()), previewBytes);
