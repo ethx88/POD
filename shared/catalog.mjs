@@ -992,12 +992,17 @@ function createLegacyType(product) {
   return type;
 }
 
+function invalidLegacySizes(sizes) {
+  // Preserve historical absent/falsy defaults, but never invent labels for provided malformed sizes.
+  return Boolean(sizes) && (!Array.isArray(sizes) || sizes.some(name => typeof name !== 'string' || !name.trim()));
+}
+
 function provenSyntheticLegacyBack(type, product, backup, validationSource = product) {
   const original = backup?.products?.find(item => item.id === product.id && !item.catalog);
   if (!original || JSON.stringify(original) !== JSON.stringify(product) || type.id !== legacyTypeId(product.id)
     || type.legacyProductId !== product.id || type.kind !== product.kind || type.templateKind !== product.kind
     || type.templateRevision !== 'native-alpha-v4') return false;
-  if (Array.isArray(product.sizes) && product.sizes.some(name => typeof name !== 'string')) return false;
+  if (invalidLegacySizes(product.sizes)) return false;
   const front = createLegacyType(validationSource).surfaces[0];
   const back = {...front, id: 'back', name: 'Mặt sau legacy', views: ['back']};
   return type.surfaces.length === 2 && type.surfaces.some(surface => JSON.stringify(surface) === JSON.stringify(front))
@@ -1054,7 +1059,7 @@ export async function migrateCatalog(store) {
   for (const product of legacyProducts) {
     const typeId = legacyTypeId(product.id);
     let type = existingTypes.get(typeId);
-    const invalidSourceSizes = Array.isArray(product.sizes) && product.sizes.some(name => typeof name !== 'string');
+    const invalidSourceSizes = invalidLegacySizes(product.sizes);
     const invalidSourceTimestamp = Boolean(product.createdAt) && (typeof product.createdAt !== 'string' || !product.createdAt.trim());
     const invalidSourceDesignId = Boolean(product.designId) && (typeof product.designId !== 'string'
       || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(product.designId));
@@ -1090,7 +1095,7 @@ export async function migrateCatalog(store) {
     // Do not fabricate a catalog snapshot or bypass the earlier nonprintable-back provenance guard.
     if (type?.legacyProductId === product.id && invalidTypeRenderingContract(type)) {
       // Only these newly restricted fields defer migration; older fatal geometry and identity checks still run.
-      if (invalidSourceCatalog) createLegacyType(validationSource);
+      if (invalidSourceCatalog || invalidSourceSizes) createLegacyType(validationSource);
       const legacyValidationType = type.status === 'ready' && legacyTypeNeedsDraft(type) ? {...type, status: 'draft'} : type;
       validateProductTypeRecord(legacyValidationType, true);
       continue;

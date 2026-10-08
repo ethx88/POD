@@ -44,9 +44,11 @@ async function fixture(t, {persistent = true, productId = 'target'} = {}) {
   for (const record of [...owned, ...preserved]) await app.store.upsert('remoteMaps', record);
   const history = {id: 'history', productId, storeId: 'shop', remoteProductId: owned[0].remoteId, imageUrl: asset.url};
   for (const collection of ['orders', 'catalogBackups', 'customizations', 'mockups']) await app.store.upsert(collection, history);
+  const preservedMockups = [{...history, id: 'foreign-mockup', productId: 'other-product'}, {...history, id: 'ambiguous-mockup', productId: [productId]}];
+  for (const mockup of preservedMockups) await app.store.upsert('mockups', mockup);
   await app.store.setSecret('storefront-publish', 'old-token', 'old-template');
   await app.store.setSecret('storefront-snapshot', 'old-token', 'old-snapshot');
-  return {root, api, asset, bytes, product, otherProduct, owned, preserved, history, persistent, get app() {return app;},
+  return {root, api, asset, bytes, product, otherProduct, owned, preserved, preservedMockups, history, persistent, get app() {return app;},
     remove: () => api(`/api/records/products/${encodeURIComponent(productId)}`, undefined, 'DELETE'),
     async reopen(mutator) {await app.close(); if (mutator) await mutator(); app = await startServer({dataDir: root, ...secure});}};
 }
@@ -55,10 +57,12 @@ async function sqlSnapshot(f, operation) {
   const db = new sql.Database(await fs.readFile(path.join(f.root, 'pod-studio.sqlite')));
   try {return await operation(db);} finally {db.close();}
 }
-async function assertPreserved(f, restarted = false) {
+async function assertPreserved(f, restarted = false, ownedMockupPresent = false) {
   for (const row of f.preserved) assert.deepEqual(await f.app.store.get('remoteMaps', row.id), row);
   assert.deepEqual(await f.app.store.get('products', f.otherProduct.id), f.otherProduct);
-  for (const collection of ['orders', 'catalogBackups', 'customizations', 'mockups']) assert.deepEqual(await f.app.store.get(collection, f.history.id), f.history);
+  for (const collection of ['orders', 'catalogBackups', 'customizations']) assert.deepEqual(await f.app.store.get(collection, f.history.id), f.history);
+  assert.deepEqual(await f.app.store.get('mockups', f.history.id), ownedMockupPresent ? f.history : null);
+  for (const mockup of f.preservedMockups) assert.deepEqual(await f.app.store.get('mockups', mockup.id), mockup);
   assert.deepEqual(await fs.readFile((await f.app.store.assetById(f.asset.id)).path), f.bytes);
   for (const id of ['shop', 'other', 'shop:branch']) assert.equal(await f.app.store.getSecret('store', id), restarted && !f.persistent ? null : `credential-${id}`);
   assert.equal(await f.app.store.getSecret('storefront-publish', 'old-token'), restarted && !f.persistent ? null : 'old-template');
@@ -94,10 +98,11 @@ test('SQLite deletion failure rolls back product and every owned mapping togethe
   assert.deepEqual(await f.app.store.get('products', f.product.id), product);
   for (const row of [...f.owned, ...f.preserved]) assert.deepEqual(await f.app.store.get('remoteMaps', row.id), row);
   assert.equal(f.app.store.mutationVersion(), stamp);
+  await assertPreserved(f, false, true);
   await f.reopen();
   assert.deepEqual(await f.app.store.get('products', f.product.id), product);
   for (const row of f.owned) assert.deepEqual(await f.app.store.get('remoteMaps', row.id), row);
-  await assertPreserved(f, true);
+  await assertPreserved(f, true, true);
 });
 
 test('persist EIO keeps disk old product and mappings together while committed memory remains consistently deleted', async t => {
@@ -113,9 +118,12 @@ test('persist EIO keeps disk old product and mappings together while committed m
     assert.equal(injected, true);
     assert.equal(await f.app.store.get('products', f.product.id), null);
     for (const row of f.owned) assert.equal(await f.app.store.get('remoteMaps', row.id), null);
+    await assertPreserved(f);
     await sqlSnapshot(f, db => {
       const get = (collection, id) => {const s = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?'); s.bind([collection, id]); try {return s.step() ? JSON.parse(s.getAsObject().data) : null;} finally {s.free();}};
       assert.deepEqual(get('products', f.product.id), product);
+      assert.deepEqual(get('mockups', f.history.id), f.history);
+      for (const mockup of f.preservedMockups) assert.deepEqual(get('mockups', mockup.id), mockup);
       for (const row of f.owned) assert.deepEqual(get('remoteMaps', row.id), row);
     });
   } finally {fs.rename = rename;}

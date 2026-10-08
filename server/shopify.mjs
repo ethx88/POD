@@ -328,6 +328,15 @@ export function validateProductTags(tags) {
   }
 }
 
+export function validateProductDescription(product) {
+  for (const field of ['description', 'descriptionHtml']) {
+    const value = product[field];
+    if (value != null && (typeof value !== 'string' || value.length > 50000)) {
+      throw Object.assign(new Error(`Invalid product ${field}`), {status: 400});
+    }
+  }
+}
+
 export function validateShopifyProductCatalog(product) {
   if (product.catalog && !hasCatalogSnapshot(product)) throw preflightError('Catalog snapshot needs explicit repair before Shopify sync.');
 }
@@ -424,8 +433,9 @@ function catalogPreflight(product, storeId) {
 // Legacy records kept markup in the plain description field, so those keep flowing through as HTML.
 function resolveDescriptionHtml(override, product) {
   const source = override && (override.descriptionHtml || override.description) ? override : product;
+  validateProductDescription(source);
   if (source.descriptionHtml) return sanitizeRichHtml(source.descriptionHtml);
-  const text = String(source.description ?? '');
+  const text = source.description ?? '';
   return sanitizeRichHtml(LEGACY_HTML_DESCRIPTION.test(text) ? text : escapeToHtml(text));
 }
 
@@ -1356,6 +1366,7 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
 
 export async function syncShopifyProduct(storeRecord, product, storage, options = {}) {
   validateProductTags(product.tags);
+  validateProductDescription(product);
   validateShopifyProductCatalog(product);
   const key = shopifyMappingKey(storeRecord.id, product.id);
   const expectedMutationVersion = options.expectedMutationVersion ?? storage.mutationVersion?.();
@@ -1371,6 +1382,7 @@ async function withSyncLock(key, operation) {
 
 export async function reconcileShopifyProduct(storeRecord, product, storage, { expectedRemoteUpdatedAt, signal } = {}) {
   validateProductTags(product.tags);
+  validateProductDescription(product);
   validateShopifyProductCatalog(product);
   return await withSyncLock(shopifyMappingKey(storeRecord.id, product.id), async () => {
     const mapping = await readShopifyMapping(storage, storeRecord.id, product.id);

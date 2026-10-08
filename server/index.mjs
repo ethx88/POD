@@ -9,7 +9,7 @@ import { migrateCatalog } from './catalog.mjs';
 import { createStorage } from './storage.mjs';
 import { createCatalogProduct, validateCatalogProduct, validateProductType, validateStoreOverrides, hasCatalogSnapshot } from '../shared/catalog.mjs';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
-import { readShopifyMapping, storeCredentialIdentity, normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore, deriveMockupApprovals, validateProductTags, validateShopifyProductCatalog } from './shopify.mjs';
+import { readShopifyMapping, storeCredentialIdentity, normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore, deriveMockupApprovals, validateProductTags, validateProductDescription, validateShopifyProductCatalog } from './shopify.mjs';
 import { createStorefrontHandler, normalizeRemote, remoteJson, publishRemoteTemplate, discardRemoteStagedPublication } from './storefront.mjs';
 
 const PUBLIC_COLLECTIONS = new Set(['productTypes', 'designs', 'products', 'templates', 'stores', 'connections', 'orders', 'jobs', 'mockups']);
@@ -324,7 +324,7 @@ function validateRecord(collection, record, existing) {
   if (collection === 'products') {
     assertString(record.title, 'title', { max: 240 });
     validateProductTags(record.tags);
-    if (record.descriptionHtml != null && (typeof record.descriptionHtml !== 'string' || record.descriptionHtml.length > 50000)) throw new HttpError(400, 'Invalid descriptionHtml');
+    validateProductDescription(record);
     if (record.mockupBackgroundColor !== undefined && (typeof record.mockupBackgroundColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(record.mockupBackgroundColor))) throw new HttpError(400, 'Invalid mockup background: use a 6-digit hex color');
     if (!PRODUCT_KIND_SET.has(record.kind)) throw new HttpError(400, 'Invalid product kind');
     assertFinite(record.price, 'price');

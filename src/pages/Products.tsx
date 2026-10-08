@@ -170,7 +170,7 @@ export function ProductsPage() {
 
   function remove(product: Product) {
     studio.ask({title: 'Xóa sản phẩm?', description: `“${product.title}” và các mockup đã lưu của nó sẽ bị xóa khỏi studio. Sản phẩm đã đồng bộ trên Shopify không bị ảnh hưởng.`, action: 'Xóa sản phẩm', onConfirm: async () => {
-      try {for (const mockup of state.mockups.filter((item) => item.productId === product.id)) await deleteRecord('mockups', mockup.id); await deleteRecord('products', product.id); setSelected((current) => {const next = new Set(current); next.delete(product.id); return next;}); await studio.refresh(); studio.notify('Đã xóa sản phẩm');}
+      try {await deleteRecord('products', product.id); setSelected((current) => {const next = new Set(current); next.delete(product.id); return next;}); await studio.refresh(); studio.notify('Đã xóa sản phẩm');}
       catch (cause) {studio.notify((cause as Error).message, {error: true});}
     }});
   }

@@ -716,13 +716,17 @@ function productTagsInput(tags: unknown) {
 }
 
 function ContentTab({draft, onChange, onStores, onMockups}: {draft: Product; onChange: (product: Product, withHistory?: boolean) => void; onStores?: () => void; onMockups?: () => void}) {
-  const html = sanitizeRichHtml(draft.descriptionHtml ?? escapeToHtml(draft.description ?? ''));
+  const validDescription = (value: unknown) => value == null || (typeof value === 'string' && value.length <= 50000);
+  const invalidDescription = !validDescription(draft.description) || !validDescription(draft.descriptionHtml);
+  const safeHtml = typeof draft.descriptionHtml === 'string' && validDescription(draft.descriptionHtml) ? draft.descriptionHtml : undefined;
+  const safePlain = typeof draft.description === 'string' && validDescription(draft.description) ? draft.description : '';
+  const html = sanitizeRichHtml(safeHtml ?? escapeToHtml(safePlain));
   const tagsInput = productTagsInput(draft.tags);
   return <div className="pod-content-grid">
     <section className="pod-editor-card pod-content-form">
       <div className="pod-section-heading"><div><span className="pod-kicker">Nội dung bán hàng</span><h2>Mô tả sản phẩm</h2></div><p>Nội dung này được gửi thẳng vào trường descriptionHtml của Shopify.</p></div>
       <label className="pod-field">Tên sản phẩm<input value={draft.title} onChange={(event) => onChange({...draft, title: event.target.value}, false)} /></label>
-      <div className="pod-field"><span>Mô tả</span><RichTextEditor value={html} onChange={(nextHtml, plainText) => onChange({...draft, descriptionHtml: nextHtml, description: plainText}, false)} /></div>
+      <div className="pod-field"><span>Mô tả</span><RichTextEditor value={html} onChange={(nextHtml, plainText) => onChange({...draft, descriptionHtml: nextHtml, description: plainText}, false)} />{invalidDescription && <small role="alert">Mô tả đã lưu không hợp lệ. Hãy nhập mô tả dạng chữ tối đa 50.000 ký tự trước khi lưu hoặc đồng bộ. Dữ liệu cũ chưa được thay đổi.</small>}</div>
       <div className="pod-form-grid">
         <label className="pod-field">Tags<input type="text" value={tagsInput.value} onChange={(event) => onChange({...draft, tags: splitList(event.target.value)})} placeholder="summer, minimal" />{tagsInput.invalid && <small role="alert">Tags đã lưu không hợp lệ. Hãy sửa tags trước khi lưu hoặc đồng bộ.</small>}</label>
         <label className="pod-field">Trạng thái<select value={draft.status} onChange={(event) => onChange({...draft, status: event.target.value as Product['status']})}><option value="draft">Nháp</option><option value="ready">Sẵn sàng</option><option value="synced" disabled>Đã đồng bộ</option></select></label>
