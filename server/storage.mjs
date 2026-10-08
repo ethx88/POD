@@ -504,6 +504,7 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     db.run('BEGIN TRANSACTION');
     try {
       if (collection === 'stores') deleteStoreOrders(id);
+      if (collection === 'products') db.run("DELETE FROM records WHERE collection = 'mockups' AND json_type(data, '$.productId') = 'text' AND json_extract(data, '$.productId') = ?", [id]);
       db.run('DELETE FROM records WHERE collection = ? AND id = ?', [collection, id]);
       if (collection === 'stores') db.run("DELETE FROM records WHERE collection = 'orderRefreshes' AND json_extract(data, '$.storeId') = ?", [id]);
       if (collection === 'stores') deleteStoreMappings(id);

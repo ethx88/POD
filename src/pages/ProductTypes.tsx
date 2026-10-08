@@ -698,9 +698,13 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
     if (!surface) return;
     const defaults = createProductType(draft.templateKind, draft.id);
     const defaultSurface = defaults.surfaces.find((item) => item.id === surface.id);
-    const quad = defaultSurface?.quad ?? (draft.templateKind === 'calendar' ? undefined : PRODUCT_SURFACES[draft.templateKind]?.[view]?.quad);
+    if (defaultSurface) {
+      patch({zone: defaultSurface.zone ? [...defaultSurface.zone] as PrintZone : undefined, quad: defaultSurface.quad?.map((point) => ({...point}))});
+      return;
+    }
+    const quad = (draft.templateKind === 'calendar' ? undefined : PRODUCT_SURFACES[draft.templateKind]?.[view]?.quad);
     if (quad) patch({zone: undefined, quad: quad.map((point) => ({...point}))});
-    else patch({zone: [...(defaultSurface?.zone ?? defaultPrintZone(draft.templateKind, view))] as PrintZone, quad: undefined});
+    else patch({zone: [...defaultPrintZone(draft.templateKind, view)] as PrintZone, quad: undefined});
   }
 
   function center() {

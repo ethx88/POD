@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {finished} from 'node:stream/promises';
 import {fileURLToPath} from 'node:url';
 import {createPackage} from '@electron/asar';
 import {PHOTO_PRODUCT_KINDS} from '../shared/product-kinds.mjs';
@@ -46,7 +47,8 @@ function fixture(t) {
       fs.cpSync(root, staging, {recursive: true});
       mutate(staging);
       const archive = path.join(temporary, `fixture-${sequence++}.asar`);
-      await createPackage(staging, archive);
+      const output = await createPackage(staging, archive);
+      await finished(output);
       return archive;
     },
   };

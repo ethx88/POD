@@ -124,12 +124,13 @@ export function ProductEditor(props: ProductEditorProps) {
     return views.length ? views : draft.kind === 'poster' ? ['front'] : ['front', 'back'];
   }, [surfaces, draft.kind]);
   const selectedSurface = surfaces.find((item) => item.id === catalog?.selectedSurfaceId);
+  const staleSurfaceSelection = catalog?.selectedSurfaceId != null && !selectedSurface;
   const currentSide = selectedSurface ? (selectedSurface.views.includes(side) ? side : selectedSurface.views[0] ?? 'front') : (availableViews.includes(side) ? side : availableViews[0] ?? 'front');
   const surface = useMemo(() => {
-    if (!catalog) return undefined;
+    if (!catalog || staleSurfaceSelection) return undefined;
     const resolved = resolvePrintSurface(catalog, currentSide, catalog.selectedSurfaceId);
     return resolved ?? catalog.typeSnapshot.surfaces[0];
-  }, [catalog, currentSide]);
+  }, [catalog, currentSide, staleSurfaceSelection]);
   const layout = useMemo(() => catalog && surface ? getSurfaceLayout(catalog, surface.id, draft) : undefined, [catalog, surface, draft]);
   const layers = useMemo(() => catalog && layout ? layersFromLayout(layout) : legacyLayers(draft, currentSide), [catalog, layout, draft, currentSide]);
   // The mockup of a color renders the artwork that color overrides, so the stage and the live preview show the same
@@ -501,6 +502,8 @@ export function ProductEditor(props: ProductEditorProps) {
     updateCatalog({...catalog, selectedColorId: colorId, selectedSizeId: sizeId}, false);
   }
 
+  if (staleSurfaceSelection) return <section className="pod-editor-shell"><div className="pod-conflict-banner" role="alert"><CircleAlert size={18} /><div><strong>Vùng in đã chọn không còn tồn tại</strong><span>Sản phẩm cần sửa lựa chọn vùng in rõ ràng trước khi chỉnh sửa. Dữ liệu và ảnh đã lưu vẫn được giữ.</span></div><button type="button" className="button small" onClick={onBack}>Quay lại sản phẩm</button></div></section>;
+
   return (
     <section className="pod-editor-shell">
       <header className="pod-editor-toolbar">
@@ -752,13 +755,17 @@ function productTagsInput(tags: unknown) {
 }
 
 function ContentTab({draft, onChange, onStores, onMockups}: {draft: Product; onChange: (product: Product, withHistory?: boolean) => void; onStores?: () => void; onMockups?: () => void}) {
-  const html = sanitizeRichHtml(draft.descriptionHtml ?? escapeToHtml(draft.description ?? ''));
+  const validDescription = (value: unknown) => value == null || (typeof value === 'string' && value.length <= 50000);
+  const invalidDescription = !validDescription(draft.description) || !validDescription(draft.descriptionHtml);
+  const safeHtml = typeof draft.descriptionHtml === 'string' && validDescription(draft.descriptionHtml) ? draft.descriptionHtml : undefined;
+  const safePlain = typeof draft.description === 'string' && validDescription(draft.description) ? draft.description : '';
+  const html = sanitizeRichHtml(safeHtml ?? escapeToHtml(safePlain));
   const tagsInput = productTagsInput(draft.tags);
   return <div className="pod-content-grid">
     <section className="pod-editor-card pod-content-form">
       <div className="pod-section-heading"><div><span className="pod-kicker">Nội dung bán hàng</span><h2>Mô tả sản phẩm</h2></div><p>Nội dung này được gửi thẳng vào trường descriptionHtml của Shopify.</p></div>
       <label className="pod-field">Tên sản phẩm<input value={draft.title} onChange={(event) => onChange({...draft, title: event.target.value}, false)} /></label>
-      <div className="pod-field"><span>Mô tả</span><RichTextEditor value={html} onChange={(nextHtml, plainText) => onChange({...draft, descriptionHtml: nextHtml, description: plainText}, false)} /></div>
+      <div className="pod-field"><span>Mô tả</span><RichTextEditor value={html} onChange={(nextHtml, plainText) => onChange({...draft, descriptionHtml: nextHtml, description: plainText}, false)} />{invalidDescription && <small role="alert">Mô tả đã lưu không hợp lệ. Hãy nhập mô tả dạng chữ tối đa 50.000 ký tự trước khi lưu hoặc đồng bộ. Dữ liệu cũ chưa được thay đổi.</small>}</div>
       <div className="pod-form-grid">
         <label className="pod-field">Tags<input type="text" value={tagsInput.value} onChange={(event) => onChange({...draft, tags: splitList(event.target.value)})} placeholder="summer, minimal" />{tagsInput.invalid && <small role="alert">Tags đã lưu không hợp lệ. Hãy sửa tags trước khi lưu hoặc đồng bộ.</small>}</label>
         <label className="pod-field">Trạng thái<select value={draft.status} onChange={(event) => onChange({...draft, status: event.target.value as Product['status']})}><option value="draft">Nháp</option><option value="ready">Sẵn sàng</option><option value="synced" disabled>Đã đồng bộ</option></select></label>

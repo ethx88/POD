@@ -82,12 +82,12 @@ test('Reset restores separate backpack main and pocket quads without modifying t
   }
 });
 
-test('poster and calendar reset preserve their rectangular default-zone fallback', () => {
+test('poster and calendar reset preserve the exact factory zone representation', () => {
   for (const kind of ['poster', 'calendar']) {
     const source = createProductType(kind), state = harness(source);
     state.controls().stage.props.onChange(customZone);
     state.controls().reset.props.onClick();
-    assert.deepEqual(state.draft.surfaces[0].zone, defaultPrintZone(kind, 'front'));
+    assert.deepEqual(state.draft.surfaces[0].zone, source.surfaces[0].zone);
     assert.equal(state.draft.surfaces[0].quad, undefined);
     assert.equal(state.draft.surfaces.length, source.surfaces.length); validateProductType(state.draft);
   }

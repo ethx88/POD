@@ -172,7 +172,10 @@ export function catalogLifestyleVisualState(product, recipe) {
   catch { return null; }
   if (!surface) return null;
   const catalog = product.catalog;
-  const fallback = lifestyleFallbackSurface(product, recipe.view);
+  // Editor selection must remain valid, but cannot transfer ownership of a saved flat URL.
+  // A pinned recipe retains the fallback owner captured when its pixels were rendered.
+  if (!lifestyleFallbackSurface(product, recipe.view)) return null;
+  const fallback = lifestyleFallbackSurface(recipe.product, recipe.view);
   if (!fallback) return null;
   const variant = catalog.variants.find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId);
   const color = variant?.colorHex ?? product.color;
