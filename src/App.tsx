@@ -393,9 +393,6 @@ export default function App() {
                   action: 'Xóa sản phẩm',
                   onConfirm: async () => {
                     try {
-                      for (const mockup of state.mockups.filter((item) => item.productId === product.id)) {
-                        await deleteRecord('mockups', mockup.id);
-                      }
                       await deleteRecord('products', product.id);
                       setEditing(null);
                       await refresh();

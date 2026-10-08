@@ -648,6 +648,9 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           return sendJson(res, 200, await orderWriter.commitOrderRecord({...existing, reviewStatus: body.reviewStatus}, existing), origin);
         }
         let record = { ...existing, ...body, id };
+        if (collection === 'products' && hasCatalogSnapshot(existing) && !record.catalog) {
+          throw new HttpError(400, 'A valid catalog snapshot cannot be cleared; edit its catalog fields explicitly');
+        }
         if (collection === 'productTypes') {
           if (existing) {
             if (!Number.isInteger(body.revision) || body.revision !== existing.revision) throw new HttpError(409, 'Product type revision conflict');
@@ -710,6 +713,8 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           : isRevisioned
           ? await store.upsertRevision(collection, record, existing ? body.revision : null,
             collection === 'products' && record.status === 'ready' ? {expectedMutationVersion: recordMutationVersion} : {})
+          : collection === 'products'
+          ? existing ? await store.upsertSnapshot(collection, record, existing) : await store.upsertRevision(collection, record, null)
           : await store.upsert(collection, record);
         return sendJson(res, 200, saved, origin);
       }
