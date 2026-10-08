@@ -1178,13 +1178,14 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         assertObject(body);
         assertId(body.productId);
         assertString(body.expectedRemoteUpdatedAt, 'expectedRemoteUpdatedAt', { optional: true, max: 100 });
+        if (body.recoverPendingCreate !== undefined && typeof body.recoverPendingCreate !== 'boolean') throw new HttpError(400, 'Invalid recoverPendingCreate');
         const expectedMutationVersion = store.mutationVersion();
         const storeRecord = await store.get('stores', decodeURIComponent(match[1]));
         const product = await store.get('products', body.productId);
         if (!storeRecord) throw new HttpError(404, 'Store not found');
         if (!product) throw new HttpError(404, 'Product not found');
         validateProductTags(product.tags);
-        const result = await reconcileShopifyProduct(storeRecord, product, store.forStoreIdentity(storeRecord), { expectedRemoteUpdatedAt: body.expectedRemoteUpdatedAt, expectedMutationVersion });
+        const result = await reconcileShopifyProduct(storeRecord, product, store.forStoreIdentity(storeRecord), { expectedRemoteUpdatedAt: body.expectedRemoteUpdatedAt, recoverPendingCreate: body.recoverPendingCreate, expectedMutationVersion });
         return sendJson(res, 200, result, origin);
       }
 

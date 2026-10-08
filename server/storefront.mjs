@@ -584,7 +584,10 @@ function sanitizedSlots(slots) {
 }
 
 function bridgeProduct(product) {
-  const keys = ['id', 'title', 'kind', 'color', 'mockupBackgroundColor', 'price', 'placement', 'createdAt', 'status', 'description', 'tags', 'sizes', 'slots', 'exportWidth', 'exportHeight', 'backPlacement', 'revision', 'catalog'];
+  for (const field of ['description', 'descriptionHtml']) {
+    if (product[field] != null && (typeof product[field] !== 'string' || product[field].length > 50000)) throw Object.assign(new Error(`Invalid product ${field}`), {status: 400});
+  }
+  const keys = ['id', 'title', 'kind', 'color', 'mockupBackgroundColor', 'price', 'placement', 'createdAt', 'status', 'description', 'descriptionHtml', 'tags', 'sizes', 'slots', 'exportWidth', 'exportHeight', 'backPlacement', 'revision', 'catalog'];
   return Object.fromEntries(keys.filter(key => product[key] !== undefined).map(key => [key, key === 'slots' ? sanitizedSlots(product.slots) : clone(product[key])]));
 }
 
@@ -893,7 +896,13 @@ async function remoteImportBody(store, product, {storeId, storefrontOrigins = []
   validateTemplateProduct(product);
   const origins = registeredOrigins(storefrontOrigins);
   const assets = {};
-  const bridgedProduct = bridgeProduct(product);
+  const override = storeId === undefined ? undefined : product.storeOverrides?.[storeId];
+  // Match Shopify's selected-store source precedence, including explicit empty descriptions.
+  const descriptionSource = override && (override.descriptionHtml != null || override.description != null) ? override : product;
+  const selectedProduct = {...product, title: override?.title ?? product.title};
+  delete selectedProduct.description; delete selectedProduct.descriptionHtml;
+  for (const field of ['description', 'descriptionHtml']) if (descriptionSource[field] !== undefined) selectedProduct[field] = descriptionSource[field];
+  const bridgedProduct = bridgeProduct(selectedProduct);
   const references = new Map();
   // Exact source identities share one encoded asset across flat mirrors and catalog fields.
   const sources = [...['artworkUrl', 'backArtworkUrl'].filter(key => product[key]).map(key => {
@@ -1296,7 +1305,18 @@ export function createStorefrontHandler({
         if (!exactKeys(body, ['attemptId', 'payloadHash', 'shopifyBinding']) || typeof body.attemptId !== 'string' ||
           !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.attemptId) || typeof body.payloadHash !== 'string' || !/^[a-f0-9]{64}$/.test(body.payloadHash)) return sendError(res, 400, 'Import reconcile không hợp lệ.'), true;
         if (body.shopifyBinding !== undefined) validateShopifyBinding(body.shopifyBinding);
-        const key = importAttemptKey(body.attemptId), initial = await store.get('customizations', key);
+        const key = importAttemptKey(body.attemptId);
+        let initial = await store.get('customizations', key);
+        if (!initial) {
+          // Null CAS makes an unclaimed cancellation terminal before acknowledging cleanup.
+          const terminal = {id: key, kind: 'bridge-import-attempt', attemptId: body.attemptId, state: 'abandoned', cleanupComplete: true, unclaimed: true,
+            authIdentity: tokenKey(adminToken), payloadHash: body.payloadHash, ...(body.shopifyBinding ? {shopifyBinding: clone(body.shopifyBinding)} : {}), createdAt: new Date().toISOString()};
+          try {initial = await store.compareImportAttempt(terminal, null);}
+          catch (error) {
+            if (error.code !== 'REVISION_CONFLICT') throw error;
+            initial = await store.get('customizations', key);
+          }
+        }
         if (!initial || initial.authIdentity !== tokenKey(adminToken) || initial.payloadHash !== body.payloadHash || !sameBinding(initial.shopifyBinding, body.shopifyBinding)) throw importConflict('Import attempt không thuộc request hiện tại.');
         const result = await withPublicationLock(store, initial.scopeKey, async () => {
           const current = await store.get('customizations', key);

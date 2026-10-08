@@ -307,11 +307,12 @@ function stableHandle(productId) {
   return `pod-studio-${normalized || 'product'}-${identity}`;
 }
 
-function assertPendingCreateOwner(mapping, product) {
+function assertPendingCreateOwner(mapping, product, {allowChangedProduct = false} = {}) {
   const attempt = mapping.createAttempt;
   const fingerprint = crypto.createHash('sha256').update(JSON.stringify(product)).digest('hex');
   if (attempt?.version !== 1 || typeof attempt.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attempt.id)
-    || attempt.productFingerprint !== fingerprint || mapping.handle !== stableHandle(`${product.id}:${attempt.id}`)) {
+    || typeof attempt.productFingerprint !== 'string' || !/^[0-9a-f]{64}$/.test(attempt.productFingerprint)
+    || (!allowChangedProduct && attempt.productFingerprint !== fingerprint) || mapping.handle !== stableHandle(`${product.id}:${attempt.id}`)) {
     throw Object.assign(new Error('Pending Shopify creation needs explicit ownership review before retrying.'), {status: 409});
   }
 }
@@ -684,7 +685,7 @@ function remoteProductFingerprint(product, catalog = false) {
   return `owned-v${catalog ? 2 : 1}:${crypto.createHash('sha256').update(canonical).digest('hex')}`;
 }
 
-async function remoteProductState(storeRecord, storage, identifier, signal, {paginateVariants = false} = {}) {
+async function remoteProductState(storeRecord, storage, identifier, signal, {paginateVariants = false, requireValidLookup = false} = {}) {
   let variantsAfter = null;
   let product = null;
   const variants = [];
@@ -704,6 +705,7 @@ async function remoteProductState(storeRecord, storage, identifier, signal, {pag
           }
         }
       }`, {identifier, variantsAfter}, signal);
+    if (requireValidLookup && (!Object.hasOwn(data, 'product') || (data.product !== null && (typeof data.product !== 'object' || !Array.isArray(data.product.variants?.nodes) || typeof data.product.variants?.pageInfo?.hasNextPage !== 'boolean')))) throw Object.assign(new Error('Shopify pending handle lookup returned an incomplete response.'), {status: 502});
     if (!data.product) return null;
     if (!paginateVariants) return data.product;
     if (!product) product = data.product;
@@ -1462,13 +1464,30 @@ async function withSyncLock(key, operation) {
   try { return await current; } finally { if (syncLocks.get(key) === current) syncLocks.delete(key); }
 }
 
-export async function reconcileShopifyProduct(storeRecord, product, storage, { expectedRemoteUpdatedAt, signal, expectedMutationVersion = storage.mutationVersion?.() } = {}) {
+export async function reconcileShopifyProduct(storeRecord, product, storage, { expectedRemoteUpdatedAt, recoverPendingCreate = false, signal, expectedMutationVersion = storage.mutationVersion?.() } = {}) {
   validateProductTags(product.tags);
   validateProductDescription(product);
   validateShopifyProductCatalog(product);
   if (!product.catalog) normalizedSizes(product);
   return await withSyncLock(shopifyMappingKey(storeRecord.id, product.id), async () => {
     const mapping = await readShopifyMapping(storage, storeRecord.id, product.id);
+    if (mapping && !mapping.remoteId) {
+      assertPendingCreateOwner(mapping, product, {allowChangedProduct: true});
+      if (mapping.storeId !== storeRecord.id || mapping.productId !== product.id) throw Object.assign(new Error('Pending Shopify creation ownership does not match this product and store.'), {status: 409});
+      const current = await remoteProductState(storeRecord, storage, {handle: mapping.handle}, signal, {paginateVariants: Boolean(product.catalog) || normalizedSizes(product).length > 100, requireValidLookup: true});
+      storage.assertStoreIdentity?.();
+      if (storage.mutationVersion?.() !== expectedMutationVersion) throw Object.assign(new Error('Product or mapping changed while reviewing pending Shopify creation.'), {status: 409});
+      if (current && (current.handle !== mapping.handle || typeof current.id !== 'string' || !/^gid:\/\/shopify\/Product\/[1-9]\d*$/.test(current.id) || typeof current.updatedAt !== 'string' || !current.updatedAt)) throw Object.assign(new Error('Shopify pending handle lookup returned invalid ownership metadata.'), {status: 409});
+      if (current) assertCatalogRemoteShape(current, catalogPreflight(product, storeRecord.id));
+      const result = {pendingCreate: true, recoverable: true, localTitle: product.title, remoteId: current?.id, remoteTitle: current?.title, remoteUpdatedAt: current?.updatedAt, status: current?.status};
+      if (!recoverPendingCreate) return result;
+      if (typeof storage.commitProductMapping !== 'function') throw Object.assign(new Error('Reconciliation storage requires atomic product mapping checkpoints.'), {status: 503});
+      const attemptId = crypto.randomUUID();
+      const next = current ? {...mapping, remoteId: current.id, remoteUpdatedAt: current.updatedAt, remoteFingerprint: remoteProductFingerprint(current, Boolean(product.catalog)), syncInProgress: true, needsReconcile: true, lastError: undefined}
+        : {...mapping, handle: stableHandle(`${product.id}:${attemptId}`), createAttempt: {version: 1, id: attemptId, productFingerprint: crypto.createHash('sha256').update(JSON.stringify(product)).digest('hex')}, syncInProgress: true, needsReconcile: false, lastError: undefined};
+      await storage.commitProductMapping({...next, updatedAt: new Date().toISOString()}, mapping, product, {expectedMutationVersion});
+      return {...result, pendingCreate: false, recovered: true, requiresRemoteConfirmation: Boolean(current)};
+    }
     if (!mapping?.remoteId) {
       throw Object.assign(new Error('No Shopify product mapping exists for this product.'), { status: 409 });
     }
