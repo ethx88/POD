@@ -471,7 +471,7 @@ export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => v
   const {state} = studio;
   const candidates = state.products.filter((product) => productEligibleForSync(state.mockups, product, state.mockupApprovals));
   const [productId, setProductId] = useState(()=>new URLSearchParams(window.location.hash.split('?')[1]).get('product')??candidates[0]?.id??'');
-  const [reconcile, setReconcile] = useState<{remoteTitle: string; remoteUpdatedAt: string; status: string; localTitle: string} | null>(null);
+  const [reconcile, setReconcile] = useState<{remoteTitle?: string; remoteUpdatedAt?: string; status?: string; localTitle: string; pendingCreate?: boolean; recoverable?: boolean; requiresRemoteConfirmation?: boolean} | null>(null);
   const [busy, setBusy] = useState(false);
 
   const product = state.products.find((item) => item.id === productId);
@@ -527,21 +527,29 @@ export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => v
         {reconcile && (
           <div className="warn-card">
             <strong>Đối chiếu trước khi tiếp tục</strong>
-            <p>Bản local: {reconcile.localTitle}<br />Trên Shopify: {reconcile.remoteTitle} · {reconcile.status}<br />Cập nhật: {dateTimeLabel(reconcile.remoteUpdatedAt)}</p>
+            <p>Bản local: {reconcile.localTitle}<br />Trên Shopify: {reconcile.remoteTitle ?? 'Chưa tìm thấy listing của lần tạo đang chờ'} · {reconcile.status ?? 'Pending'}<br />Cập nhật: {reconcile.remoteUpdatedAt ? dateTimeLabel(reconcile.remoteUpdatedAt) : 'Chưa có'}</p>
+            {reconcile.pendingCreate && <p>Lần tạo trước đang chờ xác minh. Khôi phục sẽ giữ listing đúng handle nếu đã tạo, hoặc chuẩn bị lần tạo mới nếu Shopify xác nhận chưa có listing. Thao tác này không ghi nội dung lên Shopify.</p>}
             <p>Xác nhận cho phép lần đồng bộ kế tiếp dùng nội dung, giá và size trong app. Bạn vẫn cần bấm Đồng bộ bản nháp để ghi lên store.</p>
             <button type="button" className="button small" style={{marginTop: 8}} disabled={busy || !canSync} onClick={async () => {
               if (!canSync) return;
               setBusy(true);
               try {
-                await api(`/api/stores/${store.id}/reconcile`, {productId, expectedRemoteUpdatedAt: reconcile.remoteUpdatedAt});
-                setReconcile(null);
-                studio.notify('Đã xác nhận phiên bản Shopify. Có thể đồng bộ lại bản local.');
+                if (reconcile.pendingCreate) {
+                  const recovered = await api<typeof reconcile>(`/api/stores/${store.id}/reconcile`, {productId, recoverPendingCreate: true});
+                  setReconcile(recovered?.requiresRemoteConfirmation ? recovered : null);
+                  studio.notify(recovered?.requiresRemoteConfirmation ? 'Đã khôi phục liên kết. Hãy xác nhận phiên bản Shopify trước khi đồng bộ.' : 'Đã chuẩn bị lại lần tạo. Có thể đồng bộ bản local.');
+                } else {
+                  await api(`/api/stores/${store.id}/reconcile`, {productId, expectedRemoteUpdatedAt: reconcile.remoteUpdatedAt});
+                  setReconcile(null);
+                  studio.notify('Đã xác nhận phiên bản Shopify. Có thể đồng bộ lại bản local.');
+                }
+                await studio.refresh();
               } catch (cause) {
                 studio.notify((cause as Error).message, {error: true});
               } finally {
                 setBusy(false);
               }
-            }}>Xác nhận dùng bản local</button>
+            }}>{reconcile.pendingCreate ? 'Khôi phục lần tạo đang chờ' : 'Xác nhận dùng bản local'}</button>
           </div>
         )}
         <div className="modal-foot">

@@ -193,8 +193,12 @@ export function ProductEditor(props: ProductEditorProps) {
   }, [pushHistory]);
 
   const updateCatalog = useCallback((nextCatalog: ProductCatalog, withHistory = true) => {
-    applyDraft(syncCatalogProduct(draft, nextCatalog), withHistory);
-  }, [applyDraft, draft]);
+    try {
+      const nextProduct = syncCatalogProduct(draft, nextCatalog);
+      if (nextProduct.catalog?.typeSnapshot.kind === 'calendar') assertCalendarRasterBudget(nextProduct.catalog);
+      applyDraft(nextProduct, withHistory);
+    } catch (error) { onNotify(error instanceof Error ? error.message : 'Không thể cập nhật bộ lịch.', {error: true}); }
+  }, [applyDraft, draft, onNotify]);
 
   const updateLayout = useCallback((recipe: (current: SurfaceLayout) => SurfaceLayout, withHistory = true) => {
     if (!catalog || !surface) return;
@@ -418,7 +422,8 @@ export function ProductEditor(props: ProductEditorProps) {
     setMessage('Đang tạo PNG…');
     try {
       // The PNG carries the print of the color on screen, so it composes the same resolved stack as the preview.
-      if (draft.kind === 'calendar' && (!Number.isSafeInteger(exportSize.width) || !Number.isSafeInteger(exportSize.height) || exportSize.width > 16384 || exportSize.height > 16384 || exportSize.width * exportSize.height > 32_000_000)) throw new Error('Trang lịch vượt giới hạn xuất PNG: cạnh tối đa 16384px và 32 triệu pixel mỗi trang. Hãy chọn kích thước hoặc DPI phù hợp.');
+      if (draft.kind === 'calendar' && catalog) assertCalendarRasterBudget(catalog);
+      if (draft.kind === 'calendar' && !catalog && (!Number.isSafeInteger(exportSize.width) || !Number.isSafeInteger(exportSize.height) || exportSize.width > 16000 || exportSize.height > 16000 || exportSize.width * exportSize.height > 32_000_000)) throw new Error('Trang lịch vượt giới hạn lưu và xuất PNG: cạnh tối đa 16000px và 32 triệu pixel mỗi trang. Hãy chọn kích thước hoặc DPI phù hợp.');
       await requireExportFonts(shownLayers);
       const blob = await composeBlob(shownLayers, {width: exportSize.width, height: exportSize.height, zoneHeightMm, strict: true});
       await onExport(blob, `${safeFileName(draft.title)}-${surface?.id ?? currentSide}.png`);
@@ -436,15 +441,7 @@ export function ProductEditor(props: ProductEditorProps) {
     setBusy(true);
     setMessage('Đang tạo bộ lịch 13 trang…');
     try {
-      const pages = calendarPageOrder(surfaces);
-      if (pages.length !== 13 || pages[0]?.pageRole !== 'cover' || pages.slice(1).some((page, index) => page.pageRole !== 'month' || page.month !== index + 1)) throw new Error('Bộ lịch phải có bìa và đủ 12 tháng.');
-      const rasterPages = pages.map(page => {
-        const resolved = resolvePrintSurface(catalog, page.views[0] ?? 'front', page.id) ?? page;
-        const size = surfaceExportSize(resolved);
-        if (!Number.isSafeInteger(size.width) || !Number.isSafeInteger(size.height) || size.width > 16384 || size.height > 16384 || size.width * size.height > 32_000_000) throw new Error('Trang lịch vượt giới hạn xuất PNG: cạnh tối đa 16384px và 32 triệu pixel mỗi trang. Hãy chọn kích thước hoặc DPI phù hợp.');
-        return {page, resolved, size};
-      });
-      if (rasterPages.reduce((sum, item) => sum + item.size.width * item.size.height, 0) > 256_000_000) throw new Error('Bộ lịch vượt giới hạn 256 triệu pixel. Hãy chọn kích thước hoặc DPI phù hợp.');
+      const rasterPages = assertCalendarRasterBudget(catalog);
       const maxEncodedBytes = 128 * 1024 * 1024;
       let encodedBytes = 0;
       const entries: ZipEntry[] = [];
@@ -471,6 +468,15 @@ export function ProductEditor(props: ProductEditorProps) {
     } finally { setBusy(false); }
   }
 
+  function changeCalendarYear(year: number) {
+    if (!catalog) return;
+    try {
+      const effectiveProduct = syncCatalogProduct(draft, catalog);
+      assertCalendarRasterBudget(effectiveProduct.catalog!);
+      updateCatalog(updateCalendarYear(catalog, year, draft.artworkUrl, draft.designId));
+    } catch (error) { onNotify(error instanceof Error ? error.message : 'Không thể đổi năm lịch.', {error: true}); }
+  }
+
   async function handleSave() {
     const submittedGeneration = localEditGenerationRef.current;
     const submittedId = draft.id;
@@ -478,6 +484,7 @@ export function ProductEditor(props: ProductEditorProps) {
     setSaveState('saving');
     setMessage('');
     try {
+      if (draft.kind === 'calendar' && draft.catalog) assertCalendarRasterBudget(draft.catalog);
       const saved = await onSave(draft);
       const next = sanitizeProduct(saved && typeof saved === 'object' ? saved : draft);
       if (latestProductRef.current.id !== submittedId) return;
@@ -544,7 +551,7 @@ export function ProductEditor(props: ProductEditorProps) {
           <div className="pod-canvas-toolbar">
             {availableViews.length > 1 && <Segmented<PrintSide> ariaLabel="Góc xem sản phẩm" value={currentSide} onChange={(next) => { setSide(next); setSelectedId(''); if (catalog) updateCatalog({...catalog, selectedSurfaceId: surfaces.find((item) => item.views.includes(next))?.id}, false); }} options={availableViews.map((view) => ({id: view, label: view === 'front' ? 'Mặt trước' : 'Mặt sau'}))} />}
             {surfaces.length > 1 && <label className="pod-surface-selector">Vùng in<select aria-label="Chọn trang hoặc vùng in" value={surface?.id ?? ''} onChange={(event) => { const next = surfaces.find((item) => item.id === event.target.value); if (next) setSide(next.views.includes(currentSide) ? currentSide : next.views[0] ?? 'front'); if (catalog) updateCatalog({...catalog, selectedSurfaceId: event.target.value}, false); setSelectedId(''); }}>{surfaces.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
-            {draft.kind === 'calendar' && catalog && <div className="pod-calendar-year"><NumberField label="Năm lịch" value={normalizeCalendarYear(catalog.typeSnapshot.calendarYear)} min={1900} max={9999} disabled={busy} onChange={(year) => updateCatalog(updateCalendarYear(catalog, year, draft.artworkUrl, draft.designId))} /></div>}
+            {draft.kind === 'calendar' && catalog && <div className="pod-calendar-year"><NumberField label="Năm lịch" value={normalizeCalendarYear(catalog.typeSnapshot.calendarYear)} min={1900} max={9999} disabled={busy} onChange={changeCalendarYear} /></div>}
             <span className="spacer" />
             <label className="pod-toggle"><input type="checkbox" checked={snapEnabled} onChange={(event) => setSnapEnabled(event.target.checked)} />Bám tâm & cạnh</label>
             <label className="pod-toggle"><input type="checkbox" checked={previewOn} onChange={(event) => setPreviewOn(event.target.checked)} />Preview 2D</label>
@@ -843,12 +850,26 @@ function syncCatalogProduct(product: Product, incomingCatalog: ProductCatalog): 
   const catalog = selectedVariant ? {...incomingCatalog, selectedColorId: selectedVariant.colorId, selectedSizeId: selectedVariant.sizeId} : incomingCatalog;
   const selectedColor = catalog.typeSnapshot.colors.find((item) => item.id === catalog.selectedColorId) ?? catalog.typeSnapshot.colors[0];
   const enabledSizes = new Set(enabledVariants.map((item) => item.sizeName));
-  const frontSurface = resolvePrintSurface(catalog, 'front') ?? catalog.typeSnapshot.surfaces[0];
-  const backSurface = resolvePrintSurface(catalog, 'back');
+  const selectedSurface = catalog.typeSnapshot.surfaces.find(item => item.id === catalog.selectedSurfaceId);
+  const frontSurface = resolvePrintSurface(catalog, 'front', selectedSurface?.views.includes('front') ? selectedSurface.id : undefined) ?? catalog.typeSnapshot.surfaces[0];
+  const backSurface = resolvePrintSurface(catalog, 'back', selectedSurface?.views.includes('back') ? selectedSurface.id : undefined);
   const frontLayout = frontSurface ? getSurfaceLayout(catalog, frontSurface.id, product) : undefined;
   const backLayout = backSurface && backSurface.id !== frontSurface?.id ? getSurfaceLayout(catalog, backSurface.id, product) : undefined;
   const exportSize = frontSurface ? surfaceExportSize(frontSurface) : {width: product.exportWidth ?? 1800, height: product.exportHeight ?? 2400};
   return {...product, catalog, kind: catalog.typeSnapshot.kind, color: selectedColor?.hex ?? product.color, price: selectedVariant?.price ?? product.price, sizes: [...enabledSizes], artworkUrl: frontLayout?.artworkUrl ?? product.artworkUrl, designId: frontLayout?.designId ?? product.designId, placement: frontLayout?.placement ?? product.placement, backArtworkUrl: backLayout?.artworkUrl ?? product.backArtworkUrl, backPlacement: backLayout?.placement ?? product.backPlacement, exportWidth: exportSize.width, exportHeight: exportSize.height};
+}
+
+function assertCalendarRasterBudget(catalog: ProductCatalog) {
+  const pages = calendarPageOrder(catalog.typeSnapshot.surfaces);
+  if (pages.length !== 13 || pages[0]?.pageRole !== 'cover' || pages.slice(1).some((page, index) => page.pageRole !== 'month' || page.month !== index + 1)) throw new Error('Bộ lịch phải có bìa và đủ 12 tháng.');
+  const rasterPages = pages.map(page => {
+    const resolved = resolvePrintSurface(catalog, page.views[0] ?? 'front', page.id) ?? page;
+    const size = surfaceExportSize(resolved);
+    if (!Number.isSafeInteger(size.width) || !Number.isSafeInteger(size.height) || size.width > 16000 || size.height > 16000 || size.width * size.height > 32_000_000) throw new Error('Trang lịch vượt giới hạn lưu và xuất PNG: cạnh tối đa 16000px và 32 triệu pixel mỗi trang. Hãy chọn kích thước hoặc DPI phù hợp.');
+    return {page, resolved, size};
+  });
+  if (rasterPages.reduce((sum, item) => sum + item.size.width * item.size.height, 0) > 256_000_000) throw new Error('Bộ lịch vượt giới hạn 256 triệu pixel. Hãy chọn kích thước hoặc DPI phù hợp.');
+  return rasterPages;
 }
 
 function surfaceExportSize(surface: PrintSurface) { return {width: Math.max(1, Math.round(surface.widthMm * surface.dpi / 25.4)), height: Math.max(1, Math.round(surface.heightMm * surface.dpi / 25.4))}; }

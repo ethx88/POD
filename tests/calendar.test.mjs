@@ -204,7 +204,7 @@ for (const allDisabled of [false, true]) {
   const {default: sharp} = await import('sharp');
   const {startServer} = await import('../server/index.mjs');
   const {createProductType, createCatalogProduct, validateCatalogProduct} = await import('../shared/catalog.mjs');
-  const {fitLayerToSurfaces} = await import('../shared/print-layout.mjs');
+  const {fitLayerToSurfaces,resolvePrintSurface} = await import('../shared/print-layout.mjs');
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-calendar-year-fit-'));
   const app = await startServer({dataDir: dir});
   t.after(async () => {await app.close(); await fs.rm(dir, {recursive: true, force: true});});
@@ -243,7 +243,16 @@ for (const allDisabled of [false, true]) {
   visit(editorSource); assert.ok(yearHandler, 'actual year field exists');
   const handlerCode = ts.transpileModule(`const change=${yearHandler.getText(editorSource)};`, {compilerOptions: {target: ts.ScriptTarget.ES2022}}).outputText;
   let updated;
-  const change = Function('catalog', 'draft', 'updateCalendarYear', 'updateCatalog', handlerCode + ';return change;')(product.catalog, product, updateCalendarYear, next => {updated = next;});
+  function actual(name, bindings) {
+   let declaration; function find(node) { if (ts.isFunctionDeclaration(node) && node.name?.text === name) declaration = node; ts.forEachChild(node, find); } find(editorSource); assert.ok(declaration, name);
+   const code = ts.transpileModule(declaration.getText(editorSource), {compilerOptions: {target: ts.ScriptTarget.ES2022}}).outputText;
+   return Function(...Object.keys(bindings), code + ';return ' + name)(...Object.values(bindings));
+  }
+  const surfaceExportSize = actual('surfaceExportSize', {});
+  const assertCalendarRasterBudget = actual('assertCalendarRasterBudget', {calendarPageOrder, resolvePrintSurface, surfaceExportSize});
+  const syncCatalogProduct = actual('syncCatalogProduct', {resolvePrintSurface, getSurfaceLayout: actual('getSurfaceLayout', {}), surfaceExportSize});
+  const changeCalendarYear = actual('changeCalendarYear', {syncCatalogProduct, catalog: product.catalog, draft: product, updateCalendarYear, assertCalendarRasterBudget, updateCatalog: next => {updated = next;}, onNotify: message => assert.fail(message)});
+  const change = Function('changeCalendarYear', handlerCode + ';return change;')(changeCalendarYear);
   change(2028);
   const updatedLayout = updated.layouts.find(item => item.surfaceId === february.id);
   assert.deepEqual(updatedLayout.layers.filter(layer => layer.type === 'image' || layer.id === personal.id), layout.layers.filter(layer => layer.type === 'image' || layer.id === personal.id));
@@ -287,7 +296,7 @@ for (const allDisabled of [false, true]) {
 test('year change creates missing month with safe authored layers and legacy placement across disabled retained dimensions', async t => {
  const fs = await import('node:fs/promises'), os = await import('node:os'), path = await import('node:path');
  const {createProductType, createCatalogProduct, validateCatalogProduct} = await import('../shared/catalog.mjs');
- const {fitLayerToSurfaces} = await import('../shared/print-layout.mjs');
+ const {fitLayerToSurfaces,resolvePrintSurface} = await import('../shared/print-layout.mjs');
  const {startServer} = await import('../server/index.mjs');
  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-calendar-missing-size-')), app = await startServer({dataDir: dir});
  t.after(async () => {await app.close(); await fs.rm(dir, {recursive: true, force: true});});

@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import {validateAIReferences, readAIReferences} from './ai-references.mjs';
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -63,19 +64,8 @@ async function responseJson(response) {
   return value;
 }
 
-async function referenceContent(store, ids = []) {
-  const content = [];
-  for (const id of ids) {
-    const asset = await store.assetById(id);
-    if (!asset) throw new Error(`Reference asset not found: ${id}`);
-    const bytes = await fs.readFile(asset.path);
-    content.push({ type: 'input_image', image_url: `data:${asset.mimeType};base64,${bytes.toString('base64')}` });
-  }
-  return content;
-}
-
-async function runOpenAI({ connection, secret, job, store, signal }) {
-  const content = [{ type: 'input_text', text: job.prompt }, ...(await referenceContent(store, job.referenceAssetIds))];
+async function runOpenAI({ connection, secret, job, store, signal, references }) {
+  const content = [{ type: 'input_text', text: job.prompt }, ...references.map(({asset, bytes}) => ({type: 'input_image', image_url: `data:${asset.mimeType};base64,${bytes.toString('base64')}`}))];
   const body = {
     model: connection.model || (job.kind === 'chat' ? 'gpt-5.1' : 'gpt-5.1'),
     input: [{ role: 'user', content }]
@@ -96,13 +86,11 @@ async function runOpenAI({ connection, secret, job, store, signal }) {
   return { output: text };
 }
 
-async function runAnthropic({ connection, secret, job, store, signal }) {
+async function runAnthropic({ connection, secret, job, store, signal, references }) {
   if (job.kind !== 'chat') throw new Error('Anthropic API connection does not provide image output in this adapter');
   const content = [];
-  for (const id of job.referenceAssetIds || []) {
-    const asset = await store.assetById(id);
-    if (!asset) throw new Error(`Reference asset not found: ${id}`);
-    content.push({ type: 'image', source: { type: 'base64', media_type: asset.mimeType, data: (await fs.readFile(asset.path)).toString('base64') } });
+  for (const {asset, bytes} of references) {
+    content.push({ type: 'image', source: { type: 'base64', media_type: asset.mimeType, data: bytes.toString('base64') } });
   }
   content.push({ type: 'text', text: job.prompt });
   const value = await responseJson(await fetch('https://api.anthropic.com/v1/messages', {
@@ -253,7 +241,7 @@ function blocksOutput(blocks = []) {
   return blocks.filter(block => block.type === 'text').map(block => block.text).join('');
 }
 
-async function runACP({ connection, job, store, signal, registerCancel, onProgress, onChunk, onCommands }) {
+async function runACP({ references, connection, job, store, signal, registerCancel, onProgress, onChunk, onCommands }) {
   if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
   const { command, args } = acpCommand(connection);
   const runtime = await prepareACPRuntime(store, connection.provider, job.id);
@@ -311,11 +299,9 @@ async function runACP({ connection, job, store, signal, registerCancel, onProgre
     const session = await withTimeout(Promise.race([spawnFailure, rpc.newSession({ cwd: runtime.cwd, mcpServers: [], ...(ACP_SESSION_META[connection.provider] ? { _meta: ACP_SESSION_META[connection.provider] } : {}) })]), 30000, 'ACP session creation timed out');
     sessionId = session.sessionId;
     const prompt = [{ type: 'text', text: job.prompt }];
-    for (const id of job.referenceAssetIds || []) {
-      const asset = await store.assetById(id);
-      if (!asset) throw new Error(`Reference asset not found: ${id}`);
+    for (const {asset, bytes} of references) {
       if (!initialized.agentCapabilities?.promptCapabilities?.image) throw new Error('ACP agent does not support image input');
-      prompt.push({ type: 'image', mimeType: asset.mimeType, data: (await fs.readFile(asset.path)).toString('base64') });
+      prompt.push({ type: 'image', mimeType: asset.mimeType, data: bytes.toString('base64') });
     }
     // The SDK leaves a pending request unsettled when the adapter dies, so the turn also ends when the connection closes.
     const result = await Promise.race([
@@ -478,7 +464,9 @@ export function createAIManager(store, { commandWaitMs = COMMAND_WAIT_MS } = {})
         .filter(previous => previous.id !== job.id && previous.connectionId === connection.id && previous.kind === 'chat' && previous.status === 'succeeded' && previous.output)
         .slice(0, 6).reverse();
       const contextualJob = history.length ? { ...job, prompt: contextualPrompt(connection.provider, history, job.prompt) } : job;
+      const references = await readAIReferences(store, job.referenceAssetIds);
       const common = {
+        references,
         connection, secret, job: contextualJob, store, signal: controller.signal,
         registerCancel: fn => {
           cancelProvider = fn;
@@ -510,6 +498,8 @@ export function createAIManager(store, { commandWaitMs = COMMAND_WAIT_MS } = {})
   }
 
   async function run(job, connection) {
+    const references = await validateAIReferences(store, job.referenceAssetIds);
+    job.referenceAssetIds = references.ids;
     await store.upsert('jobs', job);
     const execution = execute(job, connection);
     executions.set(job.id, execution);
