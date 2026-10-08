@@ -10,7 +10,7 @@ import { readShopifyMapping } from './shopify-mapping.mjs';
 import { renderNativeSnapshotView } from './native-snapshot.mjs';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
 import { TEXT_RASTER_LIMITS, planTextRaster, assertTextRasterTotal, assertRenderedTextRaster, assertCatalogTextRasterBudget } from '../shared/text-raster-budget.mjs';
-import { validateCatalogProduct } from '../shared/catalog.mjs';
+import { validateCatalogProduct, assertPrintPanelBudget } from '../shared/catalog.mjs';
 import { constrainSurfacePlacement, getPrintableRect, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface, resolvePrintSurfaces } from '../shared/print-layout.mjs';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/storefront/', import.meta.url));
@@ -424,6 +424,8 @@ function printArtworkDimensions(product, view = 'front', surfaceId) {
 export async function renderPrintArtworkView(store, template, values, view = 'front', surfaceId, textBudget = {actualPixels: 0}) {
   const product = template.product;
   const catalog = product.catalog;
+  if (!['front', 'back'].includes(view)) throw Object.assign(new Error('Print panel budget: unsupported view'), {status: 400});
+  if (catalog) assertPrintPanelBudget(catalog.typeSnapshot, [view]);
   const {surface, width, height} = printArtworkDimensions(product, view, surfaceId);
   const layout = catalog?.layouts.find(item => item.surfaceId === surface?.id);
   const selectedColor = catalog?.variants.find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId)?.colorHex || product.color;
@@ -514,6 +516,7 @@ function customizationSlotTarget(catalog) {
 
 export async function renderArtwork(store, template, values) {
   const product = template.product;
+  if (product.catalog) assertPrintPanelBudget(product.catalog.typeSnapshot);
   assertCatalogTextRasterBudget(product);
   const textBudget = {actualPixels: 0};
   const catalog = product.catalog;

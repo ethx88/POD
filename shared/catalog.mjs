@@ -11,6 +11,7 @@ const STATUS_VALUES = new Set(['draft', 'ready', 'archived']);
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const PRODUCT_TITLE_LIMIT = 240;
 const SHOPIFY_OPTION_LABEL_LIMIT = 255;
+export const PRINT_PANEL_LIMITS = Object.freeze({perView: 2, total: 4, calendarPages: 13});
 const DEFAULT_PLACEMENT = Object.freeze({ x: .2, y: .2, width: .6, height: .6, rotation: 0 });
 const MUG_PLACEMENT = Object.freeze({ x: .1, y: .2, width: .3, height: .6, rotation: 0 });
 
@@ -479,8 +480,29 @@ function invalidSurfaceResolution(surface) {
   return null;
 }
 
+function printPanelBudgetError(type, requestedViews) {
+  if (requestedViews && requestedViews.some(view => !['front', 'back'].includes(view))) return 'Print panel budget: unsupported view';
+  if (!Array.isArray(type?.surfaces)) return 'Print panel budget: invalid surface array';
+  if (type.surfaces.some(surface => !Array.isArray(surface?.views) || !surface.views.length
+    || surface.views.some(view => !['front', 'back'].includes(view)))) return 'Print panel budget: invalid surface views';
+  const calendar = type.kind === 'calendar' && type.templateKind === 'calendar';
+  if (calendar) return type.surfaces.length > PRINT_PANEL_LIMITS.calendarPages ? 'Print panel budget: calendar has more than thirteen alternative pages' : null;
+  if (!requestedViews && type.surfaces.length > PRINT_PANEL_LIMITS.total) return 'Print panel budget: at most four print surfaces are supported';
+  for (const view of requestedViews || ['front', 'back']) {
+    if (type.surfaces.filter(surface => surface.views.includes(view)).length > PRINT_PANEL_LIMITS.perView) return `Print panel budget: at most two surfaces may share the ${view} view`;
+  }
+  return null;
+}
+
+export function assertPrintPanelBudget(type, requestedViews) {
+  const error = printPanelBudgetError(type, requestedViews);
+  if (error) throw Object.assign(new Error(error), {status: 400});
+}
+
 function invalidTypeRenderingContract(type) {
   if (PRODUCT_KIND_SET.has(type.kind) && PRODUCT_KIND_SET.has(type.templateKind) && type.kind !== type.templateKind) return 'Product kind must match its template kind';
+  const panelError = printPanelBudgetError(type);
+  if (panelError) return panelError;
   for (const [field, max] of [['description', 50000], ['material', 1000]]) {
     if (type[field] !== undefined && (typeof type[field] !== 'string' || type[field].length > max)) return `Invalid type ${field}: use a string of at most ${max} characters`;
   }

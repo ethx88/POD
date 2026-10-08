@@ -9,7 +9,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {startServer} from '../server/index.mjs';
 import {createStorefrontHandler} from '../server/storefront.mjs';
-import {createProductType,createCatalogProduct} from '../shared/catalog.mjs';
+import {createProductType,createCatalogProduct,assertPrintPanelBudget} from '../shared/catalog.mjs';
 import {assertCatalogTextRasterBudget} from '../shared/text-raster-budget.mjs';
 import {resolvePrintSurface,resolvePrintSurfaces,layoutDrawsInk} from '../shared/print-layout.mjs';
 import {renderPrintArtworkView} from '../server/storefront.mjs';
@@ -25,7 +25,7 @@ const body=name=>ast.statements.find(node=>ts.isFunctionDeclaration(node)&&node.
 function routingHarness() {
   const calls=[];
   const renderPrint=async(store,template,values,view,id,budget)=>{calls.push({view,id,budget,prior:budget.actualPixels,values});budget.actualPixels+=10;return Buffer.from([1]);};
-  const render=Function('assertCatalogTextRasterBudget','resolvePrintSurface','resolvePrintSurfaces','layoutDrawsInk','renderPrintArtworkView','renderNativeSnapshotView','concatenateNativeViews',`${body('customizationSlotTarget')}\n${body('renderArtwork')}\nreturn renderArtwork;`)(assertCatalogTextRasterBudget,resolvePrintSurface,resolvePrintSurfaces,layoutDrawsInk,renderPrint,async()=>Buffer.from([1]),async()=>Buffer.from([1]));
+  const render=Function('assertPrintPanelBudget','assertCatalogTextRasterBudget','resolvePrintSurface','resolvePrintSurfaces','layoutDrawsInk','renderPrintArtworkView','renderNativeSnapshotView','concatenateNativeViews',`${body('customizationSlotTarget')}\n${body('renderArtwork')}\nreturn renderArtwork;`)(assertPrintPanelBudget,assertCatalogTextRasterBudget,resolvePrintSurface,resolvePrintSurfaces,layoutDrawsInk,renderPrint,async()=>Buffer.from([1]),async()=>Buffer.from([1]));
   return {render,calls};
 }
 test('actual snapshot routing shares sixth-argument budget between backpack physical panels and owns slots once',async()=>{

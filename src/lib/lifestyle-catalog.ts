@@ -4,7 +4,6 @@ import {hasValidCalendarMockupPage, LIFESTYLE_PROJECTION} from '../../shared/moc
 import {layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface} from '../../shared/print-layout.mjs';
 import {renderCatalogArtwork} from './product-mockup';
 import {loadMockupImage} from './mockup-renderer';
-import {constrainPlacement, drawFlatArtwork} from '../editor/geometry.mjs';
 
 export function lifestyleSurface(product: Product, view: 'front'|'back', surfaceId?: string) {
   if (!hasCatalogSnapshot(product)) throw new Error('Catalog đã lưu cần sửa dữ liệu rõ ràng.');
@@ -29,17 +28,12 @@ export async function prepareCatalogLifestyleArtwork(product: Product, view: 'fr
   const image = !layout?.layers?.length && url ? await loadMockupImage(url) : undefined;
   const variant = product.catalog.variants.find(item => item.colorId === product.catalog!.selectedColorId && item.sizeId === product.catalog!.selectedSizeId);
   const full = document.createElement('canvas');
-  const pixels = layout ? await renderCatalogArtwork(image, layout, surface, product.catalog.selectedColorId, true, false, variant?.colorHex ?? product.color) : undefined;
-  const safeWidth = Math.max(1, Math.round(product.exportWidth ?? 1800)), safeHeight = Math.max(1, Math.round(product.exportHeight ?? 2400));
-  const scale = Math.min(1, 1200 / Math.max(safeWidth, safeHeight));
-  full.width = pixels?.width ?? Math.max(1, Math.round(safeWidth * scale)); full.height = pixels?.height ?? Math.max(1, Math.round(safeHeight * scale));
+  const fallbackLayout = {surfaceId: surface.id, artworkUrl: url, placement: view === 'back' ? product.backPlacement ?? product.placement : product.placement};
+  const pixels = await renderCatalogArtwork(image, layout ?? fallbackLayout, surface, product.catalog.selectedColorId, true, false, variant?.colorHex ?? product.color);
+  full.width = pixels.width; full.height = pixels.height;
   const context = full.getContext('2d');
   if (!context) throw new Error('Không thể chuẩn bị vùng in.');
-  if (pixels) context.putImageData(pixels, 0, 0);
-  else {
-    context.imageSmoothingEnabled = true; context.imageSmoothingQuality = 'high';
-    drawFlatArtwork(context, image!, constrainPlacement(view === 'back' ? product.backPlacement ?? product.placement : product.placement, safeWidth / safeHeight), full.width, full.height);
-  }
+  context.putImageData(pixels, 0, 0);
   if (surface.kind !== 'wrap') return {image: full, width: full.width, height: full.height};
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(full.width / 2)); canvas.height = full.height;
@@ -50,7 +44,7 @@ export async function prepareCatalogLifestyleArtwork(product: Product, view: 'fr
 }
 
 export function createCatalogLifestyleRecipe(product: Product, view: 'front'|'back', composition: Omit<CatalogLifestyleRecipe, 'version'|'compositor'|'projection'|'view'|'product'|'surfaceId'>, surfaceId?: string): CatalogLifestyleRecipe {
-  const {surface} = lifestyleSurface(product, view, surfaceId);
+  const {surface, fallback} = lifestyleSurface(product, view, surfaceId);
   if (!surface) throw new Error('Vùng in đã chọn không tồn tại.');
-  return structuredClone({...composition, version: 1, compositor: MOCKUP_COMPOSITOR, projection: LIFESTYLE_PROJECTION, surfaceId: surface.id, view, product});
+  return structuredClone({...composition, version: 1, compositor: MOCKUP_COMPOSITOR, projection: LIFESTYLE_PROJECTION, surfaceId: surface.id, view, product, ...(fallback ? {fallbackRasterization: 'physical-panel-v1' as const} : {})});
 }

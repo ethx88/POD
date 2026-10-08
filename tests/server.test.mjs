@@ -158,6 +158,7 @@ test('OpenAI fixture job succeeds and cancelled jobs never become successful', a
   globalThis.fetch = async (url, options) => {
     if (String(url).startsWith('http://127.0.0.1')) return nativeFetch(url, options);
     if (mode === 'success') return new Response(JSON.stringify({ output_text: 'Fixture response', output: [] }), { status: 200 });
+    if (options.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
     return await new Promise((resolve, reject) => {
       options.signal.addEventListener('abort', () => reject(new DOMException('Cancelled', 'AbortError')), { once: true });
     });

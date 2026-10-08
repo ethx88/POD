@@ -16,13 +16,13 @@ import {startServer} from '../server/index.mjs';
 const require=createRequire(import.meta.url);
 const quad=[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}];
 function product(kind='backpack') {const p=createCatalogProduct(createProductType(kind),{id:'design',title:'Fallback',imageUrl:''},{id:'fallback-product'});p.artworkUrl='/assets/front';p.backArtworkUrl='/assets/back';return p;}
-function proof(p,id,view='front') {return {id:'proof',productId:p.id,imageUrl:'/assets/proof',status:'approved',lifestyleRecipe:{version:1,compositor:MOCKUP_COMPOSITOR,projection:LIFESTYLE_PROJECTION,view,surfaceId:id,product:structuredClone(p),backgroundUrl:'/assets/photo',quad,texture:0,shadow:0,opacity:100,displacement:0}};}
+function proof(p,id,view='front') {return {id:'proof',productId:p.id,imageUrl:'/assets/proof',status:'approved',lifestyleRecipe:{version:1,compositor:MOCKUP_COMPOSITOR,projection:LIFESTYLE_PROJECTION,fallbackRasterization:'physical-panel-v1',view,surfaceId:id,product:structuredClone(p),backgroundUrl:'/assets/photo',quad,texture:0,shadow:0,opacity:100,displacement:0}};}
 test('Existing Lifestyle fallback belongs to frozen selection, preserves blank and peer suppression and invalidates changed pixels',()=>{
  const p=product();p.catalog.selectedSurfaceId='front-pocket';p.catalog.layouts=[];
  const m=proof(p,'front-pocket');assert.ok(isCurrentApprovedMockup(m,p));assert.ok(mockupDrawsInk(m,p));assert.equal(countCurrentApprovedMockups(p,[m]),1);
  for(const change of [q=>q.artworkUrl='/assets/changed',q=>q.placement.x+=.1]) {const q=structuredClone(p);change(q);assert.equal(isCurrentApprovedMockup(m,q),false);}
  assert.equal(mockupDrawsInk(proof(p,'main-panel'),p),false,'explicit picker cannot transfer fallback ownership');
- const historical=proof(p,undefined);assert.equal(mockupDrawsInk(historical,p),false,'old omitted recipe remains pinned first panel');
+ const historical=proof(p,undefined);delete historical.lifestyleRecipe.fallbackRasterization;assert.equal(mockupDrawsInk(historical,p),false,'old omitted recipe remains pinned first panel');
  const blank=structuredClone(p);blank.catalog.layouts=[{surfaceId:'front-pocket',artworkUrl:'',placement:structuredClone(p.placement)}];assert.equal(mockupDrawsInk(proof(blank,'front-pocket'),blank),false);
  const invalid=structuredClone(p);invalid.catalog.selectedSurfaceId='unknown';assert.equal(mockupDrawsInk(proof(invalid,'front-pocket'),invalid),false);
  const malformed=structuredClone(p);malformed.catalog={};assert.equal(mockupDrawsInk(proof(malformed,'front-pocket'),malformed),false);
@@ -32,6 +32,12 @@ test('Existing Lifestyle fallback belongs to frozen selection, preserves blank a
  assert.ok(mockupDrawsInk(proof(shirt,back,'back'),shirt));shirt.backArtworkUrl='';assert.equal(mockupDrawsInk(proof(shirt,back,'back'),shirt),false);
 });
 
+test('unmarked historical fallback stays immutable and requires an explicit physical proof even at matching canvas aspect',()=>{
+ const p=product();p.catalog.selectedSurfaceId='front-pocket';p.catalog.layouts=[];p.exportWidth=1200;p.exportHeight=660;
+ const compatible=proof(p,'front-pocket');delete compatible.lifestyleRecipe.fallbackRasterization;const original=structuredClone(compatible);
+ assert.equal(isCurrentApprovedMockup(compatible,p),false);assert.deepEqual(compatible,original);
+ const mismatch=structuredClone(compatible);mismatch.lifestyleRecipe.product.exportHeight=300;assert.equal(isCurrentApprovedMockup(mismatch,p),false);assert.deepEqual(compatible,original);
+});
 test('actual authoring callback renders selected layoutless Lifestyle/native PNG and saves approved frozen pixels through API/restart', {timeout:90000},async t=>{
  const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'pod-round40-pinning-'));let app=await startServer({dataDir:path.join(tmp,'data')}),vite;
  t.after(async()=>{vite?.httpServer?.closeAllConnections();await vite?.close();await app.close();await fs.rm(tmp,{recursive:true,force:true});});
@@ -76,7 +82,7 @@ test('actual authoring callback renders selected layoutless Lifestyle/native PNG
  })()`;
  const script=path.join(tmp,'fixture.cjs'),result=path.join(tmp,'result.json');await fs.writeFile(script,`const {app,BrowserWindow}=require('electron');const fs=require('node:fs/promises');const network=[];app.whenReady().then(async()=>{try{const w=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true}});w.webContents.session.webRequest.onCompleted(d=>{if(d.url.includes('/assets/')||d.url.includes('/api/')||d.statusCode>=400)network.push({url:d.url,statusCode:d.statusCode});});w.webContents.session.webRequest.onErrorOccurred(d=>network.push({url:d.url,error:d.error}));await w.loadURL(${JSON.stringify(`http://127.0.0.1:${vite.httpServer.address().port}/__round40-pinning`)});const result=await w.webContents.executeJavaScript(${JSON.stringify(browserCode)});await fs.writeFile(${JSON.stringify(result)},JSON.stringify({...result,network}));app.quit();}catch(e){console.error(JSON.stringify({message:String(e),network}));app.exit(1);}});`);
  const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;await promisify(execFile)(require('electron'),[script],{env,timeout:65000,maxBuffer:1024*1024});
- const r=JSON.parse(await fs.readFile(result,'utf8'));assert.deepEqual(r.product,r.original);assert.equal(r.width,600);assert.equal(r.height,300);assert.ok(r.peerRejected);assert.ok(r.blankRejected);assert.ok(r.invalidRejected);assert.deepEqual(r.wrapPixels,{front:[255,0,0,255],back:[0,0,255,255],width:300,height:300});assert.ok(r.messages.length);assert.ok(r.messages.every(m=>!m[1]?.error),JSON.stringify(r.messages));
+ const r=JSON.parse(await fs.readFile(result,'utf8'));assert.deepEqual(r.product,r.original);assert.equal(r.width,1200);assert.equal(r.height,660);assert.ok(r.peerRejected);assert.ok(r.blankRejected);assert.ok(r.invalidRejected);assert.deepEqual(r.wrapPixels,{front:[255,0,0,255],back:[0,0,255,255],width:600,height:518});assert.ok(r.messages.length);assert.ok(r.messages.every(m=>!m[1]?.error),JSON.stringify(r.messages));
  const decode=u=>Buffer.from(u.split(',')[1],'base64');
  assert.deepEqual(await sharp(decode(r.reopenedLifestylePNG)).raw().toBuffer(),await sharp(decode(r.lifestylePNG)).raw().toBuffer(),'frozen original-owner recipe renders identical actual Lifestyle pixels after editor selection changes');
  assert.equal(r.editorSelection.catalog.selectedSurfaceId,'main-panel');assert.equal(r.captured.product.catalog.selectedSurfaceId,'front-pocket');

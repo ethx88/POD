@@ -1409,7 +1409,7 @@ async function withSyncLock(key, operation) {
   try { return await current; } finally { if (syncLocks.get(key) === current) syncLocks.delete(key); }
 }
 
-export async function reconcileShopifyProduct(storeRecord, product, storage, { expectedRemoteUpdatedAt, signal } = {}) {
+export async function reconcileShopifyProduct(storeRecord, product, storage, { expectedRemoteUpdatedAt, signal, expectedMutationVersion = storage.mutationVersion?.() } = {}) {
   validateProductTags(product.tags);
   validateProductDescription(product);
   validateShopifyProductCatalog(product);
@@ -1436,8 +1436,11 @@ export async function reconcileShopifyProduct(storeRecord, product, storage, { e
     const unmappedRemoteVariantIds = unmappedCatalogRemoteVariants(mapping, current, catalogPreflight(product, storeRecord.id), false);
     const pendingMedia = Object.fromEntries(Object.entries(mapping.pendingMedia || {})
       .filter(([, pending]) => !(pending && typeof pending === 'object' && pending.unresolved)));
-    await storage.upsert('remoteMaps', {
+    if (typeof storage.commitProductMapping !== 'function') throw Object.assign(new Error('Reconciliation storage requires atomic product mapping checkpoints.'), {status: 503});
+    await storage.commitProductMapping({
       ...mapping,
+      storeId: mapping.storeId ?? storeRecord.id,
+      productId: mapping.productId ?? product.id,
       remoteUpdatedAt: current.updatedAt,
       remoteFingerprint: remoteProductFingerprint(current, Boolean(product.catalog)),
       pendingMedia,
@@ -1446,7 +1449,7 @@ export async function reconcileShopifyProduct(storeRecord, product, storage, { e
       unmappedRemoteVariantIds,
       lastError: unmappedRemoteVariantIds.length ? uncoveredVariantMessage(unmappedRemoteVariantIds) : undefined,
       updatedAt: new Date().toISOString()
-    });
+    }, mapping, product, {expectedMutationVersion});
     return { ...result, reconciled: unmappedRemoteVariantIds.length === 0, unmappedRemoteVariantIds };
   });
 }
@@ -1532,7 +1535,7 @@ async function readOrderWindow(storeRecord, storage, signal, resolveSnapshot, id
   };
   const lane = checkpoint[laneName];
   const budget = {...ORDER_REFRESH_LIMITS}, orders = [], snapshots = new Map();
-  let commitFailed = false;
+  let commitFailed = false, remoteResolutionFailed = false;
   async function persist(order, expectedOrder) {
     if (!order && lane.pending) lane.pending.staged = true;
     checkpoint.revision = (expected?.revision || 0) + 1;
@@ -1557,9 +1560,12 @@ async function readOrderWindow(storeRecord, storage, signal, resolveSnapshot, id
             const snapshotId = await storage.getSecret('storefront-snapshot', tokenHash);
             const local = snapshotId ? await storage.get('customizations', snapshotId) : null;
             if (local || !resolveSnapshot) return local;
+            // An outage is shared by this refresh only; local bindings and later durable retries still work.
+            if (remoteResolutionFailed) throw Object.assign(new Error('Snapshot backend unavailable during this refresh'), {snapshotResolutionFailure: true});
             try {return await resolveSnapshot(token);}
             catch (error) {
               if (error.status === 409 || error.code === 'REVISION_CONFLICT') throw error;
+              remoteResolutionFailed = true;
               throw Object.assign(new Error('Snapshot resolution failed', {cause: error}), {snapshotResolutionFailure: true});
             }
           })());

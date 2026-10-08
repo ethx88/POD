@@ -45,8 +45,10 @@ function mockRemote(handler, nodes = [], recentNodes = []) {
 test('retry rotates past four outage tokens, preserves recent/history progress, and cleans its private cursor after recovery',async t => {
  const f = await fixture(t); await seedFailed(f,1,12); let outage = true; const looked = [];
  mockRemote(url => {const index = Number(decodeURIComponent(url.split('/').at(-1)).slice(6));looked.push(index);return outage && index < 4 ? new Response('Unavailable',{status:503}) : Response.json(binding(index));},[order(99,[])],[order(100,[])]);
- assert.equal((await f.refresh()).status,200); assert.ok(await f.app.store.get('orders','shop:99'),'history progresses during outage'); assert.deepEqual(looked,[0,1,2,3]);
- await f.restart(); assert.equal((await f.refresh()).status,200); assert.deepEqual(looked.slice(4),[4,5,6,7]); assert.ok(await f.app.store.get('orders','shop:100'),'recent new orders progress during outage');
+ assert.equal((await f.refresh()).status,200); assert.ok(await f.app.store.get('orders','shop:99'),'history progresses during outage'); assert.deepEqual(looked,[0]);
+ const deferred = await f.app.store.get('orders','shop:1'); assert.ok(deferred.lineItems.slice(0,4).every(item=>item.customizationReviewReason==='snapshot_resolution_failed'));
+ assert.equal((await f.app.store.list('orderRefreshes'))[0].retry.progress['shop:1'].nextLine,4);
+ await f.restart(); assert.equal((await f.refresh()).status,200); assert.deepEqual(looked.slice(1),[4,5,6,7]); assert.ok(await f.app.store.get('orders','shop:100'),'recent new orders progress during outage');
  const checkpoint = (await f.app.store.list('orderRefreshes'))[0]; assert.ok(checkpoint.retry.progress['shop:1']); assert.ok(!JSON.stringify(checkpoint.retry).includes('token_'));
  outage = false;
  for(let i=0;i<8 && Object.keys((await f.app.store.list('orderRefreshes'))[0].retry.progress).length;i++) assert.equal((await f.refresh()).status,200);

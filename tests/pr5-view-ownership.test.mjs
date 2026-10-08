@@ -103,13 +103,16 @@ test('unsupported runtime back restrictions keep priority and callbacks leave th
 });
 
 test('multi-panel catalog editor retains additional same-view surfaces', {skip: !multiplePanels}, () => {
-  const source = createProductType('backpack'), state = harness(source);
+  const source = createProductType('backpack'), before = structuredClone(source), state = harness(source);
+  validateProductType(source);
+  assert.equal(source.surfaces.filter(surface => surface.views.includes('front')).length, 2);
   assert.equal(state.controls().add.props.disabled, false);
   state.controls().add.props.onClick();
   assert.equal(state.draft.surfaces.length, source.surfaces.length + 1);
   const front = state.controls().front;
   assert.equal(front.props.disabled, false); front.props.onClick();
-  validateProductType(state.draft);
-  assert.ok(state.draft.surfaces.filter(surface => surface.views.includes('front')).length > 1);
+  assert.throws(() => validateProductType(state.draft), /Print panel budget: at most two surfaces may share the front view/);
+  assert.equal(state.draft.surfaces.filter(surface => surface.views.includes('front')).length, 3);
+  assert.deepEqual(source, before);
   assert.deepEqual(source.surfaces, state.draft.surfaces.slice(0, source.surfaces.length));
 });

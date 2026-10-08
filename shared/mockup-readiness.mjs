@@ -58,14 +58,14 @@ export function catalogVisualState(product, recipeRevision, view, compositor, pr
   });
   // Each inked catalog panel uses its own physical export size. Blank peers cannot
   // affect these pixels. A selected layoutless panel instead reads the product's
-  // flat artwork, placement and export size, so retain those fallback fields.
+  // flat artwork and placement through the same physical panel rasterization.
   const selectedLayout = (catalog.layouts || []).find(item => item.surfaceId === selected?.id);
   const drawsFlatFallback = selected && !selectedLayout && panelDrawsInk(product, selected, selected, view);
   const flat = surface && !drawsFlatFallback
     ? {exportWidth: Math.max(1, Math.round(surface.widthMm * surface.dpi / 25.4)), exportHeight: Math.max(1, Math.round(surface.heightMm * surface.dpi / 25.4))}
     : {
-      exportWidth: product.exportWidth,
-      exportHeight: product.exportHeight,
+      exportWidth: selected ? Math.max(1, Math.round(selected.widthMm * selected.dpi / 25.4)) : product.exportWidth,
+      exportHeight: selected ? Math.max(1, Math.round(selected.heightMm * selected.dpi / 25.4)) : product.exportHeight,
       flatArtworkUrl: (view === 'back' ? product.backArtworkUrl : product.artworkUrl) ?? '',
       flatPlacement: (view === 'back' ? product.backPlacement : product.placement) ?? null
     };
@@ -211,6 +211,12 @@ export function catalogLifestyleVisualState(product, recipe) {
   // Resolve automatic text ink with the exact variant color passed to the print compositor.
   const fallbackId = semanticSurface && fallback.id === recipe.surfaceId ? surface.id : fallback.id;
   const mayUseFallback = surface.id === fallbackId || catalog.layouts.some(layout => layout.surfaceId === surface.id);
+  const capturedLayout = recipe.product.catalog.layouts.find(layout => layout.surfaceId === (recipe.surfaceId ?? surfaceId));
+  // Historical flat fallback used legacy dimensions, bounds and image sampling.
+  // Without an explicit rasterization marker the shared proof cannot establish pixel parity.
+  // Keep the captured recipe and image, but require a new physical-panel proof.
+  if (!capturedLayout && surface.id === fallbackId && recipe.fallbackRasterization !== 'physical-panel-v1') return null;
+
   const scoped = {...product, ...(!mayUseFallback ? {artworkUrl: '', backArtworkUrl: ''} : {}), catalog: {...catalog, selectedSurfaceId: surface.id,
     typeSnapshot: {...catalog.typeSnapshot, surfaces: catalog.typeSnapshot.surfaces.filter(item => item.id === surface.id)},
     layouts: catalog.layouts.filter(item => item.surfaceId === surface.id).map(layout => ({...layout,
