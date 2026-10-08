@@ -7,9 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { createAIManager, testAIConnection } from './ai.mjs';
 import { migrateCatalog } from './catalog.mjs';
 import { createStorage } from './storage.mjs';
-import { createCatalogProduct, validateCatalogProduct, validateProductType, validateStoreOverrides } from '../shared/catalog.mjs';
+import { createCatalogProduct, validateCatalogProduct, validateProductType, validateStoreOverrides, hasCatalogSnapshot } from '../shared/catalog.mjs';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
-import { readShopifyMapping, storeCredentialIdentity, normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore, deriveMockupApprovals } from './shopify.mjs';
+import { readShopifyMapping, storeCredentialIdentity, normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore, deriveMockupApprovals, validateProductTags } from './shopify.mjs';
 import { createStorefrontHandler, normalizeRemote, remoteJson, publishRemoteTemplate, discardRemoteStagedPublication } from './storefront.mjs';
 
 const PUBLIC_COLLECTIONS = new Set(['productTypes', 'designs', 'products', 'templates', 'stores', 'connections', 'orders', 'jobs', 'mockups']);
@@ -26,7 +26,7 @@ export function catalogSyncFingerprint(product, storeId) {
   // Personalization slots are published through the customizer, never the Shopify listing sync.
   // Without a target store this describes shared content for global readiness; listing proofs always pass storeId.
   const {revision, status, createdAt, updatedAt, slots, storeOverrides, ...content} = product;
-  if (product.catalog) {
+  if (hasCatalogSnapshot(product)) {
     // Catalog listings read the complete variant/layout set, not the editor's preview selection.
     const {selectedColorId, selectedSizeId, selectedSurfaceId, ...catalog} = product.catalog;
     content.catalog = catalog;
@@ -316,6 +316,7 @@ function validateRecord(collection, record, existing) {
   if (record.id != null) assertId(record.id);
   if (collection === 'products') {
     assertString(record.title, 'title', { max: 240 });
+    validateProductTags(record.tags);
     if (record.mockupBackgroundColor !== undefined && (typeof record.mockupBackgroundColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(record.mockupBackgroundColor))) throw new HttpError(400, 'Invalid mockup background: use a 6-digit hex color');
     if (!PRODUCT_KIND_SET.has(record.kind)) throw new HttpError(400, 'Invalid product kind');
     if (record.templateAssetRevision !== undefined && !(record.kind === 'pet-bowl' && record.templateAssetRevision === 'pet-bowl-r2')) throw new HttpError(400, 'Unsupported template asset revision');
@@ -976,6 +977,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const product = await store.get('products', body.productId);
         if (!storeRecord) throw new HttpError(404, 'Store not found');
         if (!product) throw new HttpError(404, 'Product not found');
+        validateProductTags(product.tags);
         const identityStore = store.forStoreIdentity(storeRecord);
         const result = await syncShopifyProduct(storeRecord, product, identityStore, { publish: body.publish === true });
         const now = new Date().toISOString();
@@ -1081,6 +1083,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const product = await store.get('products', body.productId);
         if (!storeRecord) throw new HttpError(404, 'Store not found');
         if (!product) throw new HttpError(404, 'Product not found');
+        validateProductTags(product.tags);
         const result = await reconcileShopifyProduct(storeRecord, product, store.forStoreIdentity(storeRecord), { expectedRemoteUpdatedAt: body.expectedRemoteUpdatedAt });
         return sendJson(res, 200, result, origin);
       }

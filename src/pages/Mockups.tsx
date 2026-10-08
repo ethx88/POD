@@ -10,7 +10,7 @@ import {renderProductMockup} from '../lib/product-mockup';
 import {createCatalogLifestyleRecipe, lifestyleSurface, prepareCatalogLifestyleArtwork} from '../lib/lifestyle-catalog';
 import {catalogLifestyleVisualState, countCurrentApprovedMockups, hasValidCalendarMockupPage, LIFESTYLE_PROJECTION} from '../../shared/mockup-readiness.mjs';
 import {canvasToBlob, getMaskCompatibility, isRecipeOutdated, isSafeImageSource, loadMockupImage, normalizeQuad, renderMockup, validateQuad, type Quad} from '../lib/mockup-renderer';
-import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection} from '../../shared/catalog.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection, hasCatalogSnapshot} from '../../shared/catalog.mjs';
 import {layoutDrawsInk, resolvePrintSurface, resolvePrintSurfaces} from '../../shared/print-layout.mjs';
 import {byNewest, matches, useStudio} from '../studio';
 import './mockups.css';
@@ -48,7 +48,9 @@ export function MockupsPage() {
   const products = useMemo(() => state.products, [state.products]);
   const [tab, setTab] = useState<Tab>('template');
   const [productId, setProductId] = useState(()=>new URLSearchParams(window.location.hash.split('?')[1]).get('product')??products[0]?.id??'');
-  const product = products.find((item) => item.id === productId) ?? products[0];
+  const selectedProduct = products.find((item) => item.id === productId) ?? products[0];
+  const invalidProductCatalog = Boolean(selectedProduct?.catalog) && !hasCatalogSnapshot(selectedProduct);
+  const product = invalidProductCatalog ? undefined : selectedProduct;
   const [background, setBackground] = useState<Background | null>(null), [baseImage, setBaseImage] = useState<LoadedImage | null>(null);
   const [maskUrl, setMaskUrl] = useState(''), [maskImage, setMaskImage] = useState<LoadedImage | null>(null), [maskNote, setMaskNote] = useState('');
   const [quad, setQuad] = useState<Quad>(INITIAL_QUAD), [texture, setTexture] = useState(34), [shadow, setShadow] = useState(0), [displacement, setDisplacement] = useState(9), [opacity, setOpacity] = useState(94);
@@ -317,7 +319,8 @@ export function MockupsPage() {
     if (mockup.templateRecipe) {
       const recipe = mockup.templateRecipe;
       if (recipe.version !== 1 && recipe.version !== 2) { studio.notify('Mẫu sản phẩm này chưa được hỗ trợ.', {error: true}); return; }
-      const current = products.find(item => item.id === recipe.product.id);
+      const current = products.find(item => item.id === recipe.product?.id);
+      if (!recipe.product || [recipe.product, current].some(item => item?.catalog && !hasCatalogSnapshot(item))) { studio.notify('Catalog của sản phẩm hoặc recipe không hợp lệ. Hãy sửa catalog trước khi mở lại; ảnh đã lưu được giữ nguyên.', {error: true}); return; }
       if (!hasValidCalendarMockupPage(recipe, current)) { studio.notify('Recipe lịch cần đúng trang còn tồn tại ở mặt trước. Ảnh đã lưu được giữ nguyên.', {error: true}); return; }
       const currentRevision = recipe.version === 2 && recipe.templateRevision === 'native-alpha-v4'
         && mockupCompositor(recipe.product, recipe.compositor, recipe.view, recipe.version === 2 ? recipe.surfaceId : undefined) === MOCKUP_COMPOSITOR
@@ -334,8 +337,10 @@ export function MockupsPage() {
       return;
     }
     const current = products.find((item) => item.id === mockup.productId);
+    if (current?.catalog && !hasCatalogSnapshot(current)) { studio.notify('Catalog của sản phẩm không hợp lệ. Hãy sửa catalog trước khi mở lại; ảnh đã lưu được giữ nguyên.', {error: true}); return; }
     if (mockup.lifestyleRecipe) {
       const recipe = mockup.lifestyleRecipe;
+      if (recipe.product?.catalog && !hasCatalogSnapshot(recipe.product)) { studio.notify('Catalog của recipe không hợp lệ. Hãy sửa catalog trước khi mở lại; ảnh đã lưu được giữ nguyên.', {error: true}); return; }
       if (recipe.version !== 1 || recipe.projection !== LIFESTYLE_PROJECTION || recipe.compositor !== MOCKUP_COMPOSITOR || !recipe.product?.catalog || !Array.isArray(recipe.quad) || recipe.quad.length !== 4 || validateQuad(recipe.quad)) { studio.notify('Recipe lifestyle chưa được hỗ trợ.', {error: true}); return; }
       if (!current) { studio.notify('Sản phẩm gốc không còn tồn tại.', {error: true}); return; }
       if (!hasValidCalendarMockupPage(recipe, current)) { studio.notify('Recipe lịch cần đúng trang còn tồn tại ở mặt trước. Ảnh đã lưu được giữ nguyên.', {error: true}); return; }
@@ -463,11 +468,13 @@ export function MockupsPage() {
         }
       />
 
+      {invalidProductCatalog && <p className="warn-card" role="alert">Catalog của sản phẩm không hợp lệ. Hãy mở sản phẩm để sửa catalog trước khi tạo mockup. Recipe và ảnh đã lưu được giữ nguyên. <button type="button" className="text-button" onClick={() => studio.goto('products')}>Mở sản phẩm</button></p>}
+
       {tab === 'template' && (
         <div className="mk-template">
           <section className="panel mk-form">
             <label className="field">Sản phẩm
-              <select value={product?.id} onChange={(event) => { setProductId(event.target.value); setTemplateSurfaceId(undefined); setTemplateSnapshot(null); setTemplateEditingId(''); setTemplateWarning(''); }}>
+              <select value={selectedProduct?.id} onChange={(event) => { setProductId(event.target.value); setTemplateSurfaceId(undefined); setTemplateSnapshot(null); setTemplateEditingId(''); setTemplateWarning(''); }}>
                 {products.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
               </select>
             </label>
@@ -488,7 +495,7 @@ export function MockupsPage() {
               </select>
             </label>}
             {templateProduct?.catalog && <div className="catalog-swatches" aria-label="Màu mockup">{templateProduct.catalog.typeSnapshot.colors.filter(c=>templateProduct.catalog!.variants.some(v=>v.enabled&&v.colorId===c.id)).map(c=><button type="button" key={c.id} className={templateProduct.catalog!.selectedColorId===c.id?'selected':''} onClick={()=>{const next=structuredClone(templateProduct);next.catalog!.selectedColorId=c.id;const variant=next.catalog!.variants.find(v=>v.enabled&&v.colorId===c.id)!;next.catalog!.selectedSizeId=variant.sizeId;next.color=c.hex;setTemplateSnapshot(next);setTemplateEditingId('');setTemplateWarning('');}}><i style={{background:c.hex}}/>{c.name}</button>)}</div>}
-            {!templateHasInk && <p className="warn-card">Mặt này chưa có artwork. File xuất sẽ là sản phẩm trơn.</p>}
+            {product && !templateHasInk && <p className="warn-card">Mặt này chưa có artwork. File xuất sẽ là sản phẩm trơn.</p>}
             {templateSnapshot && (
               <div className="mk-snapshot">
                 <span>{templateWarning || 'Đang dùng trạng thái sản phẩm đã lưu trên đúng phiên bản ảnh mẫu để tái tạo mockup.'}</span>
@@ -497,8 +504,8 @@ export function MockupsPage() {
             )}
             <p className="note-card">Màu sản phẩm, hình in, độ cong và ánh sáng được ghép nhất quán giữa bản xem trước và file WebP.</p>
             <div className="mk-actions">
-              <button type="button" className="button" disabled={busy || (calendar && (templateView !== 'front' || !templateSurface))} onClick={() => exportTemplate(false)}><Download size={16} />Xuất WebP</button>
-              <button type="button" className="button primary" disabled={busy || (calendar && (templateView !== 'front' || !templateSurface))} onClick={() => exportTemplate(true)}>
+              <button type="button" className="button" disabled={!product || busy || (calendar && (templateView !== 'front' || !templateSurface))} onClick={() => exportTemplate(false)}><Download size={16} />Xuất WebP</button>
+              <button type="button" className="button primary" disabled={!product || busy || (calendar && (templateView !== 'front' || !templateSurface))} onClick={() => exportTemplate(true)}>
                 {busy ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />}Lưu bản nháp
               </button>
             </div>
@@ -529,7 +536,7 @@ export function MockupsPage() {
         <>
           <div className="mk-strip">
             <label className="field">Sản phẩm
-              <select value={product?.id} onChange={(event) => { setProductId(event.target.value); resetComposer(); }}>
+              <select value={selectedProduct?.id} onChange={(event) => { setProductId(event.target.value); resetComposer(); }}>
                 {products.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
               </select>
             </label>

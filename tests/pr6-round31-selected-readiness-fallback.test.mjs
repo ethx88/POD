@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
 import sharp from 'sharp';
-import {createProductType, createCatalogProduct, productHasInk, validateCatalogProduct, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION} from '../shared/catalog.mjs';
+import {createProductType, createCatalogProduct, productHasInk, hasCatalogSnapshot, validateCatalogProduct, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION} from '../shared/catalog.mjs';
 import {countCurrentApprovedMockups} from '../shared/mockup-readiness.mjs';
 import {startServer} from '../server/index.mjs';
 import {deriveMockupApprovals} from '../server/shopify.mjs';
@@ -14,7 +14,9 @@ import {renderPrintArtworkView, renderArtwork} from '../server/storefront.mjs';
 import {renderNativeSnapshotView} from '../server/native-snapshot.mjs';
 const ast = ts.createSourceFile('Products.tsx', readFileSync(new URL('../src/pages/Products.tsx', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function action(name, bindings) {let found; function visit(n) {if (ts.isFunctionDeclaration(n) && n.name?.text === name) found = n; ts.forEachChild(n, visit);} visit(ast); assert.ok(found); const code = ts.transpileModule(`const result = ${found.getText(ast)};`, {compilerOptions: {target: ts.ScriptTarget.ES2022}}).outputText; return Function(...Object.keys(bindings), `${code}\nreturn result;`)(...Object.values(bindings));}
-const productFacts = action('productFacts', {productHasInk});
+const readableCatalog = action('readableCatalog', {hasCatalogSnapshot});
+const needsCatalogRepair = action('needsCatalogRepair', {hasCatalogSnapshot});
+const productFacts = action('productFacts', {productHasInk, readableCatalog, needsCatalogRepair});
 async function fixture(t) {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-round31-ink-')); let app = await startServer({dataDir});
   t.after(async () => {await app.close(); await fs.rm(dataDir, {recursive: true, force: true});});
@@ -41,7 +43,7 @@ test('selected nonfirst missing layout permits actual Ready callback/current nat
   assert.deepEqual((await deriveMockupApprovals(draft, [proof], f.app.store)).mockupIds, [proof.id]); assert.equal(countCurrentApprovedMockups(draft, [proof]), 1);
   const inputBeforeCallback = structuredClone(draft);
   let saved; const messages = [];
-  await action('changeStatus', {productFacts, approved: () => 1, STATUS_LABEL: {ready: 'Sẵn sàng'}, saveRecord: async (_collection, value) => {saved = await f.post(value);}, studio: {refresh: async () => {}, notify: (...args) => messages.push(args)}})(draft, 'ready');
+  await action('changeStatus', {productFacts, needsCatalogRepair, approved: () => 1, STATUS_LABEL: {ready: 'Sẵn sàng'}, saveRecord: async (_collection, value) => {saved = await f.post(value);}, studio: {refresh: async () => {}, notify: (...args) => messages.push(args)}})(draft, 'ready');
   assert.ok(saved, JSON.stringify(messages)); assert.equal(saved.status, 'ready'); assert.deepEqual(productFacts(draft, 1).blockers, []); assert.deepEqual(draft, inputBeforeCallback);
   assert.deepEqual(saved.catalog.layouts, before.catalog.layouts); assert.doesNotThrow(() => validateCatalogProduct(saved));
   await f.restart(); assert.deepEqual(await f.app.store.get('products', p.id), saved); assert.deepEqual(await f.app.store.get('mockups', proof.id), proof); assert.deepEqual(await fs.readFile(image.path), png); assert.deepEqual(await fs.readFile(artwork.path), bytes);

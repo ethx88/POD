@@ -745,15 +745,22 @@ function LegacyVariants({draft, onChange}: {draft: Product; onChange: (product: 
   return <section className="pod-editor-card pod-legacy-form"><div className="pod-section-heading"><div><span className="pod-kicker">Sản phẩm cũ</span><h2>Giá và kích cỡ</h2></div><p>Sản phẩm này chưa có snapshot catalog. Các trường cũ vẫn được giữ nguyên.</p></div><div className="pod-form-grid"><NumberField label="Giá" value={draft.price} min={0} step={.01} onChange={(value) => onChange({...draft, price: value})} /><label className="pod-field">Kích cỡ<input type="text" value={(draft.sizes ?? []).join(', ')} onChange={(event) => onChange({...draft, sizes: splitList(event.target.value)})} placeholder="S, M, L, XL" /></label><label className="pod-field">Trạng thái<select value={draft.status} onChange={(event) => onChange({...draft, status: event.target.value as Product['status']})}><option value="draft">Nháp</option><option value="ready">Sẵn sàng</option><option value="synced" disabled>Đã đồng bộ</option></select></label></div></section>;
 }
 
+function productTagsInput(tags: unknown) {
+  const isTag = (tag: unknown): tag is string => typeof tag === 'string' && Boolean(tag.trim()) && tag.length <= 240;
+  const valid = tags === undefined || (Array.isArray(tags) && tags.length <= 100 && tags.every(isTag));
+  return {value: Array.isArray(tags) ? tags.slice(0, 100).filter(isTag).join(', ') : '', invalid: !valid};
+}
+
 function ContentTab({draft, onChange, onStores, onMockups}: {draft: Product; onChange: (product: Product, withHistory?: boolean) => void; onStores?: () => void; onMockups?: () => void}) {
   const html = sanitizeRichHtml(draft.descriptionHtml ?? escapeToHtml(draft.description ?? ''));
+  const tagsInput = productTagsInput(draft.tags);
   return <div className="pod-content-grid">
     <section className="pod-editor-card pod-content-form">
       <div className="pod-section-heading"><div><span className="pod-kicker">Nội dung bán hàng</span><h2>Mô tả sản phẩm</h2></div><p>Nội dung này được gửi thẳng vào trường descriptionHtml của Shopify.</p></div>
       <label className="pod-field">Tên sản phẩm<input value={draft.title} onChange={(event) => onChange({...draft, title: event.target.value}, false)} /></label>
       <div className="pod-field"><span>Mô tả</span><RichTextEditor value={html} onChange={(nextHtml, plainText) => onChange({...draft, descriptionHtml: nextHtml, description: plainText}, false)} /></div>
       <div className="pod-form-grid">
-        <label className="pod-field">Tags<input type="text" value={(draft.tags ?? []).join(', ')} onChange={(event) => onChange({...draft, tags: splitList(event.target.value)})} placeholder="summer, minimal" /></label>
+        <label className="pod-field">Tags<input type="text" value={tagsInput.value} onChange={(event) => onChange({...draft, tags: splitList(event.target.value)})} placeholder="summer, minimal" />{tagsInput.invalid && <small role="alert">Tags đã lưu không hợp lệ. Hãy sửa tags trước khi lưu hoặc đồng bộ.</small>}</label>
         <label className="pod-field">Trạng thái<select value={draft.status} onChange={(event) => onChange({...draft, status: event.target.value as Product['status']})}><option value="draft">Nháp</option><option value="ready">Sẵn sàng</option><option value="synced" disabled>Đã đồng bộ</option></select></label>
       </div>
     </section>

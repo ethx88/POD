@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import type {AppState, Product, ProductKind} from '../shared/types';
 import {INITIAL_PLACEMENT, PRODUCT_LABELS} from '../shared/types';
-import {productsInBatchOf} from '../shared/catalog.mjs';
+import {productsInBatchOf, hasCatalogSnapshot} from '../shared/catalog.mjs';
 import {api, deleteRecord, downloadBlob, EMPTY_STATE, newId, saveRecord} from './lib/api';
 import {isPollingPaused} from './lib/poll-pause';
 import {Confirm, Segmented, Toast} from './components/ui';
@@ -143,6 +143,13 @@ export default function App() {
   const applyDesign = useCallback((designId?:string,typeId?:string) => { navigate('/designs/'+encodeURIComponent(designId||'select')+'/apply'+(typeId?'?type='+encodeURIComponent(typeId):'')); setEditing(null); }, [navigate]);
 
   const openEditor = useCallback((product: Product) => {
+    if (product.catalog && !hasCatalogSnapshot(product)) {
+      setEditing(null);
+      navigate('/products');
+      setPage('products');
+      setSearch('');
+      return;
+    }
     setEditing(product);
     navigate('/products/'+encodeURIComponent(product.id));
     setPage('products');
@@ -155,7 +162,7 @@ export default function App() {
     if(NAV.some(item=>item.id===next)||next==='settings') setPage(next);
     if(next==='products'&&parts[1]) {
       const found=state.products.find(p=>p.id===decodeURIComponent(parts[1]));
-      setEditing(found??null);
+      setEditing(found?.catalog && !hasCatalogSnapshot(found) ? null : found??null);
     } else setEditing(null);
   }, [route,state.products]);
 

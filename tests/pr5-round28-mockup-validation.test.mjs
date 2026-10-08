@@ -6,7 +6,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import {startServer} from '../server/index.mjs';
 import {createStorage} from '../server/storage.mjs';
-import {createCatalogProduct, createProductType, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION} from '../shared/catalog.mjs';
+import {createCatalogProduct, createProductType, hasCatalogSnapshot, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION} from '../shared/catalog.mjs';
 import ts from 'typescript';
 import {hasValidCalendarMockupPage, LIFESTYLE_PROJECTION} from '../shared/mockup-readiness.mjs';
 import {layoutDrawsInk, resolvePrintSurface} from '../shared/print-layout.mjs';
@@ -18,7 +18,7 @@ const producerCode = ts.transpileModule(producer.getText(lifestyleAst).replace(/
 const surfaceProducer = lifestyleAst.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'lifestyleSurface');
 assert.ok(surfaceProducer, 'actual UI lifestyle surface selector exists');
 const surfaceCode = ts.transpileModule(surfaceProducer.getText(lifestyleAst).replace(/^export /, ''), {compilerOptions: {target: ts.ScriptTarget.ES2022}}).outputText;
-const createCatalogLifestyleRecipe = Function('MOCKUP_COMPOSITOR', 'LIFESTYLE_PROJECTION', 'resolvePrintSurface', 'hasValidCalendarMockupPage', 'layoutDrawsInk', `${surfaceCode};${producerCode};return createCatalogLifestyleRecipe;`)(MOCKUP_COMPOSITOR, LIFESTYLE_PROJECTION, resolvePrintSurface, hasValidCalendarMockupPage, layoutDrawsInk);
+const createCatalogLifestyleRecipe = Function('hasCatalogSnapshot', 'MOCKUP_COMPOSITOR', 'LIFESTYLE_PROJECTION', 'resolvePrintSurface', 'hasValidCalendarMockupPage', 'layoutDrawsInk', `${surfaceCode};${producerCode};return createCatalogLifestyleRecipe;`)(hasCatalogSnapshot, MOCKUP_COMPOSITOR, LIFESTYLE_PROJECTION, resolvePrintSurface, hasValidCalendarMockupPage, layoutDrawsInk);
 
 const createdAt = '2020-01-01T00:00:00.000Z';
 async function fixture(t) {

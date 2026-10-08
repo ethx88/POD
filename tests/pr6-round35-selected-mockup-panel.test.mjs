@@ -12,7 +12,7 @@ import ts from 'typescript';
 import sharp from 'sharp';
 import {createServer} from 'vite';
 import {startServer} from '../server/index.mjs';
-import {createProductType,createCatalogProduct,productHasInk} from '../shared/catalog.mjs';
+import {createProductType,createCatalogProduct,productHasInk,hasCatalogSnapshot} from '../shared/catalog.mjs';
 import {layoutDrawsInk,resolvePrintSurface,resolvePrintSurfaces} from '../shared/print-layout.mjs';
 import {countCurrentApprovedMockups,mockupDrawsInk} from '../shared/mockup-readiness.mjs';
 import {deriveMockupApprovals} from '../server/shopify.mjs';
@@ -25,6 +25,8 @@ function action(name,bindings,file='../src/pages/Products.tsx') {
  const code=ts.transpileModule(`const action=${node.getText(ast)};`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;return Function(...Object.keys(bindings),`${code}\nreturn action;`)(...Object.values(bindings));
 }
 const digest=value=>createHash('sha256').update(value).digest('hex');
+const readableCatalog=action('readableCatalog',{hasCatalogSnapshot});
+const needsCatalogRepair=action('needsCatalogRepair',{hasCatalogSnapshot});
 
 test('actual Mockups component keeps selected layoutless pocket in preview/export/recipe, native PNG and current proof through Ready API and SQLite reopen',{timeout:60000},async t=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pod-round35-panel-'));let app=await startServer({dataDir:dir}),vite;
@@ -35,7 +37,17 @@ test('actual Mockups component keeps selected layoutless pocket in preview/expor
  const post=async(collection,body)=>{const r=await fetch(`http://127.0.0.1:${app.port}/api/records/${collection}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});assert.equal(r.status,200,await r.clone().text());return r.json();};
  const draft=await post('products',product),before=structuredClone(draft);
  const historical={id:'round35-history',title:'Approved historical PNG',productId:draft.id,imageUrl:asset.url,status:'approved',createdAt:'2020-01-01T00:00:00Z',templateRecipe:{version:2,templateRevision:'legacy-template',view:'front',product:structuredClone(draft)}};await app.store.upsert('mockups',historical);
- vite=await createServer({configFile:false,logLevel:'silent',cacheDir:path.join(dir,'vite-cache'),esbuild:{jsx:'automatic'},plugins:[{name:'round35-fixture',enforce:'pre',resolveId(id){if(id.endsWith('/__round35-react.ts'))return id;},load(id){if(id.endsWith('/__round35-react.ts'))return "export {default as React} from 'react';export {createRoot} from 'react-dom/client';";}}],optimizeDeps:{include:['react','react-dom/client','react-dom','react/jsx-runtime','lucide-react']},server:{host:'127.0.0.1',port:0,hmr:false,watch:null,proxy:{'/api':`http://127.0.0.1:${app.port}`,'/assets':`http://127.0.0.1:${app.port}`}}});
+ const proxyEvents=[];
+ const diagnosticFile=process.env.POD_ROUND35_DIAGNOSTICS||path.join(os.tmpdir(),`pod-round35-network-${process.pid}-${asset.id}.json`);
+ const assetFacts=async()=>{const row=await app.store.assetById(asset.id);if(!row)return {id:asset.id,record:null};try{const data=await fs.readFile(row.path);return {id:asset.id,path:row.path,mimeType:row.mimeType,size:data.length,sha256:digest(data),metadata:await sharp(data).metadata()};}catch(error){return {id:asset.id,path:row.path,error:error.message};}};
+ const beforeLaunch=await assetFacts();
+ // Preserve the browser's host so the backend can verify the same origin on any fixture port.
+ const assetProxy={target:`http://127.0.0.1:${app.port}`,changeOrigin:false,configure(proxy){
+  proxy.on('proxyReq',(outgoing,req)=>proxyEvents.push({event:'request',url:req.url,origin:req.headers.origin,host:outgoing.getHeader('host')}));
+  proxy.on('proxyRes',(response,req)=>proxyEvents.push({event:'response',url:req.url,status:response.statusCode,contentType:response.headers['content-type'],allowOrigin:response.headers['access-control-allow-origin']}));
+  proxy.on('error',(error,req)=>proxyEvents.push({event:'error',url:req.url,message:error.message,code:error.code}));
+ }};
+ vite=await createServer({configFile:false,logLevel:'silent',cacheDir:path.join(dir,'vite-cache'),esbuild:{jsx:'automatic'},plugins:[{name:'round35-fixture',enforce:'pre',resolveId(id){if(id.endsWith('/__round35-react.ts'))return id;},load(id){if(id.endsWith('/__round35-react.ts'))return "export {default as React} from 'react';export {createRoot} from 'react-dom/client';";}}],optimizeDeps:{include:['react','react-dom/client','react-dom','react/jsx-runtime','lucide-react']},server:{host:'127.0.0.1',port:0,hmr:false,watch:null,proxy:{'/api':{target:`http://127.0.0.1:${app.port}`,changeOrigin:false},'/assets':assetProxy}}});
  vite.middlewares.use((req,res,next)=>{if(req.url==='/__round35_fixture'){res.setHeader('content-type','text/html');res.end('<!doctype html><div id="root"></div>');}else next();});await vite.listen();
  const browser=`(async()=>{
  const {React,createRoot}=await import('/src/__round35-react.ts');const {StudioContext}=await import('/src/studio.tsx');const {MockupsPage}=await import('/src/pages/Mockups.tsx');const {renderProductMockup}=await import('/src/lib/product-mockup.ts');
@@ -51,9 +63,10 @@ test('actual Mockups component keeps selected layoutless pocket in preview/expor
  openSaved();await wait();const newCard=[...document.querySelectorAll('.item-image')].find(b=>b.getAttribute('aria-label')==='Mở '+saved.title);if(!newCard)throw Error('new recipe card absent');newCard.click();await wait();const reopenedPreview=await capture();
  root.unmount();return {preview,expected,wrong,oldPreview,reopenedPreview,warning,saved,notifications};
  })()`;
- const script=path.join(dir,'fixture.cjs'),result=path.join(dir,'result.json');await fs.writeFile(script,`const {app,BrowserWindow}=require('electron');const fs=require('node:fs/promises');app.setPath('userData',${JSON.stringify(path.join(dir,'electron-profile'))});app.whenReady().then(async()=>{try{const w=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true}});await w.loadURL(process.env.POD_ROUND35_URL);const value=await w.webContents.executeJavaScript(${JSON.stringify(browser)});await fs.writeFile(process.env.POD_ROUND35_RESULT,JSON.stringify(value));w.destroy();app.exit(0);}catch(e){console.error(e);app.exit(1);}});`);
- const require=createRequire(import.meta.url),env={...process.env,NODE_PATH:path.resolve('node_modules'),POD_ROUND35_URL:`http://127.0.0.1:${vite.httpServer.address().port}/__round35_fixture`,POD_ROUND35_RESULT:result};delete env.ELECTRON_RUN_AS_NODE;
- await promisify(execFile)(require('electron'),[script],{env,timeout:50000,killSignal:'SIGKILL',maxBuffer:1024*1024});const captured=JSON.parse(await fs.readFile(result,'utf8'));
+ const script=path.join(dir,'fixture.cjs'),result=path.join(dir,'result.json'),network=path.join(dir,'network.json');await fs.writeFile(script,`const {app,BrowserWindow}=require('electron');const fs=require('node:fs/promises');const events=[];const write=error=>fs.writeFile(process.env.POD_ROUND35_NETWORK,JSON.stringify({events,error:error?.message}));app.setPath('userData',${JSON.stringify(path.join(dir,'electron-profile'))});app.whenReady().then(async()=>{try{const w=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true}});const filter={urls:['http://127.0.0.1:*/assets/*']};w.webContents.session.webRequest.onCompleted(filter,d=>events.push({event:'completed',url:d.url,status:d.statusCode,fromCache:d.fromCache}));w.webContents.session.webRequest.onErrorOccurred(filter,d=>events.push({event:'error',url:d.url,error:d.error}));w.webContents.on('did-fail-load',(_event,code,description,url)=>events.push({event:'did-fail-load',code,description,url}));await w.loadURL(process.env.POD_ROUND35_URL);const value=await w.webContents.executeJavaScript(${JSON.stringify(browser)});await fs.writeFile(process.env.POD_ROUND35_RESULT,JSON.stringify(value));await write();w.destroy();app.exit(0);}catch(e){await write(e);console.error(e);app.exit(1);}});`);
+ const require=createRequire(import.meta.url),env={...process.env,NODE_PATH:path.resolve('node_modules'),POD_ROUND35_URL:`http://127.0.0.1:${vite.httpServer.address().port}/__round35_fixture`,POD_ROUND35_RESULT:result,POD_ROUND35_NETWORK:network};delete env.ELECTRON_RUN_AS_NODE;
+ try{await promisify(execFile)(require('electron'),[script],{env,timeout:50000,killSignal:'SIGKILL',maxBuffer:1024*1024});}finally{const browserNetwork=JSON.parse(await fs.readFile(network,'utf8').catch(()=>'{"error":"Browser network artifact missing"}'));await fs.writeFile(diagnosticFile,JSON.stringify({url:env.POD_ROUND35_URL,beforeLaunch,beforeCleanup:await assetFacts(),proxyEvents,browserNetwork},null,2));t.diagnostic(`Asset network evidence: ${diagnosticFile}`);}
+ const captured=JSON.parse(await fs.readFile(result,'utf8'));
  // Record the real callback outcome before assertions, including the pre-fix failure.
  if(process.env.POD_ROUND35_EVIDENCE)await fs.writeFile(process.env.POD_ROUND35_EVIDENCE,JSON.stringify({preview:digest(captured.preview),expected:digest(captured.expected),wrong:digest(captured.wrong),surfaceId:captured.saved.templateRecipe.surfaceId,warning:captured.warning,notifications:captured.notifications},null,2));
  assert.equal(digest(captured.preview),digest(captured.expected),'actual selected-pocket preview equals explicit authoritative renderer');assert.notEqual(digest(captured.preview),digest(captured.wrong));assert.deepEqual(captured.warning,[]);assert.equal(digest(captured.oldPreview),digest(captured.wrong),'omitted historical recipe keeps first-main rendering authority');assert.equal(digest(captured.reopenedPreview),digest(captured.expected),'new explicit pocket recipe reopens on the pocket');
@@ -61,7 +74,7 @@ test('actual Mockups component keeps selected layoutless pocket in preview/expor
  const surface=resolvePrintSurface(draft.catalog,'front','front-pocket'),flat=await renderPrintArtworkView(app.store,{product:draft,slots:[]},{},'front','front-pocket');const meta=await sharp(flat).metadata();assert.ok(Math.abs(meta.width/meta.height-120/180)<.01);
  const expectedPng=await renderNativeSnapshotView(draft,'front',[{surface,artwork:flat}]),blankPng=await renderNativeSnapshotView(draft,'front',[]);assert.notEqual(digest(expectedPng),digest(blankPng));
  const approved=await post('mockups',{...captured.saved,status:'approved'});assert.equal(countCurrentApprovedMockups(draft,[approved]),1);assert.deepEqual((await deriveMockupApprovals(draft,[approved],app.store)).mockupIds,[approved.id]);
- let ready;const facts=action('productFacts',{productHasInk});await action('changeStatus',{productFacts:facts,approved:()=>1,STATUS_LABEL:{ready:'Sẵn sàng'},saveRecord:async(collection,value)=>{ready=await post(collection,value);},studio:{refresh:async()=>{},notify:()=>{}}})(draft,'ready');assert.equal(ready?.status,'ready');
+ let ready;const facts=action('productFacts',{productHasInk,readableCatalog,needsCatalogRepair});await action('changeStatus',{productFacts:facts,needsCatalogRepair,approved:()=>1,STATUS_LABEL:{ready:'Sẵn sàng'},saveRecord:async(collection,value)=>{ready=await post(collection,value);},studio:{refresh:async()=>{},notify:()=>{}}})(draft,'ready');assert.equal(ready?.status,'ready');
  const savedImage=await app.store.assetById(captured.saved.imageUrl.split('/').at(-1));const approvedBytes=await fs.readFile(savedImage.path);
  await app.close();app=await startServer({dataDir:dir});assert.deepEqual(await app.store.get('products',draft.id),ready);assert.deepEqual(await app.store.get('mockups',approved.id),approved);assert.deepEqual(await app.store.get('mockups',historical.id),historical);assert.deepEqual(await fs.readFile(asset.path),bytes);assert.deepEqual(await fs.readFile(savedImage.path),approvedBytes);
 });

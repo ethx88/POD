@@ -1,4 +1,4 @@
-import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection} from './catalog.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection, hasCatalogSnapshot} from './catalog.mjs';
 import {layersForColor, layoutDrawsInk, resolvePrintSurface, visualLayers} from './print-layout.mjs';
 
 export const CURRENT_MOCKUP_RECIPE_REVISION = 'native-alpha-v4';
@@ -13,7 +13,7 @@ export function stableVisualValue(value) {
 
 export function catalogVisualState(product, recipeRevision, view, compositor, projection, surfaceId) {
   const catalog = product.catalog;
-  if (!catalog) return null;
+  if (!hasCatalogSnapshot(product)) return null;
   const snapshot = catalog.typeSnapshot || {};
   const color = (snapshot.colors || []).find(item => item.id === catalog.selectedColorId);
   // The renderer reads the size through the resolved print zone. Sizes that paint the same pixels may share
@@ -108,6 +108,7 @@ export function legacyVisualState(product, recipeRevision, view, projection) {
 }
 
 export function catalogMockupVariants(mockup, product) {
+  if (!hasCatalogSnapshot(product)) throw preflightError(`Product ${product.id} needs explicit catalog repair.`);
   if (mockup.lifestyleRecipe) return catalogLifestyleMockupVariants(mockup, product);
   const recipe = mockup.templateRecipe;
   const renderedProduct = recipe?.product;
@@ -116,6 +117,7 @@ export function catalogMockupVariants(mockup, product) {
     throw preflightError(`Mockup ${mockup.id} was approved for an older calendar page. Render and approve a current mockup before Shopify sync.`);
   }
   if (renderedProduct.catalog) {
+    if (!hasCatalogSnapshot(renderedProduct)) throw preflightError(`Mockup ${mockup.id} has an invalid catalog snapshot.`);
     const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupCompositor(renderedProduct, recipe.compositor, recipe.view, recipe.surfaceId), mockupProjection(renderedProduct, recipe.projection), recipe.surfaceId);
     const colorId = renderedProduct.catalog.selectedColorId;
     const visualKey = JSON.stringify(rendered);
@@ -150,6 +152,7 @@ export function catalogMockupVariants(mockup, product) {
 // Lifestyle projects the print stack onto a user photograph, not a native-alpha template.
 // Its identity binds its own photo, mask, mesh and effects to the selected print geometry.
 export function hasValidCalendarMockupPage(recipe, product) {
+  if ([recipe.product, product].some(item => item?.catalog && !hasCatalogSnapshot(item))) return false;
   const isCalendar = item => item?.kind === 'calendar' || item?.catalog?.typeSnapshot?.kind === 'calendar' || item?.catalog?.typeSnapshot?.templateKind === 'calendar';
   if (!isCalendar(recipe.product) && !isCalendar(product)) return true;
   if (recipe.view !== 'front' || typeof recipe.surfaceId !== 'string' || !recipe.surfaceId) return false;
@@ -158,7 +161,7 @@ export function hasValidCalendarMockupPage(recipe, product) {
 }
 
 export function catalogLifestyleVisualState(product, recipe) {
-  if (!product.catalog || !hasValidCalendarMockupPage(recipe, product)) return null;
+  if (!hasCatalogSnapshot(product) || !hasValidCalendarMockupPage(recipe, product)) return null;
   // Recipes saved before explicit panel IDs rendered the first surface of their frozen snapshot.
   // Never borrow today's editor selection for an old saved image.
   let surfaceId = recipe.surfaceId;
@@ -169,11 +172,14 @@ export function catalogLifestyleVisualState(product, recipe) {
   catch { return null; }
   if (!surface) return null;
   const catalog = product.catalog;
+  const fallback = lifestyleFallbackSurface(product, recipe.view);
+  if (!fallback) return null;
   const variant = catalog.variants.find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId);
   const color = variant?.colorHex ?? product.color;
   // One user quad depicts one print panel, even when the native renderer paints other panels of this view.
   // Resolve automatic text ink with the exact variant color passed to the print compositor.
-  const scoped = {...product, catalog: {...catalog, selectedSurfaceId: surface.id,
+  const mayUseFallback = surface.id === fallback.id || catalog.layouts.some(layout => layout.surfaceId === surface.id);
+  const scoped = {...product, ...(!mayUseFallback ? {artworkUrl: '', backArtworkUrl: ''} : {}), catalog: {...catalog, selectedSurfaceId: surface.id,
     typeSnapshot: {...catalog.typeSnapshot, surfaces: catalog.typeSnapshot.surfaces.filter(item => item.id === surface.id)},
     layouts: catalog.layouts.filter(item => item.surfaceId === surface.id).map(layout => ({...layout,
       ...(layout.layers?.length ? {layers: layersForColor(layout, catalog.selectedColorId, color)} : {})}))}};
@@ -190,7 +196,7 @@ export function catalogLifestyleVisualState(product, recipe) {
 function catalogLifestyleMockupVariants(mockup, product) {
   const recipe = mockup.lifestyleRecipe;
   if (recipe.version !== 1 || recipe.projection !== LIFESTYLE_PROJECTION || recipe.compositor !== MOCKUP_COMPOSITOR
-    || !['front', 'back'].includes(recipe.view) || !recipe.product?.catalog || recipe.product.id !== product.id
+    || !['front', 'back'].includes(recipe.view) || !hasCatalogSnapshot(recipe.product) || recipe.product.id !== product.id
     || !validLifestyleComposition(recipe)) {
     throw preflightError(`Mockup ${mockup.id} is missing a current lifestyle visual snapshot.`);
   }
@@ -227,6 +233,9 @@ function preflightError(message) {
 }
 
 export function isCurrentApprovedMockup(mockup, product) {
+  if (product.catalog && !hasCatalogSnapshot(product)) return false;
+  const frozenProduct = (mockup.lifestyleRecipe ?? mockup.templateRecipe)?.product;
+  if (frozenProduct?.catalog && !hasCatalogSnapshot(frozenProduct)) return false;
   if (mockup.productId !== product.id || !mockup.imageUrl) return false;
   if (Array.isArray(product.mockupIds) && !product.mockupIds.includes(mockup.id)) return false;
   if (product.catalog) {
@@ -271,8 +280,18 @@ function panelDrawsInk(product, panel, selected, view) {
   return panel.id === selected?.id && !!(view === 'back' ? product.backArtworkUrl : product.artworkUrl);
 }
 
+function lifestyleFallbackSurface(product, view) {
+  const catalog = product.catalog;
+  const savedId = catalog.selectedSurfaceId;
+  const saved = catalog.typeSnapshot.surfaces.find(surface => surface.id === savedId);
+  if (savedId != null && !saved) return undefined;
+  return resolvePrintSurface(catalog, view, saved?.views.includes(view) ? saved.id : undefined);
+}
+
 export function mockupDrawsInk(mockup, product) {
+  if (product.catalog && !hasCatalogSnapshot(product)) return false;
   const recipe = mockup.lifestyleRecipe ?? mockup.templateRecipe;
+  if (recipe?.product?.catalog && !hasCatalogSnapshot(recipe.product)) return false;
   if (recipe && product.catalog) {
     if (!['front', 'back'].includes(recipe.view) || !hasValidCalendarMockupPage(recipe, product)) return false;
     const frozen = recipe.product ?? product;
@@ -287,8 +306,8 @@ export function mockupDrawsInk(mockup, product) {
     if (!selected) return false;
     if (mockup.lifestyleRecipe) {
       // A Lifestyle recipe never borrows ink from a peer outside its user quad.
-      const layout = (catalog.layouts || []).find(item => item.surfaceId === selected.id);
-      return !!layout && layoutDrawsInk(layout, selected, catalog.selectedColorId);
+      const owner = lifestyleFallbackSurface(rendered, recipe.view);
+      return !!owner && panelDrawsInk(rendered, selected, owner, recipe.view);
     }
     return nativePrintPanels(rendered, recipe.view, pinned)
       .some(panel => panelDrawsInk(rendered, panel, selected, recipe.view));
@@ -299,6 +318,7 @@ export function mockupDrawsInk(mockup, product) {
 }
 
 export function countCurrentApprovedMockups(product, mockups, approvals) {
+  if (product.catalog && !hasCatalogSnapshot(product)) return 0;
   const approval = approvals?.find(item => item.productId === product.id);
   if (approval) {
     if (approval.productRevision !== (product.revision ?? 0)) return 0;
