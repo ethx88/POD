@@ -545,8 +545,8 @@ async function addCatalogOptionValues(storeRecord, storage, remoteProduct, catal
     const option = remoteProduct.options[index];
     const known = new Set((option.optionValues || []).map(value => value.name));
     const valuesToAdd = desiredValues.filter(value => !known.has(value)).map(name => ({name}));
-    if (!valuesToAdd.length) continue;
-    const data = await graphql(storeRecord, storage, `
+    for (const batch of chunks(valuesToAdd)) {
+      const data = await graphql(storeRecord, storage, `
       mutation PodStudioCatalogOptionValues($productId: ID!, $option: OptionUpdateInput!, $valuesToAdd: [OptionValueCreateInput!]) {
         productOptionUpdate(
           productId: $productId
@@ -554,8 +554,9 @@ async function addCatalogOptionValues(storeRecord, storage, remoteProduct, catal
           optionValuesToAdd: $valuesToAdd
           variantStrategy: LEAVE_AS_IS
         ) { userErrors { field message } }
-      }`, {productId: remoteProduct.id, option: {id: option.id}, valuesToAdd}, signal);
-    assertNoUserErrors(data.productOptionUpdate, 'productOptionUpdate');
+      }`, {productId: remoteProduct.id, option: {id: option.id}, valuesToAdd: batch}, signal);
+      assertNoUserErrors(data.productOptionUpdate, 'productOptionUpdate');
+    }
   }
 }
 
