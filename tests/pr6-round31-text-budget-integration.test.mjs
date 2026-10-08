@@ -60,6 +60,7 @@ test('canonical A4 calendar API/publication/customer PNG renders selected Februa
   const p=createCatalogProduct(type,{id:'design',title:'Calendar',imageUrl:''},{id:'calendar'});p.exportWidth=2480;p.exportHeight=3508;p.catalog.selectedSurfaceId='month-02';
   p.slots=[{id:'name',type:'text',label:'Name',required:false,x:.1,y:.1,width:.5,height:.1,fontSize:24,maxLength:20}];
   assert.equal(p.catalog.layouts.length,13);assert.ok(p.catalog.layouts.find(layout=>layout.surfaceId==='month-02').layers.some(layer=>layer.id==='calendar-date-29'));
+  await app.store.upsert('productTypes', p.catalog.typeSnapshot);
   const saved=await post('/api/records/products',p,true);assert.equal(saved.status,200,await saved.clone().text());
   const publish=await post('/api/customize/publish',{productId:p.id});assert.equal(publish.status,201,await publish.clone().text());const {token}=await publish.json();
   const response=await post('/api/customize/snapshots',{token,values:[]});assert.equal(response.status,201,await response.clone().text());

@@ -391,8 +391,20 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     } finally {statement.free();}
   }
 
-  async function upsertRevision(collection, record, expectedRevision, {expectedMutationVersion, requiredStoreIds} = {}) {
+  function assertRequiredProductType(requiredProductTypeId) {
+    if (requiredProductTypeId === undefined) return;
+    if (typeof requiredProductTypeId !== 'string' || !requiredProductTypeId) throw new Error('Invalid required product type id');
+    const statement = db.prepare("SELECT 1 FROM records WHERE collection = 'productTypes' AND id = ?");
+    let exists;
+    try {statement.bind([requiredProductTypeId]); exists = statement.step();} finally {statement.free();}
+    if (!exists) throw Object.assign(new Error('Product type was deleted. Reload before saving.'), {code: 'REVISION_CONFLICT', reason: 'PRODUCT_TYPE_MISSING'});
+  }
+
+  function assertProductTypeReference(id) {assertRequiredProductType(id);}
+
+  async function upsertRevision(collection, record, expectedRevision, {expectedMutationVersion, requiredStoreIds, requiredProductTypeId} = {}) {
     assertRequiredStores(requiredStoreIds);
+    assertRequiredProductType(requiredProductTypeId);
     if (expectedMutationVersion !== undefined && expectedMutationVersion !== mutationVersion()) {
       throw Object.assign(new Error('Approval state changed. Reload before saving.'), {code: 'REVISION_CONFLICT'});
     }
@@ -551,8 +563,9 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return clone(saved);
   }
 
-  async function upsertSnapshot(collection, record, expectedRecord, {requiredStoreIds} = {}) {
+  async function upsertSnapshot(collection, record, expectedRecord, {requiredStoreIds, requiredProductTypeId} = {}) {
     assertRequiredStores(requiredStoreIds);
+    assertRequiredProductType(requiredProductTypeId);
     assertCollection(collection);
     if (!record || typeof record !== 'object' || Array.isArray(record) || !record.id) throw new Error('Record id is required');
     const statement = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?');
@@ -632,8 +645,14 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     for (const orderId of ownedIds) db.run("DELETE FROM records WHERE collection = 'orders' AND id = ?", [orderId]);
   }
 
-  async function remove(collection, id, {requireUnusedStore = false} = {}) {
+  async function remove(collection, id, {requireUnusedStore = false, requireUnusedProductType = false} = {}) {
     assertCollection(collection);
+    if (collection === 'productTypes' && requireUnusedProductType) {
+      const statement = db.prepare("SELECT 1 FROM records WHERE collection = 'products' AND json_type(data, '$.catalog.typeId') = 'text' AND json_extract(data, '$.catalog.typeId') = ? LIMIT 1");
+      let used;
+      try {statement.bind([id]); used = statement.step();} finally {statement.free();}
+      if (used) throw Object.assign(new Error('Product type is in use and must be archived instead'), {code: 'REVISION_CONFLICT'});
+    }
     if (collection === 'stores' && requireUnusedStore) {
       const statement = db.prepare(`SELECT 1 FROM records AS product,
         json_each(CASE WHEN json_type(product.data, '$.storeOverrides') = 'object'
@@ -893,8 +912,8 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return scoped;
   }
 
-  const storage = { list, readOrderRefreshBatch, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductMapping, commitProductSync, commitMockupMutation, commitOrderRecord, commitOrderRefresh, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
-  const mutators = new Set(['upsert', 'upsertRevision', 'upsertSnapshot', 'commitProductMapping', 'commitProductSync', 'commitMockupMutation', 'commitOrderRecord', 'commitOrderRefresh', 'delete', 'clearSecret', 'updateCredentialStatus']);
+  const storage = { list, readOrderRefreshBatch, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, assertProductTypeReference, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductMapping, commitProductSync, commitMockupMutation, commitOrderRecord, commitOrderRefresh, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
+  const mutators = new Set(['upsert', 'upsertRevision', 'upsertSnapshot', 'assertProductTypeReference', 'commitProductMapping', 'commitProductSync', 'commitMockupMutation', 'commitOrderRecord', 'commitOrderRefresh', 'delete', 'clearSecret', 'updateCredentialStatus']);
   for (const method of mutators) {
     const operation = storage[method];
     storage[method] = (...args) => {

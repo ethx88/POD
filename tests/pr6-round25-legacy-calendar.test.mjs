@@ -104,6 +104,7 @@ test('existing authored calendar catalog keeps selected page, year and user laye
   product.catalog.selectedSurfaceId = 'month-03';
   const user = {id: 'merchant-message', type: 'text', name: 'Personal message', visible: true, locked: false, x: .1, y: .1, width: .8, height: .1, rotation: 0, text: 'Keep this message', font: 'Be Vietnam Pro', weight: 600, sizePt: 18, color: '#ff0000', align: 'center', tracking: 0};
   product.catalog.layouts.find(layout => layout.surfaceId === 'month-03').layers.push(user);
+  await f.app.store.upsert('productTypes', product.catalog.typeSnapshot);
   const response = await f.post(product); assert.equal(response.status, 200, await response.clone().text());
   const saved = await response.json();
   const before = await renderPrintArtworkView(f.app.store, {product: saved, slots: []}, {}, 'front', 'month-03');

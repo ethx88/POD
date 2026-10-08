@@ -15,6 +15,7 @@ async function fixture(t) {
 test('current catalog API refuses excessive text raster work before mutation, while safe text and raw historical recipes survive restart', async t => {
   const f = await fixture(t), p = createCatalogProduct(createProductType('tshirt'), {id: 'design', title: 'Design', imageUrl: ''}, {id: 'text-budget'});
   p.catalog.layouts[0].layers = [text()];
+  await f.app.store.upsert('productTypes', p.catalog.typeSnapshot);
   const response = await f.post(p); assert.equal(response.status, 200, await response.clone().text()); const saved = await response.json();
   for (const layer of [text(Array(65).fill('x').join('\n')), text('W'.repeat(200), 5000), text('a' + '\u0301'.repeat(400), 100)]) {
     const candidate = structuredClone(saved); candidate.catalog.layouts[0].layers = [layer];

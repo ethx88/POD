@@ -84,6 +84,7 @@ test('approved visual proof cannot promote a draft snapshot with overlong labels
   const mockup = {id: 'proof-mockup', productId: product.id, status: 'approved', imageUrl: asset.url, templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', view: 'front', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, product: structuredClone(product)}};
   assert.equal(isCurrentApprovedMockup(mockup, product), true);
   await f.app.store.upsert('mockups', mockup);
+  await f.app.store.upsert('productTypes', product.catalog.typeSnapshot);
   let response = await f.post('/api/records/products', product);
   assert.equal(response.status, 200, await response.clone().text());
   const saved = await response.json();

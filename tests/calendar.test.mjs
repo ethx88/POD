@@ -262,6 +262,7 @@ for (const allDisabled of [false, true]) {
   }
   assert.notDeepEqual(dates.find(layer => layer.id === 'calendar-date-1'), layout.layers.find(layer => layer.id === 'calendar-date-1'), 'weekday change repositions January-independent February date');
   const next = {...product, catalog: updated}; validateCatalogProduct(next);
+  await app.store.upsert('productTypes', next.catalog.typeSnapshot);
   const response = await fetch(`http://127.0.0.1:${app.port}/api/records/products`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(next)});
   assert.equal(response.status, 200, await response.clone().text());
   const saved = await response.json();
@@ -314,7 +315,8 @@ test('year change creates missing month with safe authored layers and legacy pla
  assert.equal(added.layers.filter(layer => /^calendar-date-\d+$/.test(layer.id)).length, 29);
  assert.equal(validateCatalogProduct(next), next);
  assert.ok(added.placement.x >= 20 / 60 - 1e-9, 'legacy placement honors disabled retained smaller size');
- const response = await fetch(`http://127.0.0.1:${app.port}/api/records/products`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(next)});
+ await app.store.upsert('productTypes', next.catalog.typeSnapshot);
+  const response = await fetch(`http://127.0.0.1:${app.port}/api/records/products`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(next)});
  assert.equal(response.status, 200, await response.clone().text());
  const saved = await response.json();
  assert.deepEqual((await app.store.get('products', saved.id)).catalog, next.catalog);

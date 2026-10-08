@@ -25,6 +25,7 @@ async function history(f, p) {
 
 test('valid catalog cannot be cleared by partial POST or stale revision; normal partial catalog edits still enforce CAS', async t => {
   const f = await fixture(t), p = product('valid-catalog'), h = await history(f, p);
+  await f.app.store.upsert('productTypes', p.catalog.typeSnapshot);
   let r = await f.post(p); assert.equal(r.status, 200); let saved = await r.json();
   const backup = {id: 'catalog-v1', createdAt: at, products: [structuredClone(saved)], mockups: [h.mockup]}; await f.app.store.upsert('catalogBackups', backup);
   for (const body of [{id: p.id, catalog: null}, {id: p.id, catalog: null, revision: saved.revision},
@@ -73,6 +74,7 @@ test('catalogless legacy partial updates and explicit null remain compatible unt
 for (const [label, catalogValue] of [['malformed', {}], ['null', null], ['false', false], ['zero', 0], ['empty', ''], ['absent', undefined]])
 for (const action of ['repair', 'delete']) test(`${label} catalog null repair cannot overwrite concurrent ${action} across store-override validation await`, async t => {
   const f = await fixture(t), p = product('concurrent-repair'), validCatalog = structuredClone(p.catalog);
+  await f.app.store.upsert('productTypes', validCatalog.typeSnapshot);
   if (catalogValue === undefined) delete p.catalog; else p.catalog = catalogValue;
   p.storeOverrides = {shop: {currency: 'USD', prices: {}}}; await f.app.store.upsert('stores', {id: 'shop', name: 'Shop', domain: 'fixture.myshopify.com'});
   const h = await history(f, p); await f.app.store.upsert('products', p);
@@ -96,6 +98,7 @@ for (const action of ['repair', 'delete']) test(`${label} catalog null repair ca
 for (const [label, catalogValue] of [['null', null], ['absent', undefined]])
 test(`new ${label} legacy create cannot overwrite a valid catalog created while store-override validation awaits`, async t => {
   const f = await fixture(t), p = product('create-race'), validCatalog = structuredClone(p.catalog);
+  await f.app.store.upsert('productTypes', validCatalog.typeSnapshot);
   if (catalogValue === undefined) delete p.catalog; else p.catalog = catalogValue; delete p.revision;
   p.storeOverrides = {shop: {currency: 'USD', prices: {}}}; await f.app.store.upsert('stores', {id: 'shop', name: 'Shop', domain: 'fixture.myshopify.com'});
   const h = await history(f, p), originalList = f.app.store.list; let reached, release, paused = false;

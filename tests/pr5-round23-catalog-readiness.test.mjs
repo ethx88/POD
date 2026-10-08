@@ -53,6 +53,7 @@ test('API rejects an ambiguous quad and zone without changing its saved type, wh
 
 test('embedded catalog snapshots cannot persist an ambiguous projection in any product lifecycle', async t => {
   const f = await fixture(t), p = catalog();
+  await f.app.store.upsert('productTypes', p.catalog.typeSnapshot);
   const response = await f.post('products', p); assert.equal(response.status, 200);
   const saved = await response.json();
   for (const status of ['draft', 'ready', 'synced']) {
@@ -82,6 +83,7 @@ test('ready and synced catalogs cap enabled variants at 2048; oversized drafts a
 
 test('current approved native PNG proof cannot promote 2049 enabled variants, while disabling one permits actual API readiness', async t => {
   const f = await fixture(t), p = catalog(2049, 'large-api');
+  await f.app.store.upsert('productTypes', p.catalog.typeSnapshot);
   const artwork = await sharp({create: {width: 40, height: 40, channels: 4, background: '#ff0000'}}).png().toBuffer();
   const artworkAsset = await f.app.store.saveAsset({name: 'design.png', dataUrl: `data:image/png;base64,${artwork.toString('base64')}`});
   p.artworkUrl = artworkAsset.url; p.catalog.layouts[0].artworkUrl = artworkAsset.url;

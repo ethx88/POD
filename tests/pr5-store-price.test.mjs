@@ -81,7 +81,9 @@ test('product save permits zero draft prices but rejects ready transition withou
   const save = product => fetch(`http://127.0.0.1:${app.port}/api/records/products`, {
     method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(product)
   });
-  let response = await save(productFixture({status: 'draft', price: 0}));
+  const draft = productFixture({status: 'draft', price: 0});
+  await app.store.upsert('productTypes', draft.catalog.typeSnapshot);
+  let response = await save(draft);
   assert.equal(response.status, 200);
   const saved = await response.json();
   for (const price of [0, 0.004]) {

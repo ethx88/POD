@@ -29,6 +29,7 @@ test('base product HTML rejects malformed or oversized input without persistence
   p.artworkUrl = asset.url; p.catalog.variants[0].price = 0; p.catalog.variants[0].priceOverride = true; p.catalog.variants[0].sku = 'MERCHANT-SKU';
   const history = {id: 'history', title: 'Approved', productId: p.id, imageUrl: asset.url, createdAt: at, status: 'approved', templateRecipe: {product: structuredClone(p)}};
   await f.app.store.upsert('mockups', history);
+  await f.app.store.upsert('productTypes', p.catalog.typeSnapshot);
   let response = await f.post('/api/records/products', p); assert.equal(response.status, 200); let current = await response.json();
   for (const descriptionHtml of [{}, [], 1, true, 'x'.repeat(50001), '😀'.repeat(25001)]) {
     response = await f.post('/api/records/products', {...current, descriptionHtml});

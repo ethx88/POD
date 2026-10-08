@@ -84,6 +84,11 @@ function projectTypeUpdateGroups(current: ProductType, target: ProductType, pale
           ...(existing && Object.hasOwn(existing, 'price') ? {price: existing.price} : {})};
       })};
   }
+  if (prices && target.currency !== current.currency && (snapshot.sizes.some(size => !target.sizes.some(source => source.id === size.id))
+    || snapshot.combinations.some(combination => (Object.hasOwn(combination, 'price') || Object.hasOwn(combination, 'cost'))
+      && !target.combinations.some(source => source.colorId === combination.colorId && source.sizeId === combination.sizeId)))) {
+    return {snapshot, error: 'Không thể đổi tiền tệ khi còn size hoặc tổ hợp thiếu giá đích. Chọn Palette & option cùng Giá mặc định hoặc giữ tiền tệ hiện tại.'};
+  }
   if (prices) snapshot = {...snapshot, currency: target.currency,
     sizes: snapshot.sizes.map(size => {const source = target.sizes.find(item => item.id === size.id); return source ? {...size, cost: source.cost, price: source.price} : size;}),
     combinations: snapshot.combinations.map(combination => {
@@ -280,7 +285,8 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
   const overridesNeedRepair = overrides != null && (!isRecord(overrides) || Object.values(overrides).some(override => !isRecord(override)
     || typeof override.currency !== 'string' || !isRecord(override.prices)
     || [override.title, override.description, override.descriptionHtml].some(value => value != null && typeof value !== 'string')));
-  if (overridesNeedRepair) return <Modal title="Cần sửa cấu hình cửa hàng" onClose={onClose}>
+  const orphanOverrides = overrides != null && isRecord(overrides) && Object.keys(overrides).some(storeId => !studio.state.stores.some(store => store.id === storeId));
+  if (overridesNeedRepair || orphanOverrides) return <Modal title="Cần sửa cấu hình cửa hàng" onClose={onClose}>
     <p className="inline-error" role="alert">Cấu hình cửa hàng đã lưu cần sửa trong Nội dung &amp; cửa hàng trước khi cập nhật mẫu. Dữ liệu và lịch sử được giữ nguyên cho tới khi bạn chọn sửa và lưu.</p>
     <div className="modal-foot"><button type="button" className="button" onClick={onClose}>Đóng</button><button type="button" className="button primary" onClick={() => {onClose(); studio.openEditor(product);}}>Mở editor để sửa</button></div>
   </Modal>;
@@ -299,7 +305,8 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
       const overrides = product.storeOverrides;
       if (overrides != null && (!isRecord(overrides) || Object.values(overrides).some(override => !isRecord(override)
         || typeof override.currency !== 'string' || !isRecord(override.prices)
-        || [override.title, override.description, override.descriptionHtml].some(value => value != null && typeof value !== 'string')))) {
+        || [override.title, override.description, override.descriptionHtml].some(value => value != null && typeof value !== 'string'))
+        || Object.keys(overrides).some(storeId => !studio.state.stores.some(store => store.id === storeId)))) {
         throw new Error('Cấu hình cửa hàng đã lưu cần sửa trong Nội dung & cửa hàng trước khi cập nhật mẫu.');
       }
       let adjustedLayouts = 0;

@@ -31,6 +31,12 @@ async function fixture(t) {
   globalThis.fetch=async(input,options)=>{
     const u=new URL(String(input));
     if(u.hostname==='storefront.example') {
+      if(u.pathname==='/api/customize/admin/bridge-capabilities') {
+        assert.equal(options.method, 'GET');
+        assert.equal(options.headers.authorization, 'Bearer disposable-admin-token-for-local-tests-only');
+        assert.equal(options.body, undefined);
+        return Response.json({version:2,topArtworkReferences:true});
+      }
       const body=JSON.parse(options.body);
       if(u.pathname==='/api/customize/admin/activate-publication') {
         calls.push({kind:'activate',body});
@@ -106,7 +112,7 @@ for (const phase of ['origins', 'publish', 'attach', 'activate']) {
       const url = new URL(String(input));
       const body = options?.body ? JSON.parse(options.body) : {};
       const currentPhase = url.hostname === 'storefront.example'
-        ? (url.pathname.includes('activate-publication') ? 'activate' : 'publish')
+        ? (url.pathname.includes('activate-publication') ? 'activate' : url.pathname === '/api/customize/admin/import-publish' && options?.method === 'POST' && options.headers.authorization === 'Bearer disposable-admin-token-for-local-tests-only' ? 'publish' : '')
         : url.hostname.endsWith('.myshopify.com') ? (body.query?.includes('PodStudioStorefrontOrigins') ? 'origins' : 'attach') : '';
       if (!revoked && currentPhase === phase) {
         revoked = true;

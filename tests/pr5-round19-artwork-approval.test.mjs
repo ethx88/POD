@@ -32,6 +32,7 @@ async function fixture(t) {
   const bytes = await sharp({create: {width: 8, height: 8, channels: 4, background: '#194cee'}}).png().toBuffer();
   const asset = await api('/api/assets', {name: 'ink.png', dataUrl: 'data:image/png;base64,' + bytes.toString('base64')});
   const product = createCatalogProduct(createProductType('tshirt'), {id: 'design', title: 'Design', imageUrl: asset.url}, {id: 'product'});
+  await app.store.upsert('productTypes', product.catalog.typeSnapshot);
   return {app, request, api, product, asset, bytes};
 }
 for (const location of ['primary', 'back', 'layout', 'secondary', 'color', 'layer']) {

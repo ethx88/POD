@@ -24,7 +24,8 @@ test('layerless calendar editor preserves stored flat artwork while explicit yea
  for(const layout of p.catalog.layouts){delete layout.layers;layout.placement={...placement};}
  const before=structuredClone(p),next={...p,catalog:updateCalendarYear(p.catalog,2032,p.artworkUrl,p.designId)};
  for(const layout of next.catalog.layouts){assert.deepEqual(geometry(layout.layers.find(l=>l.id==='calendar-photo')),placement);const stored=p.catalog.layouts.find(item=>item.surfaceId===layout.surfaceId),editorLayout=getSurfaceLayout(p.catalog,layout.surfaceId,p);assert.deepEqual(editorLayout,stored,'editor reads saved flat layout without implicit date authoring');assert.equal(editorLayout.layers,undefined);assert.deepEqual(editorLayout.placement,placement);}
- validateCatalogProduct(next);const r=await f.post(next);assert.equal(r.status,200,await r.clone().text());const saved=await r.json();
+ await f.app.store.upsert('productTypes', next.catalog.typeSnapshot);
+  validateCatalogProduct(next);const r=await f.post(next);assert.equal(r.status,200,await r.clone().text());const saved=await r.json();
  assert.equal(saved.catalog.layouts.find(l=>l.surfaceId==='month-02').layers.filter(l=>l.id.startsWith('calendar-date-')).length,29);
  const scoped=structuredClone(saved);for(const layout of scoped.catalog.layouts)layout.layers=layout.layers.filter(l=>l.id==='calendar-photo');
  const photo=await renderPrintArtworkView(f.app.store,{product:scoped,slots:[]},{},'front','cover');assert.equal((await sharp(photo).metadata()).format,'png');

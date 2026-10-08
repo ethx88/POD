@@ -29,6 +29,7 @@ async function fixture(t) {
   const product=createCatalogProduct(createProductType('tshirt'),{id:'design',title:'Design',imageUrl:urls[0]},{id:'product'});
   product.exportWidth=320; product.exportHeight=320; product.backArtworkUrl=urls[1];
   product.slots=[{id:'name',label:'Name',type:'text',required:false,x:.1,y:.1,width:.5,height:.1,fontSize:24,maxLength:20}];
+  await app.store.upsert('productTypes', product.catalog.typeSnapshot);
   return {get app(){return app;},post,product,urls,dir,async restart(){await app.close();app=await startServer({dataDir:dir});}};
 }
 async function pixels(input) {return sharp(input).ensureAlpha().raw().toBuffer({resolveWithObject:true});}

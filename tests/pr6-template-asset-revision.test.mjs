@@ -104,6 +104,7 @@ test('actual API rejects unknown legacy revisions and persists captured catalog 
   const legacy=structuredClone(old);delete legacy.catalog;
   for (const bad of [{...legacy,templateAssetRevision:'unknown'},{...legacy,kind:'mug',templateAssetRevision:'pet-bowl-r2'}]) assert.equal((await post(bad)).status,400);
   for(const item of [old,next]) {
+    await app.store.upsert('productTypes',item.catalog.typeSnapshot);
     const response=await post(item);assert.equal(response.status,200,await response.clone().text());
     const stored=await app.store.get('products',item.id);
     assert.deepEqual(stored.catalog.typeSnapshot,item.catalog.typeSnapshot);

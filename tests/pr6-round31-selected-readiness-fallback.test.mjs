@@ -39,6 +39,7 @@ test('selected nonfirst missing layout permits actual Ready callback/current nat
   const image = await f.app.store.saveAsset({name: 'approved.png', dataUrl: `data:image/png;base64,${png.toString('base64')}`});
   p.mockupIds = ['pocket-proof'];
   const proof = {id: p.mockupIds[0], title: 'Approved pocket', createdAt: '2026-01-01T00:00:00Z', productId: p.id, status: 'approved', imageUrl: image.url, templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: 'front', surfaceId: 'front-pocket', product: structuredClone(p)}};
+  await f.app.store.upsert('productTypes', p.catalog.typeSnapshot);
   await f.app.store.upsert('mockups', proof); const draft = await f.post(p);
   assert.deepEqual((await deriveMockupApprovals(draft, [proof], f.app.store)).mockupIds, [proof.id]); assert.equal(countCurrentApprovedMockups(draft, [proof]), 1);
   const inputBeforeCallback = structuredClone(draft);

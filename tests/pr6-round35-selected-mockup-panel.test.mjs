@@ -35,7 +35,8 @@ test('actual Mockups component keeps selected layoutless pocket in preview/expor
  const type=createProductType('backpack','pocket-type');type.sizes[0].surfaceOverrides={'front-pocket':{widthMm:120,heightMm:180}};
  const product=createCatalogProduct(type,{id:'design',title:'Design',imageUrl:asset.url},{id:'round35-pocket'});product.catalog.selectedSurfaceId='front-pocket';product.catalog.layouts=[];product.exportWidth=600;product.exportHeight=600;
  const post=async(collection,body)=>{const r=await fetch(`http://127.0.0.1:${app.port}/api/records/${collection}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});assert.equal(r.status,200,await r.clone().text());return r.json();};
- const draft=await post('products',product),before=structuredClone(draft);
+ await app.store.upsert('productTypes', product.catalog.typeSnapshot);
+  const draft=await post('products',product),before=structuredClone(draft);
  const historical={id:'round35-history',title:'Approved historical PNG',productId:draft.id,imageUrl:asset.url,status:'approved',createdAt:'2020-01-01T00:00:00Z',templateRecipe:{version:2,templateRevision:'legacy-template',view:'front',product:structuredClone(draft)}};await app.store.upsert('mockups',historical);
  const proxyEvents=[];
  const diagnosticFile=process.env.POD_ROUND35_DIAGNOSTICS||path.join(os.tmpdir(),`pod-round35-network-${process.pid}-${asset.id}.json`);

@@ -68,10 +68,22 @@ export function ProductStoreSettings({ product, onChange }: { product: Product; 
     updateOverride({ prices });
   }
 
+  const orphanStoreIds = isRecord(product.storeOverrides) ? Object.keys(product.storeOverrides!).filter(id => !stores.some(item => item.id === id)) : [];
+  const orphanControls = orphanStoreIds.length > 0 && <div style={styles.warning} role="alert">
+    <div><strong>Cấu hình của cửa hàng không còn tồn tại</strong><p>Chọn xóa từng cấu hình để sửa trước khi lưu. Các cửa hàng khác, ảnh và lịch sử được giữ nguyên.</p>
+      {orphanStoreIds.map(id => <div key={id}><span>{id}</span> <button type="button" aria-label={`Xóa cấu hình cửa hàng không còn tồn tại ${id}`} onClick={() => {
+        const storeOverrides = {...product.storeOverrides};
+        delete storeOverrides[id];
+        onChange({...product, storeOverrides});
+      }}>Xóa cấu hình này</button></div>)}
+    </div>
+  </div>;
+
   if (!stores.length) {
     return (
       <section className="pod-editor-card" style={styles.card}>
         <div style={styles.emptyIcon}><StoreIcon size={24} /></div>
+        {orphanControls}
         <h3>Chưa có cửa hàng</h3>
         <p style={styles.muted}>Kết nối một cửa hàng để cấu hình nội dung và giá riêng.</p>
       </section>
@@ -84,6 +96,8 @@ export function ProductStoreSettings({ product, onChange }: { product: Product; 
         <div><span className="pod-kicker">Cửa hàng và listing</span><h3>Cấu hình theo cửa hàng</h3></div>
         <span style={styles.status}>{statusLabel}</span>
       </div>
+
+      {orphanControls}
 
       <label className="pod-field">
         Cửa hàng
@@ -124,7 +138,8 @@ export function ProductStoreSettings({ product, onChange }: { product: Product; 
             value={override.descriptionHtml ?? escapeToHtml(override.description ?? '')}
             onChange={(html, plainText) => updateOverride({ descriptionHtml: html, description: plainText })}
           />
-          <small style={styles.hint}>{override.descriptionHtml || override.description ? `${htmlToPlainText(override.descriptionHtml ?? escapeToHtml(override.description ?? '')).length} ký tự` : 'Để trống để kế thừa mô tả gốc.'}</small>
+          <button type="button" onClick={() => {const next = {...override}; delete next.description; delete next.descriptionHtml; replaceOverride(next);}}>Kế thừa mô tả gốc</button>
+          <small style={styles.hint}>{override.descriptionHtml != null || override.description != null ? `${htmlToPlainText(override.descriptionHtml ?? escapeToHtml(override.description ?? '')).length} ký tự; để trống sẽ lưu mô tả trống. Chọn Kế thừa mô tả gốc để dùng mô tả Product.` : 'Đang kế thừa mô tả gốc.'}</small>
         </div>
         <label className="pod-field">
           Tiền tệ

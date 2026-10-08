@@ -643,6 +643,7 @@ test('catalog validation refuses a layer stack the compositor cannot draw', asyn
   // The endpoint stores the record, so the stack has to be refused there rather than at the first draw.
   const dataDir = await tempDir();
   const app = await startServer({ dataDir });
+  await app.store.upsert('productTypes', type);
   let response = await api(app, '/api/records/products', {
     method: 'POST', body: JSON.stringify(withLayers([{ ...image, src: 'https://attacker.example/art.png' }])),
   });

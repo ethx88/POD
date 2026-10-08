@@ -86,6 +86,7 @@ async function fixture(t) {
     if (!response.ok) throw new Error(value.error);
     return value;
   };
+  await app.store.upsert('productTypes', product.catalog.typeSnapshot);
   const saved = await api('/api/records/products', product);
   const historical = {id: 'historic-calendar', productId: product.id, status: 'draft', imageUrl: asset.url, templateRecipe: {version: 2, view: 'front', surfaceId: 'saved-month-07', product: structuredClone(saved)}};
   await app.store.upsert('mockups', historical);
@@ -171,6 +172,11 @@ test('actual attach callback succeeds with current calendar proof and still fail
     const url = new URL(String(input));
     const body = JSON.parse(options?.body || '{}');
     if (url.hostname === 'round26-storefront.example') {
+      if (url.pathname === '/api/customize/admin/bridge-capabilities') {
+        assert.equal(options.method, 'GET');
+        assert.equal(options.headers.authorization, 'Bearer disposable-admin-token-for-local-tests-only');
+        return Response.json({version: 2, topArtworkReferences: true});
+      }
       external.push(url.pathname);
       if (url.pathname.endsWith('activate-publication')) return Response.json({ok: true, version: 1, shopifyBinding: body.shopifyBinding});
       assert.equal(Object.hasOwn(body.product.catalog, 'selectedSurfaceId'), false);

@@ -120,6 +120,7 @@ test('callback API save and SQLite readback preserve updated cost for Shopify in
   const {product, target} = fixture(asset.url);
   product.catalog.variants[0].priceOverride = true;
   product.catalog.variants[0].price = 19;
+  await app.store.upsert('productTypes', product.catalog.typeSnapshot);
   const saved = await update(product, target, {}, async value => {
     const response = await fetch(`http://127.0.0.1:${app.port}/api/records/products`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(value)});
     assert.equal(response.status, 200, await response.clone().text());

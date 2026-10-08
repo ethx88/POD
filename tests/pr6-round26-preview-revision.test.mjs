@@ -33,6 +33,7 @@ for (const kind of ['tshirt', 'pet-bowl']) test(`actual type-update callback sav
   const type = createProductType('pet-bowl', 'captured-type');
   const product = {...createCatalogProduct(type, {id: 'design', title: 'Design', imageUrl: ''}, {id: 'product'}), templateAssetRevision: 'pet-bowl-r2'};
   const post = value => fetch(`http://127.0.0.1:${app.port}/api/records/products`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(value)});
+  await app.store.upsert('productTypes', product.catalog.typeSnapshot);
   const initial = await post(product); assert.equal(initial.status, 200, await initial.clone().text()); const saved = await initial.json();
   const before = structuredClone(saved), history = {id: 'approved-history', productId: saved.id, status: 'approved', imageUrl: asset.url, templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', view: 'front', product: before}};
   await app.store.upsert('mockups', history);

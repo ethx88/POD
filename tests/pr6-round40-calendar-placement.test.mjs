@@ -65,6 +65,7 @@ test('new calendars and already authored calendar layer geometry remain unchange
   const originalPhoto = structuredClone(p.catalog.layouts[0].layers.find(l => l.id === 'calendar-photo'));
   assert.equal(originalPhoto.x, .04); assert.equal(originalPhoto.y, .04);
   Object.assign(p.catalog.layouts[0].layers.find(l => l.id === 'calendar-photo'), {x: .2, y: .2, width: .3, height: .2, rotation: 7});
+  await f.app.store.upsert('productTypes', p.catalog.typeSnapshot);
   const r = await f.post(p); assert.equal(r.status, 200, await r.clone().text()); const saved = await r.json();
   await f.restart(); assert.deepEqual(await f.app.store.get('products', saved.id), saved);
 });

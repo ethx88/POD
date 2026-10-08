@@ -56,7 +56,8 @@ test('actual API save/readback renders local static artwork through the producti
   for(const [index,src] of [`/${relative}`,relative].entries()) {
     const product=createCatalogProduct(createProductType('tshirt'),{id:'design',title:'Static design',imageUrl:''},{id:`static-product-${index}`});
     product.catalog.layouts[0].layers=[{id:'photo',type:'image',src,name:'Photo',visible:true,locked:false,x:.2,y:.2,width:.6,height:.6,rotation:0}];
-    const response=await fetch(`http://127.0.0.1:${app.port}/api/records/products`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(product)});
+    await app.store.upsert('productTypes', product.catalog.typeSnapshot);
+  const response=await fetch(`http://127.0.0.1:${app.port}/api/records/products`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(product)});
     assert.equal(response.status,200,await response.clone().text());const saved=await response.json();
     const reopened=await app.store.get('products',saved.id);assert.deepEqual(reopened,saved);
     const rendered=await renderPrintArtworkView(app.store,{product:reopened,slots:[]},{});
