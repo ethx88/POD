@@ -9,7 +9,7 @@ import { migrateCatalog } from './catalog.mjs';
 import { createStorage } from './storage.mjs';
 import { createCatalogProduct, validateCatalogProduct, validateProductType, validateStoreOverrides, hasCatalogSnapshot } from '../shared/catalog.mjs';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
-import { readShopifyMapping, storeCredentialIdentity, normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore, deriveMockupApprovals, validateProductTags } from './shopify.mjs';
+import { readShopifyMapping, storeCredentialIdentity, normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore, deriveMockupApprovals, validateProductTags, validateShopifyProductCatalog } from './shopify.mjs';
 import { createStorefrontHandler, normalizeRemote, remoteJson, publishRemoteTemplate, discardRemoteStagedPublication } from './storefront.mjs';
 
 const PUBLIC_COLLECTIONS = new Set(['productTypes', 'designs', 'products', 'templates', 'stores', 'connections', 'orders', 'jobs', 'mockups']);
@@ -324,6 +324,7 @@ function validateRecord(collection, record, existing) {
   if (collection === 'products') {
     assertString(record.title, 'title', { max: 240 });
     validateProductTags(record.tags);
+    if (record.descriptionHtml != null && (typeof record.descriptionHtml !== 'string' || record.descriptionHtml.length > 50000)) throw new HttpError(400, 'Invalid descriptionHtml');
     if (record.mockupBackgroundColor !== undefined && (typeof record.mockupBackgroundColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(record.mockupBackgroundColor))) throw new HttpError(400, 'Invalid mockup background: use a 6-digit hex color');
     if (!PRODUCT_KIND_SET.has(record.kind)) throw new HttpError(400, 'Invalid product kind');
     assertFinite(record.price, 'price');
@@ -769,6 +770,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
                 {...override, prices: Object.fromEntries(Object.entries(override.prices).filter(([variantId]) => variantIds.has(variantId)))},
               ]));
               const enabledVariants = variants.filter(variant => variant.enabled);
+              if (enabledVariants.length > 2048) throw new HttpError(400, 'Catalog batch selections support at most 2048 enabled variants');
               const currentSelected = variants.find(variant =>
                 variant.colorId === existing.catalog.selectedColorId && variant.sizeId === existing.catalog.selectedSizeId);
               const selected = currentSelected && (currentSelected.enabled || !enabledVariants.length)
@@ -792,6 +794,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
               products.push(await store.upsertRevision('products', updated, existing.revision));
               continue;
             }
+            if (created.catalog.variants.filter(variant => variant.enabled).length > 2048) throw new HttpError(400, 'Catalog batch selections support at most 2048 enabled variants');
             validateRecord('products', created);
             try {
               products.push(await store.upsertRevision('products', created, null));
@@ -970,13 +973,15 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         assertObject(body);
         assertId(body.productId);
         if (body.publish != null && typeof body.publish !== 'boolean') throw new HttpError(400, 'publish must be boolean');
+        const expectedMutationVersion = store.mutationVersion();
         const storeRecord = await store.get('stores', decodeURIComponent(match[1]));
         const product = await store.get('products', body.productId);
         if (!storeRecord) throw new HttpError(404, 'Store not found');
         if (!product) throw new HttpError(404, 'Product not found');
         validateProductTags(product.tags);
         const identityStore = store.forStoreIdentity(storeRecord);
-        const result = await syncShopifyProduct(storeRecord, product, identityStore, { publish: body.publish === true });
+        validateShopifyProductCatalog(product);
+        const result = await syncShopifyProduct(storeRecord, product, identityStore, { publish: body.publish === true, expectedMutationVersion });
         const now = new Date().toISOString();
         if (!await identityStore.updateCredentialStatus('stores', storeRecord.id, storeCredentialIdentity(storeRecord), {connected: true, error: undefined, lastSync: now})) throw new HttpError(409, 'Store identity changed while syncing. Reconcile before retrying.');
         await completeProductSync(identityStore, product, storeRecord.id);

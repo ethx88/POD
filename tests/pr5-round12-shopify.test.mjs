@@ -53,6 +53,8 @@ async function mediaFixture(t) {
   await sharp({create: {width: 2, height: 2, channels: 4, background: '#abcdef'}}).webp().toFile(assetPath);
   store.assetById = async id => id === 'a11' ? {id, name: 'approved.webp', mimeType: 'image/webp', path: assetPath} : null;
   const product = {id: 'product', title: 'Fixture', price: 24, status: 'ready', sizes: ['S'], mockupIds: ['approved']};
+  await store.upsert('products', structuredClone(product));
+  assert.deepEqual(await store.get('products', product.id), product);
   await store.upsert('mockups', {id: 'approved', productId: product.id, status: 'approved', imageUrl: '/assets/a11'});
   await store.upsert('remoteMaps', {id: 'shop:product', productId: product.id, storeId: shop.id, remoteId: 'gid://shopify/Product/1', remoteUpdatedAt: '2026-09-13T00:00:00Z', mediaAssetIds: ['webp-v1:a11', 'webp-v1:old'], mediaIdsByAsset: {'webp-v1:a11': 'gid://shopify/MediaImage/11', 'webp-v1:old': 'gid://shopify/MediaImage/22'}, pendingMedia: {}});
   const gallery = new Set(['gid://shopify/MediaImage/11', 'gid://shopify/MediaImage/22', 'gid://shopify/MediaImage/merchant']);

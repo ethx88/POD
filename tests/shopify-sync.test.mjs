@@ -4,24 +4,37 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import sharp from 'sharp';
-import { attachShopifyCustomizer, readShopifyOrders, syncShopifyProduct, testShopifyStore } from '../server/shopify.mjs';
+import { attachShopifyCustomizer, readShopifyOrders, syncShopifyProduct as actualSyncShopifyProduct, testShopifyStore } from '../server/shopify.mjs';
 
 const nativeFetch = globalThis.fetch;
+function syncShopifyProduct(owner, product, storage, options) {
+  storage.seedProduct(product);
+  return actualSyncShopifyProduct(owner, product, storage, options);
+}
 
 function fakeStorage(records = {}) {
   const values = new Map(Object.entries(records));
+  let epoch = 0;
+  const mark = collection => {if (['products', 'mockups', 'remoteMaps'].includes(collection)) epoch++;};
   return {
+    mutationVersion: () => epoch,
+    seedProduct(product) {const key = `products:${product.id}`;if (JSON.stringify(values.get(key)) !== JSON.stringify(product)) {values.set(key, structuredClone(product));mark('products');}},
+    async commitProductMapping(record, expectedMapping, product, {expectedMutationVersion}) {
+      if (epoch !== expectedMutationVersion || JSON.stringify(values.get(`products:${product.id}`)) !== JSON.stringify(product)
+        || JSON.stringify(values.get(`remoteMaps:${record.id}`) || null) !== JSON.stringify(expectedMapping || null)) throw Object.assign(new Error('Sync checkpoint conflict'), {code: 'REVISION_CONFLICT'});
+      const saved = structuredClone(record);values.set(`remoteMaps:${record.id}`, saved);mark('remoteMaps');return {record: structuredClone(saved), mutationVersion: epoch};
+    },
     async get(collection, id) { return values.get(`${collection}:${id}`) || null; },
     async list(collection) { return [...values.entries()].filter(([key]) => key.startsWith(`${collection}:`)).map(([, value]) => value); },
     async readOrderRefreshBatch(after = '', limit = 14) {
       if (typeof after !== 'string' || !Number.isInteger(limit) || limit < 1 || limit > 14) throw new Error('Invalid order retry scan');
       return structuredClone([...values.entries()].filter(([key, value]) => key.startsWith('orders:') && value.id > after).map(([, value]) => value).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).slice(0, limit));
     },
-    async upsert(collection, value) { values.set(`${collection}:${value.id}`, value); return value; },
+    async upsert(collection, value) { values.set(`${collection}:${value.id}`, structuredClone(value));mark(collection);return structuredClone(value); },
     async upsertSnapshot(collection, value, expected) {
       const key = `${collection}:${value.id}`;
       if (JSON.stringify(values.get(key)) !== JSON.stringify(expected)) throw Object.assign(new Error('Snapshot conflict'), {code: 'REVISION_CONFLICT'});
-      values.set(key, value); return value;
+      values.set(key, structuredClone(value));mark(collection);return structuredClone(value);
     },
     async commitOrderRefresh(checkpoint, expectedCheckpoint, order, expectedOrder) {
       const checkpointKey = `orderRefreshes:${checkpoint.id}`;

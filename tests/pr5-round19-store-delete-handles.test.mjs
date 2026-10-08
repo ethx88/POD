@@ -108,12 +108,21 @@ test('lost create response recovers the same original ID without duplicate creat
   try {
     await f.product('shirt.red'); mock.loseCreate();
     assert.equal((await f.api('/api/stores/shop/sync', {productId: 'shirt.red'})).status, 500);
-    assert.equal(await f.app.store.get('remoteMaps', 'shop:shirt.red'), null);
+    const pending = await f.app.store.get('remoteMaps', 'shop:shirt.red');
+    assert.equal(pending.remoteId, undefined);
+    assert.equal(pending.createAttempt.version, 1);
+    assert.match(pending.createAttempt.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+    assert.equal(pending.storeId, 'shop');
+    assert.equal(pending.productId, 'shirt.red');
     const response = await f.api('/api/stores/shop/sync', {productId: 'shirt.red'});
     assert.equal(response.status, 200, await response.clone().text());
     assert.equal(mock.products.size, 1);
     assert.equal(mock.operations.filter(operation => operation.query.includes('PodStudioProductCreate')).length, 1);
-    assert.equal((await f.app.store.get('remoteMaps', 'shop:shirt.red')).remoteId, [...mock.products.keys()][0]);
+    const completed = await f.app.store.get('remoteMaps', 'shop:shirt.red');
+    assert.equal(completed.remoteId, [...mock.products.keys()][0]);
+    assert.equal(completed.handle, pending.handle);
+    assert.deepEqual(completed.createAttempt, pending.createAttempt);
+    assert.equal(mock.products.get(completed.remoteId).handle, pending.handle);
   } finally {mock.restore();}
 });
 

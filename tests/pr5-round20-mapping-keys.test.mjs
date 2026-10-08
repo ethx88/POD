@@ -147,9 +147,24 @@ test('colliding legacy pairs use independent sync locks while requests overlap',
     for(const id of ['a:b','a'])await f.api('/api/records/stores',{...shop,id,secret:'fixture-key'});
     await f.product('c');await f.product('b:c');
     first=f.api('/api/stores/a%3Ab/sync',{productId:'c'});await entered;
+    const pendingOwner = await readShopifyMapping(f.app.store, 'a:b', 'c');
+    assert.equal(pendingOwner.remoteId, undefined);assert.equal(pendingOwner.createAttempt.version, 1);
     const second=await Promise.race([f.api('/api/stores/a/sync',{productId:'b:c'}),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Distinct pair blocked by foreign sync lock')),500))]);
-    assert.equal(second.status,200,await second.clone().text());release();assert.equal((await first).status,200);
+    assert.equal(second.status,200,await second.clone().text());
+    const winner = await readShopifyMapping(f.app.store, 'a', 'b:c');
+    assert.equal(winner.storeId, 'a');assert.equal(winner.productId, 'b:c');assert.ok(winner.remoteId);
+    release();assert.equal((await first).status,409);
+    assert.deepEqual(await readShopifyMapping(f.app.store, 'a:b', 'c'), pendingOwner);
+    assert.deepEqual(await readShopifyMapping(f.app.store, 'a', 'b:c'), winner);
+    const retry = await f.api('/api/stores/a%3Ab/sync', {productId:'c'});
+    assert.equal(retry.status,200,await retry.clone().text());
+    const completed = await readShopifyMapping(f.app.store, 'a:b', 'c');
+    assert.equal(completed.storeId,'a:b');assert.equal(completed.productId,'c');
+    assert.notEqual(completed.remoteId,winner.remoteId);
+    assert.equal(completed.handle,pendingOwner.handle);assert.deepEqual(completed.createAttempt,pendingOwner.createAttempt);
+    assert.deepEqual(await readShopifyMapping(f.app.store, 'a', 'b:c'), winner);
     assert.equal(mock.products.size,2);
+    assert.equal(mock.operations.filter(operation=>operation.query.includes('PodStudioProductCreate')).length,2);
   } finally {release();if(first)await first;mock.restore();}
 });
 

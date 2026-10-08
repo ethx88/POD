@@ -11,6 +11,7 @@ import {NumberField} from '../components/fields';
 import {ROTATE_SNAP_OPTIONS, setDisplaySettings, useDisplaySettings} from '../lib/display-settings';
 import {matches, useStudio} from '../studio';
 import type {LayoutMode, SidebarMode} from '../studio';
+import {hasCatalogSnapshot} from '../../shared/catalog.mjs';
 
 const PROVIDER_LABEL: Record<Connection['provider'], string> = {
   'codex-acp': 'Codex · ACP',
@@ -254,6 +255,7 @@ function DisplaySettings() {
 const approvedCount = (mockups: {productId: string; status?: string}[], product: Product) =>
   mockups.filter((mockup) => mockup.productId === product.id && (mockup.status === 'approved' || (!product.catalog && mockup.status === 'ready'))).length;
 const productCanSync = (status: Product['status']) => status === 'ready' || status === 'synced';
+const productNeedsCatalogRepair = (product: Product) => Boolean(product.catalog) && !hasCatalogSnapshot(product);
 
 const storeIdentity = (store: Store) => JSON.stringify([
   store.domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, ''),
@@ -454,14 +456,15 @@ export function StoresPage() {
 export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => void}) {
   const studio = useStudio();
   const {state} = studio;
-  const candidates = state.products.filter((product) => productCanSync(product.status) && approvedCount(state.mockups, product) > 0);
+  const candidates = state.products.filter((product) => !productNeedsCatalogRepair(product) && productCanSync(product.status) && approvedCount(state.mockups, product) > 0);
   const [productId, setProductId] = useState(()=>new URLSearchParams(window.location.hash.split('?')[1]).get('product')??candidates[0]?.id??'');
   const [reconcile, setReconcile] = useState<{remoteTitle: string; remoteUpdatedAt: string; status: string; localTitle: string} | null>(null);
   const [busy, setBusy] = useState(false);
 
   const product = state.products.find((item) => item.id === productId);
-  const approved = product ? approvedCount(state.mockups, product) : 0;
-  const canSync = Boolean(product && productCanSync(product.status) && approved > 0);
+  const needsRepair = Boolean(product && productNeedsCatalogRepair(product));
+  const approved = product && !needsRepair ? approvedCount(state.mockups, product) : 0;
+  const canSync = Boolean(product && !needsRepair && productCanSync(product.status) && approved > 0);
 
   return (
     <Modal title={`Đồng bộ bản nháp → ${store.domain}`} width={560} onClose={onClose}>
@@ -484,8 +487,8 @@ export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => v
           <select required value={productId} onChange={(event) => { setProductId(event.target.value); setReconcile(null); }}>
             <option value="" disabled>Chọn sản phẩm</option>
             {state.products.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.title} · {productCanSync(item.status) ? (item.status === 'synced' ? 'Đã đồng bộ' : 'Sẵn sàng') : 'Chưa sẵn sàng'} · {approvedCount(state.mockups, item)} ảnh duyệt
+              <option key={item.id} value={item.id} disabled={productNeedsCatalogRepair(item)}>
+                {item.title} · {productNeedsCatalogRepair(item) ? 'Cần sửa catalog' : productCanSync(item.status) ? (item.status === 'synced' ? 'Đã đồng bộ' : 'Sẵn sàng') : 'Chưa sẵn sàng'} · {productNeedsCatalogRepair(item) ? 0 : approvedCount(state.mockups, item)} ảnh duyệt
               </option>
             ))}
           </select>
@@ -495,7 +498,7 @@ export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => v
           <div><dt>Media WebP</dt><dd>{approved} ảnh đã duyệt</dd></div>
           <div><dt>Giá</dt><dd>{product?.price ?? 0} · theo tiền tệ store</dd></div>
         </dl>
-        {!canSync && <p className="inline-error">Hãy đánh dấu sản phẩm Sẵn sàng và duyệt ít nhất một mockup WebP trước khi đồng bộ.</p>}
+        {needsRepair ? <p className="inline-error" role="alert">Catalog đã lưu không hợp lệ. Hãy mở sản phẩm để sửa catalog trước khi đồng bộ; dữ liệu và ảnh đã lưu được giữ nguyên.</p> : !canSync && <p className="inline-error">Hãy đánh dấu sản phẩm Sẵn sàng và duyệt ít nhất một mockup WebP trước khi đồng bộ.</p>}
         <p className="subtle">Thao tác này tạo hoặc cập nhật bản nháp sản phẩm và thêm các ảnh đã duyệt lên đúng cửa hàng đã chọn. Ảnh đã bỏ duyệt không tự bị xóa khỏi Shopify.</p>
         <button type="button" className="text-button" disabled={busy || !canSync} onClick={async () => {
           setBusy(true);
@@ -512,7 +515,8 @@ export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => v
             <strong>Đối chiếu trước khi tiếp tục</strong>
             <p>Bản local: {reconcile.localTitle}<br />Trên Shopify: {reconcile.remoteTitle} · {reconcile.status}<br />Cập nhật: {dateTimeLabel(reconcile.remoteUpdatedAt)}</p>
             <p>Xác nhận cho phép lần đồng bộ kế tiếp dùng nội dung, giá và size trong app. Bạn vẫn cần bấm Đồng bộ bản nháp để ghi lên store.</p>
-            <button type="button" className="button small" style={{marginTop: 8}} disabled={busy} onClick={async () => {
+            <button type="button" className="button small" style={{marginTop: 8}} disabled={busy || !canSync} onClick={async () => {
+              if (!canSync) return;
               setBusy(true);
               try {
                 await api(`/api/stores/${store.id}/reconcile`, {productId, expectedRemoteUpdatedAt: reconcile.remoteUpdatedAt});
