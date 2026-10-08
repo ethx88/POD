@@ -563,9 +563,12 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return clone(saved);
   }
 
-  async function upsertSnapshot(collection, record, expectedRecord, {requiredStoreIds, requiredProductTypeId} = {}) {
+  async function upsertSnapshot(collection, record, expectedRecord, {expectedMutationVersion, requiredStoreIds, requiredProductTypeId} = {}) {
     assertRequiredStores(requiredStoreIds);
     assertRequiredProductType(requiredProductTypeId);
+    if (expectedMutationVersion !== undefined && expectedMutationVersion !== mutationVersion()) {
+      throw Object.assign(new Error('Approval state changed. Reload before saving.'), {code: 'REVISION_CONFLICT'});
+    }
     assertCollection(collection);
     if (!record || typeof record !== 'object' || Array.isArray(record) || !record.id) throw new Error('Record id is required');
     const statement = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?');

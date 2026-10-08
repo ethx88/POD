@@ -147,14 +147,42 @@ function childEnvironment() {
 }
 
 async function linkCredential(source, target) {
+  const failure = () => new Error('Cannot link ACP credentials. Check credential access and the isolated runtime auth configuration.');
   try {
-    await fs.access(source);
-    await fs.lstat(target);
+    await fs.access(source, fsSync.constants.R_OK);
   } catch (error) {
-    if (error.code !== 'ENOENT') return;
-    try { await fs.symlink(source, target); } catch (linkError) {
-      if (linkError.code !== 'EEXIST') return;
+    if (error.code !== 'ENOENT') throw failure();
+    // Own-auth files are allowed when host auth is absent; unknown links are not.
+    try {
+      const targetStat = await fs.lstat(target);
+      if (!targetStat.isFile()) throw failure();
+    } catch (targetError) {
+      if (targetError.code !== 'ENOENT') throw failure();
     }
+    return;
+  }
+  const verifyTarget = async () => {
+    const stat = await fs.lstat(target);
+    if (!stat.isSymbolicLink()) throw failure();
+    const destination = path.resolve(path.dirname(target), await fs.readlink(target));
+    if (destination !== path.resolve(source)) throw failure();
+    await fs.access(target, fsSync.constants.R_OK);
+  };
+  try {
+    await verifyTarget();
+    return;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw failure();
+    // A dangling existing link must not be replaced or mistaken for a missing target.
+    try { await fs.lstat(target); throw failure(); }
+    catch (targetError) { if (targetError.code !== 'ENOENT') throw failure(); }
+  }
+  try {
+    await fs.symlink(source, target);
+    await verifyTarget();
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw failure();
+    try { await verifyTarget(); } catch { throw failure(); }
   }
 }
 

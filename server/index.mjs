@@ -416,8 +416,6 @@ function validateRecord(collection, record, existing) {
 
 function sanitize(value) {
   if (Array.isArray(value)) return value.map(sanitize);
-  // Keys carry their separator (sk-..., shpat_...); without it the mask eats ordinary words such as skill-creator.
-  if (typeof value === 'string') return value.replace(/\b(?:sk-|shpat_)[A-Za-z0-9_-]{8,}\b/g, '[redacted]');
   if (!value || typeof value !== 'object') return value;
   const clean = {};
   for (const [key, child] of Object.entries(value)) {
@@ -425,6 +423,35 @@ function sanitize(value) {
     clean[key] = sanitize(child);
   }
   return clean;
+}
+
+// Provider text is untrusted output; merchant content and prompts remain exact.
+function sanitizeProviderOutput(value) {
+  if (typeof value === 'string') return value.replace(/\b(?:sk-|shpat_)[A-Za-z0-9_-]{8,}\b/g, '[redacted]');
+  if (Array.isArray(value)) return value.map(sanitizeProviderOutput);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(sanitize(value)).map(([key, child]) => [key, sanitizeProviderOutput(child)]));
+}
+
+function sanitizeJob(job) {
+  if (!job || typeof job !== 'object') return job;
+  const clean = sanitize(job);
+  for (const key of ['output', 'error', 'blocks', 'progress']) {
+    if (Object.hasOwn(clean, key)) clean[key] = sanitizeProviderOutput(clean[key]);
+  }
+  return clean;
+}
+
+function sanitizeCredentialOutput(record) {
+  const clean = sanitize(record);
+  for (const key of ['error', 'capabilities']) {
+    if (Object.hasOwn(clean, key)) clean[key] = sanitizeProviderOutput(clean[key]);
+  }
+  return clean;
+}
+
+function sanitizeAIEvent(event) {
+  return event.type === 'done' ? {...sanitize(event), job: sanitizeJob(event.job)} : sanitizeProviderOutput(event);
 }
 
 function sendJson(res, status, body, origin) {
@@ -576,8 +603,9 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         for (const collection of STATE_COLLECTIONS) {
           const records = await store.list(collection);
           state[collection] = await Promise.all(records.map(async record => {
-            if (collection === 'connections') return { ...record, hasSecret: await store.hasSecret('connection', record.id) };
-            if (collection === 'stores') return { ...record, hasSecret: await store.hasSecret('store', record.id) };
+            if (collection === 'jobs') return sanitizeJob(record);
+            if (collection === 'connections') return { ...sanitizeCredentialOutput(record), hasSecret: await store.hasSecret('connection', record.id) };
+            if (collection === 'stores') return { ...sanitizeCredentialOutput(record), hasSecret: await store.hasSecret('store', record.id) };
             return record;
           }));
         }
@@ -724,11 +752,12 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
             delete record.capabilities;
           }
           const result = await store.upsertCredential(collection, record, {secret: acp ? undefined : replacement, clearSecret: acp, expectedRecord: existing});
-          return sendJson(res, 200, {...result.record, hasSecret: await store.hasSecret(collection === 'stores' ? 'store' : 'connection', id),
+          return sendJson(res, 200, {...sanitizeCredentialOutput(result.record), hasSecret: await store.hasSecret(collection === 'stores' ? 'store' : 'connection', id),
             ...(result.credentialStorage ? {credentialStorage: result.credentialStorage} : {})}, origin);
         }
         const productAdmission = collection === 'products' ? {
           requiredStoreIds: Object.keys(record.storeOverrides || {}),
+          ...(record.status === 'ready' ? {expectedMutationVersion: recordMutationVersion} : {}),
           ...(record.catalog && record.catalog.typeId !== existing?.catalog?.typeId ? {requiredProductTypeId: record.catalog.typeId} : {}),
         } : {};
         const isRevisioned = collection === 'productTypes' || (collection === 'products' && record.catalog);
@@ -912,7 +941,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           referenceAssetIds: body.referenceAssetIds || []
         };
         await ai.run(job, connection);
-        return sendJson(res, 202, job, origin);
+        return sendJson(res, 202, sanitizeJob(job), origin);
       }
 
       match = /^\/api\/ai\/commands\/([^/]+)$/.exec(url.pathname);
@@ -922,7 +951,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const connection = await store.get('connections', id);
         if (!connection) throw new HttpError(404, 'Connection not found');
         try {
-          return sendJson(res, 200, { commands: await ai.commands(connection, { refresh: url.searchParams.get('refresh') === '1' }) }, origin);
+          return sendJson(res, 200, { commands: sanitizeProviderOutput(await ai.commands(connection, { refresh: url.searchParams.get('refresh') === '1' })) }, origin);
         } catch (error) {
           throw new HttpError(502, error.message);
         }
@@ -939,7 +968,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           'x-accel-buffering': 'no', 'x-content-type-options': 'nosniff',
           ...(origin ? { 'access-control-allow-origin': origin, vary: 'Origin' } : {})
         });
-        const send = event => res.write(`data: ${JSON.stringify(sanitize(event))}\n\n`);
+        const send = event => res.write(`data: ${JSON.stringify(sanitizeAIEvent(event))}\n\n`);
         let unsubscribe;
         const finish = () => {
           clearInterval(heartbeat);
@@ -966,7 +995,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
       if (req.method === 'POST' && match) {
         const job = await ai.cancel(decodeURIComponent(match[1]));
         if (!job) throw new HttpError(404, 'Job not found');
-        return sendJson(res, 200, job, origin);
+        return sendJson(res, 200, sanitizeJob(job), origin);
       }
 
       match = /^\/api\/connections\/test\/([^/]+)$/.exec(url.pathname);
@@ -977,7 +1006,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         try {
           const result = await testAIConnection(connection, store);
           if (!await store.updateCredentialStatus('connections', id, connection.provider, {connected: true, capabilities: result.capabilities, error: undefined})) throw new HttpError(409, 'Connection identity changed while testing. Retry with the current connection.');
-          return sendJson(res, 200, { ok: true, ...result }, origin);
+          return sendJson(res, 200, { ok: true, ...sanitizeProviderOutput(result) }, origin);
         } catch (error) {
           if (!await store.updateCredentialStatus('connections', id, connection.provider, {connected: false, error: error.message.slice(0, 1000)})) throw new HttpError(409, 'Connection identity changed while testing. Retry with the current connection.');
           throw new HttpError(502, error.message);
@@ -992,7 +1021,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         try {
           const result = await testShopifyStore(storeRecord, store);
           if (!await store.updateCredentialStatus('stores', id, storeCredentialIdentity(storeRecord), {connected: true, error: undefined})) throw new HttpError(409, 'Store identity changed while testing. Retry with the current store.');
-          return sendJson(res, 200, { ok: true, shop: result }, origin);
+          return sendJson(res, 200, { ok: true, shop: sanitizeProviderOutput(result) }, origin);
         } catch (error) {
           if (!await store.updateCredentialStatus('stores', id, storeCredentialIdentity(storeRecord), {connected: false, error: error.message.slice(0, 1000)})) throw new HttpError(409, 'Store identity changed while testing. Retry with the current store.');
           throw new HttpError(502, error.message);
@@ -1150,7 +1179,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
       throw new HttpError(404, 'Not found');
     } catch (error) {
       const status = error.status || (error.code === 'REVISION_CONFLICT' ? 409 : 500);
-      if (!res.headersSent) sendJson(res, status, { error: error.status || error.code === 'REVISION_CONFLICT' ? error.message : 'Internal server error' }, origin);
+      if (!res.headersSent) sendJson(res, status, { error: sanitizeProviderOutput(error.status || error.code === 'REVISION_CONFLICT' ? error.message : 'Internal server error') }, origin);
       else res.destroy();
     }
   });
