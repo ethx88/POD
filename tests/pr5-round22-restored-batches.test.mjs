@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
 import {createCatalogProduct,createProductType} from '../shared/catalog.mjs';
+import {resolveSurfaceProjection} from '../shared/print-layout.mjs';
 import {startServer} from '../server/index.mjs';
 const KEY = 'pod-studio-catalog-batch-v1';
 const React = {createElement(type, props, ...children) {return {type, props: {...props, children}};}};
@@ -20,7 +21,7 @@ function harness(studio, saved, api = async () => ({products: [], errors: []})) 
   const code = ts.transpileModule('const component = ' + declaration.getText(source).replace(/^export /, ''), {compilerOptions: {target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React}}).outputText;
   const values = [], dependencies = [], pending = [], storage = new Map([[KEY, JSON.stringify(saved)]]);
   let stateIndex, effectIndex, changed = false, ids = 0;
-  const bindings = {React, createCatalogProduct, KEY, useStudio: () => studio, useState(initial) {
+  const bindings = {React, createCatalogProduct, resolveSurfaceProjection, KEY, useStudio: () => studio, useState(initial) {
     const index = stateIndex++;
     if (!(index in values)) values[index] = typeof initial === 'function' ? initial() : initial;
     return [values[index], update => {const next = typeof update === 'function' ? update(values[index]) : update; if (next !== values[index]) changed = true; values[index] = next;}];

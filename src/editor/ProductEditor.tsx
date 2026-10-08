@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import type {Design, ImageLayer, Layer, Placement, PrintSurface, Product, ProductCatalog, ProductKind, SurfaceLayout, TextLayer} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
-import {constrainSurfacePlacement, fitLayer as fitCanvasLayer, fitResizedLayer as fitCanvasResizedLayer, fitLayerToSurfaces, layersForColor, layersFromLayout, layoutWithLayers, resizeLayer, resolvePrintSurface, resolveSurfaceZone} from '../../shared/print-layout.mjs';
+import {constrainSurfacePlacement, fitLayer as fitCanvasLayer, fitResizedLayer as fitCanvasResizedLayer, fitLayerToSurfaces, layersForColor, layersFromLayout, layoutWithLayers, resizeLayer, resolvePrintSurface, resolveSurfaceProjection} from '../../shared/print-layout.mjs';
 import {DEFAULT_TEXT_FONT, TEXT_FONTS, fontStack, normalizeFont, normalizeWeight} from '../../shared/fonts.mjs';
 import {Segmented} from '../components/ui';
 import {ColorField, NumberField, RangeField} from '../components/fields';
@@ -161,7 +161,7 @@ export function ProductEditor(props: ProductEditorProps) {
   }, [catalog, surface]);
   const fitLayer = useCallback((layer: Layer, aspect: number) => fitLayerToSurfaces(fitCanvasLayer(layer, aspect), layer.type === 'image' ? imageFitSurfaces : layerFitSurfaces), [layerFitSurfaces, imageFitSurfaces]);
   const fitResizedLayer = useCallback((layer: Layer, base: Placement, mode: string, aspect: number, lockAspect?: boolean) => fitLayerToSurfaces(fitCanvasResizedLayer(layer, base, mode, aspect, lockAspect), layer.type === 'image' ? imageFitSurfaces : layerFitSurfaces), [layerFitSurfaces, imageFitSurfaces]);
-  const zone = useMemo(() => resolveSurfaceZone(surface, draft.kind, currentSide), [surface, draft.kind, currentSide]);
+  const projection = useMemo(() => resolveSurfaceProjection(surface, draft.kind, currentSide), [surface, draft.kind, currentSide]);
   // Measuring a glyph before its font arrives reports the fallback face, so the stage re-reads its text layers once
   // the fonts they name are ready and lays them out on the widths the compositor will measure.
   const [fontsTick, setFontsTick] = useState(0);
@@ -551,7 +551,7 @@ export function ProductEditor(props: ProductEditorProps) {
                 {!layers.length && <div className="pod-stage-empty"><Upload size={24} /><span>Thêm lớp ảnh hoặc lớp chữ để bắt đầu</span></div>}
               </div>
             </div>
-            {previewOn && <LivePreview layers={shownLayers} zoneHeightMm={zoneHeightMm} exportSize={exportSize} fps={display.previewFps} kind={draft.kind} templateAssetRevision={draft.templateAssetRevision} zone={zone} catalog={catalog} surfaceId={surface?.id}
+            {previewOn && <LivePreview layers={shownLayers} zoneHeightMm={zoneHeightMm} exportSize={exportSize} fps={display.previewFps} kind={draft.kind} templateAssetRevision={draft.templateAssetRevision} {...projection} catalog={catalog} surfaceId={surface?.id}
               color={selectedColor?.hex ?? draft.color} background={draft.mockupBackgroundColor} view={currentSide} caption={`${selectedColor?.name ?? draft.color}${selectedSize ? ` · ${selectedSize.name}` : ''}`} />}
           </div>
           <div className="pod-canvas-foot"><span>{exportSize.width} × {exportSize.height}px · {surface?.dpi ?? 300} DPI</span><span>{message || (selected ? `${selected.name} · ${Math.round(selected.width * zoneWidthMm)} × ${Math.round(selected.height * zoneHeightMm)} mm` : 'Bấm nền để bỏ chọn lớp.')}</span><span className="pod-canvas-hint">Giữ Shift khi kéo góc để khóa tỉ lệ gốc</span></div>
@@ -633,9 +633,9 @@ const LayerBox = memo(function LayerBox({layer, index, selected, zoneHeightMm, r
 });
 
 // Recomposites the layer stack at most once per preview frame and hands the result to the mockup renderer.
-function LivePreview({layers, zoneHeightMm, exportSize, fps, kind, templateAssetRevision, zone, catalog, surfaceId, color, background, view, caption}: {
+function LivePreview({layers, zoneHeightMm, exportSize, fps, kind, templateAssetRevision, zone, quad, catalog, surfaceId, color, background, view, caption}: {
   layers: Layer[]; zoneHeightMm: number; exportSize: {width: number; height: number}; fps: number; kind: ProductKind; templateAssetRevision?: Product['templateAssetRevision'];
-  zone: [number, number, number, number]; catalog?: ProductCatalog; surfaceId?: string; color: string; background?: string; view: PrintSide; caption: string;
+  zone?: [number, number, number, number]; quad?: PrintSurface['quad']; catalog?: ProductCatalog; surfaceId?: string; color: string; background?: string; view: PrintSide; caption: string;
 }) {
   const [url, setUrl] = useState('');
   const generation = useRef(0);
@@ -670,7 +670,7 @@ function LivePreview({layers, zoneHeightMm, exportSize, fps, kind, templateAsset
 
   return <div className="pod-preview-scene">
     <div className="pod-scene-label"><span>Preview 2D</span><small>{caption}</small></div>
-    <ProductPreview kind={kind} templateAssetRevision={templateAssetRevision} color={color} mockupBackgroundColor={background} artworkUrl={url} placement={FULL_PLACEMENT} view={view} zone={zone} exportWidth={exportSize.width} exportHeight={exportSize.height} width={430} height={500} catalog={catalog} surfaceId={surfaceId} compositedArtwork />
+    <ProductPreview kind={kind} templateAssetRevision={templateAssetRevision} color={color} mockupBackgroundColor={background} artworkUrl={url} placement={FULL_PLACEMENT} view={view} zone={zone} quad={quad} exportWidth={exportSize.width} exportHeight={exportSize.height} width={430} height={500} catalog={catalog} surfaceId={surfaceId} compositedArtwork />
   </div>;
 }
 

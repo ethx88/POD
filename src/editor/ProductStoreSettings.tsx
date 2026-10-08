@@ -14,7 +14,13 @@ export function ProductStoreSettings({ product, onChange }: { product: Product; 
   const [storeId, setStoreId] = useState(stores[0]?.id ?? '');
   const store = stores.find(item => item.id === storeId) ?? stores[0];
   const selectedStoreId = store?.id ?? '';
-  const override = selectedStoreId ? product.storeOverrides?.[selectedStoreId] : undefined;
+  const rawOverride = selectedStoreId ? product.storeOverrides?.[selectedStoreId] : undefined;
+  const isRecord = (value: unknown) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  const overrideNeedsRepair = rawOverride !== undefined && (!isRecord(rawOverride)
+    || typeof rawOverride?.currency !== 'string'
+    || !isRecord(rawOverride.prices)
+    || [rawOverride.title, rawOverride.description, rawOverride.descriptionHtml].some(value => value != null && typeof value !== 'string'));
+  const override = overrideNeedsRepair ? undefined : rawOverride;
   const baseCurrency = product.catalog?.typeSnapshot.currency || 'USD';
   const enabledVariants = product.catalog?.variants.filter(variant => variant.enabled) ?? [];
   const summary = state.listingSummaries?.find(item => item.productId === product.id && item.storeId === selectedStoreId);
@@ -89,11 +95,13 @@ export function ProductStoreSettings({ product, onChange }: { product: Product; 
       <label style={styles.toggle}>
         <input
           type="checkbox"
-          checked={Boolean(override)}
+          checked={rawOverride !== undefined}
           onChange={event => replaceOverride(event.target.checked ? { currency: baseCurrency, prices: {} } : undefined)}
         />
         <span><strong>Dùng nội dung và giá riêng</strong><small>Tắt để cửa hàng kế thừa dữ liệu gốc của Product.</small></span>
       </label>
+
+      {overrideNeedsRepair && <p style={styles.warning} role="alert">Cấu hình cửa hàng đã lưu cần sửa. Tắt nội dung và giá riêng của cửa hàng này, rồi bật lại để cấu hình rõ ràng. Dữ liệu chỉ thay đổi khi bạn chọn sửa và lưu; ảnh và lịch sử được giữ nguyên.</p>}
 
       {override && <>
         <label className="pod-field">

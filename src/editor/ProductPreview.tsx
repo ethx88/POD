@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import type { Placement, PrintZone, Product, ProductKind, ProductCatalog } from '../../shared/types';
+import type { Placement, PrintZone, Product, ProductKind, ProductCatalog, PrintSurface } from '../../shared/types';
 import { renderProductMockup } from '../lib/product-mockup';
 import './editor.css';
 
@@ -14,6 +14,7 @@ export interface ProductPreviewProps {
   view?: 'front' | 'back';
   surfaceId?: string;
   zone?: PrintZone;
+  quad?: PrintSurface['quad'];
   exportWidth?: number;
   exportHeight?: number;
   width?: number;
@@ -33,6 +34,7 @@ function ProductPreviewImpl({
   view = 'front',
   surfaceId,
   zone,
+  quad,
   exportWidth = 1800,
   exportHeight = 2400,
   width,
@@ -43,6 +45,7 @@ function ProductPreviewImpl({
   const renderVersion = useRef(0);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
+  const quadKey = quad ? JSON.stringify(quad) : '';
   const zoneKey = zone ? zone.join(',') : '';
 
   useEffect(() => {
@@ -70,7 +73,7 @@ function ProductPreviewImpl({
       };
       const density = Math.min(window.devicePixelRatio || 1, 2);
       const maxDimension = Math.round(Math.max(width ?? 620, height ?? 620) * density);
-      void renderProductMockup(previewProduct, { view, surfaceId, maxDimension, zone, compositedArtwork }).then((rendered) => {
+      void renderProductMockup(previewProduct, { view, surfaceId, maxDimension, zone, quad, compositedArtwork }).then((rendered) => {
         if (version !== renderVersion.current || !canvasRef.current) return;
         const canvas = canvasRef.current;
         canvas.width = rendered.width;
@@ -91,7 +94,7 @@ function ProductPreviewImpl({
       window.clearTimeout(timer);
       renderVersion.current += 1;
     };
-  }, [catalog, artworkUrl, color, compositedArtwork, exportHeight, exportWidth, height, kind, mockupBackgroundColor, placement.height, placement.rotation, placement.width, placement.x, placement.y, templateAssetRevision, view, surfaceId, width, zoneKey]);
+  }, [catalog, artworkUrl, color, compositedArtwork, exportHeight, exportWidth, height, kind, mockupBackgroundColor, placement.height, placement.rotation, placement.width, placement.x, placement.y, templateAssetRevision, view, surfaceId, width, zoneKey, quadKey]);
 
   return (
     <div className="pod-preview-host" style={{ width: width ?? '100%', height: height ?? width ?? '100%' }}>

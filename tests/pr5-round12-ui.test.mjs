@@ -22,7 +22,9 @@ for (const changes of [{zone: [.1,.2,.8,.9]}, {widthMm: 310}, {heightMm: 410}, {
     const surface = original.surfaces[0]; let current = original;
     callback(typeAst, 'patch', {surface, update: change => {current = change(current);}})(changes);
     assert.equal(current.status, 'draft'); assert.equal(original.status, 'ready');
-    assert.deepEqual(current.surfaces[0], {...surface, ...changes, ...(changes.zone ? {quad:undefined} : {})});
+    const expected = {...surface, ...changes};
+    if (changes.zone) {delete expected.quad; assert.equal(Object.hasOwn(current.surfaces[0], 'quad'), false);}
+    assert.deepEqual(current.surfaces[0], expected);
   });
 }
 test('unchanged geometry and a surface name edit keep ready, and edits never promote draft/archived', () => {

@@ -17,6 +17,7 @@ export type ProductMockupOptions = {
   surfaceId?: string;
   maxDimension?: number;
   zone?: PrintZone;
+  quad?: PrintSurface['quad'];
   // The caller flattened the selected surface into product.artworkUrl; other panels retain their catalog layers.
   compositedArtwork?: boolean;
   // An export fails loudly when a layer source will not decode, so a saved file never quietly misses content.
@@ -114,13 +115,9 @@ export async function renderProductMockup(product: Product, options: ProductMock
     const flat = panel
       ? await renderCatalogArtwork(artwork, panelLayout ?? {surfaceId: panel.id, artworkUrl, placement}, panel, catalog!.selectedColorId, options.strict, preComposited, product.color)
       : renderFlatArtwork(artwork!, placement, product.exportWidth ?? 1800, product.exportHeight ?? 2400);
-    const nativeBounds = panel?.quad?.length === 4 ? [
-      Math.min(...panel.quad.map(point => point.x)), Math.min(...panel.quad.map(point => point.y)),
-      Math.max(...panel.quad.map(point => point.x)), Math.max(...panel.quad.map(point => point.y)),
-    ] : undefined;
-    const zoneChangesProjection = selected && options.zone && (!nativeBounds || options.zone.some((value, index) => Math.abs(value - nativeBounds[index]) > 1e-6));
-    const overrideQuad = zoneChangesProjection ? zoneToQuad(normalizeZone(options.zone, product.kind, view))
+    const overrideQuad = selected && options.quad ? options.quad
       : panel?.quad?.length === 4 ? panel.quad
+      : selected && options.zone ? zoneToQuad(normalizeZone(options.zone, product.kind, view))
       : panel?.zone ? zoneToQuad(normalizeZone(panel.zone, product.kind, view)) : undefined;
     const panelConfig = overrideQuad ? {...baseSurface, quad: overrideQuad} : baseSurface;
     compositeWarpedArtwork(productContext, originalPixels, flat, panelConfig, panel?.kind === 'wrap' ? (view === 'front' ? [0, .5] : [.5, 1]) : undefined);
