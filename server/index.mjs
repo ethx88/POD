@@ -24,7 +24,8 @@ class HttpError extends Error {
 
 export function catalogSyncFingerprint(product, storeId) {
   // Personalization slots are published through the customizer, never the Shopify listing sync.
-  // Without a target store this describes shared content for global readiness; listing proofs always pass storeId.
+  // Legacy mappings lack per-store fingerprints, so their global readiness includes every override.
+  // Catalog listing proofs pass storeId; shared catalog readiness excludes other stores' overrides.
   const {revision, status, createdAt, updatedAt, slots, storeOverrides, ...content} = product;
   if (hasCatalogSnapshot(product)) {
     // Catalog listings read the complete variant/layout set, not the editor's preview selection.
@@ -55,7 +56,7 @@ export function catalogSyncFingerprint(product, storeId) {
           ...(Object.hasOwn(override.prices || {}, variant.id) ? {price: Number(override.prices[variant.id])} : {}),
           ...(foreignCurrency ? {cost: null} : {})})};
     }
-  }
+  } else if (storeId === undefined) content.storeOverrides = storeOverrides ?? {};
   const canonical = value => Array.isArray(value) ? value.map(canonical)
     : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
   return crypto.createHash('sha256').update(JSON.stringify(canonical(content))).digest('hex');
