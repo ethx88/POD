@@ -68,7 +68,7 @@ test('structural reader preserves usable historical semantics, sparse text and e
   type.surfaces[0].quad = [{x: .1, y: .1}, {x: .9, y: .1}, {x: .9, y: .9}, {x: .1, y: .9}];
   type.surfaces[0].zone = [.1, .1, .9, .9];
   type.sizes[0].surfaceOverrides = {front: {widthMm: 200, heightMm: 300}};
-  p.catalog.layouts[0].layers = [{type: 'text', text: 'History', font: 'Old font', weight: 999}];
+  p.catalog.layouts[0].layers = [{id: 'history-text', type: 'text', text: 'History', font: 'Old font', weight: 999, sizePt: 18, color: '#123456', x: .2, y: .2, width: .4, height: .2, rotation: 0}];
   assert.equal(catalog.hasCatalogSnapshot(p), true);
   const surface = resolvePrintSurface(p.catalog, 'front');
   assert.equal(surface.widthMm, 200); assert.equal(surface.heightMm, 300);

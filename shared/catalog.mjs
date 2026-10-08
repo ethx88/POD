@@ -684,18 +684,22 @@ function createCatalogProductSnapshot(type, design, options, allowDraft = false)
   return product;
 }
 
-// Read compatibility checks shape only, never current readiness or rendering policy.
+// Read compatibility requires renderer primitive shapes, never current authoring or readiness policy.
 // Historical snapshots keep their authored values; malformed unknown legacy fields need explicit repair.
 export function hasCatalogSnapshot(product) {
   const record = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
   const rows = (value, fields) => Array.isArray(value) && value.length > 0
     && value.every(item => record(item) && fields.every(field => typeof item[field] === 'string'));
   const placement = value => record(value) && ['x', 'y', 'width', 'height', 'rotation'].every(field => typeof value[field] === 'number');
-  const layer = value => record(value) && (value.type === 'image'
-    ? typeof value.src === 'string'
-    : value.type === 'text' && typeof value.text === 'string'
-      && ['font', 'color', 'align'].every(field => value[field] == null || typeof value[field] === 'string'));
-  const positive = value => typeof value === 'number' && Number.isFinite(value) && value > 0;
+  const finite = value => typeof value === 'number' && Number.isFinite(value);
+  const positive = value => finite(value) && value > 0;
+  const layer = value => record(value) && typeof value.id === 'string' && Boolean(value.id)
+    && ['x', 'y', 'rotation'].every(field => finite(value[field])) && positive(value.width) && positive(value.height)
+    && (value.type === 'image' ? typeof value.src === 'string'
+      : value.type === 'text' && typeof value.text === 'string' && positive(value.sizePt) && finite(value.weight)
+        && ['font', 'color'].every(field => typeof value[field] === 'string' && Boolean(value[field].trim()))
+        && (value.align == null || typeof value.align === 'string')
+        && (value.tracking == null || finite(value.tracking)));
   const nonnegative = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
   const physicalShape = surface => ['widthMm', 'heightMm', 'dpi'].every(field => positive(surface[field]))
     && ['safeInsetMm', 'handleGapMm'].every(field => nonnegative(surface[field]));

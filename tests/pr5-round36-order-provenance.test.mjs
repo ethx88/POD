@@ -43,12 +43,12 @@ test('create-only public CAS cannot overwrite a concurrently imported order with
  f.app.store.get=async(collection,id)=>{const captured=await get(collection,id);if(collection==='orders'&&id==='new'&&!paused){paused=true;entered();await blocked;}return captured;};
  const request=f.post({id:'new',name:'Manual create',storeId:'other',createdAt:'2026-10-08'});await started;await f.app.store.commitOrderRefresh({id:'checkpoint',storeId:'shop'},null,winner,null);release();assert.equal((await request).status,409);assert.deepEqual(await get('orders','new'),winner);await f.restart();assert.deepEqual(await f.app.store.get('orders','new'),winner);
 });
-test('public review persist failure keeps disk old-state and memory new-state consistent and a retry preserves raw history',async t=>{
+test('public review persist failure restores old state without leaking to unrelated acknowledgement and retry preserves raw history',async t=>{
  const f=await fixture(t),record={id:'legacy',name:'',storeId:'shop',createdAt:1,lineItems:[{raw:'historical'}]};await f.app.store.upsert('orders',record);
  const rename=fs.rename;let failed=false;fs.rename=async(...args)=>{if(!failed&&String(args[1])===path.join(f.dataDir,'pod-studio.sqlite')){failed=true;throw Object.assign(Error('Fixture EIO'),{code:'EIO'});}return rename(...args);};
  let response;try{response=await f.post({id:record.id,reviewStatus:'reviewed'});}finally{fs.rename=rename;}
- assert.equal(response.status,500);assert.deepEqual(await f.app.store.get('orders',record.id),{...record,reviewStatus:'reviewed'});
- const disk=await createStorage({dataDir:f.dataDir,...codec});assert.deepEqual(await disk.get('orders',record.id),record);await disk.close();assert.equal((await f.post({id:record.id,reviewStatus:'reviewed'})).status,200);await f.restart();assert.deepEqual(await f.app.store.get('orders',record.id),{...record,reviewStatus:'reviewed'});
+ assert.equal(response.status,500);assert.deepEqual(await f.app.store.get('orders',record.id),record);
+ const disk=await createStorage({dataDir:f.dataDir,...codec});assert.deepEqual(await disk.get('orders',record.id),record);await disk.close();await f.app.store.upsert('designs',{id:'recovery',title:'Unrelated acknowledgement'});await f.restart();assert.deepEqual(await f.app.store.get('orders',record.id),record);assert.equal((await f.post({id:record.id,reviewStatus:'reviewed'})).status,200);await f.restart();assert.deepEqual(await f.app.store.get('orders',record.id),{...record,reviewStatus:'reviewed'});
 });
 
 for(const action of ['delete','identity-change'])test(`a new proven public order cannot commit after its captured live store ${action}`,async t=>{

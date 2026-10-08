@@ -31,6 +31,22 @@ for (const status of ['ready', 'synced']) for (const action of ['delete', 'draft
     if (action === 'draft') candidate.status = 'draft';
     if (action === 'move') candidate.productId = 'another-product';
     if (action === 'recipe') {candidate.templateRecipe = structuredClone(candidate.templateRecipe); candidate.templateRecipe.product.catalog.layouts[0].artworkUrl = '';}
+    if (action === 'move' || action === 'recipe') {
+      const history = {id: 'visual-history', products: [structuredClone(f.product)], mockups: [structuredClone(f.proof)]};
+      await f.app.store.upsert('catalogBackups', history);
+      const epoch = f.app.store.mutationVersion();
+      const blocked = await f.request('/api/records/mockups', candidate);
+      assert.equal(blocked.status, 400); assert.match(blocked.value.error, /Approved mockup visuals cannot be replaced/);
+      assert.deepEqual(await f.app.store.get('products', f.product.id), f.product);
+      assert.deepEqual(await f.app.store.get('mockups', f.proof.id), f.proof);
+      assert.deepEqual(await f.app.store.get('catalogBackups', history.id), history);
+      assert.equal(f.app.store.mutationVersion(), epoch); assert.deepEqual(await fs.readFile(f.asset.path), f.bytes);
+      assert.equal((await f.request('/api/records/mockups', {id: f.proof.id, status: 'draft'})).status, 200);
+      const revoked = await f.app.store.get('mockups', f.proof.id);
+      assert.deepEqual(revoked, {...f.proof, status: 'draft'});
+      candidate.status = 'draft';
+      assert.deepEqual(await f.app.store.get('catalogBackups', history.id), history);
+    }
     const result = action === 'delete' ? await f.request('/api/records/mockups/proof', undefined, 'DELETE') : await f.request('/api/records/mockups', candidate);
     assert.equal(result.status, 200, JSON.stringify(result.value));
     const saved = await f.app.store.get('products', f.product.id);
@@ -38,6 +54,7 @@ for (const status of ['ready', 'synced']) for (const action of ['delete', 'draft
     const {updatedAt, ...unchanged} = saved; assert.ok(updatedAt); assert.deepEqual({...unchanged, status: f.product.status, revision: f.product.revision}, f.product);
     assert.deepEqual(await fs.readFile(f.asset.path), f.bytes);
     if (action !== 'delete') assert.deepEqual(await f.app.store.get('mockups', 'proof'), candidate);
+    if (action === 'move' || action === 'recipe') assert.deepEqual(await f.app.store.get('catalogBackups', 'visual-history'), {id: 'visual-history', products: [f.product], mockups: [f.proof]});
     const reopened = await createStorage({dataDir: f.dataDir});
     try {assert.deepEqual(await reopened.get('products', f.product.id), saved); assert.deepEqual(await reopened.get('mockups', 'proof'), action === 'delete' ? null : candidate); assert.deepEqual(await fs.readFile((await reopened.assetById(f.asset.id)).path), f.bytes);} finally {await reopened.close();}
   });
@@ -69,13 +86,26 @@ test('proof reassignment evaluates both the old and new ready products without m
   const f = await fixture(t);
   const other = {...structuredClone(f.product), id: 'other', mockupBackgroundColor: '#123456'};
   await f.app.store.upsert('products', other);
+  const history = {id: 'reassignment-history', products: [structuredClone(f.product), structuredClone(other)], mockups: [structuredClone(f.proof)]};
+  await f.app.store.upsert('catalogBackups', history);
   const moved = {...f.proof, productId: other.id};
+  const epoch = f.app.store.mutationVersion(), blocked = await f.request('/api/records/mockups', moved);
+  assert.equal(blocked.status, 400); assert.match(blocked.value.error, /Approved mockup visuals cannot be replaced/);
+  for (const product of [f.product, other]) assert.deepEqual(await f.app.store.get('products', product.id), product);
+  assert.deepEqual(await f.app.store.get('mockups', f.proof.id), f.proof);
+  assert.deepEqual(await f.app.store.get('catalogBackups', history.id), history);
+  assert.equal(f.app.store.mutationVersion(), epoch); assert.deepEqual(await fs.readFile(f.asset.path), f.bytes);
+  assert.equal((await f.request('/api/records/mockups', {id: f.proof.id, status: 'draft'})).status, 200);
+  assert.deepEqual(await f.app.store.get('products', other.id), other);
+  moved.status = 'draft';
   assert.equal((await f.request('/api/records/mockups', moved)).status, 200);
   for (const product of [f.product, other]) {
     const saved = await f.app.store.get('products', product.id);
     assert.equal(saved.status, 'draft'); assert.equal(saved.revision, product.revision + 1);
   }
   assert.deepEqual((await f.app.store.get('mockups', moved.id)).templateRecipe, f.proof.templateRecipe);
+  assert.deepEqual(await f.app.store.get('catalogBackups', history.id), history);
+  assert.deepEqual(await fs.readFile(f.asset.path), f.bytes);
 });
 test('proof revocation during a ready product save rejects the stale approval result', async t => {
   const f = await fixture(t);
@@ -93,12 +123,15 @@ test('failed persistence keeps mockup and readiness consistent in memory and in 
   let result;
   try {result = await f.request('/api/records/mockups/proof', undefined, 'DELETE');} finally {fs.rename = rename;}
   assert.equal(result.status, 500, JSON.stringify(result.value));
-  assert.equal((await f.app.store.get('products', f.product.id)).status, 'draft');
-  assert.equal(await f.app.store.get('mockups', 'proof'), null);
-  // Reopen before close can flush the unacknowledged in-memory transaction.
+  assert.deepEqual(await f.app.store.get('products', f.product.id), f.product);
+  assert.deepEqual(await f.app.store.get('mockups', 'proof'), f.proof);
+  // Reopen before close: rejected SQL must already be rolled back in both views.
   const reopened = await createStorage({dataDir: f.dataDir});
   try {assert.deepEqual(await reopened.get('products', f.product.id), f.product); assert.deepEqual(await reopened.get('mockups', 'proof'), f.proof); assert.deepEqual(await fs.readFile((await reopened.assetById(f.asset.id)).path), f.bytes);} finally {await reopened.close();}
   await f.app.store.upsert('designs', {id: 'recovery', title: 'Recovery'});
+  await f.app.store.close();
+  const recovered = await createStorage({dataDir: f.dataDir});
+  try {assert.deepEqual(await recovered.get('products', f.product.id), f.product); assert.deepEqual(await recovered.get('mockups', 'proof'), f.proof); assert.deepEqual(await fs.readFile((await recovered.assetById(f.asset.id)).path), f.bytes);} finally {await recovered.close();}
 });
 test('alternate proof changing during its asset await rejects the entire mockup mutation', async t => {
   const f = await fixture(t);
@@ -115,10 +148,23 @@ test('invalidated image artifact demotes while preserving unrelated proof record
   const f = await fixture(t);
   const unrelated = {...f.proof, id: 'unrelated', productId: 'other'};
   await f.app.store.upsert('mockups', unrelated);
+  const history = {id: 'artifact-history', products: [structuredClone(f.product)], mockups: [structuredClone(f.proof), structuredClone(unrelated)]};
+  await f.app.store.upsert('catalogBackups', history);
   const changed = {...f.proof, imageUrl: '/assets/00000000-0000-4000-8000-000000000000'};
+  const epoch = f.app.store.mutationVersion(), blocked = await f.request('/api/records/mockups', changed);
+  assert.equal(blocked.status, 400); assert.match(blocked.value.error, /Approved mockup visuals cannot be replaced/);
+  assert.deepEqual(await f.app.store.get('products', f.product.id), f.product);
+  assert.deepEqual(await f.app.store.get('mockups', f.proof.id), f.proof);
+  assert.deepEqual(await f.app.store.get('mockups', unrelated.id), unrelated);
+  assert.deepEqual(await f.app.store.get('catalogBackups', history.id), history);
+  assert.equal(f.app.store.mutationVersion(), epoch); assert.deepEqual(await fs.readFile(f.asset.path), f.bytes);
+  assert.equal((await f.request('/api/records/mockups', {id: f.proof.id, status: 'draft'})).status, 200);
+  changed.status = 'draft';
   assert.equal((await f.request('/api/records/mockups', changed)).status, 200);
   assert.equal((await f.app.store.get('products', f.product.id)).status, 'draft');
   assert.deepEqual(await f.app.store.get('mockups', unrelated.id), unrelated);
+  assert.deepEqual(await f.app.store.get('mockups', changed.id), changed);
+  assert.deepEqual(await f.app.store.get('catalogBackups', history.id), history);
   assert.deepEqual(await fs.readFile(f.asset.path), f.bytes);
 });
 test('legacy ready product is demoted without inventing a catalog revision', async t => {

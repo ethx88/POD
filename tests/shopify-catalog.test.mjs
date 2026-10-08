@@ -657,7 +657,7 @@ test('catalog sync detaches only its prior variant media association before a co
 
 test('catalog sync blocks an approved mockup that was composited before the layer revision', async t => {
   const media = await mediaFixture(t);
-  const layers = [{id: 'layer-1', type: 'text', text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+  const layers = [{id: 'layer-1', type: 'text', text: 'Slow morning', font: 'Inter', weight: 600, sizePt: 24, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
   media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
   const product = withCatalog();
   product.catalog.layouts[0].layers = layers;
@@ -711,7 +711,7 @@ test('catalog sync accepts an approved mug mockup from the current cylinder proj
 
 test('catalog sync accepts a layered mockup once its recipe records the current compositor', async t => {
   const media = await mediaFixture(t);
-  const layers = [{id: 'layer-1', type: 'text', text: 'Slow morning', font: 'Inter', weight: 600, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
+  const layers = [{id: 'layer-1', type: 'text', text: 'Slow morning', font: 'Inter', weight: 600, sizePt: 24, color: '#111111', align: 'center', x: .2, y: .2, width: .6, height: .2, rotation: 0}];
   media['mockups:mockup-red'].templateRecipe.compositor = MOCKUP_COMPOSITOR;
   media['mockups:mockup-red'].templateRecipe.product.catalog.layouts[0].layers = layers;
   const product = withCatalog();

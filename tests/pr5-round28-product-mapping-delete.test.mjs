@@ -105,7 +105,7 @@ test('SQLite deletion failure rolls back product and every owned mapping togethe
   await assertPreserved(f, true, true);
 });
 
-test('persist EIO keeps disk old product and mappings together while committed memory remains consistently deleted', async t => {
+test('persist EIO restores product and mappings in memory and disk without leaking through another acknowledgement', async t => {
   const f = await fixture(t), product = await f.app.store.get('products', f.product.id);
   const rename = fs.rename;
   let injected = false;
@@ -116,9 +116,9 @@ test('persist EIO keeps disk old product and mappings together while committed m
   try {
     assert.equal((await f.remove()).status, 500);
     assert.equal(injected, true);
-    assert.equal(await f.app.store.get('products', f.product.id), null);
-    for (const row of f.owned) assert.equal(await f.app.store.get('remoteMaps', row.id), null);
-    await assertPreserved(f);
+    assert.deepEqual(await f.app.store.get('products', f.product.id), product);
+    for (const row of f.owned) assert.deepEqual(await f.app.store.get('remoteMaps', row.id), row);
+    await assertPreserved(f, false, true);
     await sqlSnapshot(f, db => {
       const get = (collection, id) => {const s = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?'); s.bind([collection, id]); try {return s.step() ? JSON.parse(s.getAsObject().data) : null;} finally {s.free();}};
       assert.deepEqual(get('products', f.product.id), product);
@@ -127,6 +127,11 @@ test('persist EIO keeps disk old product and mappings together while committed m
       for (const row of f.owned) assert.deepEqual(get('remoteMaps', row.id), row);
     });
   } finally {fs.rename = rename;}
+  await f.app.store.upsert('designs', {id: 'recovery', title: 'Unrelated acknowledgement'});
+  await f.reopen();
+  assert.deepEqual(await f.app.store.get('products', f.product.id), product);
+  for (const row of f.owned) assert.deepEqual(await f.app.store.get('remoteMaps', row.id), row);
+  await assertPreserved(f, true, true);
   assert.equal((await f.remove()).status, 200, 'an explicit retry acknowledges persistence after EIO');
   await f.reopen();
   assert.equal(await f.app.store.get('products', f.product.id), null);

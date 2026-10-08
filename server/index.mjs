@@ -164,7 +164,7 @@ function validateMockupTimestamp(value, field) {
   }
 }
 
-function validateMockupComposition(recipe, field) {
+function validateMockupComposition(recipe, field, unchangedHistorical = false) {
   assertString(recipe.backgroundUrl, `${field}.backgroundUrl`, {max: 2048});
   // Backgrounds and masks can reference bundled local photographs as well as uploaded assets.
   for (const key of ['backgroundUrl', 'maskUrl']) {
@@ -179,6 +179,17 @@ function validateMockupComposition(recipe, field) {
     for (const key of ['x', 'y']) {
       assertFinite(point[key], `${field}.quad.${key}`);
       if (point[key] < 0 || point[key] > 1) throw new HttpError(400, `Invalid ${field}.quad.${key}`);
+    }
+  }
+  if (!unchangedHistorical) {
+    let area = 0;
+    const turns = recipe.quad.map((a, index) => {
+      const b = recipe.quad[(index + 1) % 4], c = recipe.quad[(index + 2) % 4];
+      area += a.x * b.y - b.x * a.y;
+      return (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    });
+    if (Math.abs(area) / 2 < .002 || !(turns.every(turn => turn > 1e-6) || turns.every(turn => turn < -1e-6))) {
+      throw new HttpError(400, `Invalid ${field}.quad: use a convex, consistently wound area of at least 0.002`);
     }
   }
   for (const key of ['texture', 'shadow', 'opacity', 'displacement']) {
@@ -233,12 +244,12 @@ function validateCapturedMockupProduct(product, field) {
   }
 }
 
-function validateMockupRecipes(record) {
+function validateMockupRecipes(record, existing) {
   if (record.recipe !== undefined) {
     const recipe = record.recipe;
     assertObject(recipe, 'Invalid mockup recipe');
     if (![1, 2].includes(recipe.version)) throw new HttpError(400, 'Invalid mockup recipe version');
-    validateMockupComposition(recipe, 'recipe');
+    validateMockupComposition(recipe, 'recipe', JSON.stringify(recipe) === JSON.stringify(existing?.recipe));
     assertObject(recipe.productSnapshot, 'Invalid recipe.productSnapshot');
     const snapshot = recipe.productSnapshot;
     assertString(snapshot.title, 'recipe.productSnapshot.title', {max: 50000});
@@ -260,7 +271,7 @@ function validateMockupRecipes(record) {
     } else {
       if (recipe.version !== 1 || recipe.projection !== 'lifestyle-quad-v1') throw new HttpError(400, 'Invalid lifestyle recipe version');
       assertString(recipe.compositor, 'lifestyleRecipe.compositor', {max: 240});
-      validateMockupComposition(recipe, field);
+      validateMockupComposition(recipe, field, JSON.stringify(recipe) === JSON.stringify(existing?.[field]));
     }
     if (recipe.surfaceId !== undefined) assertId(recipe.surfaceId);
     // Frozen recipes retain historical layout, font and catalog rules; only their shape is checked.
@@ -365,6 +376,11 @@ function validateRecord(collection, record, existing) {
     if (!Array.isArray(record.tags) || record.tags.length > 100) throw new HttpError(400, 'Invalid design tags');
     for (const tag of record.tags) assertString(tag, 'design tag', {max: 240});
   } else if (collection === 'mockups') {
+    // Approved visuals require a new draft ID. Revocation itself may change status only.
+    if (existing && ['approved', 'ready'].includes(existing.status) &&
+      ['productId', 'imageUrl', 'recipe', 'templateRecipe', 'lifestyleRecipe'].some(field => JSON.stringify(record[field]) !== JSON.stringify(existing[field]))) {
+      throw new HttpError(400, 'Approved mockup visuals cannot be replaced. Save a new draft or revoke approval before editing.');
+    }
     assertString(record.title, 'title', {max: 240});
     assertId(record.productId);
     assertString(record.imageUrl, 'imageUrl', {max: 2048});
@@ -373,7 +389,7 @@ function validateRecord(collection, record, existing) {
     if (record.updatedAt !== undefined) validateMockupTimestamp(record.updatedAt, 'updatedAt');
     if (record.status !== undefined && !['draft', 'approved', 'ready'].includes(record.status)) throw new HttpError(400, 'Invalid mockup status');
     if (record.source !== undefined) assertString(record.source, 'source', {max: 1000});
-    validateMockupRecipes(record);
+    validateMockupRecipes(record, existing);
   } else if (collection === 'templates') {
     assertString(record.title, 'title', { max: 240 });
     assertString(record.prompt, 'prompt', { max: 50000 });

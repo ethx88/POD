@@ -102,7 +102,7 @@ test('valid proof revocation still atomically demotes Ready with a current revis
   try {assert.deepEqual(await reopened.get('products', f.product.id), saved); assert.deepEqual(await reopened.get('mockups', 'proof'), {...f.proof, status: 'draft'});} finally {await reopened.close();}
 });
 
-test('valid mockup updates keep the transaction conflict and lost persistence acknowledgement behavior', async t => {
+test('valid mockup updates preserve the concurrent winner and rollback lost persistence acknowledgement', async t => {
   const f = await fixture(t);
   const commit = f.app.store.commitMockupMutation;
   let raced = false;
@@ -121,11 +121,17 @@ test('valid mockup updates keep the transaction conflict and lost persistence ac
   let response;
   try {response = await f.post({id: 'proof', status: 'draft'});} finally {fs.rename = rename;}
   assert.equal(response.status, 500);
-  assert.equal((await f.app.store.get('products', f.product.id)).status, 'draft');
-  assert.equal((await f.app.store.get('mockups', 'proof')).status, 'draft');
+  assert.deepEqual(await f.app.store.get('products', f.product.id), f.product);
+  assert.deepEqual(await f.app.store.get('mockups', 'proof'), {...f.proof, title: 'Concurrent title'});
   const reopened = await createStorage({dataDir: f.dataDir});
   try {assert.deepEqual(await reopened.get('products', f.product.id), f.product); assert.deepEqual(await reopened.get('mockups', 'proof'), {...f.proof, title: 'Concurrent title'});} finally {await reopened.close();}
   await f.app.store.upsert('designs', {id: 'recovery', title: 'Recovery'});
+  const recovered = await createStorage({dataDir: f.dataDir});
+  try {assert.deepEqual(await recovered.get('products', f.product.id), f.product); assert.deepEqual(await recovered.get('mockups', 'proof'), {...f.proof, title: 'Concurrent title'});} finally {await recovered.close();}
+  const retry = await f.post({id: 'proof', status: 'draft'});
+  assert.equal(retry.status, 200);
+  assert.equal((await f.app.store.get('products', f.product.id)).status, 'draft');
+  assert.equal((await f.app.store.get('mockups', 'proof')).status, 'draft');
 });
 
 test('valid writes never migrate or rewrite unrelated raw historical records', async t => {

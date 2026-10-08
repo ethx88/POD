@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import {AsyncLocalStorage} from 'node:async_hooks';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -47,7 +48,7 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
   try { initial = await fs.readFile(dbPath); } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
-  const db = initial ? new SQL.Database(initial) : new SQL.Database();
+  let db = initial ? new SQL.Database(initial) : new SQL.Database();
   db.run(`
     CREATE TABLE IF NOT EXISTS records (
       collection TEXT NOT NULL,
@@ -134,19 +135,127 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
   const mutationVersion = () => proofMutationVersion;
   function markMutation(collection) {if (proofCollections.has(collection)) proofMutationVersion++;}
   let closed = false;
-  let writeQueue = Promise.resolve();
+  let acceptingWrites = true;
+  let activeMutation = false;
+  const mutationQueue = [];
+  const mutationContext = new AsyncLocalStorage();
+  const identityContext = new AsyncLocalStorage();
+  const idleWaiters = [];
+  const pendingCancellations = new Map();
+  const assetLifecycles = new Map();
+  const assetContext = new AsyncLocalStorage();
+  let storageFailure;
+  function assetLifecycle(id, operation) {
+    if (!acceptingWrites) return Promise.reject(new Error('Storage is closing'));
+    const previous = assetLifecycles.get(id) || Promise.resolve();
+    const next = previous.catch(() => {}).then(async () => {
+      const context = {active: true};
+      try {return await assetContext.run(context, operation);}
+      finally {context.active = false;}
+    });
+    assetLifecycles.set(id, next);
+    const release = () => {if (assetLifecycles.get(id) === next) assetLifecycles.delete(id);};
+    next.then(release, release);
+    return next;
+  }
+
 
   async function persist() {
-    if (closed) return;
     const bytes = Buffer.from(db.export());
     const tempPath = `${dbPath}.${process.pid}.tmp`;
     await fs.writeFile(tempPath, bytes, { mode: 0o600 });
     await fs.rename(tempPath, dbPath);
   }
 
+  function currentMutation() {
+    const context = mutationContext.getStore();
+    return context?.active ? context : null;
+  }
+
+  function waitForIdle() {
+    if (!activeMutation) return Promise.resolve();
+    return new Promise(resolve => idleWaiters.push(resolve));
+  }
+
+  function durableMutation(operation, guard = identityContext.getStore()) {
+    const parent = currentMutation();
+    if (parent) {
+      guard?.();
+      return operation();
+    }
+    if (storageFailure) return Promise.reject(storageFailure);
+    if (!acceptingWrites && !assetContext.getStore()?.active) return Promise.reject(new Error('Storage is closing'));
+    return new Promise((resolve, reject) => {
+      const task = {operation, guard, resolve, reject};
+      if (activeMutation) mutationQueue.push(task);
+      else runMutation(task);
+    });
+  }
+
+  async function runMutation(task) {
+    activeMutation = true;
+    let snapshot;
+    let secrets;
+    let expirations;
+    let heap;
+    const context = {active: true, persistRequested: false};
+    try {
+      snapshot = db.export();
+      secrets = new Map(sessionSecrets);
+      expirations = new Map(sessionGrantExpirations);
+      heap = sessionGrantHeap.map(entry => ({...entry}));
+      const result = await mutationContext.run(context, () => {
+        task.guard?.();
+        return task.operation();
+      });
+      context.active = false;
+      task.guard?.();
+      if (context.persistRequested) await persist();
+      context.active = false;
+      task.resolve(result);
+    } catch (cause) {
+      context.active = false;
+      try {
+        if (!snapshot || !secrets || !expirations || !heap) throw new Error('Storage snapshot unavailable');
+        db.close();
+        db = new SQL.Database(snapshot);
+        sessionSecrets.clear();
+        for (const [key, value] of secrets) sessionSecrets.set(key, value);
+        sessionGrantExpirations.clear();
+        for (const [key, value] of expirations) sessionGrantExpirations.set(key, value);
+        sessionGrantHeap.length = 0;
+        for (const entry of heap) sessionGrantHeap.push(entry);
+      } catch (restoreFailure) {
+        storageFailure = new AggregateError([cause, restoreFailure], 'Storage rollback failed; reopen storage before continuing');
+        acceptingWrites = false;
+        cause = storageFailure;
+      }
+      // Rollback content, never the invalidation clock: owners cannot observe epoch ABA.
+      if (context.persistRequested) proofMutationVersion++;
+      task.reject(cause);
+    } finally {
+      context.active = false;
+      if (storageFailure) for (const pending of mutationQueue.splice(0)) pending.reject(storageFailure);
+      const next = mutationQueue.shift();
+      if (next) runMutation(next);
+      else {
+        activeMutation = false;
+        for (const resolve of idleWaiters.splice(0)) resolve();
+      }
+    }
+  }
+
   function enqueuePersist() {
-    writeQueue = writeQueue.then(persist, persist);
-    return writeQueue;
+    const context = currentMutation();
+    if (!context) throw new Error('Persistence requires mutation admission');
+    context.persistRequested = true;
+    return Promise.resolve();
+  }
+
+  function committedRead(operation) {
+    if (storageFailure) return Promise.reject(storageFailure);
+    if (currentMutation() || !activeMutation) return operation();
+    return waitForIdle().then(() => committedRead(operation));
   }
 
   async function list(collection) {
@@ -206,26 +315,34 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     statement.bind([writeId]);
     const canceled = statement.step();
     statement.free();
-    if (canceled) throw new Error('Snapshot write was canceled');
+    if (canceled || pendingCancellations.has(writeId)) throw new Error('Snapshot write was canceled');
   }
 
   async function cancelWrite(writeId, {scopeKey = '', assetIds = []} = {}) {
     if (typeof writeId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(writeId)) throw new Error('Invalid snapshot write id');
     if (typeof scopeKey !== 'string' || !Array.isArray(assetIds) || assetIds.some(id => typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) throw new Error('Invalid snapshot cancellation metadata');
-    db.run('INSERT OR IGNORE INTO snapshot_write_cancellations(write_id,canceled_at,scope_key,asset_ids) VALUES(?,?,?,?)', [writeId, new Date().toISOString(), scopeKey, JSON.stringify(assetIds)]);
-    await enqueuePersist();
+    pendingCancellations.set(writeId, {scopeKey, assetIds: [...assetIds]});
+    await durableMutation(async () => {
+      db.run('INSERT OR IGNORE INTO snapshot_write_cancellations(write_id,canceled_at,scope_key,asset_ids) VALUES(?,?,?,?)', [writeId, new Date().toISOString(), scopeKey, JSON.stringify(assetIds)]);
+      await enqueuePersist();
+    });
+    pendingCancellations.delete(writeId);
     return true;
   }
 
   async function recoverCanceledAssets(scopeKey) {
-    const statement = db.prepare('SELECT write_id,asset_ids FROM snapshot_write_cancellations WHERE scope_key = ? ORDER BY last_checked_at,write_id LIMIT 16');
-    statement.bind([scopeKey]);
-    const rows = [];
-    while (statement.step()) rows.push(statement.getAsObject());
-    statement.free();
-    // A previous cancelWrite may have changed memory while its disk write failed.
-    // Acknowledge that fence durably before removing any bytes during recovery.
-    if (rows.length) await enqueuePersist();
+    // Failed cancellation acknowledgements remain process-local fences until explicitly retried.
+    for (const [writeId, metadata] of [...pendingCancellations]) {
+      if (metadata.scopeKey === scopeKey) await cancelWrite(writeId, metadata);
+    }
+    const rows = await committedRead(() => {
+      const statement = db.prepare('SELECT write_id,asset_ids FROM snapshot_write_cancellations WHERE scope_key = ? ORDER BY last_checked_at,write_id LIMIT 16');
+      statement.bind([scopeKey]);
+      const rows = [];
+      while (statement.step()) rows.push(statement.getAsObject());
+      statement.free();
+      return rows;
+    });
     const failures = [];
     for (const row of rows) {
       try {
@@ -233,10 +350,11 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
           try { await deleteAsset(id); } catch (cause) { failures.push(cause); }
         }
       } catch (cause) { failures.push(cause); }
-      // Fair rotation probes new cancellations before previously checked owners, even on cleanup failure.
-      db.run('UPDATE snapshot_write_cancellations SET last_checked_at = (SELECT COALESCE(MAX(last_checked_at),0)+1 FROM snapshot_write_cancellations WHERE scope_key = ?) WHERE write_id = ?', [scopeKey, row.write_id]);
+      await durableMutation(async () => {
+        db.run('UPDATE snapshot_write_cancellations SET last_checked_at = (SELECT COALESCE(MAX(last_checked_at),0)+1 FROM snapshot_write_cancellations WHERE scope_key = ?) WHERE write_id = ?', [scopeKey, row.write_id]);
+        await enqueuePersist();
+      });
     }
-    if (rows.length) await enqueuePersist();
     if (failures.length) throw new AggregateError(failures, 'Canceled asset recovery incomplete');
     return true;
   }
@@ -519,7 +637,11 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return true;
   }
 
-  async function saveAsset({ name, dataUrl, id = crypto.randomUUID(), writeId }) {
+  function saveAsset({name, dataUrl, id = crypto.randomUUID(), writeId}) {
+    return assetLifecycle(id, () => saveAssetUnlocked({name, dataUrl, id, writeId}));
+  }
+
+  async function saveAssetUnlocked({ name, dataUrl, id, writeId }) {
     assertWriteActive(writeId);
     if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error('Invalid asset id');
     if (typeof name !== 'string' || !name.trim() || name.length > 240) throw new Error('Invalid asset name');
@@ -536,12 +658,19 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     const fileName = `${id}.${extensions[match[1]]}`;
     assertWriteActive(writeId);
     await fs.writeFile(path.join(assetDir, fileName), bytes, { flag: 'wx', mode: 0o600 });
-    try { assertWriteActive(writeId); }
-    catch (cause) { await fs.rm(path.join(assetDir, fileName), {force: true}); throw cause; }
-    db.run('INSERT INTO assets(id,name,mime_type,file_name,created_at) VALUES(?,?,?,?,?)', [
-      id, path.basename(name), match[1], fileName, new Date().toISOString()
-    ]);
-    await enqueuePersist();
+    try {
+      await durableMutation(async () => {
+        assertWriteActive(writeId);
+        db.run('INSERT INTO assets(id,name,mime_type,file_name,created_at) VALUES(?,?,?,?,?)', [
+          id, path.basename(name), match[1], fileName, new Date().toISOString()
+        ]);
+        await enqueuePersist();
+      });
+    } catch (cause) {
+      try { await fs.rm(path.join(assetDir, fileName), {force: true}); }
+      catch (cleanup) { throw new AggregateError([cause, cleanup], `Asset metadata failed and owned file cleanup incomplete: ${id}`); }
+      throw cause;
+    }
     return { id, url: `/assets/${id}`, name: path.basename(name), mimeType: match[1], path: path.join(assetDir, fileName) };
   }
 
@@ -559,14 +688,22 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return value;
   }
 
-  async function deleteAsset(id) {
+  function deleteAsset(id) {
+    return assetLifecycle(id, () => deleteAssetUnlocked(id));
+  }
+
+  async function deleteAssetUnlocked(id) {
     if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error('Invalid asset id');
-    const asset = await assetById(id);
-    // Also remove bytes written before the metadata insert or its acknowledgement failed.
-    const files = asset ? [asset.path] : ['png', 'jpg', 'webp'].map(extension => path.join(assetDir, `${id}.${extension}`));
-    await Promise.all(files.map(file => fs.rm(file, {force: true})));
-    db.run('DELETE FROM assets WHERE id = ?', [id]);
-    await enqueuePersist();
+    const files = await durableMutation(async () => {
+      const asset = await assetById(id);
+      const files = asset ? [asset.path] : ['png', 'jpg', 'webp'].map(extension => path.join(assetDir, `${id}.${extension}`));
+      db.run('DELETE FROM assets WHERE id = ?', [id]);
+      await enqueuePersist();
+      return files;
+    });
+    // Metadata is already acknowledged. File cleanup failure must not resurrect it.
+    try { await Promise.all(files.map(file => fs.rm(file, {force: true}))); }
+    catch (cause) { throw new AggregateError([cause], `Asset cleanup incomplete: ${id}`); }
     return true;
   }
 
@@ -587,22 +724,27 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     if (!secret || typeof secret !== 'string') throw new Error('Secret is required');
     const key = `${scope}:${id}`;
     if (typeof encrypt !== 'function' || typeof decrypt !== 'function') {
-      sessionSecrets.set(key, secret);
-      if (grant) {sessionGrantExpirations.set(key, expiresAt); pushExpiration({key, expiresAt}); pruneSessionGrants();}
-      return { persisted: false, warning: 'Secret is available for this session only because secure storage is unavailable.' };
+      return durableMutation(() => {
+        assertWriteActive(writeId);
+        sessionSecrets.set(key, secret);
+        if (grant) {sessionGrantExpirations.set(key, expiresAt); pushExpiration({key, expiresAt}); pruneSessionGrants();}
+        return { persisted: false, warning: 'Secret is available for this session only because secure storage is unavailable.' };
+      });
     }
     const encrypted = await encrypt(secret);
-    assertWriteActive(writeId);
-    db.run(
-      `INSERT INTO secrets(scope,id,encrypted,expires_at) VALUES(?,?,?,?)
-       ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted,expires_at=excluded.expires_at`,
-      [scope, id, normalizeEncrypted(encrypted), grant ? expiresAt : null]
-    );
-    if (grant) db.run(`DELETE FROM secrets WHERE scope = 'storefront-asset-access' AND id IN (
-      SELECT id FROM secrets WHERE scope = 'storefront-asset-access' AND expires_at <= ? ORDER BY expires_at,id LIMIT 64
-    )`, [Date.now()]);
-    await enqueuePersist();
-    return { persisted: true };
+    return durableMutation(async () => {
+      assertWriteActive(writeId);
+      db.run(
+        `INSERT INTO secrets(scope,id,encrypted,expires_at) VALUES(?,?,?,?)
+         ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted,expires_at=excluded.expires_at`,
+        [scope, id, normalizeEncrypted(encrypted), grant ? expiresAt : null]
+      );
+      if (grant) db.run(`DELETE FROM secrets WHERE scope = 'storefront-asset-access' AND id IN (
+        SELECT id FROM secrets WHERE scope = 'storefront-asset-access' AND expires_at <= ? ORDER BY expires_at,id LIMIT 64
+      )`, [Date.now()]);
+      await enqueuePersist();
+      return { persisted: true };
+    });
   }
 
   function updateCredentialStatus(collection, id, expectedIdentity, patch) {
@@ -619,40 +761,44 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
 
   async function upsertCredential(collection, record, {secret, clearSecret = false, expectedRecord}) {
     if (!['connections', 'stores'].includes(collection) || !record?.id) throw new Error('Credential record is required');
+    record = clone(record);
+    expectedRecord = clone(expectedRecord);
     const scope = collection === 'connections' ? 'connection' : 'store';
     const persistent = typeof encrypt === 'function' && typeof decrypt === 'function';
     const encrypted = secret && persistent ? normalizeEncrypted(await encrypt(secret)) : null;
-    const statement = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?');
-    statement.bind([collection, record.id]);
-    const current = statement.step() ? statement.getAsObject().data : null;
-    statement.free();
-    if (current !== (expectedRecord == null ? null : JSON.stringify(expectedRecord))) {
-      throw Object.assign(new Error('Credential record changed. Reload before saving.'), {code: 'REVISION_CONFLICT'});
-    }
-    const saved = clone(record);
-    const identityChanged = collection === 'stores' && current !== null &&
-      storeCredentialIdentity(JSON.parse(current)) !== storeCredentialIdentity(saved);
-    db.run('BEGIN TRANSACTION');
-    try {
-      // Read current mappings only after encryption and credential CAS have succeeded.
-      if (identityChanged) deleteStoreMappings(saved.id);
-      db.run(`INSERT INTO records(collection,id,data,updated_at) VALUES(?,?,?,?)
-        ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`,
-        [collection, saved.id, JSON.stringify(saved), new Date().toISOString()]);
-      if (clearSecret || (secret && !persistent)) db.run('DELETE FROM secrets WHERE scope = ? AND id = ?', [scope, saved.id]);
-      if (encrypted) db.run(`INSERT INTO secrets(scope,id,encrypted) VALUES(?,?,?)
-        ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted`, [scope, saved.id, encrypted]);
-      db.run('COMMIT');
-    } catch (error) {db.run('ROLLBACK'); throw error;}
-    if (identityChanged) markMutation('remoteMaps');
-    if (identityChanged) storeIdentityEpochs.set(saved.id, (storeIdentityEpochs.get(saved.id) || 0) + 1);
-    const key = `${scope}:${saved.id}`;
-    if (clearSecret || encrypted) sessionSecrets.delete(key);
-    if (secret && !persistent) sessionSecrets.set(key, secret);
-    await enqueuePersist();
-    return {record: clone(saved), ...(secret ? {credentialStorage: persistent ? {persisted: true} : {
-      persisted: false, warning: 'Secret is available for this session only because secure storage is unavailable.',
-    }} : {})};
+    return durableMutation(async () => {
+      const statement = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?');
+      statement.bind([collection, record.id]);
+      const current = statement.step() ? statement.getAsObject().data : null;
+      statement.free();
+      if (current !== (expectedRecord == null ? null : JSON.stringify(expectedRecord))) {
+        throw Object.assign(new Error('Credential record changed. Reload before saving.'), {code: 'REVISION_CONFLICT'});
+      }
+      const saved = clone(record);
+      const identityChanged = collection === 'stores' && current !== null &&
+        storeCredentialIdentity(JSON.parse(current)) !== storeCredentialIdentity(saved);
+      db.run('BEGIN TRANSACTION');
+      try {
+        // Read current mappings only after encryption and credential CAS have succeeded.
+        if (identityChanged) deleteStoreMappings(saved.id);
+        db.run(`INSERT INTO records(collection,id,data,updated_at) VALUES(?,?,?,?)
+          ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`,
+          [collection, saved.id, JSON.stringify(saved), new Date().toISOString()]);
+        if (clearSecret || (secret && !persistent)) db.run('DELETE FROM secrets WHERE scope = ? AND id = ?', [scope, saved.id]);
+        if (encrypted) db.run(`INSERT INTO secrets(scope,id,encrypted) VALUES(?,?,?)
+          ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted`, [scope, saved.id, encrypted]);
+        db.run('COMMIT');
+      } catch (error) {db.run('ROLLBACK'); throw error;}
+      if (identityChanged) markMutation('remoteMaps');
+      if (identityChanged) storeIdentityEpochs.set(saved.id, (storeIdentityEpochs.get(saved.id) || 0) + 1);
+      const key = `${scope}:${saved.id}`;
+      if (clearSecret || encrypted) sessionSecrets.delete(key);
+      if (secret && !persistent) sessionSecrets.set(key, secret);
+      await enqueuePersist();
+      return {record: clone(saved), ...(secret ? {credentialStorage: persistent ? {persisted: true} : {
+        persisted: false, warning: 'Secret is available for this session only because secure storage is unavailable.',
+      }} : {})};
+    });
   }
 
   async function getSecret(scope, id, expectedIdentity) {
@@ -683,13 +829,17 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return exists;
   }
 
-  async function close() {
-    await writeQueue;
-    if (!closed) {
-      await persist();
-      closed = true;
-      db.close();
-    }
+  let closePromise;
+  function close() {
+    if (closePromise) return closePromise;
+    acceptingWrites = false;
+    closePromise = (async () => {
+      await Promise.allSettled([...assetLifecycles.values()]);
+      await waitForIdle();
+      try { if (storageFailure) throw storageFailure; await persist(); }
+      finally { closed = true; db.close(); }
+    })();
+    return closePromise;
   }
 
   function forStoreIdentity(storeRecord) {
@@ -707,12 +857,33 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     // Guards and synchronous SQL reads/writes run without yielding. Epochs also reject an A -> B -> A replacement.
     const scoped = {...storage, assertStoreIdentity: assertIdentity};
     for (const method of ['get', 'list', 'readOrderRefreshBatch', 'upsert', 'upsertRevision', 'upsertSnapshot', 'commitProductMapping', 'commitProductSync', 'commitOrderRecord', 'commitOrderRefresh', 'updateCredentialStatus', 'getSecret']) {
-      scoped[method] = (...args) => {assertIdentity(); return storage[method](...args);};
+      scoped[method] = (...args) => {
+        if (!activeMutation) assertIdentity();
+        return mutators.has(method)
+          ? identityContext.run(assertIdentity, () => storage[method](...args))
+          : committedRead(() => {assertIdentity(); return storage[method](...args);});
+      };
     }
     assertIdentity();
     return scoped;
   }
 
   const storage = { list, readOrderRefreshBatch, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductMapping, commitProductSync, commitMockupMutation, commitOrderRecord, commitOrderRefresh, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
+  const mutators = new Set(['upsert', 'upsertRevision', 'upsertSnapshot', 'commitProductMapping', 'commitProductSync', 'commitMockupMutation', 'commitOrderRecord', 'commitOrderRefresh', 'delete', 'clearSecret', 'updateCredentialStatus']);
+  for (const method of mutators) {
+    const operation = storage[method];
+    storage[method] = (...args) => {
+      let submitted;
+      try {submitted = clone(args);} catch (cause) {return Promise.reject(cause);}
+      return durableMutation(() => operation(...submitted));
+    };
+  }
+  for (const method of ['list', 'get', 'readOrderRefreshBatch', 'listSnapshotWriteJournals', 'hasSnapshotReferences', 'assetById', 'getSecret', 'hasSecret']) {
+    const operation = storage[method];
+    storage[method] = (...args) => committedRead(() => {
+      if (closed) throw new Error('Storage is closed');
+      return operation(...args);
+    });
+  }
   return storage;
 }
