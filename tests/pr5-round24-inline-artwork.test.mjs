@@ -44,7 +44,7 @@ test('public snapshot rejects oversized API-authored inline layer before decodin
  const fs=await import('node:fs/promises'),os=await import('node:os'),path=await import('node:path');const {startServer}=await import('../server/index.mjs');
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'pod-round24-inline-api-')),app=await startServer({dataDir:root});t.after(async()=>{await app.close();await fs.rm(root,{recursive:true,force:true});});
  const post=(route,body)=>fetch(`http://127.0.0.1:${app.port}`+route,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
- const p=product();const authored=await post('/api/records/products',p);assert.equal(authored.status,200,await authored.clone().text());
+ const p=product();await app.store.upsert('productTypes',p.catalog.typeSnapshot);const authored=await post('/api/records/products',p);assert.equal(authored.status,200,await authored.clone().text());
  const publish=await post('/api/customize/publish',{productId:p.id});assert.equal(publish.status,201,await publish.clone().text());const {token}=await publish.json(),before=await app.store.list('customizations');
  let writes=0;const save=app.store.saveAsset;app.store.saveAsset=async(...args)=>{writes++;return save(...args);};
  const response=await post('/api/customize/snapshots',{token,values:[],attemptId:'11111111-1111-4111-8111-111111111111'});assert.equal(response.status,400,await response.clone().text());assert.equal(writes,0);assert.deepEqual(await app.store.list('customizations'),before);

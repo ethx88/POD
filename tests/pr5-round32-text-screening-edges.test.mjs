@@ -40,7 +40,7 @@ test('full four 18pt personal layers have bounded actual Pango raster despite a 
 });
 test('actual product API accepts and reopens all four full 18pt personal layers without changing text or font',async t=>{
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'round32-screen-edge-'));let app=await startServer({dataDir:dir});t.after(async()=>{await app.close();await fs.rm(dir,{recursive:true,force:true});});
-  const product=fixtureProduct(),response=await fetch(`http://127.0.0.1:${app.port}/api/records/products`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(product)});
+  const product=fixtureProduct();await app.store.upsert('productTypes',product.catalog.typeSnapshot);const response=await fetch(`http://127.0.0.1:${app.port}/api/records/products`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(product)});
   assert.equal(response.status,200,await response.clone().text());const saved=await response.json();assert.deepEqual(saved.catalog.layouts[0].layers,layers());
   await app.close();app=await startServer({dataDir:dir});assert.deepEqual((await app.store.get('products',product.id)).catalog.layouts[0].layers,layers());
 });

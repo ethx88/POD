@@ -23,7 +23,8 @@ async function fixture(t){
 test('actual product API rejects invalid plain descriptions before Ready or Draft writes and preserves valid nullable strings',async t=>{
  const f=await fixture(t);
  for(const description of [{},[],1,true,'x'.repeat(50001)]) for(const status of ['ready','draft']){const response=await f.post('/api/records/products',{...f.product,status,description});assert.equal(response.status,400,await response.clone().text());assert.equal(await f.app.store.get('products',f.product.id),null);}
- let saved;for(const description of [undefined,null,'','  ','<p>Legacy HTML</p>','x'.repeat(50000)]){const response=await f.post('/api/records/products',{...(saved||f.product),description});assert.equal(response.status,200,await response.clone().text());saved=await response.json();assert.equal(saved.description,description);}
+ await f.app.store.upsert('productTypes', f.product.catalog.typeSnapshot);
+  let saved;for(const description of [undefined,null,'','  ','<p>Legacy HTML</p>','x'.repeat(50000)]){const response=await f.post('/api/records/products',{...(saved||f.product),description});assert.equal(response.status,200,await response.clone().text());saved=await response.json();assert.equal(saved.description,description);}
  await f.restart();assert.deepEqual(await f.app.store.get('products',saved.id),saved);
 });
 test('historical malformed descriptions fail direct and API sync and reconcile before HTTP; explicit repair preserves recipe, backup and PNG',async t=>{

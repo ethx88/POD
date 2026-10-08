@@ -27,7 +27,8 @@ test('Ready product rejects malformed tags before persistence despite genuine cu
 test('product tags bounds, absence and explicit repair survive SQLite restart without invalid writes',async t=>{
  const f=await fixture(t);
  for(const tags of [1,[''],[' '],[{}],[null],Array(101).fill('tag'),['x'.repeat(241)]]){assert.equal((await f.post('/api/records/products',{...f.product,tags})).status,400);assert.equal(await f.app.store.get('products',f.product.id),null);}
- let response=await f.post('/api/records/products',f.product);assert.equal(response.status,200);let saved=await response.json();assert.equal(Object.hasOwn(saved,'tags'),false);
+ await f.app.store.upsert('productTypes', f.product.catalog.typeSnapshot);
+  let response=await f.post('/api/records/products',f.product);assert.equal(response.status,200);let saved=await response.json();assert.equal(Object.hasOwn(saved,'tags'),false);
  for(const tags of [[],Array(100).fill('tag'),['x'.repeat(240)],[' spaced ']]){response=await f.post('/api/records/products',{...saved,tags});assert.equal(response.status,200);saved=await response.json();assert.deepEqual(saved.tags,tags);}
  for(const tags of ['bad',[false]]){assert.equal((await f.post('/api/records/products',{id:saved.id,revision:saved.revision,tags})).status,400);assert.deepEqual(await f.app.store.get('products',saved.id),saved);}
  await f.restart();assert.deepEqual(await f.app.store.get('products',saved.id),saved);assert.deepEqual(await fs.readFile((await f.app.store.assetById(f.asset.id)).path),f.bytes);

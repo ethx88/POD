@@ -86,6 +86,7 @@ test('actual current native approval cannot promote oversized SKU; Draft and his
   product.mockupIds = ['sku-proof'];
   const mockup = {id: 'sku-proof', productId: product.id, status: 'approved', imageUrl: image.url, templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', view: 'front', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, product: structuredClone(product)}};
   await f.app.store.upsert('mockups', mockup);
+  await f.app.store.upsert('productTypes', product.catalog.typeSnapshot);
   const response = await f.post('products', product); assert.equal(response.status, 200); const saved = await response.json();
   assert.deepEqual((await deriveMockupApprovals(saved, [mockup], f.app.store)).mockupIds, [mockup.id]);
   const rejected = await f.post('products', {...saved, status: 'ready'}); assert.equal(rejected.status, 400, await rejected.clone().text());

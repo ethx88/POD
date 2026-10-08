@@ -778,6 +778,31 @@ export async function remoteJson(remote, pathname, options = {}) {
   return value;
 }
 
+async function compatibleBridgePayload(remote, body, modernPayload) {
+  if (!body.product.artworkUrl && !body.product.backArtworkUrl) return modernPayload;
+  let capabilities;
+  try { capabilities = await remoteJson(remote, '/api/customize/admin/bridge-capabilities', {method: 'GET'}); }
+  catch (error) {
+    if (error.status !== 404 && error.status !== 405) throw error;
+    // Old importers only understand reserved flat artwork assets. Reuse normalized bytes,
+    // but enforce the serialized limit before the one and only publication dispatch.
+    const legacyProduct = {...body.product};
+    const required = new Set(catalogSources(legacyProduct).map(([owner, key]) => internalAssetId(owner[key])));
+    const legacyAssets = Object.fromEntries(Object.entries(body.assets).filter(([key]) => required.has(key)));
+    for (const [field, key] of [['artworkUrl', 'artwork'], ['backArtworkUrl', 'backArtwork']]) {
+      if (legacyProduct[field]) legacyAssets[key] = body.assets[internalAssetId(legacyProduct[field])];
+      delete legacyProduct[field];
+    }
+    const payload = JSON.stringify({...body, product: legacyProduct, assets: legacyAssets});
+    if (Buffer.byteLength(payload) > JSON_LIMIT) throw Object.assign(new Error('Cần nâng cấp backend customize để truyền artwork dùng chung trong giới hạn bridge 18 MB.'), {status: 426});
+    return payload;
+  }
+  if (!exactKeys(capabilities, ['version', 'topArtworkReferences']) || capabilities.version !== 2 || capabilities.topArtworkReferences !== true) {
+    throw Object.assign(new Error('Backend customize trả bridge capabilities không hợp lệ.'), {status: 502});
+  }
+  return modernPayload;
+}
+
 export async function publishRemoteTemplate(store, product, remote, { storeId, storefrontOrigins = [], expectedRemoteProductId, beforeDispatch } = {}) {
   validateTemplateProduct(product);
   const origins = registeredOrigins(storefrontOrigins);
@@ -800,8 +825,11 @@ export async function publishRemoteTemplate(store, product, remote, { storeId, s
   }
   const {shopifyVariants, shopifyBinding} = await listingMetadata(store, product, storeId) || {};
   if (expectedRemoteProductId !== undefined && shopifyBinding?.remoteProductId !== expectedRemoteProductId) throw Object.assign(new Error('Shopify listing mapping changed before publication. Reconcile before retrying.'), {status: 409});
-  const payload = JSON.stringify({ product: bridgedProduct, assets, storefrontOrigins: origins, ...(shopifyBinding ? {shopifyBinding} : {}), ...(shopifyVariants ? { shopifyVariants } : {}) });
+  const body = { product: bridgedProduct, assets, storefrontOrigins: origins, ...(shopifyBinding ? {shopifyBinding} : {}), ...(shopifyVariants ? { shopifyVariants } : {}) };
+  const modernPayload = JSON.stringify(body);
+  let payload = modernPayload;
   if (Buffer.byteLength(payload) > JSON_LIMIT) throw Object.assign(new Error('Product snapshot vượt giới hạn bridge 18 MB.'), { status: 413 });
+  payload = await compatibleBridgePayload(remote, body, modernPayload);
   beforeDispatch?.();
   const published = await remoteJson(remote, '/api/customize/admin/import-publish', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: payload,
@@ -1029,7 +1057,7 @@ export function createStorefrontHandler({
   };
   return async function storefrontHandler(req, res, url) {
     const pathname = url.pathname;
-    const relevant = pathname === '/api/customize/admin/activate-publication' || pathname === '/api/customize/admin/abandon-publication' || pathname === '/api/customize/admin/status' || pathname === '/api/customize/publish' || pathname === '/api/customize/admin/import-publish' || pathname === '/api/customize/snapshots' || pathname.startsWith('/api/customize/snapshots/') ||
+    const relevant = pathname === '/api/customize/admin/bridge-capabilities' || pathname === '/api/customize/admin/activate-publication' || pathname === '/api/customize/admin/abandon-publication' || pathname === '/api/customize/admin/status' || pathname === '/api/customize/publish' || pathname === '/api/customize/admin/import-publish' || pathname === '/api/customize/snapshots' || pathname.startsWith('/api/customize/snapshots/') ||
       pathname.startsWith('/api/customize/admin/snapshot-binding/') || pathname.startsWith('/api/customize/template/') || pathname.startsWith('/api/customize/assets/') ||
       pathname.startsWith('/customize/') || pathname.startsWith('/storefront/');
     if (!relevant) return false;
@@ -1140,6 +1168,11 @@ export function createStorefrontHandler({
           mode: baseUrl ? 'configured' : 'local-preview',
           notice: baseUrl ? 'Liên kết dùng endpoint HTTPS đã cấu hình.' : 'Bản xem trước local chỉ hoạt động khi POD Studio đang mở.',
         }), true;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/customize/admin/bridge-capabilities') {
+        if (!adminAuthorized(req)) return sendError(res, 403, 'Bridge capabilities chỉ dành cho quản trị viên.'), true;
+        return sendJson(res, 200, {version: 2, topArtworkReferences: true}), true;
       }
 
       if (req.method === 'POST' && pathname === '/api/customize/admin/import-publish') {

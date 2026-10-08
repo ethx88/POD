@@ -33,6 +33,7 @@ test('actual ContentTab sanitizes persisted API HTML before preview and editor v
   const asset = await app.store.saveAsset({name: 'design.png', dataUrl: `data:image/png;base64,${bytes.toString('base64')}`});
   const descriptionHtml = '<p onclick="fetch(`/api/records/products`)" style="color:red">Hello <strong>world</strong></p><img src=x onerror="globalThis.pwned=1"><script>globalThis.pwned=2</script><svg onload="globalThis.pwned=3"></svg><a href="javascript:alert(1)" onclick="alert(2)">bad link</a><a href="https://example.com" title="Safe">safe</a>';
   const product = {...createCatalogProduct(createProductType('tshirt', 'html-type'), {id: 'design', title: 'Design', imageUrl: asset.url}, {id: 'html-product'}), descriptionHtml};
+  await app.store.upsert('productTypes', product.catalog.typeSnapshot);
   const response = await fetch(`http://127.0.0.1:${app.port}/api/records/products`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(product)});
   assert.equal(response.status, 200, await response.text());
   const persisted = await app.store.get('products', product.id);

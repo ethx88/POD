@@ -18,6 +18,7 @@ async function fixture(t, {persistent = true, productId = 'target'} = {}) {
   const bytes = await sharp({create: {width: 8, height: 8, channels: 4, background: '#123456'}}).png().toBuffer();
   const asset = await app.store.saveAsset({name: 'historical.png', dataUrl: `data:image/png;base64,${bytes.toString('base64')}`});
   const product = createCatalogProduct(createProductType('tshirt'), {id: 'design', title: 'Old product', imageUrl: asset.url}, {id: productId});
+  await app.store.upsert('productTypes', product.catalog.typeSnapshot);
   await app.store.upsert('products', product);
   const otherProduct = {...structuredClone(product), id: 'other-product'};
   await app.store.upsert('products', otherProduct);

@@ -180,6 +180,7 @@ test('palette-only API persistence keeps unchecked snapshot prices and geometry'
   const bytes = await sharp({create: {width: 8, height: 8, channels: 4, background: '#123456'}}).png().toBuffer();
   const asset = await app.store.saveAsset({name: 'design.png', dataUrl: `data:image/png;base64,${bytes.toString('base64')}`});
   const {product, target} = groupedFixture(asset.url);
+  await app.store.upsert('productTypes', product.catalog.typeSnapshot);
   const result = await update(product, target, {prices: false, surfaces: false}, async value => {
     const response = await fetch(`http://127.0.0.1:${app.port}/api/records/products`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(value)});
     assert.equal(response.status, 200, await response.clone().text()); return response.json();
@@ -223,6 +224,7 @@ test('palette removal API save preserves surviving bindings, personal layers, ar
   const bytes = await sharp({create: {width: 8, height: 8, channels: 4, background: '#123456'}}).png().toBuffer();
   const asset = await app.store.saveAsset({name: 'personal-photo.png', dataUrl: `data:image/png;base64,${bytes.toString('base64')}`});
   const {product, target} = groupedFixture(asset.url);
+  await app.store.upsert('productTypes', product.catalog.typeSnapshot);
   const surviving = target.colors[0].id, removed = target.colors.at(-1).id;
   const layer = {id: 'personal-photo', type: 'image', name: 'Personal photo', src: asset.url, visible: true, locked: false, x: .2, y: .2, width: .4, height: .4, rotation: 0};
   product.catalog.layouts[0].layers = [layer];
@@ -261,6 +263,7 @@ async function readyApiFixture(t) {
   const bytes = await sharp({create: {width: 8, height: 8, channels: 4, background: '#123456'}}).png().toBuffer();
   const asset = await app.store.saveAsset({name: 'current-front.png', dataUrl: `data:image/png;base64,${bytes.toString('base64')}`});
   const {product, target} = fixture(asset.url);
+  await app.store.upsert('productTypes', product.catalog.typeSnapshot);
   product.status = 'ready';
   const approval = {id: 'ready-proof', productId: product.id, imageUrl: asset.url, status: 'approved', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', view: 'front', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, product: structuredClone(product)}};
   await app.store.upsert('mockups', approval);

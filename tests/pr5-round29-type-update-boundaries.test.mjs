@@ -57,7 +57,8 @@ test('current native proof cannot promote Draft snapshots with Color size label 
     product.mockupIds = [`proof-${problem}`];
     const proof = {id: product.mockupIds[0], title: 'Proof', createdAt: '2026-01-01T00:00:00Z', productId: product.id, status: 'approved', imageUrl: proofAsset.url, templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: catalog.MOCKUP_COMPOSITOR, projection: catalog.MOCKUP_PROJECTION, view: 'front', product: structuredClone(product)}};
     await f.app.store.upsert('mockups', proof);
-    const draft = await f.post(product); assert.equal(draft.status, 200); const saved = await draft.json();
+    await f.app.store.upsert('productTypes', product.catalog.typeSnapshot);
+  const draft = await f.post(product); assert.equal(draft.status, 200); const saved = await draft.json();
     assert.deepEqual((await deriveMockupApprovals(saved, [proof], f.app.store)).mockupIds, [proof.id]);
     let expectedHistorical = saved;
     for (const status of ['ready', 'synced']) {

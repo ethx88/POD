@@ -688,6 +688,8 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
             if (record.status === 'synced') record.status = 'draft';
           }
         }
+        if (collection === 'products' && !record.catalog && existing?.status === 'synced' && record.status === 'synced' &&
+          catalogSyncFingerprint(record) !== catalogSyncFingerprint(existing)) record.status = 'draft';
         const secret = record.secret;
         delete record.secret;
         for (const field of ['connected', 'error', 'hasSecret', 'lastSync']) {
@@ -724,7 +726,10 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           return sendJson(res, 200, {...result.record, hasSecret: await store.hasSecret(collection === 'stores' ? 'store' : 'connection', id),
             ...(result.credentialStorage ? {credentialStorage: result.credentialStorage} : {})}, origin);
         }
-        const productAdmission = collection === 'products' ? {requiredStoreIds: Object.keys(record.storeOverrides || {})} : {};
+        const productAdmission = collection === 'products' ? {
+          requiredStoreIds: Object.keys(record.storeOverrides || {}),
+          ...(record.catalog && record.catalog.typeId !== existing?.catalog?.typeId ? {requiredProductTypeId: record.catalog.typeId} : {}),
+        } : {};
         const isRevisioned = collection === 'productTypes' || (collection === 'products' && record.catalog);
         const saved = collection === 'orders'
           ? await orderWriter.commitOrderRecord(record, existing)
@@ -776,6 +781,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
             if (existing) {
               const currentSelection = existing.catalog.variants.map(variant => `${variant.colorId}:${variant.sizeId}`).sort();
               if (JSON.stringify(currentSelection) === JSON.stringify(nextSelection)) {
+                await store.assertProductTypeReference(type.id);
                 products.push(existing);
                 continue;
               }
@@ -814,19 +820,20 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
                 },
               };
               validateRecord('products', updated);
-              products.push(await store.upsertRevision('products', updated, existing.revision));
+              products.push(await store.upsertRevision('products', updated, existing.revision, {requiredProductTypeId: type.id}));
               continue;
             }
             if (created.catalog.variants.filter(variant => variant.enabled).length > 2048) throw new HttpError(400, 'Catalog batch selections support at most 2048 enabled variants');
             validateRecord('products', created);
             try {
-              products.push(await store.upsertRevision('products', created, null));
+              products.push(await store.upsertRevision('products', created, null, {requiredProductTypeId: type.id}));
             } catch (error) {
-              if (error.code !== 'REVISION_CONFLICT') throw error;
+              if (error.code !== 'REVISION_CONFLICT' || error.reason === 'PRODUCT_TYPE_MISSING') throw error;
               const winner = await store.get('products', item.productId);
               const winnerSelection = winner?.catalog?.variants.map(variant => `${variant.colorId}:${variant.sizeId}`).sort();
               if (winner?.catalog?.batchId === body.batchId && winner.catalog.typeId === type.id && winner.designId === design.id &&
                   JSON.stringify(winnerSelection) === JSON.stringify(nextSelection)) {
+                await store.assertProductTypeReference(type.id);
                 products.push(winner);
                 continue;
               }
@@ -871,7 +878,8 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           const used = (await store.list('products')).some(product => Object.hasOwn(product.storeOverrides || {}, id));
           if (used) throw new HttpError(409, 'Hãy tắt cấu hình riêng của cửa hàng trên các sản phẩm trước khi xóa cửa hàng.');
         }
-        await store.delete(collection, id, collection === 'stores' ? {requireUnusedStore: true} : {});
+        await store.delete(collection, id, collection === 'stores' ? {requireUnusedStore: true}
+          : collection === 'productTypes' ? {requireUnusedProductType: true} : {});
         return sendJson(res, 200, { ok: true }, origin);
       }
 
@@ -1030,7 +1038,8 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         const mapping = await readShopifyMapping(store, storeRecord.id, product.id);
         if (mapping?.remoteId !== initialMapping.remoteId) throw new HttpError(409, 'Shopify listing đã đổi trong lúc chờ gắn cá nhân hóa. Hãy reconcile trước khi thử lại.');
         if (!/^gid:\/\/shopify\/Product\/\d+$/.test(mapping?.remoteId || '')) throw new HttpError(409, 'Cần đồng bộ sản phẩm tới cửa hàng này trước khi gắn cá nhân hóa.');
-        if (product.catalog && (product.status !== 'synced' || mapping.syncInProgress || mapping.needsReconcile || mapping.lastError || ['failed', 'error'].includes(mapping.status) || mapping.localProductFingerprint !== catalogSyncFingerprint(product, storeRecord.id))) {
+        if (product.status !== 'synced' || mapping.syncInProgress || mapping.needsReconcile || mapping.lastError || ['failed', 'error'].includes(mapping.status) ||
+          (product.catalog && mapping.localProductFingerprint !== catalogSyncFingerprint(product, storeRecord.id))) {
           throw new HttpError(409, 'Sản phẩm đã thay đổi hoặc chưa có bằng chứng đồng bộ hiện tại cho cửa hàng này. Hãy đồng bộ lại trước khi gắn cá nhân hóa.');
         }
         const approval = await deriveMockupApprovals(product, await store.list('mockups'), store);

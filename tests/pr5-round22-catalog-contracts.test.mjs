@@ -83,6 +83,7 @@ test('description and material reject nonstrings and excessive text without chan
 test('text family and weight must be supported together, including hidden authored layers', async t => {
   const f = await fixture(t), p = product();
   p.catalog.layouts[0].layers = [layer()];
+  await f.app.store.upsert('productTypes', p.catalog.typeSnapshot);
   let response = await f.post('products', p); assert.equal(response.status, 200, await response.clone().text());
   const saved = await response.json();
   for (const [font, weight] of [['Definitely Missing', 400], ['Pacifico', 700], ['Lora', 500], ['be vietnam pro', 400]]) {
