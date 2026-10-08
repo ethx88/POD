@@ -111,7 +111,15 @@ export function CustomizePage() {
     busyRef.current = true;
     setBusy(true);
     try {
-      const saved = await saveRecord('products', {...product, slots});
+      // Saving explicitly adopts the defaults shown for omitted historical fields.
+      const savedSlots = slots.map((item) => item.type === 'text' ? {...item,
+        fontSize: item.fontSize === undefined ? 64 : item.fontSize,
+        maxLength: item.maxLength === undefined ? 24 : item.maxLength,
+      } : item);
+      if (savedSlots.some((item) => item.type === 'text' && (!Number.isFinite(item.fontSize) || item.fontSize! < 6 || item.fontSize! > 240 || !Number.isInteger(item.maxLength) || item.maxLength! < 1 || item.maxLength! > 500))) {
+        throw new Error('Ô chữ cũ cần sửa cỡ chữ từ 6 đến 240 và số ký tự từ 1 đến 500 trước khi lưu hoặc phát hành. Giá trị cũ được giữ nguyên.');
+      }
+      const saved = await saveRecord('products', {...product, slots: savedSlots});
       setDraft((current) => {
         if (current && current.id !== saved.id) return current;
         return current && current !== product ? {...saved, slots: current.slots} : saved;
@@ -137,7 +145,15 @@ export function CustomizePage() {
     busyRef.current = true;
     setBusy(true);
     try {
-      const saved = await saveRecord('products', {...product, slots});
+      // Saving explicitly adopts the defaults shown for omitted historical fields.
+      const savedSlots = slots.map((item) => item.type === 'text' ? {...item,
+        fontSize: item.fontSize === undefined ? 64 : item.fontSize,
+        maxLength: item.maxLength === undefined ? 24 : item.maxLength,
+      } : item);
+      if (savedSlots.some((item) => item.type === 'text' && (!Number.isFinite(item.fontSize) || item.fontSize! < 6 || item.fontSize! > 240 || !Number.isInteger(item.maxLength) || item.maxLength! < 1 || item.maxLength! > 500))) {
+        throw new Error('Ô chữ cũ cần sửa cỡ chữ từ 6 đến 240 và số ký tự từ 1 đến 500 trước khi lưu hoặc phát hành. Giá trị cũ được giữ nguyên.');
+      }
+      const saved = await saveRecord('products', {...product, slots: savedSlots});
       setDraft((current) => {
         if (current && current.id !== saved.id) return current;
         return current && current !== product ? {...saved, slots: current.slots} : saved;
@@ -286,10 +302,10 @@ export function CustomizePage() {
                     {slot.type === 'text' ? (
                       <>
                         <label className="field">Tối đa ký tự
-                          <input disabled={busy} type="number" min={1} max={160} value={slot.maxLength ?? 24} onChange={(event) => updateSlot({maxLength: Number(event.target.value)})} />
+                          <input disabled={busy} type="number" min={1} max={500} value={slot.maxLength ?? 24} onChange={(event) => updateSlot({maxLength: Number(event.target.value)})} />
                         </label>
                         <label className="field">Cỡ chữ (px trên artwork)
-                          <input disabled={busy} type="number" min={12} max={240} value={slot.fontSize ?? 64} onChange={(event) => updateSlot({fontSize: Number(event.target.value)})} />
+                          <input disabled={busy} type="number" min={6} max={240} value={slot.fontSize ?? 64} onChange={(event) => updateSlot({fontSize: Number(event.target.value)})} />
                         </label>
                         <label className="color-field">Màu chữ
                           <input disabled={busy} type="color" value={slot.color ?? '#252820'} onChange={(event) => updateSlot({color: event.target.value})} />

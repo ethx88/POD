@@ -114,7 +114,7 @@ function validatePlacement(value, field = 'placement', aspect = 1) {
   }
 }
 
-function validateSlots(slots) {
+function validateSlots(slots, existingSlots) {
   if (slots == null) return;
   if (!Array.isArray(slots) || slots.length > 100) throw new HttpError(400, 'Invalid slots');
   const ids = new Set();
@@ -128,8 +128,15 @@ function validateSlots(slots) {
     validatePlacement({ x: slot.x, y: slot.y, width: slot.width, height: slot.height, rotation: 0 }, `slot.${slot.id}`);
     if (slot.type === 'text') {
       if (slot.color !== undefined && (typeof slot.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(slot.color))) throw new HttpError(400, 'Invalid slot color');
-      if (!Number.isFinite(slot.fontSize) || slot.fontSize < 6 || slot.fontSize > 240) throw new HttpError(400, 'Invalid slot fontSize');
-      if (!Number.isInteger(slot.maxLength) || slot.maxLength < 1 || slot.maxLength > 500) throw new HttpError(400, 'Invalid slot maxLength');
+      // Preserve only identical saved historical rules on metadata edits. New or edited slots use current bounds.
+      const unchangedHistorical = Array.isArray(existingSlots) && existingSlots.some(previous => previous?.id === slot.id && JSON.stringify(previous) === JSON.stringify(slot));
+      if (unchangedHistorical) {
+        if (slot.fontSize != null && (!Number.isFinite(slot.fontSize) || slot.fontSize <= 0 || slot.fontSize > 1000)) throw new HttpError(400, 'Invalid slot fontSize');
+        if (slot.maxLength != null && (!Number.isInteger(slot.maxLength) || slot.maxLength < 1 || slot.maxLength > 10000)) throw new HttpError(400, 'Invalid slot maxLength');
+      } else {
+        if (!Number.isFinite(slot.fontSize) || slot.fontSize < 6 || slot.fontSize > 240) throw new HttpError(400, 'Invalid slot fontSize');
+        if (!Number.isInteger(slot.maxLength) || slot.maxLength < 1 || slot.maxLength > 500) throw new HttpError(400, 'Invalid slot maxLength');
+      }
     }
     if (slot.fit != null && !['contain', 'cover'].includes(slot.fit)) throw new HttpError(400, 'Invalid slot fit');
   }
@@ -330,7 +337,7 @@ function validateRecord(collection, record, existing) {
     const aspect = exportWidth / exportHeight;
     validatePlacement(record.placement, 'placement', aspect);
     if (record.backPlacement) validatePlacement(record.backPlacement, 'backPlacement', aspect);
-    validateSlots(record.slots);
+    validateSlots(record.slots, existing?.slots);
     safeAssetUrl(record.artworkUrl, 'artworkUrl');
     safeAssetUrl(record.backArtworkUrl, 'backArtworkUrl');
     validateRasterArtworkSource(record.artworkUrl, 'artworkUrl');
