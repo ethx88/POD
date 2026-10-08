@@ -724,14 +724,15 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           return sendJson(res, 200, {...result.record, hasSecret: await store.hasSecret(collection === 'stores' ? 'store' : 'connection', id),
             ...(result.credentialStorage ? {credentialStorage: result.credentialStorage} : {})}, origin);
         }
+        const productAdmission = collection === 'products' ? {requiredStoreIds: Object.keys(record.storeOverrides || {})} : {};
         const isRevisioned = collection === 'productTypes' || (collection === 'products' && record.catalog);
         const saved = collection === 'orders'
           ? await orderWriter.commitOrderRecord(record, existing)
           : isRevisioned
           ? await store.upsertRevision(collection, record, existing ? body.revision : null,
-            collection === 'products' && record.status === 'ready' ? {expectedMutationVersion: recordMutationVersion} : {})
+            {...productAdmission, ...(collection === 'products' && record.status === 'ready' ? {expectedMutationVersion: recordMutationVersion} : {})})
           : collection === 'products'
-          ? existing ? await store.upsertSnapshot(collection, record, existing) : await store.upsertRevision(collection, record, null)
+          ? existing ? await store.upsertSnapshot(collection, record, existing, productAdmission) : await store.upsertRevision(collection, record, null, productAdmission)
           : await store.upsert(collection, record);
         return sendJson(res, 200, saved, origin);
       }
@@ -870,7 +871,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           const used = (await store.list('products')).some(product => Object.hasOwn(product.storeOverrides || {}, id));
           if (used) throw new HttpError(409, 'Hãy tắt cấu hình riêng của cửa hàng trên các sản phẩm trước khi xóa cửa hàng.');
         }
-        await store.delete(collection, id);
+        await store.delete(collection, id, collection === 'stores' ? {requireUnusedStore: true} : {});
         return sendJson(res, 200, { ok: true }, origin);
       }
 
@@ -1103,12 +1104,13 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         assertObject(body);
         assertId(body.productId);
         assertString(body.expectedRemoteUpdatedAt, 'expectedRemoteUpdatedAt', { optional: true, max: 100 });
+        const expectedMutationVersion = store.mutationVersion();
         const storeRecord = await store.get('stores', decodeURIComponent(match[1]));
         const product = await store.get('products', body.productId);
         if (!storeRecord) throw new HttpError(404, 'Store not found');
         if (!product) throw new HttpError(404, 'Product not found');
         validateProductTags(product.tags);
-        const result = await reconcileShopifyProduct(storeRecord, product, store.forStoreIdentity(storeRecord), { expectedRemoteUpdatedAt: body.expectedRemoteUpdatedAt });
+        const result = await reconcileShopifyProduct(storeRecord, product, store.forStoreIdentity(storeRecord), { expectedRemoteUpdatedAt: body.expectedRemoteUpdatedAt, expectedMutationVersion });
         return sendJson(res, 200, result, origin);
       }
 

@@ -377,7 +377,22 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return clone(saved);
   }
 
-  async function upsertRevision(collection, record, expectedRevision, {expectedMutationVersion} = {}) {
+  function assertRequiredStores(requiredStoreIds) {
+    if (requiredStoreIds === undefined) return;
+    if (!Array.isArray(requiredStoreIds) || requiredStoreIds.some(id => typeof id !== 'string')) throw new Error('Invalid required store ids');
+    const statement = db.prepare("SELECT 1 FROM records WHERE collection = 'stores' AND id = ?");
+    try {
+      for (const id of requiredStoreIds) {
+        statement.bind([id]);
+        const exists = statement.step();
+        statement.reset();
+        if (!exists) throw Object.assign(new Error('Store override owner changed. Reload before saving.'), {code: 'REVISION_CONFLICT'});
+      }
+    } finally {statement.free();}
+  }
+
+  async function upsertRevision(collection, record, expectedRevision, {expectedMutationVersion, requiredStoreIds} = {}) {
+    assertRequiredStores(requiredStoreIds);
     if (expectedMutationVersion !== undefined && expectedMutationVersion !== mutationVersion()) {
       throw Object.assign(new Error('Approval state changed. Reload before saving.'), {code: 'REVISION_CONFLICT'});
     }
@@ -536,7 +551,8 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return clone(saved);
   }
 
-  async function upsertSnapshot(collection, record, expectedRecord) {
+  async function upsertSnapshot(collection, record, expectedRecord, {requiredStoreIds} = {}) {
+    assertRequiredStores(requiredStoreIds);
     assertCollection(collection);
     if (!record || typeof record !== 'object' || Array.isArray(record) || !record.id) throw new Error('Record id is required');
     const statement = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?');
@@ -616,8 +632,17 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     for (const orderId of ownedIds) db.run("DELETE FROM records WHERE collection = 'orders' AND id = ?", [orderId]);
   }
 
-  async function remove(collection, id) {
+  async function remove(collection, id, {requireUnusedStore = false} = {}) {
     assertCollection(collection);
+    if (collection === 'stores' && requireUnusedStore) {
+      const statement = db.prepare(`SELECT 1 FROM records AS product,
+        json_each(CASE WHEN json_type(product.data, '$.storeOverrides') = 'object'
+          THEN json_extract(product.data, '$.storeOverrides') ELSE '{}' END) AS override
+        WHERE product.collection = 'products' AND override.key = ? LIMIT 1`);
+      let used;
+      try {statement.bind([id]); used = statement.step();} finally {statement.free();}
+      if (used) throw Object.assign(new Error('Store overrides are in use. Disable them before deleting the store.'), {code: 'REVISION_CONFLICT'});
+    }
     const scope = collection === 'connections' ? 'connection' : collection === 'stores' ? 'store' : null;
     db.run('BEGIN TRANSACTION');
     try {
