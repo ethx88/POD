@@ -6,23 +6,36 @@ import test from 'node:test';
 import sharp from 'sharp';
 import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, createCatalogProduct, createProductType, migrateCatalog} from '../shared/catalog.mjs';
 import {layoutWithLayers} from '../shared/print-layout.mjs';
-import {syncShopifyProduct} from '../server/shopify.mjs';
+import {syncShopifyProduct as actualSyncShopifyProduct} from '../server/shopify.mjs';
 import {catalogMockupVariants, mockupDrawsInk} from '../shared/mockup-readiness.mjs';
 
 const nativeFetch = globalThis.fetch;
+function syncShopifyProduct(owner, product, storage, options) {
+  storage.seedProduct(product);
+  return actualSyncShopifyProduct(owner, product, storage, options);
+}
 
 function fakeStorage(records = {}) {
   const values = new Map(Object.entries(records));
+  let epoch = 0;
+  const mark = collection => {if (['products', 'mockups', 'remoteMaps'].includes(collection)) epoch++;};
   const fixtureMedia = new Map(Object.values(records).flatMap(record => Object.values(record?.mediaIdsByAsset || {}).map(id => [id, {id, status: 'READY'}])));
   return {
+    mutationVersion: () => epoch,
+    seedProduct(product) {const key = `products:${product.id}`;if (JSON.stringify(values.get(key)) !== JSON.stringify(product)) {values.set(key, structuredClone(product));mark('products');}},
+    async commitProductMapping(record, expectedMapping, product, {expectedMutationVersion}) {
+      if (epoch !== expectedMutationVersion || JSON.stringify(values.get(`products:${product.id}`)) !== JSON.stringify(product)
+        || JSON.stringify(values.get(`remoteMaps:${record.id}`) || null) !== JSON.stringify(expectedMapping || null)) throw Object.assign(new Error('Sync checkpoint conflict'), {code: 'REVISION_CONFLICT'});
+      const saved = structuredClone(record);values.set(`remoteMaps:${record.id}`, saved);mark('remoteMaps');return {record: structuredClone(saved), mutationVersion: epoch};
+    },
     fixtureMedia,
     async get(collection, id) { return values.get(`${collection}:${id}`) || null; },
     async list(collection) { return [...values.entries()].filter(([key]) => key.startsWith(`${collection}:`)).map(([, value]) => value); },
-    async upsert(collection, value) { values.set(`${collection}:${value.id}`, value); return value; },
+    async upsert(collection, value) { values.set(`${collection}:${value.id}`, structuredClone(value));mark(collection);return structuredClone(value); },
     async upsertSnapshot(collection, value, expected) {
       const key = `${collection}:${value.id}`;
       if (JSON.stringify(values.get(key)) !== JSON.stringify(expected)) throw Object.assign(new Error('Snapshot conflict'), {code: 'REVISION_CONFLICT'});
-      values.set(key, value); return value;
+      values.set(key, structuredClone(value));mark(collection);return structuredClone(value);
     },
     async getSecret(kind, id) { return values.get(`secret:${kind}:${id}`) || null; },
     async assetById(id) { return values.get(`asset:${id}`) || null; }

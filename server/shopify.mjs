@@ -147,6 +147,7 @@ async function accessToken(storeRecord, storage, signal) {
 async function graphql(storeRecord, storage, query, variables = {}, signal, beforeDispatch, requestPolicy = {}) {
   const domain = normalizeShopDomain(storeRecord.domain);
   const token = await accessToken(storeRecord, storage, signal);
+  storage.assertSyncCheckpoint?.();
   if (beforeDispatch) beforeDispatch();
   const retryable = requestPolicy.retryable ?? !/^\s*mutation\b/.test(query);
   const value = await jsonRequest(`https://${domain}/admin/api/${API_VERSION}/graphql.json`, {
@@ -306,6 +307,15 @@ function stableHandle(productId) {
   return `pod-studio-${normalized || 'product'}-${identity}`;
 }
 
+function assertPendingCreateOwner(mapping, product) {
+  const attempt = mapping.createAttempt;
+  const fingerprint = crypto.createHash('sha256').update(JSON.stringify(product)).digest('hex');
+  if (attempt?.version !== 1 || typeof attempt.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attempt.id)
+    || attempt.productFingerprint !== fingerprint || mapping.handle !== stableHandle(`${product.id}:${attempt.id}`)) {
+    throw Object.assign(new Error('Pending Shopify creation needs explicit ownership review before retrying.'), {status: 409});
+  }
+}
+
 function normalizedSizes(product) {
   return [...new Set((product.sizes || []).map(String).map(value => value.trim()).filter(Boolean))];
 }
@@ -318,7 +328,12 @@ export function validateProductTags(tags) {
   }
 }
 
+export function validateShopifyProductCatalog(product) {
+  if (product.catalog && !hasCatalogSnapshot(product)) throw preflightError('Catalog snapshot needs explicit repair before Shopify sync.');
+}
+
 function catalogPreflight(product, storeId) {
+  validateShopifyProductCatalog(product);
   if (!product.catalog) return null;
   const source = product.catalog;
   const snapshot = source.typeSnapshot;
@@ -1101,23 +1116,34 @@ async function pruneObsoleteOwnedMedia(storeRecord, storage, productId, prepared
   return updated;
 }
 
-async function syncShopifyProductUnlocked(storeRecord, product, storage, { publish = false, signal } = {}) {
+async function syncShopifyProductUnlocked(storeRecord, product, storage, { publish = false, signal, expectedMutationVersion } = {}) {
   let mapping = await readShopifyMapping(storage, storeRecord.id, product.id);
+  if (mapping && !mapping.remoteId) assertPendingCreateOwner(mapping, product);
   const mapId = mapping?.id || shopifyMappingKey(storeRecord.id, product.id);
   let ownedCheckpoint = mapping;
+  let ownedMutationVersion = expectedMutationVersion;
   const checkpointUpsert = storage.upsert;
   const checkpointCompareAndSet = storage.upsertSnapshot;
   // Error recovery may mark only the last mapping acknowledged by this sync, never a newer owner.
   const trackCheckpoint = operation => async (collection, record, ...args) => {
-    const saved = await operation(collection, record, ...args);
-    if (collection === 'remoteMaps' && record.id === mapId) ownedCheckpoint = structuredClone(saved);
-    return saved;
+    if (collection !== 'remoteMaps' || record.id !== mapId) return operation(collection, record, ...args);
+    if (typeof storage.commitProductMapping !== 'function') throw Object.assign(new Error('Sync storage requires atomic product mapping checkpoints.'), {status: 503});
+    if (operation === checkpointCompareAndSet && JSON.stringify(args[0]) !== JSON.stringify(ownedCheckpoint)) throw Object.assign(new Error('Mapping ownership changed during sync.'), {code: 'REVISION_CONFLICT'});
+    const next = {...record, storeId: record.storeId ?? storeRecord.id, productId: record.productId ?? product.id};
+    const saved = await storage.commitProductMapping(next, ownedCheckpoint, product, {expectedMutationVersion: ownedMutationVersion});
+    ownedCheckpoint = structuredClone(saved.record);
+    ownedMutationVersion = saved.mutationVersion;
+    return saved.record;
   };
-  storage = {...storage, upsert: trackCheckpoint(checkpointUpsert), upsertSnapshot: trackCheckpoint(checkpointCompareAndSet)};
+  const assertSyncCheckpoint = () => {
+    storage.assertStoreIdentity?.();
+    if (storage.mutationVersion?.() !== ownedMutationVersion) throw Object.assign(new Error('Sync ownership changed before Shopify dispatch.'), {code: 'REVISION_CONFLICT'});
+  };
+  storage = {...storage, assertSyncCheckpoint, upsert: trackCheckpoint(checkpointUpsert), upsertSnapshot: trackCheckpoint(checkpointCompareAndSet)};
   const catalog = catalogPreflight(product, storeRecord.id);
   const preparedMedia = await prepareMockupMedia(product, storage);
   await assertCatalogStoreCurrency(storeRecord, storage, catalog, signal);
-  const handle = stableHandle(product.id);
+  let handle = mapping?.handle || stableHandle(product.id);
   const sizes = normalizedSizes(product);
   const input = {
     title: catalog?.title ?? product.title,
@@ -1158,6 +1184,16 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
       }`, { product: { id: mapping.remoteId, ...input, productOptions: undefined } }, signal);
     remoteProduct = assertNoUserErrors(data.productUpdate, 'productUpdate').product;
     } else {
+    const productFingerprint = crypto.createHash('sha256').update(JSON.stringify(product)).digest('hex');
+    if (!mapping) {
+      const attemptId = crypto.randomUUID();
+      handle = stableHandle(`${product.id}:${attemptId}`);
+      mapping = {id: mapId, storeId: storeRecord.id, productId: product.id, handle, createdAt: new Date().toISOString(), syncInProgress: true,
+        createAttempt: {version: 1, id: attemptId, productFingerprint}};
+      mapping = await storage.upsert('remoteMaps', mapping);
+    }
+    syncAttemptStarted = true;
+    input.handle = handle;
     remoteProduct = await remoteProductState(storeRecord, storage, { handle }, signal, {paginateVariants: Boolean(catalog)});
     if (remoteProduct) assertCatalogRemoteShape(remoteProduct, catalog);
     if (!remoteProduct) {
@@ -1168,8 +1204,8 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
       remoteProduct = assertNoUserErrors(data.productCreate, 'productCreate').product;
       if (!remoteProduct?.id) throw new Error('Shopify returned no product ID');
     }
-    mapping = { id: mapId, storeId: storeRecord.id, productId: product.id, remoteId: remoteProduct.id, handle, createdAt: new Date().toISOString(), syncInProgress: true };
-    await storage.upsert('remoteMaps', mapping);
+    mapping = {...mapping, remoteId: remoteProduct.id, syncInProgress: true, needsReconcile: false, lastError: undefined};
+    mapping = await storage.upsert('remoteMaps', mapping);
     syncAttemptStarted = true;
     }
     const detailed = await remoteProductState(storeRecord, storage, { id: remoteProduct.id }, signal, {paginateVariants: Boolean(catalog)});
@@ -1306,7 +1342,7 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
     if (syncAttemptStarted && ownedCheckpoint && error.code !== 'REVISION_CONFLICT') {
       const failedMapping = ownedCheckpoint;
       let remoteUpdatedAt = failedMapping?.remoteUpdatedAt;
-      try { remoteUpdatedAt = (await remoteProductState(storeRecord, storage, { id: failedMapping.remoteId }, signal, {paginateVariants: Boolean(catalog)}))?.updatedAt || remoteUpdatedAt; } catch {}
+      if (failedMapping.remoteId) try { remoteUpdatedAt = (await remoteProductState(storeRecord, storage, { id: failedMapping.remoteId }, signal, {paginateVariants: Boolean(catalog)}))?.updatedAt || remoteUpdatedAt; } catch {}
       try {
         await storage.upsertSnapshot('remoteMaps', { ...failedMapping, remoteUpdatedAt, syncInProgress: false, needsReconcile: true, lastError: String(error?.message || error).slice(0, 500), updatedAt: new Date().toISOString() }, failedMapping);
       } catch (markError) {
@@ -1320,8 +1356,10 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
 
 export async function syncShopifyProduct(storeRecord, product, storage, options = {}) {
   validateProductTags(product.tags);
+  validateShopifyProductCatalog(product);
   const key = shopifyMappingKey(storeRecord.id, product.id);
-  return await withSyncLock(key, () => syncShopifyProductUnlocked(storeRecord, product, storage, options));
+  const expectedMutationVersion = options.expectedMutationVersion ?? storage.mutationVersion?.();
+  return await withSyncLock(key, () => syncShopifyProductUnlocked(storeRecord, product, storage, {...options, expectedMutationVersion}));
 }
 
 async function withSyncLock(key, operation) {
@@ -1333,6 +1371,7 @@ async function withSyncLock(key, operation) {
 
 export async function reconcileShopifyProduct(storeRecord, product, storage, { expectedRemoteUpdatedAt, signal } = {}) {
   validateProductTags(product.tags);
+  validateShopifyProductCatalog(product);
   return await withSyncLock(shopifyMappingKey(storeRecord.id, product.id), async () => {
     const mapping = await readShopifyMapping(storage, storeRecord.id, product.id);
     if (!mapping?.remoteId) {

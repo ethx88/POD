@@ -354,6 +354,27 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return clone(saved);
   }
 
+  async function commitProductMapping(record, expectedMapping, expectedProduct, {expectedMutationVersion} = {}) {
+    if (!record?.id || !record.storeId || record.productId !== expectedProduct?.id) throw new Error('Product mapping checkpoint is required');
+    if (!Number.isInteger(expectedMutationVersion) || expectedMutationVersion !== mutationVersion()) throw Object.assign(new Error('Sync ownership changed. Reload before syncing.'), {code: 'REVISION_CONFLICT'});
+    const readJson = (collection, id) => {
+      const statement = db.prepare('SELECT data FROM records WHERE collection = ? AND id = ?');
+      try {statement.bind([collection, id]);return statement.step() ? statement.getAsObject().data : null;} finally {statement.free();}
+    };
+    if (readJson('products', expectedProduct.id) !== JSON.stringify(expectedProduct)
+      || readJson('remoteMaps', record.id) !== (expectedMapping == null ? null : JSON.stringify(expectedMapping))) {
+      throw Object.assign(new Error('Product or mapping changed during sync. Reload before syncing.'), {code: 'REVISION_CONFLICT'});
+    }
+    const saved = clone(record);
+    // Product, mapping and epoch checks precede the SQL write without yielding.
+    db.run(`INSERT INTO records(collection,id,data,updated_at) VALUES('remoteMaps',?,?,?)
+      ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`, [saved.id, JSON.stringify(saved), new Date().toISOString()]);
+    markMutation('remoteMaps');
+    const committedMutationVersion = mutationVersion();
+    await enqueuePersist();
+    return {record: clone(saved), mutationVersion: committedMutationVersion};
+  }
+
   async function commitProductSync(record, expectedRecord, {storeId, expectedMapping, fingerprint}) {
     if (!record?.id || !expectedRecord || !storeId) throw new Error('Sync checkpoint is required');
     const productStatement = db.prepare("SELECT data FROM records WHERE collection = 'products' AND id = ?");
@@ -684,13 +705,13 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     }
     // Guards and synchronous SQL reads/writes run without yielding. Epochs also reject an A -> B -> A replacement.
     const scoped = {...storage, assertStoreIdentity: assertIdentity};
-    for (const method of ['get', 'list', 'readOrderRefreshBatch', 'upsert', 'upsertRevision', 'upsertSnapshot', 'commitProductSync', 'commitOrderRecord', 'commitOrderRefresh', 'updateCredentialStatus', 'getSecret']) {
+    for (const method of ['get', 'list', 'readOrderRefreshBatch', 'upsert', 'upsertRevision', 'upsertSnapshot', 'commitProductMapping', 'commitProductSync', 'commitOrderRecord', 'commitOrderRefresh', 'updateCredentialStatus', 'getSecret']) {
       scoped[method] = (...args) => {assertIdentity(); return storage[method](...args);};
     }
     assertIdentity();
     return scoped;
   }
 
-  const storage = { list, readOrderRefreshBatch, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductSync, commitMockupMutation, commitOrderRecord, commitOrderRefresh, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
+  const storage = { list, readOrderRefreshBatch, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, commitProductMapping, commitProductSync, commitMockupMutation, commitOrderRecord, commitOrderRefresh, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
   return storage;
 }
