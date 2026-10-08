@@ -695,15 +695,29 @@ export function hasCatalogSnapshot(product) {
     ? typeof value.src === 'string'
     : value.type === 'text' && typeof value.text === 'string'
       && ['font', 'color', 'align'].every(field => value[field] == null || typeof value[field] === 'string'));
+  const positive = value => typeof value === 'number' && Number.isFinite(value) && value > 0;
+  const nonnegative = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+  const physicalShape = surface => ['widthMm', 'heightMm', 'dpi'].every(field => positive(surface[field]))
+    && ['safeInsetMm', 'handleGapMm'].every(field => nonnegative(surface[field]));
+  const sizeOverrides = size => size.surfaceOverrides == null || (record(size.surfaceOverrides)
+    && Object.values(size.surfaceOverrides).every(override => record(override)
+      && ['widthMm', 'heightMm', 'dpi'].every(field => override[field] === undefined || positive(override[field]))
+      && ['safeInsetMm', 'handleGapMm'].every(field => override[field] === undefined || nonnegative(override[field]))));
   const catalog = product?.catalog;
   if (!record(catalog) || catalog.version !== 1 || !record(catalog.typeSnapshot)) return false;
   const type = catalog.typeSnapshot;
   return typeof catalog.typeId === 'string' && typeof catalog.typeRevision === 'number'
     && typeof type.id === 'string' && typeof type.title === 'string' && typeof type.sizeLabel === 'string'
+    && PRODUCT_KIND_SET.has(type.kind) && PRODUCT_KIND_SET.has(type.templateKind)
+    && STATUS_VALUES.has(type.status) && Number.isInteger(type.revision) && type.revision > 0
+    && typeof type.templateRevision === 'string' && Boolean(type.templateRevision)
     && typeof type.currency === 'string' && /^[A-Z]{3}$/.test(type.currency)
     && rows(type.colors, ['id', 'name', 'hex']) && rows(type.sizes, ['id', 'name'])
     && rows(type.combinations, ['colorId', 'sizeId']) && rows(type.surfaces, ['id', 'kind'])
-    && type.surfaces.every(surface => Array.isArray(surface.views) && surface.views.every(view => typeof view === 'string'))
+    && type.sizes.every(sizeOverrides)
+    && type.surfaces.every(surface => typeof surface.name === 'string' && ['flat', 'wrap'].includes(surface.kind)
+      && physicalShape(surface) && Array.isArray(surface.views) && surface.views.length > 0
+      && surface.views.every(view => ['front', 'back'].includes(view)))
     && rows(catalog.variants, ['id', 'colorId', 'sizeId'])
     && catalog.variants.every(variant => typeof variant.enabled === 'boolean' && typeof variant.price === 'number')
     && Array.isArray(catalog.layouts) && catalog.layouts.every(layout => record(layout)
@@ -824,6 +838,7 @@ export function validateStoreOverrides(product, storeIds) {
     if (!override || typeof override !== 'object' || Array.isArray(override)) fail('Invalid store override');
     if (override.title != null && (typeof override.title !== 'string' || !override.title.trim() || override.title.length > 240)) fail('Invalid store override title');
     if (override.description != null && (typeof override.description !== 'string' || override.description.length > 50000)) fail('Invalid store override description');
+    if (override.descriptionHtml != null && (typeof override.descriptionHtml !== 'string' || override.descriptionHtml.length > 50000)) fail('Invalid store override descriptionHtml');
     if (typeof override.currency !== 'string' || !/^[A-Z]{3}$/.test(override.currency)) fail('Invalid store override currency');
     if (!override.prices || typeof override.prices !== 'object' || Array.isArray(override.prices)) fail('Invalid store override prices');
     for (const [variantId, price] of Object.entries(override.prices)) {

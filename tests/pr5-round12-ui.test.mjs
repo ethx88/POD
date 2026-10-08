@@ -77,7 +77,7 @@ for (const operation of ['save', 'attachToShopify']) {
     const edits = () => {execute(named(customizeAst,'updateSlot'), customizeAst, bindings)({label:'New label'}); execute(named(customizeAst,'addSlot'), customizeAst, bindings)('text'); execute(named(customizeAst,'removeSlot'), customizeAst, bindings)(slot);};
     const run = operation === 'save' ? action(true) : action();
     assert.equal(busyRef.current, true); edits(); assert.equal(current, product);
-    saved.resolve({...product,revision:2}); await tick();
+    saved.resolve({...calls[0][1],revision:2}); await tick();
     assert.equal(calls.length,2); edits(); assert.equal(current.slots[0].label,'Original');
     attached.resolve({url:'https://example.test/preview',mode:'remote'}); await run;
     assert.equal(published.url,'https://example.test/preview'); assert.equal(busyRef.current,false); assert.deepEqual(busy,[true,false]);
