@@ -539,8 +539,8 @@ export async function renderArtwork(store, template, values) {
       const selected = surface.id === target.surface?.id;
       if (!selected && !(layout ? layoutDrawsInk(layout, surface, catalog.selectedColorId)
         : surface.id === fallbackSurface?.id && !!(view === 'back' ? product.backArtworkUrl : product.artworkUrl))) continue;
-      // Authored wraps share one print canvas; layoutless fallbacks read view-specific product fields.
-      const cacheKey = JSON.stringify([surface.id, layout ? null : view]);
+      // Only authored wraps share one print canvas; flat surfaces and layoutless fallbacks remain view-specific.
+      const cacheKey = JSON.stringify([surface.id, layout && surface.kind === 'wrap' ? null : view]);
       if (!flatBySurface.has(cacheKey)) flatBySurface.set(cacheKey, await renderPrintArtworkView(store, template, selected ? values : {}, view, surface.id, textBudget));
       panels.push({surface, artwork: flatBySurface.get(cacheKey)});
     }

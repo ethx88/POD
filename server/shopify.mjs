@@ -317,7 +317,21 @@ function assertPendingCreateOwner(mapping, product) {
 }
 
 function normalizedSizes(product) {
-  return [...new Set((product.sizes || []).map(String).map(value => value.trim()).filter(Boolean))];
+  const sizes = product.sizes || [];
+  if (!Array.isArray(sizes)) {
+    throw Object.assign(new Error('Size legacy không hợp lệ. Hãy sửa thành danh sách tên size trước khi đồng bộ hoặc reconcile.'), {status: 400});
+  }
+  const normalized = new Set();
+  for (const value of sizes) {
+    if (typeof value !== 'string' || !value.trim()) {
+      throw Object.assign(new Error('Size legacy không hợp lệ. Hãy sửa thành danh sách tên size trước khi đồng bộ hoặc reconcile.'), {status: 400});
+    }
+    normalized.add(value.trim());
+    if (normalized.size > 2048) {
+      throw Object.assign(new Error('Sản phẩm legacy hỗ trợ tối đa 2048 size riêng biệt. Hãy sửa danh sách size trước khi đồng bộ hoặc reconcile.'), {status: 400});
+    }
+  }
+  return [...normalized];
 }
 
 export function validateProductTags(tags) {
@@ -1202,7 +1216,7 @@ async function syncShopifyProductUnlocked(storeRecord, product, storage, { publi
   const preparedMedia = await prepareMockupMedia(product, storage);
   await assertCatalogStoreCurrency(storeRecord, storage, catalog, signal);
   let handle = mapping?.handle || stableHandle(product.id);
-  const sizes = normalizedSizes(product);
+  const sizes = catalog ? [] : normalizedSizes(product);
   const input = {
     title: content.title,
     descriptionHtml: content.descriptionHtml,
@@ -1416,6 +1430,7 @@ export async function syncShopifyProduct(storeRecord, product, storage, options 
   validateProductTags(product.tags);
   validateProductDescription(product);
   validateShopifyProductCatalog(product);
+  if (!product.catalog) normalizedSizes(product);
   const key = shopifyMappingKey(storeRecord.id, product.id);
   const expectedMutationVersion = options.expectedMutationVersion ?? storage.mutationVersion?.();
   return await withSyncLock(key, () => syncShopifyProductUnlocked(storeRecord, product, storage, {...options, expectedMutationVersion}));
@@ -1432,6 +1447,7 @@ export async function reconcileShopifyProduct(storeRecord, product, storage, { e
   validateProductTags(product.tags);
   validateProductDescription(product);
   validateShopifyProductCatalog(product);
+  if (!product.catalog) normalizedSizes(product);
   return await withSyncLock(shopifyMappingKey(storeRecord.id, product.id), async () => {
     const mapping = await readShopifyMapping(storage, storeRecord.id, product.id);
     if (!mapping?.remoteId) {
