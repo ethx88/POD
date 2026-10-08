@@ -67,9 +67,6 @@ export function HomePage() {
       action: 'Xóa sản phẩm',
       onConfirm: async () => {
         try {
-          for (const mockup of state.mockups.filter((item) => item.productId === product.id)) {
-            await deleteRecord('mockups', mockup.id);
-          }
           await deleteRecord('products', product.id);
           await studio.refresh();
           studio.notify('Đã xóa sản phẩm');

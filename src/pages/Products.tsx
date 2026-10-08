@@ -295,9 +295,13 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
           if (retained && (!calendarYear || current.kind === 'calendar')) return {...retained, surfaceId: surface.id};
           if (retained && calendarYear) {
             const personalLayers = retained.layers ?? [];
+            // layoutWithLayers binds the flat artwork to the first image, not to every image overlay.
+            const firstImage = personalLayers.find(layer => layer.type === 'image');
+            const basePhoto = firstImage?.type === 'image' && firstImage.src === retained.artworkUrl && firstImage.designId === retained.designId ? firstImage : undefined;
             const generated = createCalendarLayers(surface, calendarYear, retained.artworkUrl, retained.designId)
-              .filter(layer => layer.type !== 'image' || !personalLayers.some(personal => personal.type === 'image'));
-            return {...retained, surfaceId: surface.id, layers: [...generated, ...personalLayers]};
+              .filter(layer => layer.type !== 'image' || !(basePhoto || personalLayers.some(personal => personal.type === 'image' && personal.id === 'calendar-photo')));
+            const overlays = personalLayers.filter(layer => layer !== basePhoto);
+            return {...retained, surfaceId: surface.id, layers: [...(basePhoto ? [basePhoto] : []), ...generated, ...overlays]};
           }
           const isInitialSurface = surface.id === targetInitialSurface?.id;
           if (!calendarYear && isInitialSurface && initialLayout) return {...structuredClone(initialLayout), surfaceId: surface.id, ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {})};

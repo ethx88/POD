@@ -256,6 +256,8 @@ const approvedCount = (mockups: {productId: string; status?: string}[], product:
   mockups.filter((mockup) => mockup.productId === product.id && (mockup.status === 'approved' || (!product.catalog && mockup.status === 'ready'))).length;
 const productCanSync = (status: Product['status']) => status === 'ready' || status === 'synced';
 const productNeedsCatalogRepair = (product: Product) => Boolean(product.catalog) && !hasCatalogSnapshot(product);
+const productEligibleForSync = (mockups: {productId: string; status?: string}[], product: Product) =>
+  !productNeedsCatalogRepair(product) && productCanSync(product.status) && approvedCount(mockups, product) > 0;
 
 const storeIdentity = (store: Store) => JSON.stringify([
   store.domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, ''),
@@ -286,7 +288,15 @@ export function StoresPage() {
   const [syncStore, setSyncStore] = useState<Store | null>(null);
 
   const stores = state.stores.filter((store) => matches(search, store.name, store.domain));
-  const eligible = state.products.filter((product) => productCanSync(product.status) && approvedCount(state.mockups, product) > 0);
+  const eligible = state.products.filter((product) => productEligibleForSync(state.mockups, product));
+  const needsRepair = state.products.filter(productNeedsCatalogRepair);
+  const blockedSyncMessage = needsRepair.length
+    ? 'Có sản phẩm cần sửa catalog. Hãy mở sản phẩm để sửa trước khi đồng bộ; dữ liệu và ảnh đã lưu được giữ nguyên.'
+    : 'Cần sản phẩm sẵn sàng và ít nhất một mockup đã duyệt';
+  const openSync = (store: Store) => {
+    if (!eligible.length) {studio.notify(blockedSyncMessage, {error: true}); return;}
+    setSyncStore(store);
+  };
 
   const add = () => { setEdit({id: newId(), name: '', domain: '', authMode: 'token'}); setSecret(''); };
 
@@ -371,8 +381,8 @@ export function StoresPage() {
                   type="button"
                   className="button dark"
                   disabled={!eligible.length}
-                  title={!eligible.length ? 'Cần sản phẩm sẵn sàng và ít nhất một mockup đã duyệt' : undefined}
-                  onClick={() => setSyncStore(store)}
+                  title={!eligible.length ? blockedSyncMessage : undefined}
+                  onClick={() => openSync(store)}
                 ><RefreshCw size={15} />Đồng bộ</button>
                 <button type="button" className="text-button" disabled={busy} onClick={() => test(store)}>Kiểm tra</button>
                 <span className="spacer" />
@@ -392,7 +402,7 @@ export function StoresPage() {
               <td>{store.lastSync ? dateLabel(store.lastSync) : '-'}</td>
               <td>{readOrders(store.id)}</td>
               <td className="actions-cell">
-                <IconButton label="Đồng bộ" disabled={!eligible.length} onClick={() => setSyncStore(store)}><RefreshCw size={15} /></IconButton>
+                <IconButton label="Đồng bộ" disabled={!eligible.length} onClick={() => openSync(store)}><RefreshCw size={15} /></IconButton>
                 <IconButton label="Kiểm tra" disabled={busy} onClick={() => test(store)}><PlugZap size={15} /></IconButton>
                 <IconButton label="Sửa cửa hàng" onClick={() => { setEdit({...store}); setSecret(''); }}><Pencil size={15} /></IconButton>
                 <IconButton label="Gỡ cửa hàng" danger onClick={() => remove(store)}><Trash2 size={15} /></IconButton>
@@ -401,6 +411,8 @@ export function StoresPage() {
           ))}
         </TableWrap>
       )}
+
+      {needsRepair.length > 0 && <p className="inline-error" role="alert">{needsRepair.length} sản phẩm cần sửa catalog trước khi đồng bộ. Dữ liệu và ảnh đã lưu được giữ nguyên.</p>}
 
       <p className="note-card" style={{marginTop: 16}}>
         <strong>Đồng bộ có kiểm soát.</strong> Mỗi sản phẩm cần ở trạng thái Sẵn sàng và có ít nhất một mockup WebP đã duyệt. Luồng mặc định thêm hoặc cập nhật ảnh đã duyệt trên bản nháp Shopify. Bỏ duyệt trong studio không tự xóa ảnh đã có trên Shopify.
@@ -456,7 +468,7 @@ export function StoresPage() {
 export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => void}) {
   const studio = useStudio();
   const {state} = studio;
-  const candidates = state.products.filter((product) => !productNeedsCatalogRepair(product) && productCanSync(product.status) && approvedCount(state.mockups, product) > 0);
+  const candidates = state.products.filter((product) => productEligibleForSync(state.mockups, product));
   const [productId, setProductId] = useState(()=>new URLSearchParams(window.location.hash.split('?')[1]).get('product')??candidates[0]?.id??'');
   const [reconcile, setReconcile] = useState<{remoteTitle: string; remoteUpdatedAt: string; status: string; localTitle: string} | null>(null);
   const [busy, setBusy] = useState(false);
@@ -464,7 +476,7 @@ export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => v
   const product = state.products.find((item) => item.id === productId);
   const needsRepair = Boolean(product && productNeedsCatalogRepair(product));
   const approved = product && !needsRepair ? approvedCount(state.mockups, product) : 0;
-  const canSync = Boolean(product && !needsRepair && productCanSync(product.status) && approved > 0);
+  const canSync = Boolean(product && productEligibleForSync(state.mockups, product));
 
   return (
     <Modal title={`Đồng bộ bản nháp → ${store.domain}`} width={560} onClose={onClose}>
@@ -501,6 +513,7 @@ export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => v
         {needsRepair ? <p className="inline-error" role="alert">Catalog đã lưu không hợp lệ. Hãy mở sản phẩm để sửa catalog trước khi đồng bộ; dữ liệu và ảnh đã lưu được giữ nguyên.</p> : !canSync && <p className="inline-error">Hãy đánh dấu sản phẩm Sẵn sàng và duyệt ít nhất một mockup WebP trước khi đồng bộ.</p>}
         <p className="subtle">Thao tác này tạo hoặc cập nhật bản nháp sản phẩm và thêm các ảnh đã duyệt lên đúng cửa hàng đã chọn. Ảnh đã bỏ duyệt không tự bị xóa khỏi Shopify.</p>
         <button type="button" className="text-button" disabled={busy || !canSync} onClick={async () => {
+          if (!canSync) return;
           setBusy(true);
           try {
             setReconcile(await api(`/api/stores/${store.id}/reconcile`, {productId}));

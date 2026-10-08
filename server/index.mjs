@@ -652,6 +652,9 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         // An explicit catalog edit replaces the legacy-only revision with its captured snapshot revision.
         if (collection === 'products' && existing?.kind === 'pet-bowl' && existing.templateAssetRevision === 'pet-bowl-r2'
           && Object.hasOwn(body, 'catalog') && body.catalog && !Object.hasOwn(body, 'templateAssetRevision')) delete record.templateAssetRevision;
+        if (collection === 'products' && hasCatalogSnapshot(existing) && !record.catalog) {
+          throw new HttpError(400, 'A valid catalog snapshot cannot be cleared; edit its catalog fields explicitly');
+        }
         if (collection === 'productTypes') {
           // Omitted old-kind metadata is cleared only when the type actually changes kind.
           if (existing && record.kind !== existing.kind) {
@@ -720,6 +723,8 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           : isRevisioned
           ? await store.upsertRevision(collection, record, existing ? body.revision : null,
             collection === 'products' && record.status === 'ready' ? {expectedMutationVersion: recordMutationVersion} : {})
+          : collection === 'products'
+          ? existing ? await store.upsertSnapshot(collection, record, existing) : await store.upsertRevision(collection, record, null)
           : await store.upsert(collection, record);
         return sendJson(res, 200, saved, origin);
       }
