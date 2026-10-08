@@ -3,6 +3,7 @@ import {Copy, ExternalLink, Image, Lock, Save, SlidersHorizontal, Trash2, Type} 
 import type {CustomSlot, Layer, Product} from '../../shared/types';
 import {api, newId, saveRecord} from '../lib/api';
 import {Empty, PageHeader} from '../components/ui';
+import {hasCatalogSnapshot} from '../../shared/catalog.mjs';
 import {useStudio} from '../studio';
 import {constrainSurfacePlacement, layersForColor, layersFromLayout, resolveLayoutArtwork, resolvePrintSurface} from '../../shared/print-layout.mjs';
 import {composeObjectUrl, ensureFontsReady} from '../editor/layer-composite';
@@ -35,7 +36,9 @@ export function CustomizePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
 
-  const product = draft ?? state.products.find((item) => item.id === selected) ?? null;
+  const selectedProduct = draft ?? state.products.find((item) => item.id === selected) ?? null;
+  const needsCatalogRepair = Boolean(selectedProduct?.catalog) && !hasCatalogSnapshot(selectedProduct ?? undefined);
+  const product = needsCatalogRepair ? null : selectedProduct;
   const previewState = useMemo(() => {
     try {return {preview: product ? customizationArtwork(product) : null, error: ''};}
     catch (cause) {return {preview: null, error: (cause as Error).message};}
@@ -169,6 +172,8 @@ export function CustomizePage() {
       setBusy(false);
     }
   }
+
+  if (needsCatalogRepair) return <><PageHeader title="Cá nhân hóa" description="Sửa dữ liệu sản phẩm trước khi thêm template." /><label className="field">Sản phẩm<select value={selected} onChange={event => setSelected(event.target.value)}>{state.products.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label><p className="inline-error" role="alert">Catalog đã lưu không hợp lệ. Hãy sửa catalog rõ ràng trước khi cá nhân hóa; dữ liệu và ảnh đã lưu được giữ nguyên.</p></>;
 
   return (
     <>

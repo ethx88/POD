@@ -822,7 +822,7 @@ function normalizedMediaKey(assetId) {
   return `${MEDIA_NORMALIZATION_VERSION}:${assetId}`;
 }
 
-async function migratedLifestyleMockupVariants(mockup, product, storage) {
+async function migratedLifestyleMockupVariants(mockup, product, storage, {allowSuperseded = false} = {}) {
   if (mockup.templateRecipe || mockup.lifestyleRecipe || !mockup.recipe?.productSnapshot || product.catalog?.typeSnapshot?.legacyProductId !== product.id) return null;
   const backup = await storage.get('catalogBackups', 'catalog-v1');
   const original = backup?.products?.find(item => item.id === product.id && !item.catalog);
@@ -854,8 +854,29 @@ async function migratedLifestyleMockupVariants(mockup, product, storage) {
     const candidate = {...product, catalog: {...product.catalog, selectedColorId: colorId, selectedSizeId: variant.sizeId}};
     return visualKey === JSON.stringify(catalogVisualState(candidate, CURRENT_MOCKUP_RECIPE_REVISION, view, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION));
   }).map(variant => variant.id) : [];
-  if (!variantIds.length) throw preflightError(`Mockup ${mockup.id} was approved for an older visual layout or no matching enabled size. Render and approve a current mockup before Shopify sync.`);
+  if (!variantIds.length && !allowSuperseded) throw preflightError(`Mockup ${mockup.id} was approved for an older visual layout or no matching enabled size. Render and approve a current mockup before Shopify sync.`);
   return {colorId, variantIds, visualKey};
+}
+
+async function currentMockupVariantEvidence(mockup, product, storage) {
+  const migrated = await migratedLifestyleMockupVariants(mockup, product, storage, {allowSuperseded: true});
+  if (migrated) return migrated.variantIds.length ? migrated : {...migrated, supersededError: preflightError(`Mockup ${mockup.id} was approved for an older visual layout or no matching enabled size. Render and approve a current mockup before Shopify sync.`)};
+  const recipe = mockup.lifestyleRecipe || mockup.templateRecipe;
+  const snapshot = recipe?.product;
+  const validNativeRecipe = mockup.lifestyleRecipe || (recipe && [1, 2].includes(recipe.version)
+    && ['front', 'back'].includes(recipe.view)
+    && (recipe.version !== 2 || ['native-alpha-v3', 'native-alpha-v4'].includes(recipe.templateRevision)));
+  if (!validNativeRecipe) throw preflightError(`Mockup ${mockup.id} has an invalid visual recipe.`);
+  if (snapshot && snapshot.id !== product.id) throw preflightError(`Mockup ${mockup.id} has a foreign product snapshot.`);
+  try {return catalogMockupVariants(mockup, product);}
+  catch (error) {
+    if (error.status !== 400) throw error;
+    if (snapshot?.id !== product.id || !hasCatalogSnapshot(snapshot)) throw error;
+    // Skip only a verified frozen visual that still matches its own product, not malformed evidence.
+    try {if (catalogMockupVariants(mockup, snapshot).variantIds.length) return {variantIds: [], supersededError: error};}
+    catch (snapshotError) {if (snapshotError.status !== 400) throw snapshotError;}
+    throw error;
+  }
 }
 
 function preflightError(message) {
@@ -960,13 +981,19 @@ async function prepareMockupMedia(product, storage) {
   if (!mockups.length) throw preflightError('Hãy chọn ít nhất một mockup đã duyệt hoặc sẵn sàng trước khi đồng bộ Shopify.');
 
   const prepared = new Map();
+  const currentMockups = [];
+  let supersededError;
   for (const mockup of mockups) {
     const assetId = assetIdFromUrl(mockup.imageUrl);
     if (!assetId) throw preflightError(`Mockup ${mockup.id} không tham chiếu đến ảnh cục bộ hợp lệ.`);
+    const evidence = product.catalog ? await currentMockupVariantEvidence(mockup, product, storage) : undefined;
+    if (product.catalog && !evidence.variantIds.length) {
+      supersededError ??= evidence.supersededError;
+      continue;
+    }
     const asset = await storage.assetById(assetId);
     if (!asset) throw preflightError(`Không tìm thấy tệp ảnh của mockup ${mockup.id}.`);
     const normalized = await normalizeMockupAsset(asset, mockup.id);
-    const evidence = product.catalog ? (await migratedLifestyleMockupVariants(mockup, product, storage) ?? catalogMockupVariants(mockup, product)) : undefined;
     const colorId = evidence?.colorId;
     if (product.catalog) {
       const validColor = product.catalog.variants?.some(variant => variant.enabled && variant.colorId === colorId);
@@ -981,8 +1008,10 @@ async function prepareMockupMedia(product, storage) {
     const colorIds = [...new Set([...(existing?.colorIds || []), ...(colorId ? [colorId] : [])])];
     const variantIds = [...new Set([...(existing?.variantIds || []), ...(evidence?.variantIds || [])])];
     prepared.set(normalized.checkpointKey, {...normalized, colorIds, variantIds, visualKey: evidence?.visualKey});
+    currentMockups.push(mockup);
   }
-  if (product.catalog && !mockups.some(mockup => mockupDrawsInk(mockup, product))) {
+  if (product.catalog && !currentMockups.some(mockup => mockupDrawsInk(mockup, product))) {
+    if (supersededError) throw supersededError;
     throw preflightError('Hãy duyệt ít nhất một mockup có thiết kế trên mặt in hiện tại trước khi đồng bộ Shopify. Ảnh mặt trống chỉ là ảnh bổ sung.');
   }
   return [...prepared.values()];

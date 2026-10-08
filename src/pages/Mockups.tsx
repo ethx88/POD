@@ -2,7 +2,7 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import type {PointerEvent as ReactPointerEvent} from 'react';
 import {Camera, Check, Download, Image as ImageIcon, LoaderCircle, Pencil, Plus, RefreshCw, Save, Sparkles, Trash2, Upload, X} from 'lucide-react';
 import type {Connection, Job, Mockup, MockupRecipe, Product} from '../../shared/types';
-import {api, dateLabel, downloadBlob, fileDataUrl, newId, saveRecord} from '../lib/api';
+import {api, dateLabel, downloadBlob, fileDataUrl, newId, saveRecord, deleteRecord} from '../lib/api';
 import {Chips, Empty, IconButton, PageHeader, Segmented, StatusPill, TableWrap, ViewToggle} from '../components/ui';
 import {ProductPreview} from '../editor/ProductPreview';
 import {drawFlatArtwork} from '../editor/geometry.mjs';
@@ -49,8 +49,8 @@ export function MockupsPage() {
   const [tab, setTab] = useState<Tab>('template');
   const [productId, setProductId] = useState(()=>new URLSearchParams(window.location.hash.split('?')[1]).get('product')??products[0]?.id??'');
   const selectedProduct = products.find((item) => item.id === productId) ?? products[0];
-  const invalidProductCatalog = Boolean(selectedProduct?.catalog) && !hasCatalogSnapshot(selectedProduct);
-  const product = invalidProductCatalog ? undefined : selectedProduct;
+  const needsCatalogRepair = Boolean(selectedProduct?.catalog) && !hasCatalogSnapshot(selectedProduct);
+  const product = needsCatalogRepair ? undefined : selectedProduct;
   const [background, setBackground] = useState<Background | null>(null), [baseImage, setBaseImage] = useState<LoadedImage | null>(null);
   const [maskUrl, setMaskUrl] = useState(''), [maskImage, setMaskImage] = useState<LoadedImage | null>(null), [maskNote, setMaskNote] = useState('');
   const [quad, setQuad] = useState<Quad>(INITIAL_QUAD), [texture, setTexture] = useState(34), [shadow, setShadow] = useState(0), [displacement, setDisplacement] = useState(9), [opacity, setOpacity] = useState(94);
@@ -71,7 +71,9 @@ export function MockupsPage() {
   const manualPlacement = snapshot?.placement ?? product?.placement;
   const manualExportWidth = snapshot?.exportWidth ?? product?.exportWidth ?? 1800;
   const manualExportHeight = snapshot?.exportHeight ?? product?.exportHeight ?? 2400;
-  const lifestyleProduct = lifestyleSnapshot ?? product;
+  const rawLifestyleProduct = lifestyleSnapshot ?? product;
+  const lifestyleNeedsRepair = Boolean(rawLifestyleProduct?.catalog) && !hasCatalogSnapshot(rawLifestyleProduct);
+  const lifestyleProduct = lifestyleNeedsRepair ? undefined : rawLifestyleProduct;
   // Legacy recipes retain their original projection until the user explicitly selects the current product.
   const catalogLifestyle = !snapshot && !!lifestyleProduct?.catalog;
   const lifestyleCalendar = lifestyleProduct?.catalog?.typeSnapshot.templateKind === 'calendar';
@@ -81,7 +83,9 @@ export function MockupsPage() {
   })();
   const lifestyleSurfaces = lifestyleProduct?.catalog?.typeSnapshot.surfaces.filter(surface => surface.views.includes(lifestyleView)) ?? [];
   const lifestyleHasInk = catalogLifestyle ? !!lifestyleSelection?.hasInk : !!artworkUrl;
-  const templateProduct = templateSnapshot ?? product;
+  const rawTemplateProduct = templateSnapshot ?? product;
+  const templateNeedsRepair = Boolean(rawTemplateProduct?.catalog) && !hasCatalogSnapshot(rawTemplateProduct);
+  const templateProduct = templateNeedsRepair ? undefined : rawTemplateProduct;
   const templateArtworkUrl = templateView === 'back' ? templateProduct?.backArtworkUrl ?? '' : templateProduct?.artworkUrl ?? '';
   const templatePlacement = templateView === 'back' ? templateProduct?.backPlacement ?? templateProduct?.placement : templateProduct?.placement;
   // A text only layout has no artwork URL, so the layers of the printed surface decide whether the export carries ink.
@@ -223,6 +227,7 @@ export function MockupsPage() {
   }
 
   async function exportWebp(save = false) {
+    if (!product) return;
     setBusy(true);
     try {
       const output = await finalCanvas(2048), blob = await canvasToBlob(output, 'image/webp', .92), stored = state.mockups.find((mockup) => mockup.id === editingMockupId);
@@ -254,6 +259,7 @@ export function MockupsPage() {
   }
 
   async function exportTemplate(save = false) {
+    if (!product) return;
     if (!templateProduct) return;
     setBusy(true);
     try {
@@ -316,6 +322,10 @@ export function MockupsPage() {
   }
 
   function openRecipe(mockup: Mockup) {
+    const frozen = mockup.templateRecipe?.product ?? mockup.lifestyleRecipe?.product;
+    const owner = products.find(item => item.id === mockup.productId);
+    if ((frozen?.catalog && !hasCatalogSnapshot(frozen)) || (owner?.catalog && !hasCatalogSnapshot(owner))) { studio.notify('Catalog đã lưu không hợp lệ. Hãy sửa catalog rõ ràng; dữ liệu và ảnh đã lưu được giữ nguyên.', {error: true}); return; }
+
     if (mockup.templateRecipe) {
       const recipe = mockup.templateRecipe;
       if (recipe.version !== 1 && recipe.version !== 2) { studio.notify('Mẫu sản phẩm này chưa được hỗ trợ.', {error: true}); return; }
@@ -399,19 +409,38 @@ export function MockupsPage() {
   async function removeMockup(mockup: Mockup) {
     setBusy(true);
     try {
-      await studio.removeWithUndo('mockups', mockup, `Đã xóa “${mockup.title}”`);
-      // The generic undo action reports deletion errors itself. Confirm deletion before changing readiness.
-      const nextState = await api<typeof state>('/api/state');
-      if (nextState.mockups.some(item => item.id === mockup.id)) return;
-      for (const product of nextState.products) {
-        if (product.id !== mockup.productId || !['ready', 'synced'].includes(product.status)) continue;
-        const previous = products.find(item => item.id === product.id);
-        if (previous && countCurrentApprovedMockups(previous, state.mockups, state.mockupApprovals) > 0
-          && countCurrentApprovedMockups(product, nextState.mockups, nextState.mockupApprovals) === 0) {
-          await saveRecord('products', {...product, status: 'draft'});
-        }
-      }
+      const before = await api<typeof state>('/api/state');
+      const original = before.mockups.find(item => item.id === mockup.id);
+      if (!original) return;
+      const previous = before.products.find(item => item.id === original.productId);
+      await deleteRecord('mockups', original.id);
+      const deleted = await api<typeof state>('/api/state');
+      const demoted = deleted.products.find(item => item.id === original.productId);
+      const content = (value: Product & {updatedAt?: string}) => { const {status, revision, updatedAt, ...rest} = value; return JSON.stringify(rest); };
+      const mayRestoreReady = previous && demoted && hasCatalogSnapshot(previous)
+        && ['ready', 'synced'].includes(previous.status) && demoted.status === 'draft'
+        && Number.isSafeInteger(previous.revision) && demoted.revision === previous.revision! + 1
+        && content(previous) === content(demoted)
+        && countCurrentApprovedMockups(previous, before.mockups, before.mockupApprovals) > 0;
       await studio.refresh();
+      studio.notify(`Đã xóa “${original.title}”`, {undo: async () => {
+        try {
+          const current = await api<typeof state>('/api/state');
+          if (current.mockups.some(item => item.id === original.id)) throw new Error('Mockup này đã được tạo lại. Hoàn tác không ghi đè bản hiện tại.');
+          const response = await fetch('/api/records/mockups', {method: 'POST', headers: {'content-type': 'application/json', 'if-none-match': '*'}, body: JSON.stringify(original)});
+          const restored = await response.json();
+          if (!response.ok) throw new Error(restored.error || 'Không thể khôi phục mockup.');
+          const fresh = await api<typeof state>('/api/state');
+          const owner = fresh.products.find(item => item.id === original.productId);
+          const unchanged = owner && demoted && JSON.stringify(owner) === JSON.stringify(demoted)
+            && JSON.stringify(current.products.find(item => item.id === original.productId)) === JSON.stringify(demoted);
+          if (mayRestoreReady && unchanged && countCurrentApprovedMockups(owner!, fresh.mockups, fresh.mockupApprovals) > 0) {
+            await saveRecord('products', {...owner!, status: 'ready'});
+            studio.notify(previous!.status === 'synced' ? 'Đã khôi phục mockup và trạng thái Sẵn sàng. Hãy đồng bộ lại Shopify.' : 'Đã khôi phục mockup và trạng thái Sẵn sàng.');
+          } else studio.notify('Đã khôi phục mockup. Trạng thái sản phẩm hiện tại được giữ; hãy kiểm tra và đánh dấu Sẵn sàng khi phù hợp.');
+          await studio.refresh();
+        } catch (error) { await studio.refresh(); studio.notify((error as Error).message, {error: true}); }
+      }});
     } catch (error) {
       studio.notify((error as Error).message, {error: true});
     } finally {
@@ -467,8 +496,8 @@ export function MockupsPage() {
           />
         }
       />
+      {(needsCatalogRepair || templateNeedsRepair || lifestyleNeedsRepair) && <p className="inline-error" role="alert">Catalog đã lưu không hợp lệ. Hãy sửa catalog rõ ràng trước khi tạo mockup; dữ liệu và ảnh đã lưu được giữ nguyên.</p>}
 
-      {invalidProductCatalog && <p className="warn-card" role="alert">Catalog của sản phẩm không hợp lệ. Hãy mở sản phẩm để sửa catalog trước khi tạo mockup. Recipe và ảnh đã lưu được giữ nguyên. <button type="button" className="text-button" onClick={() => studio.goto('products')}>Mở sản phẩm</button></p>}
 
       {tab === 'template' && (
         <div className="mk-template">
@@ -504,8 +533,8 @@ export function MockupsPage() {
             )}
             <p className="note-card">Màu sản phẩm, hình in, độ cong và ánh sáng được ghép nhất quán giữa bản xem trước và file WebP.</p>
             <div className="mk-actions">
-              <button type="button" className="button" disabled={!product || busy || (calendar && (templateView !== 'front' || !templateSurface))} onClick={() => exportTemplate(false)}><Download size={16} />Xuất WebP</button>
-              <button type="button" className="button primary" disabled={!product || busy || (calendar && (templateView !== 'front' || !templateSurface))} onClick={() => exportTemplate(true)}>
+              <button type="button" className="button" disabled={!product || templateNeedsRepair || busy || (calendar && (templateView !== 'front' || !templateSurface))} onClick={() => exportTemplate(false)}><Download size={16} />Xuất WebP</button>
+              <button type="button" className="button primary" disabled={!product || templateNeedsRepair || busy || (calendar && (templateView !== 'front' || !templateSurface))} onClick={() => exportTemplate(true)}>
                 {busy ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />}Lưu bản nháp
               </button>
             </div>
@@ -561,8 +590,8 @@ export function MockupsPage() {
             {background && (
               <>
                 {editingMockupId && <button type="button" className="button" onClick={resetComposer}><Plus size={15} />Tạo bản mới</button>}
-                <button type="button" className="button" disabled={busy || Boolean(quadError) || !lifestyleHasInk} onClick={() => exportWebp(false)}><Download size={16} />Xuất WebP</button>
-                <button type="button" className="button primary" disabled={busy || Boolean(quadError) || !lifestyleHasInk} onClick={() => exportWebp(true)}>
+                <button type="button" className="button" disabled={busy || Boolean(quadError) || !lifestyleHasInk || !product || lifestyleNeedsRepair} onClick={() => exportWebp(false)}><Download size={16} />Xuất WebP</button>
+                <button type="button" className="button primary" disabled={busy || Boolean(quadError) || !lifestyleHasInk || !product || lifestyleNeedsRepair} onClick={() => exportWebp(true)}>
                   {busy ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />}Lưu bản nháp
                 </button>
               </>

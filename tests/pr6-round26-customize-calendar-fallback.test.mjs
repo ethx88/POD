@@ -10,7 +10,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import sharp from 'sharp';
 import {startServer, completeProductSync} from '../server/index.mjs';
 import {renderPrintArtworkView} from '../server/storefront.mjs';
-import {createProductType, createCatalogProduct, validateCatalogProduct, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION} from '../shared/catalog.mjs';
+import {createProductType, createCatalogProduct, validateCatalogProduct, hasCatalogSnapshot, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION} from '../shared/catalog.mjs';
 import {constrainSurfacePlacement, layersForColor, layersFromLayout, resolveLayoutArtwork, resolvePrintSurface} from '../shared/print-layout.mjs';
 
 const source = readFileSync(new URL('../src/pages/Customize.tsx', import.meta.url), 'utf8');
@@ -48,7 +48,7 @@ function component(product, services = {}) {
   const empty = () => null;
   const PageHeader = props => React.createElement('header', null, props.actions);
   const render = load('CustomizePage', {
-    React, useStudio: () => studio, customizationArtwork,
+    React, useStudio: () => studio, customizationArtwork, hasCatalogSnapshot,
     useState: initial => {const index = stateIndex++; if (index >= values.length) values[index] = initial; return [values[index], change => {values[index] = typeof change === 'function' ? change(values[index]) : change;}];},
     useRef: initial => {const ref = {current: initial}; refs.push(ref); return ref;},
     useMemo: callback => callback(), useEffect: effect => effects.push(effect),

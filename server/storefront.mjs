@@ -872,6 +872,38 @@ export async function discardRemoteStagedPublication(remote, published) {
   return receipt;
 }
 
+function assertSnapshotValueShape(template, submitted) {
+  // Only a bounded, shallow list of known slot scalars may reach replay canonicalization.
+  // Raw strings retain their historical whitespace and the HTTP body's 18 MB bound.
+  if (!Array.isArray(submitted) || !Array.isArray(template.slots) || template.slots.length > 100 || submitted.length > template.slots.length) {
+    throw Object.assign(new Error('Dữ liệu slot không hợp lệ.'), {status: 400});
+  }
+  const slots = new Map(template.slots.map(slot => [slot.id, slot]));
+  const seen = new Set();
+  for (const item of submitted) {
+    if (!exactKeys(item, ['slotId', 'value', 'dataUrl']) || typeof item.slotId !== 'string' || seen.has(item.slotId)) {
+      throw Object.assign(new Error('Dữ liệu slot không hợp lệ hoặc có dấu hiệu thay đổi bố cục.'), {status: 400});
+    }
+    const slot = slots.get(item.slotId);
+    if (!slot) throw Object.assign(new Error('Slot không thuộc template đã phát hành.'), {status: 400});
+    seen.add(item.slotId);
+    const field = slot.type === 'text' ? 'value' : 'dataUrl';
+    if (!exactKeys(item, ['slotId', field]) || (item[field] !== undefined && typeof item[field] !== 'string')) {
+      throw Object.assign(new Error(`Nội dung ${slot.label} không hợp lệ.`), {status: 400});
+    }
+    const value = item[field];
+    if (typeof value === 'string') {
+      if (value.length > JSON_LIMIT) throw Object.assign(new Error('Dữ liệu slot vượt giới hạn yêu cầu.'), {status: 400});
+      if (slot.type === 'text' && value.trim().length > slot.maxLength) {
+        throw Object.assign(new Error(`${slot.label} tối đa ${slot.maxLength} ký tự.`), {status: 400});
+      }
+      if (slot.type === 'image' && value && !/^data:image\/(?:png|jpeg|webp);base64,/.test(value)) {
+        throw Object.assign(new Error('Ảnh phải là PNG, JPEG hoặc WebP tải trực tiếp từ thiết bị.'), {status: 400});
+      }
+    }
+  }
+}
+
 async function validateValues(store, template, submitted) {
   const slotTarget = customizationSlotTarget(template.product.catalog);
   const {width, height} = printArtworkDimensions(template.product, slotTarget.view, slotTarget.surface?.id);
@@ -1260,6 +1292,7 @@ export function createStorefrontHandler({
           return { ...result, previewUrl: grant.url, expiresIn: Math.max(0, Math.floor((grant.expiresAt - Date.now()) / 1000)) };
         };
         const scopeKey = bindingKey(published.template.shopifyBinding) || `snapshot-template-${published.id}`;
+        assertSnapshotValueShape(template, body.values);
         const payloadHash = body.attemptId ? snapshotPayloadHash(body.values, variantId) : '';
         const attemptKey = body.attemptId ? tokenKey(`${body.token}:${body.attemptId}`) : '';
         if (attemptKey) {

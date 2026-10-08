@@ -642,6 +642,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           if (currentOwner) orderWriter = store.forStoreIdentity(owner);
         }
         const existing = await store.get(collection, id);
+        if (collection === 'mockups' && req.headers['if-none-match'] === '*' && existing) throw new HttpError(412, 'Mockup already exists; undo did not overwrite it.');
         const reviewOnlyOrder = collection === 'orders' && existing && Object.keys(body).length === 2 &&
           Object.hasOwn(body, 'id') && Object.hasOwn(body, 'reviewStatus');
         if (reviewOnlyOrder) {

@@ -7,7 +7,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import ts from 'typescript';
 import {startServer} from '../server/index.mjs';
-import {createCatalogProduct, createProductType, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION} from '../shared/catalog.mjs';
+import {createCatalogProduct, createProductType, hasCatalogSnapshot, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION} from '../shared/catalog.mjs';
 import {countCurrentApprovedMockups} from '../shared/mockup-readiness.mjs';
 
 function callback(name, bindings, file = '../src/pages/Mockups.tsx') {
@@ -60,7 +60,7 @@ async function fixture(t, status = 'ready', remaining = 'none') {
   let beforeDelete = async () => {};
   const deleteRecord = async (collection, id) => {await beforeDelete(); return request(`/api/records/${collection}/${id}`, undefined, 'DELETE');};
   const studio = {refresh, notify, removeWithUndo: callback('removeWithUndo', {deleteRecord, refresh, notify, saveRecord}, '../src/App.tsx')};
-  const remove = callback('removeMockup', {studio, state, products: state.products, api: request, saveRecord, countCurrentApprovedMockups, setBusy: value => busy.push(value)});
+  const remove = callback('removeMockup', {studio, state, products: state.products, api: request, saveRecord, deleteRecord, hasCatalogSnapshot, fetch: (route, options) => fetch(base + route, options), countCurrentApprovedMockups, setBusy: value => busy.push(value)});
   return {app, product, first, second, asset, bytes, notices, busy, remove, request, beforeDelete: action => {beforeDelete = action;}, beforeSave: action => {beforeSave = action;}};
 }
 for (const status of ['ready', 'synced']) {
@@ -99,7 +99,7 @@ test('delete demotion uses the current product revision without overwriting a co
   assert.equal(product.status, 'draft');
   assert.equal(product.revision, f.product.revision + 2);
 });
-test('actual generic undo restores the approved record verbatim while retaining conservative draft status', async t => {
+test('actual local undo restores the approved record verbatim and restores Synced only to Ready', async t => {
   const f = await fixture(t, 'synced');
   await f.remove(f.first);
   assert.equal((await f.app.store.get('products', f.product.id)).status, 'draft');
@@ -107,7 +107,13 @@ test('actual generic undo restores the approved record verbatim while retaining 
   assert.ok(notice);
   await notice.options.undo();
   assert.deepEqual(await f.app.store.get('mockups', f.first.id), f.first);
-  assert.equal((await f.app.store.get('products', f.product.id)).status, 'draft');
+  const restored = await f.app.store.get('products', f.product.id);
+  assert.equal(restored.status, 'ready');
+  assert.equal(restored.revision, f.product.revision + 2, 'delete demotion and guarded readiness restore each advance the revision');
+  assert.ok(f.notices.some(item => item.message.includes('Hãy đồng bộ lại Shopify.')), 'undo never resurrects a remote Synced claim');
+  const state = await f.request('/api/state');
+  assert.equal(countCurrentApprovedMockups(restored, state.mockups, state.mockupApprovals), 1, 'restored proof has current fingerprint and readable asset bytes');
+  assert.deepEqual(f.first.templateRecipe.product, f.product, 'frozen proof recipe remains unchanged');
   assert.deepEqual(await fs.readFile(f.asset.path), f.bytes);
 });
 

@@ -3,7 +3,7 @@ import {
   CheckCircle2, ExternalLink, KeyRound, Pencil, PlugZap, Plus, RefreshCw, ShieldCheck,
   ShoppingBag, Store as StoreIcon, Trash2, Type,
 } from 'lucide-react';
-import type {Connection, Order, Product, Store} from '../../shared/types';
+import type {AppState, Connection, Mockup, Order, Product, Store} from '../../shared/types';
 import {api, dateLabel, dateTimeLabel, deleteRecord, newId, saveRecord} from '../lib/api';
 import {StorefrontConnection} from '../components/StorefrontConnection';
 import {Chips, Empty, IconButton, Modal, PageHeader, StatusPill, Submit, TableWrap, ViewToggle} from '../components/ui';
@@ -11,6 +11,7 @@ import {NumberField} from '../components/fields';
 import {ROTATE_SNAP_OPTIONS, setDisplaySettings, useDisplaySettings} from '../lib/display-settings';
 import {matches, useStudio} from '../studio';
 import type {LayoutMode, SidebarMode} from '../studio';
+import {countCurrentApprovedMockups} from '../../shared/mockup-readiness.mjs';
 import {hasCatalogSnapshot} from '../../shared/catalog.mjs';
 
 const PROVIDER_LABEL: Record<Connection['provider'], string> = {
@@ -252,12 +253,12 @@ function DisplaySettings() {
 
 /* ===================== Cửa hàng ===================== */
 
-const approvedCount = (mockups: {productId: string; status?: string}[], product: Product) =>
-  mockups.filter((mockup) => mockup.productId === product.id && (mockup.status === 'approved' || (!product.catalog && mockup.status === 'ready'))).length;
+const approvedCount = (mockups: Mockup[], product: Product, approvals?: AppState['mockupApprovals']) =>
+  countCurrentApprovedMockups(product, mockups, approvals);
 const productCanSync = (status: Product['status']) => status === 'ready' || status === 'synced';
 const productNeedsCatalogRepair = (product: Product) => Boolean(product.catalog) && !hasCatalogSnapshot(product);
-const productEligibleForSync = (mockups: {productId: string; status?: string}[], product: Product) =>
-  !productNeedsCatalogRepair(product) && productCanSync(product.status) && approvedCount(mockups, product) > 0;
+const productEligibleForSync = (mockups: Mockup[], product: Product, approvals?: AppState['mockupApprovals']) =>
+  !productNeedsCatalogRepair(product) && productCanSync(product.status) && approvedCount(mockups, product, approvals) > 0;
 
 const storeIdentity = (store: Store) => JSON.stringify([
   store.domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, ''),
@@ -288,7 +289,7 @@ export function StoresPage() {
   const [syncStore, setSyncStore] = useState<Store | null>(null);
 
   const stores = state.stores.filter((store) => matches(search, store.name, store.domain));
-  const eligible = state.products.filter((product) => productEligibleForSync(state.mockups, product));
+  const eligible = state.products.filter((product) => productEligibleForSync(state.mockups, product, state.mockupApprovals));
   const needsRepair = state.products.filter(productNeedsCatalogRepair);
   const blockedSyncMessage = needsRepair.length
     ? 'Có sản phẩm cần sửa catalog. Hãy mở sản phẩm để sửa trước khi đồng bộ; dữ liệu và ảnh đã lưu được giữ nguyên.'
@@ -468,15 +469,15 @@ export function StoresPage() {
 export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => void}) {
   const studio = useStudio();
   const {state} = studio;
-  const candidates = state.products.filter((product) => productEligibleForSync(state.mockups, product));
+  const candidates = state.products.filter((product) => productEligibleForSync(state.mockups, product, state.mockupApprovals));
   const [productId, setProductId] = useState(()=>new URLSearchParams(window.location.hash.split('?')[1]).get('product')??candidates[0]?.id??'');
   const [reconcile, setReconcile] = useState<{remoteTitle: string; remoteUpdatedAt: string; status: string; localTitle: string} | null>(null);
   const [busy, setBusy] = useState(false);
 
   const product = state.products.find((item) => item.id === productId);
   const needsRepair = Boolean(product && productNeedsCatalogRepair(product));
-  const approved = product && !needsRepair ? approvedCount(state.mockups, product) : 0;
-  const canSync = Boolean(product && productEligibleForSync(state.mockups, product));
+  const approved = product && !needsRepair ? approvedCount(state.mockups, product, state.mockupApprovals) : 0;
+  const canSync = Boolean(product && productEligibleForSync(state.mockups, product, state.mockupApprovals));
 
   return (
     <Modal title={`Đồng bộ bản nháp → ${store.domain}`} width={560} onClose={onClose}>
@@ -500,7 +501,7 @@ export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => v
             <option value="" disabled>Chọn sản phẩm</option>
             {state.products.map((item) => (
               <option key={item.id} value={item.id} disabled={productNeedsCatalogRepair(item)}>
-                {item.title} · {productNeedsCatalogRepair(item) ? 'Cần sửa catalog' : productCanSync(item.status) ? (item.status === 'synced' ? 'Đã đồng bộ' : 'Sẵn sàng') : 'Chưa sẵn sàng'} · {productNeedsCatalogRepair(item) ? 0 : approvedCount(state.mockups, item)} ảnh duyệt
+                {item.title} · {productNeedsCatalogRepair(item) ? 'Cần sửa catalog' : productCanSync(item.status) ? (item.status === 'synced' ? 'Đã đồng bộ' : 'Sẵn sàng') : 'Chưa sẵn sàng'} · {productNeedsCatalogRepair(item) ? 0 : approvedCount(state.mockups, item, state.mockupApprovals)} ảnh duyệt
               </option>
             ))}
           </select>
