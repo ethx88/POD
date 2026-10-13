@@ -72,6 +72,14 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
       asset_ids TEXT NOT NULL,
       last_checked_at INTEGER NOT NULL DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS store_recovery_verifiers (
+      intent_id TEXT PRIMARY KEY,
+      attempt_id TEXT,
+      store_id TEXT NOT NULL,
+      credential_identity TEXT NOT NULL,
+      salt TEXT NOT NULL,
+      digest TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS secrets (
       scope TEXT NOT NULL,
       id TEXT NOT NULL,
@@ -599,8 +607,29 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     if (current !== (expectedRecord === null ? null : JSON.stringify(expectedRecord))) {
       throw Object.assign(new Error('Import attempt changed. Reconcile before retrying.'), {code: 'REVISION_CONFLICT', status: 409});
     }
-    db.run("INSERT INTO records(collection,id,data,updated_at) VALUES('customizations',?,?,?) ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at",
-      [record.id, JSON.stringify(record), new Date().toISOString()]);
+    // Private proof survives session-only credential loss without changing the public record or CAS shape.
+    const boundStoreId = record.kind === 'bridge-import-intent' ? record.shopifyBinding?.storeId : null;
+    const newAttempt = current === null || JSON.parse(current).attemptId !== record.attemptId;
+    let verifier;
+    if (boundStoreId && publicationNeedsRecovery(record) && newAttempt) {
+      const owner = await get('stores', boundStoreId);
+      const identity = owner && storeCredentialIdentity(owner);
+      const boundSecret = identity && await getSecret('store', boundStoreId, identity);
+      if (boundSecret) {
+        const salt = crypto.randomBytes(32).toString('hex');
+        verifier = [record.id, record.attemptId || null, boundStoreId, identity, salt, (await recoveryDigest(boundSecret, salt)).toString('hex')];
+      }
+    }
+    db.run('BEGIN TRANSACTION');
+    try {
+      if (record.kind === 'bridge-import-intent' && (newAttempt || !publicationNeedsRecovery(record))) {
+        db.run('DELETE FROM store_recovery_verifiers WHERE intent_id = ?', [record.id]);
+      }
+      if (verifier) db.run('INSERT INTO store_recovery_verifiers(intent_id,attempt_id,store_id,credential_identity,salt,digest) VALUES(?,?,?,?,?,?)', verifier);
+      db.run("INSERT INTO records(collection,id,data,updated_at) VALUES('customizations',?,?,?) ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at",
+        [record.id, JSON.stringify(record), new Date().toISOString()]);
+      db.run('COMMIT');
+    } catch (error) {db.run('ROLLBACK'); throw error;}
     await enqueuePersist();
     return clone(record);
   }
@@ -701,6 +730,33 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
       }
     } finally {statement.free();}
     return false;
+  }
+
+  function recoveryDigest(secret, salt) {
+    return new Promise((resolve, reject) => crypto.scrypt(secret, Buffer.from(salt, 'hex'), 32, {N: 16384, r: 8, p: 1}, (error, digest) => error ? reject(error) : resolve(digest)));
+  }
+
+  async function matchesRecoveryCredential(storeId, identity, secret) {
+    const statement = db.prepare("SELECT data FROM records WHERE collection = 'customizations' AND json_extract(data, '$.kind') = 'bridge-import-intent'");
+    const owners = [];
+    try {
+      while (statement.step()) {
+        const intent = JSON.parse(statement.getAsObject().data);
+        if (publicationNeedsRecovery(intent) && intent.shopifyBinding?.storeId === storeId) owners.push(intent);
+      }
+    } finally {statement.free();}
+    if (!owners.length) return false;
+    for (const intent of owners) {
+      const proof = db.prepare('SELECT * FROM store_recovery_verifiers WHERE intent_id = ?');
+      let verifier;
+      try {proof.bind([intent.id]); verifier = proof.step() ? proof.getAsObject() : null;} finally {proof.free();}
+      // Historical or unreadable proof cannot authorize an arbitrary replacement credential.
+      if (!verifier || verifier.store_id !== storeId || verifier.credential_identity !== identity ||
+        verifier.attempt_id !== (intent.attemptId || null) || !/^[a-f0-9]{64}$/.test(verifier.salt) || !/^[a-f0-9]{64}$/.test(verifier.digest)) return false;
+      const digest = await recoveryDigest(secret, verifier.salt);
+      if (!crypto.timingSafeEqual(digest, Buffer.from(verifier.digest, 'hex'))) return false;
+    }
+    return true;
   }
 
   function assertRecoveryOwners(ownership) {
@@ -815,7 +871,33 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return true;
   }
 
+  function readStoreRecord(id) {
+    const statement = db.prepare("SELECT data FROM records WHERE collection = 'stores' AND id = ?");
+    try {statement.bind([id]); return statement.step() ? JSON.parse(statement.getAsObject().data) : null;}
+    finally {statement.free();}
+  }
+
+  function fenceStoreCredentialWrite(record, secret) {
+    if (!record || secret && sessionSecrets.get(`store:${record.id}`) === secret) return;
+    markMutation('remoteMaps');
+    storeIdentityEpochs.set(record.id, (storeIdentityEpochs.get(record.id) || 0) + 1);
+  }
+
+  async function assertStoreRecoveryCredential(record, {secret, clearSecret = false}) {
+    if (!record || !hasRecoveryOwners({storeId: record.id})) return;
+    if (secret && !clearSecret && await matchesRecoveryCredential(record.id, storeCredentialIdentity(record), secret)) return;
+    let previousSecret;
+    try {previousSecret = await getSecret('store', record.id);}
+    catch {throw Object.assign(new Error('Publication recovery credential cannot be read. Restore it before changing store credentials.'), {code: 'REVISION_CONFLICT', status: 409});}
+    if (clearSecret || secret && secret !== previousSecret) assertRecoveryOwners({storeId: record.id});
+  }
+
   async function clearSecret(scope, id) {
+    if (scope === 'store') {
+      const record = readStoreRecord(id);
+      await assertStoreRecoveryCredential(record, {clearSecret: true});
+      fenceStoreCredentialWrite(record);
+    }
     const key = `${scope}:${id}`;
     sessionSecrets.delete(key);
     sessionGrantExpirations.delete(key);
@@ -834,9 +916,16 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     const storefront = scope === 'settings' && id === 'storefront';
     const remoteIdentity = storefront ? (() => {const value = JSON.parse(secret); return storefrontImportIdentity({origin: new URL(value.url).origin, token: value.secret});})() : undefined;
     if (typeof encrypt !== 'function' || typeof decrypt !== 'function') {
-      return durableMutation(() => {
+      return durableMutation(async () => {
         assertWriteActive(writeId);
         if (storefront) {assertRecoveryOwners({remoteIdentity}); markMutation('remoteMaps');}
+        if (scope === 'store') {
+          const record = readStoreRecord(id);
+          await assertStoreRecoveryCredential(record, {secret});
+          fenceStoreCredentialWrite(record, secret);
+          db.run("DELETE FROM secrets WHERE scope = 'store' AND id = ?", [id]);
+          await enqueuePersist();
+        }
         sessionSecrets.set(key, secret);
         if (grant) {sessionGrantExpirations.set(key, expiresAt); pushExpiration({key, expiresAt}); pruneSessionGrants();}
         return { persisted: false, warning: 'Secret is available for this session only because secure storage is unavailable.' };
@@ -846,6 +935,11 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return durableMutation(async () => {
       assertWriteActive(writeId);
       if (storefront) {assertRecoveryOwners({remoteIdentity}); markMutation('remoteMaps');}
+      if (scope === 'store') {
+        const record = readStoreRecord(id);
+        await assertStoreRecoveryCredential(record, {secret});
+        fenceStoreCredentialWrite(record, secret);
+      }
       db.run(
         `INSERT INTO secrets(scope,id,encrypted,expires_at) VALUES(?,?,?,?)
          ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted,expires_at=excluded.expires_at`,
@@ -890,13 +984,7 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
       const identityChanged = collection === 'stores' && current !== null &&
         storeCredentialIdentity(JSON.parse(current)) !== storeCredentialIdentity(saved);
       if (identityChanged) assertRecoveryOwners({storeId: saved.id});
-      if (collection === 'stores' && (secret || clearSecret) && hasRecoveryOwners({storeId: saved.id})) {
-        let previousSecret;
-        try {previousSecret = await getSecret(scope, saved.id);}
-        catch {throw Object.assign(new Error('Publication recovery credential cannot be read. Restore it before changing store credentials.'), {code: 'REVISION_CONFLICT', status: 409});}
-        // The mutation owns the lock across decrypt; recovery admission cannot interleave with this guard and write.
-        if (Boolean(secret) && secret !== previousSecret || clearSecret && previousSecret !== null) assertRecoveryOwners({storeId: saved.id});
-      }
+      if (collection === 'stores' && (secret || clearSecret)) await assertStoreRecoveryCredential(saved, {secret, clearSecret});
       db.run('BEGIN TRANSACTION');
       try {
         // Read current mappings only after encryption and credential CAS have succeeded.
