@@ -877,8 +877,9 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
           ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted`, [scope, saved.id, encrypted]);
         db.run('COMMIT');
       } catch (error) {db.run('ROLLBACK'); throw error;}
-      if (identityChanged) markMutation('remoteMaps');
-      if (identityChanged) storeIdentityEpochs.set(saved.id, (storeIdentityEpochs.get(saved.id) || 0) + 1);
+      const credentialChanged = collection === 'stores' && current !== null && Boolean(secret || clearSecret);
+      if (identityChanged || credentialChanged) markMutation('remoteMaps');
+      if (identityChanged || credentialChanged) storeIdentityEpochs.set(saved.id, (storeIdentityEpochs.get(saved.id) || 0) + 1);
       const key = `${scope}:${saved.id}`;
       if (clearSecret || encrypted) sessionSecrets.delete(key);
       if (secret && !persistent) sessionSecrets.set(key, secret);

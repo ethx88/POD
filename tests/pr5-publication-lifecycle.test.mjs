@@ -41,7 +41,9 @@ async function fixture(t) {
     }
     if (String(url).startsWith('https://fixture.myshopify.com/')) {
       const {query} = JSON.parse(options.body);
+      if (query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {id: binding.remoteProductId, options: [{name: 'Color'}, {name: product.catalog.typeSnapshot.sizeLabel}], variants: {nodes: product.catalog.variants.filter(v => v.enabled).map((v, i) => ({id: `gid://shopify/ProductVariant/${i+1}`, selectedOptions: [{name: 'Color', value: v.colorName}, {name: product.catalog.typeSnapshot.sizeLabel, value: v.sizeName}]})), pageInfo: {hasNextPage: false}}}}});
       if (query.includes('PodStudioStorefrontOrigins')) return Response.json({data: {shop: {myshopifyDomain: 'fixture.myshopify.com', primaryDomain: {url: 'https://fixture.example'}}}});
+      assert.ok(query.includes('mutation PodStudioCustomizer'));
       operations.push('metafield');
       metafieldTokens.push(JSON.parse(JSON.parse(options.body).variables.metafields[0].value).token);
       if (metafieldBarrier) {const barrier = metafieldBarrier; metafieldBarrier = undefined; await barrier();}
@@ -61,7 +63,7 @@ async function fixture(t) {
   await app.store.upsert('products', product);
   await app.store.upsert('mockups', {id: 'approved', productId: product.id, imageUrl: asset.url, status: 'approved',
     templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: 'front', product: structuredClone(product)}});
-  await app.store.upsert('remoteMaps', {id: 'shop:product', remoteId: binding.remoteProductId, localProductFingerprint: catalogSyncFingerprint(product), catalogVariantIds: {[product.catalog.variants[0].id]: 'gid://shopify/ProductVariant/1'}});
+  await app.store.upsert('remoteMaps', {id: 'shop:product', remoteId: binding.remoteProductId, localProductFingerprint: catalogSyncFingerprint(product), catalogVariantIds: Object.fromEntries(product.catalog.variants.filter(v => v.enabled).map((v, i) => [v.id, `gid://shopify/ProductVariant/${i+1}`]))});
   const post = (route, body, authorized = true) => fetch(remoteBase + route, {method: 'POST', headers: {'content-type': 'application/json', ...(authorized ? {authorization: `Bearer ${secret}`} : {})}, body: JSON.stringify(body)});
   return {root, app, remote, product, remoteBase, operations, activationTokens, metafieldTokens, post,
     async publish() {return publishRemoteTemplate(app.store, product, {origin: 'https://publication.example', token: secret}, {storeId: 'shop'});},
@@ -156,7 +158,7 @@ test('older backend without activation proof is rejected before attaching', asyn
   await expectJson(await f.attach(), 502); assert.deepEqual(f.operations, ['publish']);
 });
 
-test('attach serializes aliases for the same remote listing and reads queued product state after acquiring the lock', async t => {
+test('attach serializes aliases and rejects concurrent mutation epochs before activation', async t => {
   const f = await fixture(t);
   const alias = {...structuredClone(f.product), id: 'alias'};
   await f.app.store.upsert('products', alias);
@@ -174,9 +176,10 @@ test('attach serializes aliases for the same remote listing and reads queued pro
   const second = f.attach('alias'); await read;
   await f.app.store.upsert('products', {...alias, status: 'draft'});
   release();
-  await expectJson(await first, 200);
+  await expectJson(await first, 409);
   await expectJson(await second, 409);
-  assert.deepEqual(f.operations, ['publish', 'metafield', 'activate']);
+  assert.deepEqual(f.operations, ['publish', 'metafield']);
+  assert.deepEqual(f.activationTokens, []);
 });
 
 test('persisted supersession blocks an old public template and new snapshot', async t => {

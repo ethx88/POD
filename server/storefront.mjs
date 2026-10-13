@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import {assertLegacyVariantMapping, resolveListingVariant, validListingVariantMap} from './legacy-variants.mjs';
 import { constants as fsConstants } from 'node:fs';
 import { readFile, realpath, open } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -201,12 +202,12 @@ function validateTemplateProduct(product) {
 function publicTemplate(record) {
   const { product, slots, version, shopifyVariants } = record.template;
   const variants = shopifyVariants ? Object.entries(shopifyVariants).flatMap(([id, localId]) => {
-    const variant = product.catalog?.variants.find(item => item.id === localId && item.enabled);
+    const variant = resolveListingVariant(product, localId);
     return variant && normalizeVariantId(id) === id ? [{id, colorName: variant.colorName, sizeName: variant.sizeName}] : [];
   }) : undefined;
   const selectedVariantId = variants?.find(item => {
-    const variant = product.catalog.variants.find(candidate => candidate.id === shopifyVariants[item.id]);
-    return variant.colorId === product.catalog.selectedColorId && variant.sizeId === product.catalog.selectedSizeId;
+    const variant = resolveListingVariant(product, shopifyVariants[item.id]);
+    return product.catalog ? variant.colorId === product.catalog.selectedColorId && variant.sizeId === product.catalog.selectedSizeId : true;
   })?.id;
   return {
     title: product.title,
@@ -749,8 +750,9 @@ async function listingMetadata(store, product, storeId) {
   const mapping = await readShopifyMapping(store, storeId, product.id);
   if (!mapping?.remoteId) throw Object.assign(new Error('Cần đồng bộ listing trước khi phát hành tùy chỉnh.'), { status: 409 });
   const variants = {};
-  for (const [localId, remoteId] of Object.entries(mapping.catalogVariantIds || {})) {
-    const variant = product.catalog?.variants.find(item => item.id === localId && item.enabled);
+  const localVariants = product.catalog ? mapping.catalogVariantIds || {} : assertLegacyVariantMapping(product, mapping);
+  for (const [localId, remoteId] of Object.entries(localVariants)) {
+    const variant = resolveListingVariant(product, localId);
     const id = normalizeVariantId(remoteId);
     if (id && variant) variants[id] = localId;
   }
@@ -774,11 +776,13 @@ function selectSnapshotVariant(template, variantId) {
   }
   if (!template.shopifyVariants) throw Object.assign(new Error('Mẫu này chưa được gắn với listing Shopify. Chủ shop cần gắn lại cá nhân hóa cho cửa hàng.'), { status: 409 });
   const localId = template.shopifyVariants[variantId];
-  const variant = template.product.catalog?.variants.find(item => item.id === localId && item.enabled);
+  const variant = resolveListingVariant(template.product, localId);
   if (!variant) throw Object.assign(new Error('Variant không thuộc listing hoặc đã bị tắt.'), { status: 400 });
-  template.product.catalog.selectedColorId = variant.colorId;
-  template.product.catalog.selectedSizeId = variant.sizeId;
-  template.product.color = variant.colorHex;
+  if (template.product.catalog) {
+    template.product.catalog.selectedColorId = variant.colorId;
+    template.product.catalog.selectedSizeId = variant.sizeId;
+    template.product.color = variant.colorHex;
+  }
   template.shopifyVariantId = variantId;
 }
 
@@ -931,13 +935,41 @@ async function abandonImportAttempt(store, attempt) {
   return store.compareImportAttempt({...terminal, cleanupComplete: true}, terminal);
 }
 
+export async function readRemotePublicationCheckpoint(store, productId, remote, published, {storeId} = {}) {
+  const id = `bridge-import-intent-${tokenKey(JSON.stringify([productId, storeId || null]))}`;
+  const intent = await store.get('customizations', id);
+  if (!intent || intent.state !== 'known' || intent.remoteIdentity !== importIdentity(remote) || intent.receipt?.token !== published?.token ||
+    !sameBinding(intent.shopifyBinding, published?.shopifyBinding)) throw importConflict('Publication ownership đã đổi. Giữ checkpoint để reconcile.');
+  if (!/^[A-Za-z0-9_-]{32,}$/.test(intent.receipt.token || '') || !safePublishedUrl(intent.receipt.url, intent.receipt.token) ||
+    intent.receipt.activationRequired !== true || !sameBinding(intent.receipt.shopifyBinding, intent.shopifyBinding) ||
+    JSON.stringify(registeredOrigins(intent.receipt.registeredOrigins)) !== JSON.stringify(intent.storefrontOrigins)) throw importConflict('Publication receipt không còn hợp lệ. Giữ checkpoint để reconcile.');
+  return intent;
+}
+
+export async function recordRemotePublicationPhase(store, productId, remote, published, phase, {storeId, attached} = {}) {
+  const intent = await readRemotePublicationCheckpoint(store, productId, remote, published, {storeId});
+  if (!['attaching', 'attached', 'activating', 'active', 'discarding', 'discarded'].includes(phase)) throw importConflict();
+  return store.compareImportAttempt({...intent, ...(phase === 'discarded' ? {state: 'reconciled'} : {}), attachmentPhase: phase, ...(attached ? {attached: clone(attached)} : {})}, intent);
+}
+
+function remotePublicationResult(published, origins, shopifyBinding) {
+  return {...(shopifyBinding ? {shopifyBinding, activationRequired: true} : {}), registeredOrigins: origins,
+    ...(typeof published.templateId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(published.templateId) ? {templateId: published.templateId} : {}),
+    token: published.token, url: published.url, mode: 'remote', notice: 'Template đã được sao chép tới backend customize luôn bật.'};
+}
+
 export async function reconcileRemoteImportAttempt(store, productId, remote, {storeId, currentProduct, expectedRemoteProductId, beforeDispatch, beforeClear} = {}) {
   const id = `bridge-import-intent-${tokenKey(JSON.stringify([productId, storeId || null]))}`, intent = await store.get('customizations', id);
-  if (!intent || intent.state !== 'pending' || intent.remoteIdentity !== importIdentity(remote)) throw importConflict('Không có pending import thuộc credential hiện tại.');
+  if (!intent || !['pending', 'known'].includes(intent.state) || intent.remoteIdentity !== importIdentity(remote)) throw importConflict('Không có pending import thuộc credential hiện tại.');
   if (currentProduct) {
     if (currentProduct.id !== productId) throw importConflict();
     const currentBody = await remoteImportBody(store, currentProduct, {storeId, storefrontOrigins: intent.storefrontOrigins, expectedRemoteProductId});
     if (importPayloadHash(currentBody) !== intent.payloadHash) throw importConflict('Nội dung hiện tại khác pending import. Giữ ownership để reconcile.');
+  }
+  if (intent.state === 'known') {
+    if (!intent.shopifyBinding || !intent.receipt?.token) throw importConflict('Publication không có attachment ownership.');
+    await readRemotePublicationCheckpoint(store, productId, remote, intent.receipt, {storeId});
+    return {ok: true, attemptId: intent.attemptId, state: 'publication', published: remotePublicationResult(intent.receipt, intent.storefrontOrigins, intent.shopifyBinding)};
   }
   if (!intent.dispatched) {
     const expectedMutationVersion = await beforeClear?.();
@@ -980,16 +1012,31 @@ async function remoteImportBody(store, product, {storeId, storefrontOrigins = []
   return body;
 }
 
-export async function publishRemoteTemplate(store, product, remote, { storeId, storefrontOrigins = [], expectedRemoteProductId, beforeDispatch } = {}) {
+export async function publishRemoteTemplate(store, product, remote, { storeId, storefrontOrigins = [], expectedRemoteProductId, beforeDispatch, resumeAttachment = false } = {}) {
   const body = await remoteImportBody(store, product, {storeId, storefrontOrigins, expectedRemoteProductId});
   const {storefrontOrigins: origins, shopifyVariants, shopifyBinding} = body;
+  if (!product.catalog && shopifyBinding) {
+    let capabilities;
+    try { capabilities = await remoteJson(remote, '/api/customize/admin/legacy-variant-capabilities', {method: 'GET'}); }
+    catch (error) {
+      if (![404, 405].includes(error.status)) throw error;
+      throw Object.assign(new Error('Cần nâng cấp backend customize để hỗ trợ Shopify variants của sản phẩm legacy.'), {status: 426});
+    }
+    if (!exactKeys(capabilities, ['version', 'legacyVariants']) || capabilities.version !== 1 || capabilities.legacyVariants !== true) throw Object.assign(new Error('Backend customize trả legacy variant capabilities không hợp lệ.'), {status: 502});
+  }
   const modernPayload = JSON.stringify(body);
   let payload = modernPayload;
   if (Buffer.byteLength(payload) > JSON_LIMIT) throw Object.assign(new Error('Product snapshot vượt giới hạn bridge 18 MB.'), { status: 413 });
   const localAnchor = `bridge-import-intent-${tokenKey(JSON.stringify([product.id, storeId || null]))}`;
   const pendingIntent = await store.get('customizations', localAnchor);
-  if (pendingIntent?.state === 'pending' && (pendingIntent.remoteIdentity !== importIdentity(remote) || pendingIntent.payloadHash !== importPayloadHash(body))) {
+  if ((pendingIntent?.state === 'pending' || resumeAttachment && pendingIntent?.state === 'known' && pendingIntent.attachmentPhase !== 'active') && (pendingIntent.remoteIdentity !== importIdentity(remote) || pendingIntent.payloadHash !== importPayloadHash(body))) {
     throw importConflict('Publication pending khác credential hoặc nội dung. Hãy reconcile trước khi phát hành lại.');
+  }
+  if (!resumeAttachment && pendingIntent?.state === 'known' && pendingIntent.attachmentPhase && pendingIntent.attachmentPhase !== 'active') throw importConflict('Publication attachment chưa được xác nhận. Hãy reconcile trước khi phát hành lại.');
+  if (resumeAttachment && pendingIntent?.state === 'known' && pendingIntent.attachmentPhase !== 'active') {
+    await readRemotePublicationCheckpoint(store, product.id, remote, pendingIntent.receipt, {storeId});
+    await beforeDispatch?.();
+    return remotePublicationResult(pendingIntent.receipt, origins, shopifyBinding);
   }
   payload = await compatibleBridgePayload(remote, body, modernPayload);
   const protocol = await importAttemptProtocol(remote);
@@ -1009,8 +1056,8 @@ export async function publishRemoteTemplate(store, product, remote, { storeId, s
     throw Object.assign(new Error('Backend customize chưa xác nhận origin cửa hàng. Hãy nâng cấp backend rồi gắn cá nhân hóa lại.'), {status: 502});
   }
   if (shopifyBinding && (published.activationRequired !== true || !sameBinding(published.shopifyBinding, shopifyBinding))) throw Object.assign(new Error('Backend customize chưa hỗ trợ activation cho listing. Hãy nâng cấp backend.'), {status: 502});
-  await store.compareImportAttempt({...intent, state: 'known', receipt: clone(published)}, intent);
-  return { ...(shopifyBinding ? {shopifyBinding, activationRequired: true} : {}), registeredOrigins: origins, ...(typeof published.templateId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(published.templateId) ? {templateId: published.templateId} : {}), token: published.token, url: published.url, mode: 'remote', notice: 'Template đã được sao chép tới backend customize luôn bật.' };
+  await store.compareImportAttempt({...intent, state: 'known', receipt: clone(published), ...(resumeAttachment ? {attachmentPhase: 'staged'} : {})}, intent);
+  return remotePublicationResult(published, origins, shopifyBinding);
 }
 
 export async function discardRemoteStagedPublication(remote, published) {
@@ -1235,7 +1282,7 @@ export function createStorefrontHandler({
   };
   return async function storefrontHandler(req, res, url) {
     const pathname = url.pathname;
-    const relevant = pathname === '/api/customize/admin/import-attempt-capabilities' || pathname === '/api/customize/admin/reconcile-import-attempt' || pathname === '/api/customize/admin/bridge-capabilities' || pathname === '/api/customize/admin/activate-publication' || pathname === '/api/customize/admin/abandon-publication' || pathname === '/api/customize/admin/status' || pathname === '/api/customize/publish' || pathname === '/api/customize/admin/import-publish' || pathname === '/api/customize/snapshots' || pathname.startsWith('/api/customize/snapshots/') ||
+    const relevant = pathname === '/api/customize/admin/legacy-variant-capabilities' || pathname === '/api/customize/admin/import-attempt-capabilities' || pathname === '/api/customize/admin/reconcile-import-attempt' || pathname === '/api/customize/admin/bridge-capabilities' || pathname === '/api/customize/admin/activate-publication' || pathname === '/api/customize/admin/abandon-publication' || pathname === '/api/customize/admin/status' || pathname === '/api/customize/publish' || pathname === '/api/customize/admin/import-publish' || pathname === '/api/customize/snapshots' || pathname.startsWith('/api/customize/snapshots/') ||
       pathname.startsWith('/api/customize/admin/snapshot-binding/') || pathname.startsWith('/api/customize/template/') || pathname.startsWith('/api/customize/assets/') ||
       pathname.startsWith('/customize/') || pathname.startsWith('/storefront/');
     if (!relevant) return false;
@@ -1387,6 +1434,11 @@ export function createStorefrontHandler({
         return sendJson(res, 200, {version: 1, idempotentImport: true}), true;
       }
 
+      if (req.method === 'GET' && pathname === '/api/customize/admin/legacy-variant-capabilities') {
+        if (!secretMatches(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), adminToken)) return sendError(res, 403, 'Legacy variant capabilities chỉ dành cho quản trị viên.'), true;
+        return sendJson(res, 200, {version: 1, legacyVariants: true}), true;
+      }
+
       if (req.method === 'GET' && pathname === '/api/customize/admin/bridge-capabilities') {
         if (!adminAuthorized(req)) return sendError(res, 403, 'Bridge capabilities chỉ dành cho quản trị viên.'), true;
         return sendJson(res, 200, {version: 2, topArtworkReferences: true}), true;
@@ -1414,8 +1466,7 @@ export function createStorefrontHandler({
           }
           topReferences[field] = key;
         }
-        if (body.shopifyVariants !== undefined && (!body.shopifyVariants || typeof body.shopifyVariants !== 'object' || Array.isArray(body.shopifyVariants) ||
-          Object.entries(body.shopifyVariants).some(([id, localId]) => normalizeVariantId(id) !== id || typeof localId !== 'string' || !body.product.catalog?.variants?.some(item => item.id === localId && item.enabled)))) {
+        if ((body.shopifyVariants !== undefined || !body.product.catalog && body.shopifyBinding !== undefined) && !validListingVariantMap(body.product, body.shopifyVariants)) {
           return sendError(res, 400, 'Ánh xạ variant không hợp lệ.'), true;
         }
         const origins = registeredOrigins(body.storefrontOrigins);

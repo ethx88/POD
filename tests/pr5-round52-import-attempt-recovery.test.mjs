@@ -221,6 +221,7 @@ async function indexFixture(t) {
   }
   if (parsed.hostname === 'shop.myshopify.com') {
    const body = JSON.parse(options.body);
+   if (body.query.includes('PodStudioRemoteProduct')) return Response.json({data: {product: {id: 'gid://shopify/Product/52', options: [{name: 'Color'}, {name: synced.catalog.typeSnapshot.sizeLabel}], variants: {nodes: synced.catalog.variants.filter(variant => variant.enabled).map(variant => ({id: 'gid://shopify/ProductVariant/' + (100 + synced.catalog.variants.indexOf(variant)), selectedOptions: [{name: 'Color', value: variant.colorName}, {name: synced.catalog.typeSnapshot.sizeLabel, value: variant.sizeName}]})), pageInfo: {hasNextPage: false}}}}});
    return Response.json(body.query.includes('PodStudioStorefrontOrigins')
     ? {data: {shop: {myshopifyDomain: parsed.hostname, primaryDomain: {url: 'https://shop.example'}}}}
     : {data: {metafieldsSet: {metafields: [{id: 'gid://shopify/Metafield/1'}], userErrors: []}}});

@@ -167,7 +167,7 @@ test('actual attach callback succeeds with current calendar proof and still fail
   await f.app.store.upsert('remoteMaps', {id: `shop:${product.id}`, storeId: 'shop', productId: product.id, remoteId: 'gid://shopify/Product/123', status: 'synced', catalogVariantIds: Object.fromEntries(product.catalog.variants.map((variant, index) => [variant.id, `gid://shopify/ProductVariant/${index + 100}`]))});
   const synced = await completeProductSync(f.app.store, product, 'shop');
   await f.app.store.setSecret('settings', 'storefront', JSON.stringify({url: 'https://round26-storefront.example', secret: 'disposable-admin-token-for-local-tests-only'}));
-  const originalFetch = globalThis.fetch, external = [];
+  const originalFetch = globalThis.fetch, external = [], readonly = [];
   globalThis.fetch = async (input, options) => {
     const url = new URL(String(input));
     const body = JSON.parse(options?.body || '{}');
@@ -184,6 +184,16 @@ test('actual attach callback succeeds with current calendar proof and still fail
       return Response.json({token: 'a'.repeat(40), url: `https://${url.hostname}/customize/${'a'.repeat(40)}`, registeredOrigins: body.storefrontOrigins, activationRequired: true, shopifyBinding: body.shopifyBinding});
     }
     if (url.hostname === 'round26.myshopify.com') {
+      if (body.query.includes('PodStudioRemoteProduct')) {
+        readonly.push(body);
+        const mapping = await f.app.store.get('remoteMaps', `shop:${synced.id}`);
+        return Response.json({data: {product: {id: mapping.remoteId,
+          options: [{name: 'Color'}, {name: synced.catalog.typeSnapshot.sizeLabel}],
+          variants: {nodes: synced.catalog.variants.filter(variant => variant.enabled).map(variant => ({
+            id: mapping.catalogVariantIds[variant.id], selectedOptions: [{name: 'Color', value: variant.colorName}, {name: synced.catalog.typeSnapshot.sizeLabel, value: variant.sizeName}]
+          })), pageInfo: {hasNextPage: false}}
+        }}});
+      }
       external.push(body.query.includes('PodStudioStorefrontOrigins') ? 'origins' : 'attach');
       return body.query.includes('PodStudioStorefrontOrigins') ? Response.json({data: {shop: {myshopifyDomain: url.hostname, primaryDomain: {url: 'https://round26.example'}}}}) : Response.json({data: {metafieldsSet: {metafields: [{id: 'metafield'}], userErrors: []}}});
     }
@@ -195,6 +205,7 @@ test('actual attach callback succeeds with current calendar proof and still fail
   await ui.button('Gắn lên Shopify').props.onClick();
   assert.equal(ui.notifications.some(([, options]) => options?.error), false, JSON.stringify(ui.notifications));
   assert.deepEqual(external, ['origins', '/api/customize/admin/import-publish', 'attach', '/api/customize/admin/activate-publication']);
+  assert.equal(readonly.length, 2);
   const saved = await f.app.store.get('products', synced.id);
   assert.deepEqual(saved.catalog, synced.catalog);
   const proof = await f.app.store.get('mockups', 'approved');
@@ -203,4 +214,5 @@ test('actual attach callback succeeds with current calendar proof and still fail
   await stale.button('Gắn lên Shopify').props.onClick();
   assert.ok(stale.notifications.some(([, options]) => options?.error), 'actual stale attach must surface a proof failure');
   assert.equal(external.length, 4, 'revoked proof blocks all external dispatch');
+  assert.equal(readonly.length, 2, 'revoked proof also blocks readonly Shopify dispatch');
 });

@@ -58,6 +58,7 @@ async function fixture(t) {
     }
     if(u.hostname.endsWith('.myshopify.com')) {
       const body=JSON.parse(options.body);
+      if(body.query.includes('PodStudioRemoteProduct')) return Response.json({data:{product:{id:'gid://shopify/Product/123',options:[{name:'Color'},{name:synced.catalog.typeSnapshot.sizeLabel}],variants:{nodes:synced.catalog.variants.filter(v=>v.enabled).map(v=>({id:'gid://shopify/ProductVariant/'+(100+synced.catalog.variants.indexOf(v)),selectedOptions:[{name:'Color',value:v.colorName},{name:synced.catalog.typeSnapshot.sizeLabel,value:v.sizeName}]})),pageInfo:{hasNextPage:false}}}}});
       if(body.query.includes('PodStudioStorefrontOrigins')) {
         calls.push({kind:'origins',body});
         return Response.json({data:{shop:{myshopifyDomain:u.hostname,primaryDomain:{url:`https://${u.hostname.replace('.myshopify.com','.example')}`}}}});
@@ -113,7 +114,7 @@ for (const phase of ['origins', 'publish', 'attach', 'activate']) {
       const body = options?.body ? JSON.parse(options.body) : {};
       const currentPhase = url.hostname === 'storefront.example'
         ? (url.pathname.includes('activate-publication') ? 'activate' : url.pathname === '/api/customize/admin/import-publish' && options?.method === 'POST' && options.headers.authorization === 'Bearer disposable-admin-token-for-local-tests-only' ? 'publish' : '')
-        : url.hostname.endsWith('.myshopify.com') ? (body.query?.includes('PodStudioStorefrontOrigins') ? 'origins' : 'attach') : '';
+        : url.hostname.endsWith('.myshopify.com') ? (body.query?.includes('PodStudioStorefrontOrigins') ? 'origins' : body.query?.includes('mutation PodStudioCustomizer') ? 'attach' : '') : '';
       if (!revoked && currentPhase === phase) {
         revoked = true;
         const mockup = await app.store.get('mockups', 'approved');
