@@ -302,7 +302,7 @@ test('actual recovery entry fence rejects identical product/mapping ABA before a
  const intent=(await f.app.store.list('customizations')).find(row=>row.kind==='bridge-import-intent'),mapping=await f.app.store.get('remoteMaps','shop:index-product'),beforeRequests=f.requests.length,get=f.app.store.get,entered=gate(),release=gate();let once=true;
  f.app.store.get=async(collection,id)=>{const result=await get(collection,id);if(once&&collection==='products'&&id===f.synced.id){once=false;entered.resolve();await release.promise;}return result;};
  const pending=f.postIndex('/api/stores/shop/customize/reconcile',{productId:f.synced.id});await entered.promise;
- try{await f.app.store.delete('products',f.synced.id);await f.app.store.upsert('products',f.synced);await f.app.store.upsert('remoteMaps',mapping);}finally{release.resolve();}
+ try{await f.app.store.upsert('products',{...f.synced,title:'Transient ABA edit'});await f.app.store.upsert('products',f.synced);await f.app.store.upsert('remoteMaps',mapping);}finally{release.resolve();}
  const response=await pending;assert.equal(response.status,409,await response.clone().text());assert.equal(f.requests.length,beforeRequests);assert.deepEqual(await f.app.store.get('customizations',intent.id),intent);
 });
 

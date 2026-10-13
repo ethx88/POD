@@ -210,3 +210,28 @@ for (const recover of ['retry', 'reconcile']) test(`lost discard acknowledgement
   assert.deepEqual(await f.app.store.get('remoteMaps', mapping.id), mapping);
   assert.deepEqual(await readFile(f.asset.path), f.png);
 });
+
+
+test('first listing with attachment committed stays private until activation succeeds after reopen', async t => {
+  const f = await fixture(t);
+  f.failBeforeActivation(2);
+  await expectJson(await f.attach(), 409);
+  const intent = (await f.app.store.list('customizations')).find(row => row.kind === 'bridge-import-intent');
+  assert.equal(intent.attachmentPhase, 'activating');
+  assert.deepEqual(f.metafieldTokens, [intent.receipt.token]);
+  const rows = await f.remote.store.list('customizations');
+  for (const route of ['/api/customize/template/', '/customize/']) {
+    assert.equal((await fetch(f.remoteBase + route + intent.receipt.token)).status, 409);
+  }
+  await expectJson(await f.snapshot(intent.receipt.token), 409);
+  assert.deepEqual(await f.remote.store.list('customizations'), rows, 'denied public access must not allocate snapshots');
+  await f.restart();
+  const recovered = await expectJson(await f.reconcile(), 200);
+  assert.equal(new URL(recovered.url).pathname.split('/').pop(), intent.receipt.token);
+  for (const route of ['/api/customize/template/', '/customize/']) {
+    assert.equal((await fetch(f.remoteBase + route + intent.receipt.token)).status, 200);
+  }
+  await expectJson(await f.snapshot(intent.receipt.token), 201);
+  assert.equal(f.operations.filter(op => op === 'publish').length, 1);
+  assert.deepEqual(f.metafieldTokens, [intent.receipt.token]);
+});
