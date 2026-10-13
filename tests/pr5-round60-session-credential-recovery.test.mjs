@@ -23,7 +23,7 @@ async function fixture(t,{writer='setSecret',codec=false}={}){
  const intent=state=>({id:'bridge-import-intent-session-proof',kind:'bridge-import-intent',state,productId:'product',shopifyBinding:{storeId:'shop',remoteProductId:mapping.remoteId},attachmentPhase:'attaching'});
  return {get app(){return app;},dir,owner,product,mapping,history,intent,asset,bytes,
  setCorrupt(value){corrupt=value;},
- async verifierRows(){const db=new SQL.Database(await fs.readFile(path.join(dir,'pod-studio.sqlite')));try{return db.exec('SELECT * FROM store_credential_verifiers');}finally{db.close();}},
+ async verifierRows(){const db=new SQL.Database(await fs.readFile(path.join(dir,'pod-studio.sqlite')));try{return db.exec('SELECT * FROM store_recovery_verifiers');}finally{db.close();}},
  async rewrite(sql){await app.close();const db=new SQL.Database(await fs.readFile(path.join(dir,'pod-studio.sqlite')));try{db.run(sql);await fs.writeFile(path.join(dir,'pod-studio.sqlite'),db.export());}finally{db.close();}app=await startServer({dataDir:dir,...options});},
  async restart({withoutCodec=false}={}){await app.close();app=await startServer({dataDir:dir,...(withoutCodec?{}:options)});},
  request(value){return fetch(`http://127.0.0.1:${app.port}/api/records/stores`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...owner,secret:value})});},
@@ -38,12 +38,12 @@ for(const writer of ['setSecret','upsertCredential'])for(const state of ['pendin
  assert.equal((await fs.readFile(path.join(f.dir,'pod-studio.sqlite'))).includes(Buffer.from(secret)),false);
 });
 for(const state of ['pending','known'])test(`private verifier restores original despite old codec failure, state=${state}`,async t=>{
- const f=await fixture(t,{codec:true}),intent=f.intent(state);await f.app.store.compareImportAttempt(intent);await f.restart();
+ const f=await fixture(t,{codec:true}),intent=f.intent(state);f.setCorrupt(false);await f.app.store.compareImportAttempt(intent);await f.restart();f.setCorrupt(true);
  assert.equal((await f.request('different-session-secret')).status,409);
  const response=await f.request(secret);assert.equal(response.status,200,await response.text());f.setCorrupt(false);assert.equal(await f.app.store.getSecret('store','shop'),secret);await f.preserved(intent);await f.restart();await f.preserved(intent);
 });
 test('legacy session recovery without durable proof remains fail closed',async t=>{
- const f=await fixture(t),intent=f.intent('pending');await f.app.store.compareImportAttempt(intent);await f.rewrite('DELETE FROM store_credential_verifiers');
+ const f=await fixture(t),intent=f.intent('pending');await f.app.store.compareImportAttempt(intent);await f.rewrite('DELETE FROM store_recovery_verifiers');
  assert.equal((await f.request(secret)).status,409);assert.equal((await f.request('different-session-secret')).status,409);await f.preserved(intent);assert.equal(await f.app.store.getSecret('store','shop'),null);
 });
 test('verifier cannot authorize credentials for a different Shopify identity',async t=>{
@@ -65,8 +65,8 @@ for(const operation of ['clear','delete','identity'])test(`terminal ${operation}
  await f.restart();assert.equal((await f.verifierRows()).length,0);
 });
 test('private proof is absent from public state and contains no raw session credential',async t=>{
- const f=await fixture(t);const rows=await f.verifierRows();assert.equal(rows[0].values.length,1);
- const body=await (await fetch(`http://127.0.0.1:${f.app.port}/api/state`)).text();assert.equal(body.includes('credential_hash'),false);assert.equal(body.includes(String(rows[0].values[0][2])),false);assert.equal(body.includes(secret),false);
+ const f=await fixture(t);await f.app.store.compareImportAttempt(f.intent('pending'));const rows=await f.verifierRows();assert.equal(rows[0].values.length,1);
+ const body=await (await fetch(`http://127.0.0.1:${f.app.port}/api/state`)).text();assert.equal(body.includes('credential_identity'),false);assert.equal(body.includes(String(rows[0].values[0][4])),false);assert.equal(body.includes(String(rows[0].values[0][5])),false);assert.equal(body.includes(secret),false);
  assert.equal((await fs.readFile(path.join(f.dir,'pod-studio.sqlite'))).includes(Buffer.from(secret)),false);
 });
 test('failed durable verifier rotation restores previous proof and session secret',async t=>{
