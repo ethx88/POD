@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 import {execFileSync, spawn} from 'node:child_process';
 import {listPackage, extractFile} from '@electron/asar';
+import {PHOTO_PRODUCT_KINDS} from '../../shared/product-kinds.mjs';
 
 const root = process.cwd();
 const release = path.join(root, 'release-2d');
@@ -12,11 +13,15 @@ const macAsar = path.join(app, 'Contents/Resources/app.asar');
 const winAsar = path.join(release, 'win-unpacked/resources/app.asar');
 const zip = path.join(release, 'POD Studio-0.1.0-win.zip');
 const hash = data => crypto.createHash('sha256').update(data).digest('hex');
+const photoKinds = [...PHOTO_PRODUCT_KINDS];
+assert.equal(photoKinds.length, 20, 'Package inventory must cover exactly 20 photo product kinds');
+const manifest = JSON.parse(fs.readFileSync('dist/mockup-templates/v4/manifest.json', 'utf8'));
+assert.deepEqual(Object.keys(manifest.products).sort(), [...photoKinds].sort(), 'Packaged manifest product inventory drifted from the registry');
 const files = [
   'server/shopify.mjs',
   ...fs.readdirSync('dist/assets').filter(f => /\.(js|css)$/.test(f)).map(f => `dist/assets/${f}`),
   'dist/mockup-templates/v4/manifest.json',
-  ...['tshirt', 'sweatshirt', 'hoodie', 'mug', 'tote'].flatMap(kind => [`dist/mockup-templates/v4/${kind}.png`, ...['optical', 'source', 'shadow'].map(layer => `dist/mockup-templates/v4/layers/${kind}-${layer}.png`)]),
+  ...photoKinds.flatMap(kind => [`dist/mockup-templates/v4/${kind}.png`, ...['optical', 'source', 'shadow'].map(layer => `dist/mockup-templates/v4/layers/${kind}-${layer}.png`)]),
 ];
 const archives = {};
 for (const [platform, archive] of [['mac', macAsar], ['windows', winAsar]]) {

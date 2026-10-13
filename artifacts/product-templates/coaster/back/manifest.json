@@ -1,0 +1,142 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "assets/product-sources/expansion-15/coaster-back-v1.png",
+  "sourceSha256": "a885f9f4b02fef093bf8c5bd4c19bb637df50c33aca8b6af90a0367c79d63980",
+  "source": {
+    "width": 1254,
+    "height": 1254,
+    "transparentPixels": 868095,
+    "solidPixels": 691786,
+    "partialPixels": 12635,
+    "borderNonZeroPixels": 1,
+    "borderMaxAlpha": 1
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.8894915254237288,
+    "sourceCrop": {
+      "left": 127,
+      "top": 128,
+      "width": 1000,
+      "height": 992,
+      "mode": "native-alpha-content-window",
+      "framingAlphaThreshold": 2,
+      "margin": 24,
+      "discardedAlpha": {
+        "nonZeroPixels": 13,
+        "alphaSum": 13,
+        "maxAlpha": 1
+      }
+    },
+    "placement": {
+      "left": 67,
+      "top": 70,
+      "width": 889,
+      "height": 882
+    },
+    "productBounds": {
+      "left": 92,
+      "top": 94,
+      "right": 930,
+      "bottom": 928,
+      "width": 839,
+      "height": 835
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "ceramic",
+    "shadowType": "flat",
+    "alphaWeightedBlurSigma": 22.528,
+    "whiteReference": 148,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.72,
+    "detailStrength": 0.28,
+    "maximumHighlight": 0.075,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 1033458,
+      "sha256": "ba3215cc67044e865daab2ec20ec8330e897fbbba8bdb391c618e60af3cd238c"
+    },
+    "backdrop": {
+      "bytes": 66288,
+      "sha256": "6ba3d786a6a63340c76740ac642f16e52be2ed06d61106775d63ef56b7d27f59"
+    },
+    "shadow": {
+      "bytes": 35939,
+      "sha256": "fc244a4cec039a746559f95077e75fd05335455251d6e142581c32bebfbdcfa4"
+    },
+    "optical": {
+      "bytes": 616465,
+      "sha256": "42392d0f66c90c3213a60a06ee57b6fbce6f9bef0e827831dfad689b1c3eb0c7"
+    },
+    "masterSource": {
+      "bytes": 1011982,
+      "sha256": "6098310c28250cc85afaea184448e75a811dc4741f6df3fa0caf12820332ce83"
+    },
+    "material": {
+      "bytes": 847422,
+      "sha256": "8864aefea126f392e6436ca9b998cc997722b0c202493a4564b6a671629ce390"
+    },
+    "masterWhite": {
+      "bytes": 356479,
+      "sha256": "908b1fa43b7235244e4e4ccd4923ad85f779cfc5a3ed86ac553673d9bffe8316"
+    },
+    "preview-red": {
+      "bytes": 451968,
+      "sha256": "6616e6a4da9bc177239a0684c12d33389bcaf57f44c5cb5e5a396587a6733ae1"
+    },
+    "preview-black": {
+      "bytes": 328471,
+      "sha256": "1b5403db7224c94eda3fff1d32ad23b522a522995f0022859482db2137531a99"
+    },
+    "preview-white": {
+      "bytes": 356479,
+      "sha256": "908b1fa43b7235244e4e4ccd4923ad85f779cfc5a3ed86ac553673d9bffe8316"
+    },
+    "preview-navy": {
+      "bytes": 395269,
+      "sha256": "417fe61c33a98455cbeb4ae9f91f63d815a02f759300334506aaccfd70853c13"
+    },
+    "edges-red-4x": {
+      "bytes": 69940,
+      "sha256": "22c2606a1cfc825281986f06a61d5ee7ee1154251c7fdf876042a548217870a5"
+    },
+    "edges-black-4x": {
+      "bytes": 57031,
+      "sha256": "b9047e3a4aa84a56c9b52da21397738f20ef69232b353b07a6fba6ea8c65bd7b"
+    },
+    "edges-white-4x": {
+      "bytes": 58568,
+      "sha256": "419aaedcf9b1ffe3c41053da7805290f630ca883310cecd7da70d06eba428e19"
+    },
+    "edges-navy-4x": {
+      "bytes": 65510,
+      "sha256": "af1d7695ca9956eb240daa94d67cccd970d50d8dd25997b9fbb491fa325705a8"
+    }
+  }
+}

@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "kind": "notebook",
+  "materialType": "paper",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/notebook.json",
+    "sha256": "523bce7b60bfbdd9b7128d8da1a1dea5e400f49f21fd23178288e76a2ff5a973"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "paper",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/notebook-front-v1.png",
+        "sha256": "a96723aaca427ccf5c2c2948c64a46466bcc71a85e3e8b7c4db868d541612fe2",
+        "width": 1054,
+        "height": 1493
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/notebook-front-v1.png",
+        "sha256": "a96723aaca427ccf5c2c2948c64a46466bcc71a85e3e8b7c4db868d541612fe2"
+      },
+      "outputDir": "artifacts/product-templates/notebook/front",
+      "printQuad": {
+        "left": 0.27,
+        "top": 0.14,
+        "right": 0.72,
+        "bottom": 0.85
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7003169307756464,
+        "sourceCrop": {
+          "left": 67,
+          "top": 111,
+          "width": 930,
+          "height": 1269,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 31,
+          "discardedAlpha": {
+            "nonZeroPixels": 507,
+            "alphaSum": 507,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 186,
+          "top": 68,
+          "width": 651,
+          "height": 889
+        },
+        "productBounds": {
+          "left": 212,
+          "top": 92,
+          "right": 811,
+          "bottom": 931,
+          "width": 600,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1000418,
+          "sha256": "6d3262247e8ffe363923f14e715db6b6893325c9f717f353c4dce6ffedebf43f"
+        },
+        "shadow": {
+          "bytes": 15605,
+          "sha256": "891a4112ccb421eafba5031558e0bc67cda33da87cacc94b5ce9c11934dcc09f"
+        },
+        "optical": {
+          "bytes": 769944,
+          "sha256": "bfb3af9101523ede0823f09ebd37a20a31e6bca5e2beb848a9d5d6c0158bb5bf"
+        }
+      }
+    },
+    "back": {
+      "materialType": "paper",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/notebook-back-v1.png",
+        "sha256": "e3b8c9f1c733e37c9664505ed83c44d5c197f0d2121d263d442693c16d40c164",
+        "width": 1054,
+        "height": 1493
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/notebook-back-v1.png",
+        "sha256": "e3b8c9f1c733e37c9664505ed83c44d5c197f0d2121d263d442693c16d40c164"
+      },
+      "outputDir": "artifacts/product-templates/notebook/back",
+      "printQuad": {
+        "left": 0.26,
+        "top": 0.14,
+        "right": 0.71,
+        "bottom": 0.85
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7009015025041736,
+        "sourceCrop": {
+          "left": 61,
+          "top": 110,
+          "width": 929,
+          "height": 1268,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 31,
+          "discardedAlpha": {
+            "nonZeroPixels": 384,
+            "alphaSum": 384,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 186,
+          "top": 68,
+          "width": 651,
+          "height": 889
+        },
+        "productBounds": {
+          "left": 211,
+          "top": 92,
+          "right": 812,
+          "bottom": 931,
+          "width": 602,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 900796,
+          "sha256": "337adc4b5d0803c52adc7f4232c457b967a4e2624ee3bce31abc269affea7648"
+        },
+        "shadow": {
+          "bytes": 15085,
+          "sha256": "08d55702bf2678debdfaff5bb1c5f535e173bca7ec7387075b3de1b6805ef681"
+        },
+        "optical": {
+          "bytes": 751140,
+          "sha256": "da1caf381943001fbaf2fcb3b8ad782d60ae9eb5fdae8b9ae2b3641bcbd5746c"
+        }
+      }
+    }
+  }
+}

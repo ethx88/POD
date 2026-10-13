@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "cosmetic-pouch",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/cosmetic-pouch.json",
+    "sha256": "20cea832938c960b4dba7d77df0a64152834e423f794556c21d4c946701fdaf7"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/cosmetic-pouch-front-v1.png",
+        "sha256": "3862e67d1fa8486748f4675fe4628bcb5c88ec77f812a37403096b93e6dfe244",
+        "width": 1514,
+        "height": 1039
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/cosmetic-pouch-front-v1.png",
+        "sha256": "3862e67d1fa8486748f4675fe4628bcb5c88ec77f812a37403096b93e6dfe244"
+      },
+      "outputDir": "artifacts/product-templates/cosmetic-pouch/front",
+      "printQuad": {
+        "left": 0.2,
+        "top": 0.34,
+        "right": 0.8,
+        "bottom": 0.7
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6327656367746797,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1514,
+          "height": 1039,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 47,
+          "top": 177,
+          "width": 958,
+          "height": 657
+        },
+        "productBounds": {
+          "left": 93,
+          "top": 255,
+          "right": 931,
+          "bottom": 767,
+          "width": 839,
+          "height": 513
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 814030,
+          "sha256": "648781ff4f0b331aa3ad0e0a19f3610d4b9e7b562e8dfafaa8ca0baf4c91c23b"
+        },
+        "shadow": {
+          "bytes": 27951,
+          "sha256": "38f1c2aa578274b0f412d27f7c72a939f9d3784d2f5ef8502507f97b875dd695"
+        },
+        "optical": {
+          "bytes": 643971,
+          "sha256": "54ce47faf0e902244ea9f4b06b53ef4cf98f8ee496698726aef8dbf6391f19f9"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/cosmetic-pouch-back-v1.png",
+        "sha256": "cfe588cb1215fa11951cb88b6e7faa633d0ed3be481748d39db2e8933b7000fa",
+        "width": 1515,
+        "height": 1038
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/cosmetic-pouch-back-v1.png",
+        "sha256": "cfe588cb1215fa11951cb88b6e7faa633d0ed3be481748d39db2e8933b7000fa"
+      },
+      "outputDir": "artifacts/product-templates/cosmetic-pouch/back",
+      "printQuad": {
+        "left": 0.2,
+        "top": 0.34,
+        "right": 0.8,
+        "bottom": 0.7
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6390258751902587,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1515,
+          "height": 1038,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 16,
+          "top": 176,
+          "width": 968,
+          "height": 663
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 253,
+          "right": 931,
+          "bottom": 770,
+          "width": 840,
+          "height": 518
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 779670,
+          "sha256": "19fecd44dc348bae549b43134d32b85249e215c426774f1b23af66cbf5c3c1d1"
+        },
+        "shadow": {
+          "bytes": 27789,
+          "sha256": "22a21ad464cd7d6ceaec12c0fc62a58bdefd9ad2df2da7d0859a887a85926cba"
+        },
+        "optical": {
+          "bytes": 635685,
+          "sha256": "318882b4663cf33735332d13a9181680c775c166b0cc1016e2f32a174b88796d"
+        }
+      }
+    }
+  }
+}

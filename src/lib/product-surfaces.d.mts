@@ -9,9 +9,12 @@ export type SurfaceConfig = {
   shadowLayerUrl: string;
   templateView: { x: number; y: number; width: number; height: number };
   quad: readonly SurfacePoint[];
-  material: 'cloth' | 'ceramic';
+  material: 'cloth' | 'ceramic' | 'coated-metal' | 'polymer' | 'paper' | 'canvas' | 'rubber';
   displacement: number;
   cylindricalArc: number;
+  cylindricalSag: number;
+  verticalArc: number;
+  preserveSourceColor: boolean;
   occlusions: readonly (readonly SurfacePoint[])[];
 };
 
@@ -32,3 +35,5 @@ export function samplePremultipliedBilinear(
   u: number,
   v: number,
 ): { r: number; g: number; b: number; a: number };
+
+export function inverseSurfaceProjection(u: number, v: number, arc?: number, sag?: number, verticalArc?: number): { u: number; v: number };

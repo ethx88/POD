@@ -1,0 +1,106 @@
+name: Release Desktop
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Package Windows distribution
+        shell: pwsh
+        run: npx electron-builder --win dir zip --x64
+      - name: Verify packaged Windows runtime and persistence
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts/release | Out-Null
+          node scripts/qa/windows-packaged-smoke.mjs "release/win-unpacked/POD Studio.exe" "artifacts/release/windows-runtime.json" "artifacts/release/windows-runtime.png"
+          $zip = Get-ChildItem release -File -Filter '*-win.zip' | Select-Object -First 1
+          if (-not $zip) { throw 'electron-builder Windows ZIP was not found' }
+          Copy-Item $zip.FullName artifacts/release/POD-Studio-Windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pod-studio-windows-run-${{ github.run_number }}
+          path: |
+            artifacts/release/POD-Studio-Windows-x64.zip
+            artifacts/release/windows-runtime.json
+            artifacts/release/windows-runtime.png
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      MACOS_KEYCHAIN_PASSWORD: ${{ secrets.MACOS_KEYCHAIN_PASSWORD }}
+      CSC_NAME: ${{ secrets.CSC_NAME }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Require release credentials
+        shell: bash
+        run: |
+          missing=()
+          for name in MACOS_CERTIFICATE_BASE64 MACOS_CERTIFICATE_PASSWORD MACOS_KEYCHAIN_PASSWORD CSC_NAME APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            test -n "${!name}" || missing+=("$name")
+          done
+          if (( ${#missing[@]} )); then
+            echo "macOS signing/notarization credentials unavailable. Missing GitHub secrets: ${missing[*]}" >&2
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Import Developer ID certificate
+        shell: bash
+        run: |
+          certificate_path="$RUNNER_TEMP/pod-studio-signing.p12"
+          keychain_path="$RUNNER_TEMP/pod-studio-signing.keychain-db"
+          printf '%s' "$MACOS_CERTIFICATE_BASE64" | base64 --decode > "$certificate_path"
+          security create-keychain -p "$MACOS_KEYCHAIN_PASSWORD" "$keychain_path"
+          security set-keychain-settings -lut 21600 "$keychain_path"
+          security unlock-keychain -p "$MACOS_KEYCHAIN_PASSWORD" "$keychain_path"
+          security import "$certificate_path" -P "$MACOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain_path"
+          security list-keychains -d user -s "$keychain_path"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$MACOS_KEYCHAIN_PASSWORD" "$keychain_path"
+          security find-identity -v -p codesigning "$keychain_path" | grep -F "$CSC_NAME" >/dev/null || { echo "CSC_NAME was not found in the imported certificate" >&2; exit 1; }
+      - name: Package macOS app
+        run: npx electron-builder --mac dir
+      - name: Sign, notarize, staple and verify
+        shell: bash
+        run: |
+          mkdir -p artifacts/release
+          app_path="$(find release -maxdepth 2 -type d -name 'POD Studio.app' -print -quit)"
+          test -n "$app_path" || { echo "Packaged macOS app was not found" >&2; exit 1; }
+          node scripts/sign-macos.mjs "$app_path" "$CSC_NAME" artifacts/release/macos-signing.json
+          node scripts/notarize-macos.mjs "$app_path" artifacts/release/macos-notarization.json
+          ditto -c -k --keepParent "$app_path" "release/POD Studio-run-${{ github.run_number }}-mac.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pod-studio-macos-run-${{ github.run_number }}
+          path: |
+            release/*-mac.zip
+            artifacts/release/macos-signing.json
+            artifacts/release/macos-notarization.json
+          if-no-files-found: error

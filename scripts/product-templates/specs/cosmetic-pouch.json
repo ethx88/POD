@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "cosmetic-pouch",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/expansion-15/cosmetic-pouch-front-v1.png",
+      "printQuad": {
+        "left": 0.2,
+        "top": 0.34,
+        "right": 0.8,
+        "bottom": 0.7
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/expansion-15/cosmetic-pouch-back-v1.png",
+      "printQuad": {
+        "left": 0.2,
+        "top": 0.34,
+        "right": 0.8,
+        "bottom": 0.7
+      }
+    }
+  }
+}

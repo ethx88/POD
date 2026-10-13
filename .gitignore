@@ -3,12 +3,14 @@ dist/
 release/
 release-blender/
 release-2d/
+release-live/
 .pod-studio/
 .pod-studio-data/
 artifacts/qa-data/
 artifacts/*-data/
 .env*
 !.env.example
+.pod-macos-signing.json
 artifacts/*.log
 artifacts/blender/*.log
 artifacts/2d/*.log
@@ -21,3 +23,6 @@ artifacts/**/*.log
 __pycache__/
 *.py[cod]
 *.blend1
+.shopify/
+.wrangler/
+.dev.vars*

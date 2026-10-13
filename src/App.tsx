@@ -1,17 +1,21 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
-  BookOpen, Camera, ChevronRight, CloudOff, Command, LoaderCircle, LayoutGrid, Maximize2, Minimize2,
+  BookOpen, Camera, Layers, ChevronRight, CloudOff, Command, LoaderCircle, LayoutGrid, Maximize2, Minimize2,
   PanelLeftClose, PanelLeftOpen, Search, Settings, Shirt, ShoppingBag, SlidersHorizontal, Sparkles,
   Square, Store as StoreIcon,
 } from 'lucide-react';
 import type {AppState, Product, ProductKind} from '../shared/types';
 import {INITIAL_PLACEMENT, PRODUCT_LABELS} from '../shared/types';
+import {productsInBatchOf, hasCatalogSnapshot} from '../shared/catalog.mjs';
 import {api, deleteRecord, downloadBlob, EMPTY_STATE, newId, saveRecord} from './lib/api';
+import {isPollingPaused} from './lib/poll-pause';
 import {Confirm, Segmented, Toast} from './components/ui';
 import type {ConfirmRequest, ToastState, ViewMode} from './components/ui';
 import {StudioContext, now} from './studio';
 import type {AiDraft, AiMode, LayoutMode, Page, SidebarMode, Studio} from './studio';
 import {ProductEditor} from './editor/ProductEditor';
+import {ProductTypesPage} from './pages/ProductTypes';
+import {ApplyDesignPage} from './pages/ApplyDesign';
 import {HomePage} from './pages/Home';
 import {ProductsPage} from './pages/Products';
 import {LibraryPage} from './pages/Library';
@@ -23,6 +27,7 @@ import {MockupsPage} from './pages/Mockups';
 const NAV = [
   {id: 'home', label: 'Tổng quan', icon: LayoutGrid},
   {id: 'designs', label: 'Thư viện design', icon: BookOpen},
+  {id: 'product-types', label: 'Loại sản phẩm', icon: Layers},
   {id: 'products', label: 'Sản phẩm', icon: Shirt},
   {id: 'mockups', label: 'Mockup studio', icon: Camera},
   {id: 'ai', label: 'Trợ lý AI', icon: Sparkles},
@@ -32,7 +37,7 @@ const NAV = [
   {id: 'orders', label: 'Đơn hàng', icon: ShoppingBag},
 ] as const;
 
-const OPERATIONS_FROM = 7;
+const OPERATIONS_FROM = 8;
 const FOCUS_PAGES: Page[] = ['mockups', 'customize'];
 const SEARCH_PLACEHOLDER: Partial<Record<Page, string>> = {
   designs: 'Tìm design, tag…',
@@ -63,6 +68,10 @@ function readPrefs(): DisplayPrefs {
 
 export default function App() {
   const [state, setState] = useState<AppState>(EMPTY_STATE);
+  const [route, setRoute] = useState(() => window.location.hash.slice(1) || window.localStorage.getItem('pod-studio-route') || '/home');
+  const navigate = useCallback((path:string) => { window.location.hash=path; setRoute(path); }, []);
+  useEffect(() => { const change=()=>setRoute(window.location.hash.slice(1)||'/home'); window.addEventListener('hashchange',change); return ()=>window.removeEventListener('hashchange',change); }, []);
+  useEffect(()=>{window.localStorage.setItem('pod-studio-route',route);},[route]);
   const [page, setPage] = useState<Page>('home');
   const [editing, setEditing] = useState<Product | null>(null);
   const [error, setError] = useState('');
@@ -76,22 +85,25 @@ export default function App() {
   const [aiDraft, setAiDraft] = useState<AiDraft | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
-      const next = await api<AppState>('/api/state');
+      const next = await api<AppState>('/api/state', undefined, undefined, signal);
       setState({...EMPTY_STATE, ...next});
       setError('');
     } catch (cause) {
+      if ((cause as Error).name === 'AbortError') return;
       setError((cause as Error).message);
     } finally {
       setLoading(false);
     }
   }, []);
 
+  // Polling pauses while the editor holds an unsaved draft or a live drag so the fetch never lands mid interaction.
   useEffect(() => {
-    void refresh();
-    const timer = setInterval(refresh, 3000);
-    return () => clearInterval(timer);
+    const controller = new AbortController();
+    void refresh(controller.signal);
+    const timer = setInterval(() => { if (!isPollingPaused()) void refresh(controller.signal); }, 3000);
+    return () => { controller.abort(); clearInterval(timer); };
   }, [refresh]);
 
   useEffect(() => {
@@ -111,6 +123,8 @@ export default function App() {
   }, []);
 
   const collapsed = prefs.sidebar === 'closed' || (prefs.sidebar === 'auto' && rootWidth - 240 < 1100);
+  // The switcher strip lists the batch the user actually configured, not every product ever made from the design.
+  const relatedProducts = productsInBatchOf(state.products, editing);
   const canFocus = editing !== null || FOCUS_PAGES.includes(page);
   const focusActive = focus && canFocus;
 
@@ -119,44 +133,44 @@ export default function App() {
   }, []);
 
   const goto = useCallback((next: Page) => {
+    navigate('/'+next);
     setPage(next);
     setEditing(null);
     setSearch('');
     setFocus(false);
-  }, []);
+  }, [navigate]);
+
+  const applyDesign = useCallback((designId?:string,typeId?:string) => { navigate('/designs/'+encodeURIComponent(designId||'select')+'/apply'+(typeId?'?type='+encodeURIComponent(typeId):'')); setEditing(null); }, [navigate]);
 
   const openEditor = useCallback((product: Product) => {
+    if (product.catalog && !hasCatalogSnapshot(product)) {
+      setEditing(null);
+      navigate('/products');
+      setPage('products');
+      setSearch('');
+      return;
+    }
     setEditing(product);
+    navigate('/products/'+encodeURIComponent(product.id));
     setPage('products');
     setSearch('');
-  }, []);
+  }, [navigate]);
+
+  useEffect(() => {
+    const parts=route.split('?')[0].split('/').filter(Boolean);
+    const next=parts[0] as Page;
+    if(NAV.some(item=>item.id===next)||next==='settings') setPage(next);
+    if(next==='products'&&parts[1]) {
+      const found=state.products.find(p=>p.id===decodeURIComponent(parts[1]));
+      setEditing(found?.catalog && !hasCatalogSnapshot(found) ? null : found??null);
+    } else setEditing(null);
+  }, [route,state.products]);
 
   const createProduct = useCallback(async (kind: ProductKind, extra?: Partial<Product>) => {
-    const product: Product = {
-      id: newId(),
-      title: `${PRODUCT_LABELS[kind]} mới`,
-      kind,
-      color: kind === 'mug' ? '#f7f5ef' : '#d8d2b9',
-      mockupBackgroundColor: '#e8e6e2',
-      price: kind === 'poster' ? 19 : 29,
-      artworkUrl: '',
-      placement: {...INITIAL_PLACEMENT},
-      createdAt: now(),
-      status: 'draft',
-      sizes: kind === 'mug' ? ['11 oz'] : kind === 'poster' ? ['A3'] : ['S', 'M', 'L', 'XL'],
-      exportWidth: 1800,
-      exportHeight: 2400,
-      slots: [],
-      ...extra,
-    };
-    try {
-      await saveRecord('products', product);
-      await refresh();
-      openEditor(product);
-    } catch (cause) {
-      notify((cause as Error).message, {error: true});
-    }
-  }, [notify, openEditor, refresh]);
+    const type=state.productTypes.find(t=>t.kind===kind&&t.status==='ready');
+    if(type)applyDesign(extra?.designId,type.id);
+    else goto('product-types');
+  }, [state.productTypes,applyDesign,goto]);
 
   const removeWithUndo = useCallback<Studio['removeWithUndo']>(async (collection, record, message) => {
     try {
@@ -209,6 +223,7 @@ export default function App() {
     goto,
     openEditor,
     createProduct,
+    applyDesign,
     search,
     view: prefs.view[page] ?? 'grid',
     setView,
@@ -223,7 +238,7 @@ export default function App() {
     sendToAI,
     clearAiDraft: () => setAiDraft(null),
     removeWithUndo,
-  }), [aiDraft, collapsed, createProduct, focusActive, goto, notify, openEditor, page, prefs, refresh, removeWithUndo, rootWidth, search, sendToAI, setView, state]);
+  }), [applyDesign, aiDraft, collapsed, createProduct, focusActive, goto, notify, openEditor, page, prefs, refresh, removeWithUndo, rootWidth, search, sendToAI, setView, state]);
 
   const pendingMockups = state.mockups.filter((mockup) => mockup.status !== 'approved' && mockup.status !== 'ready').length;
   const unseenOrders = state.orders.filter((order) => order.reviewStatus !== 'reviewed').length;
@@ -241,6 +256,7 @@ export default function App() {
   return (
     <StudioContext.Provider value={studio}>
       <div className={`app-shell ${focusActive ? 'focus' : ''}`} ref={rootRef}>
+        <span className="window-drag" aria-hidden="true" />
         {!focusActive && (
           <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
             <a className="brand" href="#" onClick={(event) => { event.preventDefault(); goto('home'); }}>
@@ -338,7 +354,7 @@ export default function App() {
             {error && (
               <div className="error-banner">
                 <CloudOff size={18} />{error}
-                <button type="button" onClick={refresh}>Thử lại</button>
+                <button type="button" onClick={() => void refresh()}>Thử lại</button>
               </div>
             )}
             {loading ? (
@@ -348,12 +364,17 @@ export default function App() {
                 key={editing.id}
                 product={editing}
                 designs={state.designs}
-                onBack={() => setEditing(null)}
+                relatedProducts={relatedProducts}
+                onSwitchProduct={async (draft,target)=>{await saveRecord('products',draft);await refresh();openEditor(target);}}
+                onBack={() => goto('products')}
+                onMockups={async (draft) => { try { await saveRecord('products',draft); await refresh(); navigate('/mockups?product='+encodeURIComponent(draft.id)); } catch(error){notify((error as Error).message,{error:true});} }}
+                onStores={async (draft) => { try { await saveRecord('products',draft); await refresh(); navigate('/stores?product='+encodeURIComponent(draft.id)); } catch(error){notify((error as Error).message,{error:true});} }}
                 onSave={async (product) => {
-                  await saveRecord('products', product);
-                  setEditing(product);
+                  const saved = await saveRecord<Product>('products', product);
+                  setEditing(saved);
                   await refresh();
                   notify('Đã lưu sản phẩm');
+                  return saved;
                 }}
                 onExport={(blob, name) => {
                   downloadBlob(blob, name);
@@ -372,9 +393,6 @@ export default function App() {
                   action: 'Xóa sản phẩm',
                   onConfirm: async () => {
                     try {
-                      for (const mockup of state.mockups.filter((item) => item.productId === product.id)) {
-                        await deleteRecord('mockups', mockup.id);
-                      }
                       await deleteRecord('products', product.id);
                       setEditing(null);
                       await refresh();
@@ -388,7 +406,8 @@ export default function App() {
             ) : (
               <>
                 {page === 'home' && <HomePage />}
-                {page === 'designs' && <LibraryPage />}
+                {page === 'designs' && (route.split('?')[0].endsWith('/apply') ? <ApplyDesignPage key={route} designId={route.split('/')[2]==='select'?undefined:decodeURIComponent(route.split('/')[2])} typeId={new URLSearchParams(route.split('?')[1]).get('type')??undefined} onBack={()=>goto('designs')}/> : <LibraryPage />)}
+                {page === 'product-types' && <ProductTypesPage typeId={route.split('/')[2] ? decodeURIComponent(route.split('/')[2]) : undefined} onOpen={id=>navigate('/product-types/'+encodeURIComponent(id))} onBack={()=>goto('product-types')} onUse={id=>applyDesign(undefined,id)}/>}
                 {page === 'products' && <ProductsPage />}
                 {page === 'mockups' && <MockupsPage />}
                 {page === 'ai' && <AIPage />}

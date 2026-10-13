@@ -1,0 +1,139 @@
+{
+  "checkedAt": "2026-09-13T08:05:56.500Z",
+  "sourceCommit": "787fb32",
+  "before": {
+    "id": "gid://shopify/Product/8738412691556",
+    "title": "POD Studio QA | Slow Morning",
+    "status": "UNLISTED",
+    "variants": {
+      "nodes": [
+        {
+          "id": "gid://shopify/ProductVariant/49247086837860",
+          "price": "26.00",
+          "inventoryPolicy": "CONTINUE",
+          "inventoryQuantity": 0,
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "M"
+            }
+          ]
+        },
+        {
+          "id": "gid://shopify/ProductVariant/49247089786980",
+          "price": "26.00",
+          "inventoryPolicy": "CONTINUE",
+          "inventoryQuantity": 0,
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "S"
+            }
+          ]
+        },
+        {
+          "id": "gid://shopify/ProductVariant/49247089819748",
+          "price": "26.00",
+          "inventoryPolicy": "CONTINUE",
+          "inventoryQuantity": 0,
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "L"
+            }
+          ]
+        }
+      ]
+    },
+    "media": {
+      "nodes": [
+        {
+          "id": "gid://shopify/MediaImage/33852917874788",
+          "status": "READY"
+        },
+        {
+          "id": "gid://shopify/MediaImage/33852974956644",
+          "status": "READY"
+        }
+      ]
+    }
+  },
+  "after": {
+    "id": "gid://shopify/Product/8738412691556",
+    "title": "POD Studio QA | Slow Morning",
+    "status": "DRAFT",
+    "variants": {
+      "nodes": [
+        {
+          "id": "gid://shopify/ProductVariant/49247086837860",
+          "price": "26.00",
+          "inventoryPolicy": "CONTINUE",
+          "inventoryQuantity": 0,
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "M"
+            }
+          ]
+        },
+        {
+          "id": "gid://shopify/ProductVariant/49247089786980",
+          "price": "26.00",
+          "inventoryPolicy": "CONTINUE",
+          "inventoryQuantity": 0,
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "S"
+            }
+          ]
+        },
+        {
+          "id": "gid://shopify/ProductVariant/49247089819748",
+          "price": "26.00",
+          "inventoryPolicy": "CONTINUE",
+          "inventoryQuantity": 0,
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "L"
+            }
+          ]
+        }
+      ]
+    },
+    "media": {
+      "nodes": [
+        {
+          "id": "gid://shopify/MediaImage/33852917874788",
+          "status": "READY"
+        },
+        {
+          "id": "gid://shopify/MediaImage/33852974956644",
+          "status": "READY"
+        }
+      ]
+    }
+  },
+  "inventoryPolicyAndQuantityPreserved": true,
+  "first": {
+    "ok": true,
+    "publish": false,
+    "product": {
+      "remoteId": "gid://shopify/Product/8738412691556",
+      "status": "DRAFT",
+      "title": "POD Studio QA | Slow Morning"
+    }
+  },
+  "retry": {
+    "ok": true,
+    "publish": false,
+    "product": {
+      "remoteId": "gid://shopify/Product/8738412691556",
+      "status": "DRAFT",
+      "title": "POD Studio QA | Slow Morning"
+    }
+  },
+  "finalStatus": "UNLISTED",
+  "oldDenysSnapshotNotUsedAsCurrentEvidence": true
+}

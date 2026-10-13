@@ -1,0 +1,19 @@
+{
+  "name": "pod-shopify-cloudflare",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "prepare:container": "node scripts/prepare-container.mjs",
+    "dry-run": "npm run prepare:container && wrangler deploy --dry-run --outdir .wrangler/dry-run",
+    "deploy": "npm run prepare:container && wrangler deploy"
+  },
+  "dependencies": {
+    "@cloudflare/containers": "0.3.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20260911.1",
+    "typescript": "5.9.2",
+    "wrangler": "4.131.1"
+  }
+}

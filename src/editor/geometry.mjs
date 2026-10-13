@@ -1,4 +1,17 @@
+import { NEW_PRODUCT_KINDS, NEW_PRODUCT_PROFILES } from '../../shared/product-kinds.mjs';
+import { newPrintZones } from '../../shared/product-print-calibration.mjs';
+
 const EPSILON = 1e-6;
+
+function printZone([x0, y0, x1, y1]) {
+  return Object.freeze({x: x0, y: y0, width: x1 - x0, height: y1 - y0});
+}
+
+const calibratedNewZones = newPrintZones();
+const NEW_PRINT_ZONES = Object.fromEntries(NEW_PRODUCT_KINDS.flatMap(kind => {
+  const views = calibratedNewZones[kind];
+  return views ? [[kind, Object.freeze(Object.fromEntries(Object.entries(views).map(([view, zone]) => [view, printZone(zone)])))]] : [];
+}));
 
 export const PRINT_ZONES = Object.freeze({
   tshirt: Object.freeze({ front: Object.freeze({ x: 0.2, y: 0.2, width: 0.6, height: 0.62 }), back: Object.freeze({ x: 0.2, y: 0.18, width: 0.6, height: 0.64 }) }),
@@ -7,6 +20,7 @@ export const PRINT_ZONES = Object.freeze({
   mug: Object.freeze({ front: Object.freeze({ x: 0.06, y: 0.15, width: 0.88, height: 0.7 }), back: Object.freeze({ x: 0.06, y: 0.15, width: 0.88, height: 0.7 }) }),
   tote: Object.freeze({ front: Object.freeze({ x: 0.15, y: 0.2, width: 0.7, height: 0.62 }), back: Object.freeze({ x: 0.15, y: 0.2, width: 0.7, height: 0.62 }) }),
   poster: Object.freeze({ front: Object.freeze({ x: 0, y: 0, width: 1, height: 1 }), back: Object.freeze({ x: 0, y: 0, width: 1, height: 1 }) }),
+  ...NEW_PRINT_ZONES,
 });
 
 export const PRINT_SURFACE_DIMENSIONS = Object.freeze({
@@ -15,6 +29,8 @@ export const PRINT_SURFACE_DIMENSIONS = Object.freeze({
   hoodie: Object.freeze({ width: 2.95, height: 3.05 }),
   mug: Object.freeze({ width: Math.PI * 1.35, height: 2.91 }),
   tote: Object.freeze({ width: 2.56, height: 2.85 }),
+  poster: Object.freeze({ width: 297, height: 420 }),
+  ...Object.fromEntries(Object.entries(NEW_PRODUCT_PROFILES).map(([kind, profile]) => [kind, Object.freeze({width: profile.surface[0], height: profile.surface[1]})])),
 });
 
 export function mapPlacementToPrintZone(kind, view, placement, aspect = 1) {
@@ -150,6 +166,15 @@ export function drawFlatArtwork(context, image, placement, width, height) {
   context.drawImage(image, -plan.drawWidth / 2, -plan.drawHeight / 2, plan.drawWidth, plan.drawHeight);
   context.restore();
   return plan;
+}
+
+// The editor stage lays a text layer out as a flex item centered in its box, so the block of lines sits in the
+// middle of the box however the lines are aligned, and align only places each line inside that block. A renderer
+// that anchors a line to the edge of the box instead moves the text away from the place the user approved.
+export function textLineOffset(lineWidth, blockWidth, align) {
+  if (align === 'center') return -lineWidth / 2;
+  if (align === 'right') return blockWidth / 2 - lineWidth;
+  return -blockWidth / 2;
 }
 
 function finite(value, fallback) {

@@ -1,0 +1,13 @@
+{
+  "before": {
+    "hash": "#/products/mug-a96d818c-0ef4-49bd-ba65-d22dbf9ddcf4",
+    "url": "http://127.0.0.1:58283/#/products/mug-a96d818c-0ef4-49bd-ba65-d22dbf9ddcf4"
+  },
+  "stored": "#/products/mug-a96d818c-0ef4-49bd-ba65-d22dbf9ddcf4",
+  "after": {
+    "hash": "#/products/mug-a96d818c-0ef4-49bd-ba65-d22dbf9ddcf4",
+    "title": "Slow Morning Club - Cốc cơ bản",
+    "url": "http://127.0.0.1:58646/#/products/mug-a96d818c-0ef4-49bd-ba65-d22dbf9ddcf4"
+  },
+  "status": "passed"
+}

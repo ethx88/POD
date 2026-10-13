@@ -1,0 +1,196 @@
+{
+  "result": {
+    "outputs": [
+      {
+        "background": "#ffffff",
+        "height": 640,
+        "kind": "tshirt",
+        "productId": "53cf8a15-5eae-498c-b79a-9a021794a721",
+        "view": "front",
+        "width": 640,
+        "file": "0-tshirt-front.webp"
+      },
+      {
+        "background": "#12141a",
+        "height": 640,
+        "kind": "tshirt",
+        "productId": "53cf8a15-5eae-498c-b79a-9a021794a721",
+        "view": "front",
+        "width": 640,
+        "file": "1-tshirt-front.webp"
+      },
+      {
+        "background": "#df4394",
+        "height": 640,
+        "kind": "tshirt",
+        "productId": "53cf8a15-5eae-498c-b79a-9a021794a721",
+        "view": "front",
+        "width": 640,
+        "file": "2-tshirt-front.webp"
+      },
+      {
+        "background": "#ffffff",
+        "height": 640,
+        "kind": "tshirt",
+        "productId": "53cf8a15-5eae-498c-b79a-9a021794a721",
+        "view": "back",
+        "width": 640,
+        "file": "3-tshirt-back.webp"
+      },
+      {
+        "background": "#12141a",
+        "height": 640,
+        "kind": "tshirt",
+        "productId": "53cf8a15-5eae-498c-b79a-9a021794a721",
+        "view": "back",
+        "width": 640,
+        "file": "4-tshirt-back.webp"
+      },
+      {
+        "background": "#df4394",
+        "height": 640,
+        "kind": "tshirt",
+        "productId": "53cf8a15-5eae-498c-b79a-9a021794a721",
+        "view": "back",
+        "width": 640,
+        "file": "5-tshirt-back.webp"
+      },
+      {
+        "background": "#ffffff",
+        "height": 640,
+        "kind": "mug",
+        "productId": "647d09ec-9184-4242-a46d-5a36f6e684e5",
+        "view": "front",
+        "width": 640,
+        "file": "6-mug-front.webp"
+      },
+      {
+        "background": "#12141a",
+        "height": 640,
+        "kind": "mug",
+        "productId": "647d09ec-9184-4242-a46d-5a36f6e684e5",
+        "view": "front",
+        "width": 640,
+        "file": "7-mug-front.webp"
+      },
+      {
+        "background": "#df4394",
+        "height": 640,
+        "kind": "mug",
+        "productId": "647d09ec-9184-4242-a46d-5a36f6e684e5",
+        "view": "front",
+        "width": 640,
+        "file": "8-mug-front.webp"
+      },
+      {
+        "background": "#ffffff",
+        "height": 640,
+        "kind": "mug",
+        "productId": "647d09ec-9184-4242-a46d-5a36f6e684e5",
+        "view": "back",
+        "width": 640,
+        "file": "9-mug-back.webp"
+      },
+      {
+        "background": "#12141a",
+        "height": 640,
+        "kind": "mug",
+        "productId": "647d09ec-9184-4242-a46d-5a36f6e684e5",
+        "view": "back",
+        "width": 640,
+        "file": "10-mug-back.webp"
+      },
+      {
+        "background": "#df4394",
+        "height": 640,
+        "kind": "mug",
+        "productId": "647d09ec-9184-4242-a46d-5a36f6e684e5",
+        "view": "back",
+        "width": 640,
+        "file": "11-mug-back.webp"
+      },
+      {
+        "background": "#ffffff",
+        "height": 640,
+        "kind": "hoodie",
+        "productId": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3",
+        "view": "front",
+        "width": 640,
+        "file": "12-hoodie-front.webp"
+      },
+      {
+        "background": "#12141a",
+        "height": 640,
+        "kind": "hoodie",
+        "productId": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3",
+        "view": "front",
+        "width": 640,
+        "file": "13-hoodie-front.webp"
+      },
+      {
+        "background": "#df4394",
+        "height": 640,
+        "kind": "hoodie",
+        "productId": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3",
+        "view": "front",
+        "width": 640,
+        "file": "14-hoodie-front.webp"
+      },
+      {
+        "background": "#ffffff",
+        "height": 640,
+        "kind": "hoodie",
+        "productId": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3",
+        "view": "back",
+        "width": 640,
+        "file": "15-hoodie-back.webp"
+      },
+      {
+        "background": "#12141a",
+        "height": 640,
+        "kind": "hoodie",
+        "productId": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3",
+        "view": "back",
+        "width": 640,
+        "file": "16-hoodie-back.webp"
+      },
+      {
+        "background": "#df4394",
+        "height": 640,
+        "kind": "hoodie",
+        "productId": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3",
+        "view": "back",
+        "width": 640,
+        "file": "17-hoodie-back.webp"
+      }
+    ],
+    "products": [
+      {
+        "designId": "03f195e4-08e5-4d40-acf8-59b9d05122ba",
+        "id": "53cf8a15-5eae-498c-b79a-9a021794a721",
+        "kind": "tshirt",
+        "revision": 7,
+        "typeId": "ea6af723-77e5-404b-94ef-878dae3d277f",
+        "variants": 6
+      },
+      {
+        "designId": "03f195e4-08e5-4d40-acf8-59b9d05122ba",
+        "id": "647d09ec-9184-4242-a46d-5a36f6e684e5",
+        "kind": "mug",
+        "revision": 3,
+        "typeId": "generic-mug",
+        "variants": 3
+      },
+      {
+        "designId": "03f195e4-08e5-4d40-acf8-59b9d05122ba",
+        "id": "f48b7b8b-9b86-41bd-a76c-be7d9a5ae1a3",
+        "kind": "hoodie",
+        "revision": 3,
+        "typeId": "generic-hoodie",
+        "variants": 12
+      }
+    ],
+    "sameDesign": true
+  },
+  "status": "done"
+}

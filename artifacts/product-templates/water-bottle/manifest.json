@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "kind": "water-bottle",
+  "materialType": "coated-metal",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/water-bottle.json",
+    "sha256": "f3c4db6054def77c7ef19e1e69e1050214313eeba0636f0c95f06489d1604737"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "foot"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "coated-metal",
+      "shadowType": "foot",
+      "original": {
+        "path": "assets/product-sources/expansion-15/water-bottle-front-v1.png",
+        "sha256": "d322883888fffc4a6581c775dc3f0a613425f71a945b631941185728752fa63c",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/water-bottle-front-v1.png",
+        "sha256": "d322883888fffc4a6581c775dc3f0a613425f71a945b631941185728752fa63c"
+      },
+      "outputDir": "artifacts/product-templates/water-bottle/front",
+      "printQuad": {
+        "left": 0.39,
+        "top": 0.38,
+        "right": 0.61,
+        "bottom": 0.85
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.8058349328214971,
+        "sourceCrop": {
+          "left": 428,
+          "top": 94,
+          "width": 400,
+          "height": 1105,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 27,
+          "discardedAlpha": {
+            "nonZeroPixels": 70,
+            "alphaSum": 70,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 351,
+          "top": 68,
+          "width": 322,
+          "height": 890
+        },
+        "productBounds": {
+          "left": 376,
+          "top": 92,
+          "right": 647,
+          "bottom": 930,
+          "width": 272,
+          "height": 839
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 435971,
+          "sha256": "f04ca320b8b12185ceea67ad653368e116eb3464f323f9a36bc92f442181ef98"
+        },
+        "shadow": {
+          "bytes": 7559,
+          "sha256": "2eb86246fed260b5f1289915cbecc192cd1636c410aa7efa7715de149c6853ef"
+        },
+        "optical": {
+          "bytes": 252418,
+          "sha256": "484f79b7fbef8ce8b7479cbd21534b94198fcbe5169326d3284e15bd99a789b7"
+        }
+      }
+    },
+    "back": {
+      "materialType": "coated-metal",
+      "shadowType": "foot",
+      "original": {
+        "path": "assets/product-sources/expansion-15/water-bottle-back-v1.png",
+        "sha256": "231a9da3cfb5a739898c39f697e2cf0968ac012390c2cc714f1484be6729e12f",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/water-bottle-back-v1.png",
+        "sha256": "231a9da3cfb5a739898c39f697e2cf0968ac012390c2cc714f1484be6729e12f"
+      },
+      "outputDir": "artifacts/product-templates/water-bottle/back",
+      "printQuad": {
+        "left": 0.39,
+        "top": 0.38,
+        "right": 0.61,
+        "bottom": 0.85
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.8042911877394635,
+        "sourceCrop": {
+          "left": 427,
+          "top": 93,
+          "width": 402,
+          "height": 1107,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 27,
+          "discardedAlpha": {
+            "nonZeroPixels": 10,
+            "alphaSum": 10,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 351,
+          "top": 67,
+          "width": 323,
+          "height": 890
+        },
+        "productBounds": {
+          "left": 376,
+          "top": 92,
+          "right": 647,
+          "bottom": 930,
+          "width": 272,
+          "height": 839
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 433720,
+          "sha256": "81d479752bfd892604afbff6d4e0c40a831c22d12c8e459e0012a8c4caf60e3a"
+        },
+        "shadow": {
+          "bytes": 7540,
+          "sha256": "9e028a901c21dbca2d4d4068627c222ad50aed5efe97820c6f5f909e7f4ac065"
+        },
+        "optical": {
+          "bytes": 241758,
+          "sha256": "53e5b1ec71cb51fd084ee0c8d6420c5a08053a509677c7d11909ea8766a087ba"
+        }
+      }
+    }
+  }
+}

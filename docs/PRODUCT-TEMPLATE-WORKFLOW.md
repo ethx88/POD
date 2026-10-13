@@ -142,7 +142,7 @@ Kết quả thành công báo `matchedLayers: 6`. Kiểm tra này chứng minh w
 CLI chỉ build asset và manifest để review. Product kind mới chưa xuất hiện trong app cho tới khi các điểm tích hợp sau được cập nhật và kiểm tra cùng nhau:
 
 - `shared/types.ts`: thêm slug vào `ProductKind` và nhãn hiển thị vào `PRODUCT_LABELS`.
-- `src/App.tsx`: rà `createProduct` để chọn màu, giá, size và export defaults đúng loại sản phẩm. Cập nhật nội dung catalog đang ghi cứng số lượng `6 loại sản phẩm`.
+- `shared/catalog.mjs`: thêm defaults và validation cho family mới. `src/App.tsx` điều hướng tạo sản phẩm qua Product Type; màu, giá, option và vùng in phải lấy từ type snapshot. Rà các bộ chọn family trong UI khi mở rộng enum.
 - `server/index.mjs`: thêm kind vào allowlist của validation record.
 - `server/storefront.mjs`: thêm kind vào allowlist trong `assertBridgeProduct` để publish và import bridge không từ chối sản phẩm hợp lệ.
 - `src/editor/geometry.mjs` và `src/editor/geometry.d.mts`: thêm `PRINT_ZONES` cho front/back và `PRINT_SURFACE_DIMENSIONS`. Không dựa vào fallback T-shirt để che thiếu config.
@@ -153,8 +153,27 @@ CLI chỉ build asset và manifest để review. Product kind mới chưa xuất
 
 Một `kind` hiện đại diện cho một hình dáng và một bộ asset duy nhất. Nếu thêm nhiều template hoặc style cho cùng kind, cần bổ sung catalog identity như `templateId` và ánh xạ surface theo identity trước khi publish. Không ghi đè asset của style cũ dưới cùng tên kind. Việc thêm view thứ ba cũng cần thay schema `front | back`, editor state, placement, export recipe, storefront snapshot và test; không nhét view mới vào một trong hai key cũ.
 
+`scripts/product-templates/publish.mjs` chỉ publish kind chưa tồn tại. Publisher từ chối ghi đè kind đã có, kể cả khi truyền flag cũ `--replace`, để giữ nguyên asset và ảnh đã duyệt của sản phẩm cũ. Thay nguồn của một kind cần tích hợp identity/revision bất biến và migration recipe rõ ràng trước; publisher hiện chưa cung cấp luồng thay template đó.
+
 `materialType` hiện chỉ có `cloth` và `ceramic`. Product mới phải chọn profile theo vật liệu thực tế. Nếu cần metal, glass, wood hoặc vật liệu khác, hãy thiết kế và nghiệm thu profile mới; không gán mọi sản phẩm mới vào một trong hai profile chỉ để compiler chạy.
 
-Shopify hiện tạo option tên `Size` từ `product.sizes`. Các size quần áo dùng được với luồng này. Sản phẩm dùng capacity, dimensions, finish hoặc option khác cần mở rộng model và đồng bộ Shopify trước; không đưa `11 oz` hoặc capacity khác vào generic size mà không quyết định contract dữ liệu.
+Catalog Shopify tạo option `Color` và nhãn option của Product Type (`sizeLabel`, ví dụ Size hoặc Dung tích), chỉ xuất tổ hợp được bật. Legacy chưa có catalog vẫn dùng `Size`. Thêm option thứ ba hoặc finish cần mở rộng contract và adapter có chủ ý; không ghép tên vào size để che thiếu model.
 
 Sau khi nối các điểm trên, chạy ít nhất test geometry, product mockup, material assets, server/storefront, package verification và một lượt export WebP thật cho mọi view của kind mới. Kiểm tra catalog create flow tạo đúng defaults, save/reload giữ đúng kind, Shopify draft có option phù hợp, và mockup runtime dùng đúng surface thay vì fallback.
+
+## Catalog Product Type và bề mặt in (2026-09-13)
+
+Sau khi asset đã được kiểm tra theo native-alpha-v4, tích hợp qua route **Loại sản phẩm**. Product Type là mẫu cụ thể; `kind` chỉ là nhóm/renderer capability. Thêm một mẫu áo trong nhóm áo thun không cần mở rộng enum hoặc tạo lại engine.
+
+1. Tạo hoặc nhân bản Product Type, đặt tên mẫu trung thực với nguồn ảnh. Không gán thông số nhà cung cấp cho ảnh generic.
+2. Khai báo colors (ID, tên, mã, hex), sizes/dung tích, cost nullable, giá mặc định và currency. Chọn các tổ hợp hợp lệ trong ma trận; không tái tạo ID khi đổi tên.
+3. Khai báo `surfaces`: kích thước mm, DPI, safe inset, gap gần quai đối với wrap và view sử dụng. `sizes[].surfaceOverrides` ghi đè kích thước cho size/dung tích cần thiết.
+4. Áo dùng các bề mặt flat trước/sau. Cốc mới dùng một bề mặt wrap: front nhìn nửa trái, back nhìn nửa phải của cùng canvas trải. Chọn single/opposed/continuous khi áp design; không mirror chữ để làm góc đối diện. Góc mới hoặc hình dáng khác cần source/mapping đã nghiệm thu, không giả định có sẵn.
+5. `templateKind` chọn bộ asset đã tích hợp; `templateRevision` giữ revision nguồn. Vùng `quad` là mapping artwork trong ảnh, không phải silhouette/alpha của sản phẩm. Đổi quad không được dùng để vá lẹm biên.
+6. Dùng **Áp dụng lên sản phẩm** từ design để chọn nhiều mẫu và màu/size. Product lưu `catalog.typeSnapshot`, layouts và variants; sửa type gốc không tự đổi sản phẩm đã tạo.
+7. Dùng cập nhật từ mẫu trong Products để review từng phần giá/palette/vùng in. Giữ giá override, variant ID và SKU; thêm biến thể mới có chủ ý. Đổi artwork/vùng in cần tạo và duyệt mockup mới.
+8. Kiểm preview và WebP ở từng góc hỗ trợ, màu sáng/tối và background tương phản. Kiểm chữ không đảo, safe area, vùng gần quai, đổi size, lưu/reload và file đã xuất. Ghi evidence vào thư mục artifact theo đợt.
+
+`shared/catalog-types.ts` là contract dữ liệu; `shared/catalog.mjs` validation/seed/migration; `shared/print-layout.mjs` giới hạn vật lý và profile theo size; `src/lib/product-mockup.ts` render. Ảnh đã duyệt chứa snapshot và không bị render đè khi sửa Product Type. Sync Shopify kiểm fingerprint thị giác trước khi dùng ảnh.
+
+Migration sản phẩm cũ giữ hai flat surfaces và aspect canvas cũ, kể cả cốc. Chỉ mẫu/sản phẩm mới sử dụng wrap mặc định. Điều này bảo toàn ảnh cũ; không coi migration là hành động tự thiết kế lại bố cục đã lưu.

@@ -1,0 +1,142 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "assets/product-sources/expansion-15/water-bottle-back-v1.png",
+  "sourceSha256": "231a9da3cfb5a739898c39f697e2cf0968ac012390c2cc714f1484be6729e12f",
+  "source": {
+    "width": 1254,
+    "height": 1254,
+    "transparentPixels": 1243330,
+    "solidPixels": 317260,
+    "partialPixels": 11926,
+    "borderNonZeroPixels": 0,
+    "borderMaxAlpha": 0
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.8042911877394635,
+    "sourceCrop": {
+      "left": 427,
+      "top": 93,
+      "width": 402,
+      "height": 1107,
+      "mode": "native-alpha-content-window",
+      "framingAlphaThreshold": 2,
+      "margin": 27,
+      "discardedAlpha": {
+        "nonZeroPixels": 10,
+        "alphaSum": 10,
+        "maxAlpha": 1
+      }
+    },
+    "placement": {
+      "left": 351,
+      "top": 67,
+      "width": 323,
+      "height": 890
+    },
+    "productBounds": {
+      "left": 376,
+      "top": 92,
+      "right": 647,
+      "bottom": 930,
+      "width": 272,
+      "height": 839
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "coated-metal",
+    "shadowType": "foot",
+    "alphaWeightedBlurSigma": 20.48,
+    "whiteReference": 133,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.8,
+    "detailStrength": 0.2,
+    "maximumHighlight": 0.12,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 433720,
+      "sha256": "81d479752bfd892604afbff6d4e0c40a831c22d12c8e459e0012a8c4caf60e3a"
+    },
+    "backdrop": {
+      "bytes": 31375,
+      "sha256": "69dacb5ccda31ab9a4d1994c5c8ea0e07e1a20ed7dcc2cf415eff70cf4cb1d8c"
+    },
+    "shadow": {
+      "bytes": 7540,
+      "sha256": "9e028a901c21dbca2d4d4068627c222ad50aed5efe97820c6f5f909e7f4ac065"
+    },
+    "optical": {
+      "bytes": 241758,
+      "sha256": "53e5b1ec71cb51fd084ee0c8d6420c5a08053a509677c7d11909ea8766a087ba"
+    },
+    "masterSource": {
+      "bytes": 420020,
+      "sha256": "f666e1f13b6fc6316b8c1a23aba84a45cb795337510872376513e6dc6f8f8422"
+    },
+    "material": {
+      "bytes": 338073,
+      "sha256": "95db74c03430594da881454fb1b7abbc35b201529d32d6413e4871788bd6a3b5"
+    },
+    "masterWhite": {
+      "bytes": 146778,
+      "sha256": "abfbd3d8ec3c6010b8131fc83bd4b9fedbe70edb76521c8096141dc406681dc5"
+    },
+    "preview-red": {
+      "bytes": 202263,
+      "sha256": "d61e7ef51f07d5c27de77ea0aa01070bd213cad47a4bce8181fa49d163c009dd"
+    },
+    "preview-black": {
+      "bytes": 147358,
+      "sha256": "8e580d538ce0d47c3947a5266fb6273a26084d8202ea4fa3cb12cfddf1ca7354"
+    },
+    "preview-white": {
+      "bytes": 146778,
+      "sha256": "abfbd3d8ec3c6010b8131fc83bd4b9fedbe70edb76521c8096141dc406681dc5"
+    },
+    "preview-navy": {
+      "bytes": 174132,
+      "sha256": "7eb23a50eaffed2b44d93679c0c36761ff8de7de895c7d7794cc6caabb15496c"
+    },
+    "edges-red-4x": {
+      "bytes": 57002,
+      "sha256": "0be08956f35e9ad214c530864c1e4610904bc2f7a9be148781e82890971e300e"
+    },
+    "edges-black-4x": {
+      "bytes": 44123,
+      "sha256": "59fc65ab94112a1248f73cc10588e4fab0c9e289093c709a7200b3b13bcde80d"
+    },
+    "edges-white-4x": {
+      "bytes": 43016,
+      "sha256": "9209d292514b123db4692bfabe8892167e82629d84620d3ae970fdb11b34b292"
+    },
+    "edges-navy-4x": {
+      "bytes": 50782,
+      "sha256": "db2cd1af9c87d2b7a2f7e4fd277ab7b5007895ea4f37af5e03d4d449b24985b3"
+    }
+  }
+}

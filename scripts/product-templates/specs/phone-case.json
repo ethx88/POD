@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "phone-case",
+  "materialType": "polymer",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/expansion-15/phone-case-front-v1.png",
+      "printQuad": {
+        "left": 0.33,
+        "top": 0.36,
+        "right": 0.67,
+        "bottom": 0.85
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/expansion-15/phone-case-back-v1.png",
+      "printQuad": {
+        "left": 0.33,
+        "top": 0.36,
+        "right": 0.67,
+        "bottom": 0.85
+      }
+    }
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "tumbler",
+  "materialType": "coated-metal",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/tumbler.json",
+    "sha256": "37df64244a1590d9bc77ff2f30f11f197bf1fe7737a2fda8553b3bcb9c6b9e1d"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "foot"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "coated-metal",
+      "shadowType": "foot",
+      "original": {
+        "path": "assets/product-sources/expansion-15/tumbler-front-v1.png",
+        "sha256": "fd4a8bd9d43892f473a8e66edb9c68e0388943e38c067d0659ccfff80dc6252f",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/tumbler-front-v1.png",
+        "sha256": "fd4a8bd9d43892f473a8e66edb9c68e0388943e38c067d0659ccfff80dc6252f"
+      },
+      "outputDir": "artifacts/product-templates/tumbler/front",
+      "printQuad": {
+        "left": 0.335,
+        "top": 0.25,
+        "right": 0.665,
+        "bottom": 0.84
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7760443622920518,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 25,
+          "top": 25,
+          "width": 973,
+          "height": 973
+        },
+        "productBounds": {
+          "left": 310,
+          "top": 93,
+          "right": 713,
+          "bottom": 931,
+          "width": 404,
+          "height": 839
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 674366,
+          "sha256": "b4cea4c03fa6fa7b429b51b91faab46adaadb076ddb85e623f6e2ba50070c16e"
+        },
+        "shadow": {
+          "bytes": 7842,
+          "sha256": "61c0d832c5ebabe3ffd1bd75097f8df9c25db1a635a464ba2bee748b40cfb358"
+        },
+        "optical": {
+          "bytes": 412505,
+          "sha256": "a1a79719b38b875cfb7c4b21ef114e52bf72f83526f5e7f6c2e550763fdf38c2"
+        }
+      }
+    },
+    "back": {
+      "materialType": "coated-metal",
+      "shadowType": "foot",
+      "original": {
+        "path": "assets/product-sources/expansion-15/tumbler-back-v1.png",
+        "sha256": "158fa11580e2bb19e4114710876540052becc13b937af22f22a8a2b14333fdcf",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/tumbler-back-v1.png",
+        "sha256": "158fa11580e2bb19e4114710876540052becc13b937af22f22a8a2b14333fdcf"
+      },
+      "outputDir": "artifacts/product-templates/tumbler/back",
+      "printQuad": {
+        "left": 0.335,
+        "top": 0.25,
+        "right": 0.665,
+        "bottom": 0.84
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7746125461254612,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 26,
+          "top": 26,
+          "width": 971,
+          "height": 971
+        },
+        "productBounds": {
+          "left": 309,
+          "top": 93,
+          "right": 713,
+          "bottom": 931,
+          "width": 405,
+          "height": 839
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 647204,
+          "sha256": "52b2ac8cc459d77dca73c700885a5b49340dec982f49cf40cd65725c32e5ad92"
+        },
+        "shadow": {
+          "bytes": 7929,
+          "sha256": "ddf7c4f75235464c03c9b3f5f461ca4b6bdc5c4ad47f407c5459210731b7018e"
+        },
+        "optical": {
+          "bytes": 369734,
+          "sha256": "8432f26c7157469de4d609189d6df5cad1aba86d7822458e879adbfc940258fe"
+        }
+      }
+    }
+  }
+}

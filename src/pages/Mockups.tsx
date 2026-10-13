@@ -2,12 +2,16 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import type {PointerEvent as ReactPointerEvent} from 'react';
 import {Camera, Check, Download, Image as ImageIcon, LoaderCircle, Pencil, Plus, RefreshCw, Save, Sparkles, Trash2, Upload, X} from 'lucide-react';
 import type {Connection, Job, Mockup, MockupRecipe, Product} from '../../shared/types';
-import {api, dateLabel, downloadBlob, fileDataUrl, newId, saveRecord} from '../lib/api';
+import {api, dateLabel, downloadBlob, fileDataUrl, newId, saveRecord, deleteRecord} from '../lib/api';
 import {Chips, Empty, IconButton, PageHeader, Segmented, StatusPill, TableWrap, ViewToggle} from '../components/ui';
 import {ProductPreview} from '../editor/ProductPreview';
 import {drawFlatArtwork} from '../editor/geometry.mjs';
 import {renderProductMockup} from '../lib/product-mockup';
+import {createCatalogLifestyleRecipe, lifestyleSurface, prepareCatalogLifestyleArtwork} from '../lib/lifestyle-catalog';
+import {catalogLifestyleVisualState, countCurrentApprovedMockups, LIFESTYLE_PROJECTION} from '../../shared/mockup-readiness.mjs';
 import {canvasToBlob, getMaskCompatibility, isRecipeOutdated, isSafeImageSource, loadMockupImage, normalizeQuad, renderMockup, validateQuad, type Quad} from '../lib/mockup-renderer';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, mockupCompositor, mockupProjection, hasCatalogSnapshot} from '../../shared/catalog.mjs';
+import {layoutDrawsInk, resolvePrintSurface} from '../../shared/print-layout.mjs';
 import {byNewest, matches, useStudio} from '../studio';
 import './mockups.css';
 
@@ -22,7 +26,7 @@ type Background = {url: string; name: string; assetId?: string; source: string};
 function assetIdFromUrl(url: string) { return /^\/assets\/([0-9a-f-]+)$/i.exec(url)?.[1]; }
 function fileTitle(name: string) { return name.replace(/\.[^.]+$/, '').slice(0, 90) || 'Mockup'; }
 function isApproved(mockup: Mockup) { return mockup.status === 'approved' || mockup.status === 'ready'; }
-function kindLabel(mockup: Mockup) { return mockup.templateRecipe ? 'Mẫu sản phẩm' : mockup.recipe ? 'Ảnh lifestyle' : 'Ảnh đã lưu'; }
+function kindLabel(mockup: Mockup) { return mockup.templateRecipe ? 'Mẫu sản phẩm' : mockup.recipe || mockup.lifestyleRecipe ? 'Ảnh lifestyle' : 'Ảnh đã lưu'; }
 
 function preparedArtwork(image: HTMLImageElement, version: 1 | 2, placement: MockupRecipe['productSnapshot']['placement'], exportWidth: number, exportHeight: number, maxDimension: number) {
   if (version === 1) return {image, width: image.naturalWidth, height: image.naturalHeight};
@@ -43,14 +47,17 @@ export function MockupsPage() {
   const {state, search} = studio;
   const products = useMemo(() => state.products, [state.products]);
   const [tab, setTab] = useState<Tab>('template');
-  const [productId, setProductId] = useState(products[0]?.id ?? '');
-  const product = products.find((item) => item.id === productId) ?? products[0];
+  const [productId, setProductId] = useState(()=>new URLSearchParams(window.location.hash.split('?')[1]).get('product')??products[0]?.id??'');
+  const selectedProduct = products.find((item) => item.id === productId) ?? products[0];
+  const needsCatalogRepair = Boolean(selectedProduct?.catalog) && !hasCatalogSnapshot(selectedProduct);
+  const product = needsCatalogRepair ? undefined : selectedProduct;
   const [background, setBackground] = useState<Background | null>(null), [baseImage, setBaseImage] = useState<LoadedImage | null>(null);
   const [maskUrl, setMaskUrl] = useState(''), [maskImage, setMaskImage] = useState<LoadedImage | null>(null), [maskNote, setMaskNote] = useState('');
   const [quad, setQuad] = useState<Quad>(INITIAL_QUAD), [texture, setTexture] = useState(34), [shadow, setShadow] = useState(0), [displacement, setDisplacement] = useState(9), [opacity, setOpacity] = useState(94);
   const [showComposite, setShowComposite] = useState(true), [busy, setBusy] = useState(false), [renderError, setRenderError] = useState(''), [dragging, setDragging] = useState<number | null>(null);
   const [snapshot, setSnapshot] = useState<MockupRecipe['productSnapshot'] | null>(null), [editingMockupId, setEditingMockupId] = useState(''), [recipeWarning, setRecipeWarning] = useState('');
   const [recipeVersion, setRecipeVersion] = useState<1 | 2>(2);
+  const [lifestyleView, setLifestyleView] = useState<'front'|'back'>('front'), [lifestyleSnapshot, setLifestyleSnapshot] = useState<Product | null>(null);
   const [templateView, setTemplateView] = useState<'front' | 'back'>('front'), [templateSnapshot, setTemplateSnapshot] = useState<Product | null>(null), [templateEditingId, setTemplateEditingId] = useState(''), [templateWarning, setTemplateWarning] = useState('');
   const [connectionId, setConnectionId] = useState(''), [prompt, setPrompt] = useState('Ảnh lifestyle chân thực của một người mẫu mặc áo trơn, chính diện, ánh sáng mềm, vùng ngực rõ và không có hình in.'), [aiJobId, setAiJobId] = useState('');
   const [savedFilter, setSavedFilter] = useState('all');
@@ -62,9 +69,28 @@ export function MockupsPage() {
   const manualPlacement = snapshot?.placement ?? product?.placement;
   const manualExportWidth = snapshot?.exportWidth ?? product?.exportWidth ?? 1800;
   const manualExportHeight = snapshot?.exportHeight ?? product?.exportHeight ?? 2400;
-  const templateProduct = templateSnapshot ?? product;
+  const rawLifestyleProduct = lifestyleSnapshot ?? product;
+  const lifestyleNeedsRepair = Boolean(rawLifestyleProduct?.catalog) && !hasCatalogSnapshot(rawLifestyleProduct);
+  const lifestyleProduct = lifestyleNeedsRepair ? undefined : rawLifestyleProduct;
+  // Legacy recipes retain their original projection until the user explicitly selects the current product.
+  const catalogLifestyle = !snapshot && !!lifestyleProduct?.catalog;
+  const lifestyleHasInk = catalogLifestyle ? lifestyleSurface(lifestyleProduct!, lifestyleView).hasInk : !!artworkUrl;
+  const rawTemplateProduct = templateSnapshot ?? product;
+  const templateNeedsRepair = Boolean(rawTemplateProduct?.catalog) && !hasCatalogSnapshot(rawTemplateProduct);
+  const templateProduct = templateNeedsRepair ? undefined : rawTemplateProduct;
   const templateArtworkUrl = templateView === 'back' ? templateProduct?.backArtworkUrl ?? '' : templateProduct?.artworkUrl ?? '';
   const templatePlacement = templateView === 'back' ? templateProduct?.backPlacement ?? templateProduct?.placement : templateProduct?.placement;
+  // A text only layout has no artwork URL, so the layers of the printed surface decide whether the export carries ink.
+  // A layered layout renders through the compositor, which skips the layers that draw nothing, and the stored
+  // artwork URL never reaches it. layoutDrawsInk holds every one of those readings, the flat artwork of a layerless
+  // layout included, and all of them follow the selected color, the one the export renders, so an artwork the color
+  // overrides with a blank counts as blank here too.
+  const templateSurface = resolvePrintSurface(templateProduct?.catalog, templateView);
+  const templateLayout = templateProduct?.catalog?.layouts.find((layout) => layout.surfaceId === templateSurface?.id);
+  const templateColorId = templateProduct?.catalog?.selectedColorId ?? '';
+  const templateHasInk = templateLayout
+    ? layoutDrawsInk(templateLayout, templateSurface, templateColorId)
+    : !!templateArtworkUrl;
 
   const allMockups = byNewest(state.mockups);
   const pendingCount = allMockups.filter((mockup) => !isApproved(mockup)).length;
@@ -92,11 +118,20 @@ export function MockupsPage() {
   }, [maskUrl, baseImage]);
   useEffect(() => {
     let active = true;
-    if (tab !== 'lifestyle' || !baseImage || !artworkUrl || !manualPlacement || quadError) return;
-    loadMockupImage(artworkUrl).then((artwork) => {
+    if (tab !== 'lifestyle' || !baseImage || !manualPlacement || quadError) return;
+    if (!lifestyleHasInk) {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const scale = Math.min(1, 640 / Math.max(baseImage.width, baseImage.height));
+        canvas.width = Math.max(1, Math.round(baseImage.width * scale)); canvas.height = Math.max(1, Math.round(baseImage.height * scale));
+        canvas.getContext('2d')?.drawImage(baseImage.image, 0, 0, canvas.width, canvas.height);
+      }
+      setRenderError('');
+      return;
+    }
+    prepareLifestyleArtwork(1200).then((prepared) => {
       if (!active) return;
       try {
-        const prepared = preparedArtwork(artwork, recipeVersion, manualPlacement, manualExportWidth, manualExportHeight, 1200);
         const output = renderMockup({background: baseImage.image, backgroundWidth: baseImage.width, backgroundHeight: baseImage.height, artwork: prepared.image, artworkWidth: prepared.width, artworkHeight: prepared.height, quad, texture, shadow, displacement, opacity, occlusionMask: maskImage?.image, occlusionWidth: maskImage?.width, occlusionHeight: maskImage?.height, guides: true, maxDimension: 640});
         const canvas = canvasRef.current;
         if (canvas) { canvas.width = output.width; canvas.height = output.height; canvas.getContext('2d')?.drawImage(output, 0, 0); }
@@ -104,12 +139,13 @@ export function MockupsPage() {
       } catch (error) { setRenderError((error as Error).message); }
     }).catch((error) => active && setRenderError((error as Error).message));
     return () => { active = false; };
-  }, [artworkUrl, baseImage, displacement, manualExportHeight, manualExportWidth, manualPlacement, maskImage, opacity, quad, quadError, recipeVersion, shadow, showComposite, tab, texture]);
+  }, [artworkUrl, baseImage, displacement, manualExportHeight, manualExportWidth, manualPlacement, maskImage, opacity, quad, quadError, recipeVersion, shadow, showComposite, tab, texture, catalogLifestyle, lifestyleProduct, lifestyleView, lifestyleHasInk]);
 
   function resetComposer() {
     setQuad(INITIAL_QUAD);
     setRecipeVersion(2);
     setSnapshot(null);
+    setLifestyleSnapshot(null);
     setEditingMockupId('');
     setRecipeWarning('');
   }
@@ -153,14 +189,21 @@ export function MockupsPage() {
     }
   }
 
+  async function prepareLifestyleArtwork(maxDimension: number) {
+    if (catalogLifestyle && lifestyleProduct) return prepareCatalogLifestyleArtwork(lifestyleProduct, lifestyleView);
+    const artwork = await loadMockupImage(artworkUrl);
+    return preparedArtwork(artwork, recipeVersion, manualPlacement!, manualExportWidth, manualExportHeight, maxDimension);
+  }
+
   async function finalCanvas(maxDimension: number) {
     if (!baseImage || !product || !manualPlacement || quadError) throw new Error(quadError || 'Chưa đủ ảnh để kết xuất.');
-    const artwork = await loadMockupImage(artworkUrl);
-    const prepared = preparedArtwork(artwork, recipeVersion, manualPlacement, manualExportWidth, manualExportHeight, 2400);
+    if (maskUrl && !maskImage) throw new Error('Ảnh vùng che chưa tải được. Hãy chờ hoặc chọn lại ảnh trước khi kết xuất.');
+    const prepared = await prepareLifestyleArtwork(2400);
     return renderMockup({background: baseImage.image, backgroundWidth: baseImage.width, backgroundHeight: baseImage.height, artwork: prepared.image, artworkWidth: prepared.width, artworkHeight: prepared.height, quad, texture, shadow, displacement, opacity, occlusionMask: maskImage?.image, occlusionWidth: maskImage?.width, occlusionHeight: maskImage?.height, maxDimension});
   }
 
   async function exportWebp(save = false) {
+    if (!product) return;
     setBusy(true);
     try {
       const output = await finalCanvas(2048), blob = await canvasToBlob(output, 'image/webp', .92), stored = state.mockups.find((mockup) => mockup.id === editingMockupId);
@@ -168,14 +211,17 @@ export function MockupsPage() {
       if (save) {
         const file = new File([blob], `${title}.webp`, {type: 'image/webp'});
         const asset = await api<{url: string}>('/api/assets', {name: file.name, dataUrl: await fileDataUrl(file)});
-        const id = editingMockupId || newId();
-        const recipe: MockupRecipe = {version: recipeVersion, backgroundUrl: background!.url, backgroundName: background!.name, maskUrl: maskUrl || undefined, quad: quad.map((point) => ({...point})) as Quad, texture, shadow, opacity, displacement, productSnapshot: {title: snapshot?.title ?? product!.title, artworkUrl, placement: {...manualPlacement!}, exportWidth: manualExportWidth, exportHeight: manualExportHeight}};
-        await saveRecord('mockups', {id, title, productId: product!.id, imageUrl: asset.url, createdAt: stored?.createdAt ?? new Date().toISOString(), source: stored?.source ?? background!.source, status: 'draft', recipe});
+        const id = stored && !isApproved(stored) ? stored.id : newId();
+        const composition = {backgroundUrl: background!.url, backgroundName: background!.name, maskUrl: maskUrl || undefined, quad: quad.map((point) => ({...point})) as Quad, texture, shadow, opacity, displacement};
+        const lifestyleRecipe = catalogLifestyle ? createCatalogLifestyleRecipe(lifestyleProduct!, lifestyleView, composition) : undefined;
+        const recipe: MockupRecipe | undefined = lifestyleRecipe ? undefined : {version: recipeVersion, ...composition, productSnapshot: {title: snapshot?.title ?? product!.title, artworkUrl, placement: {...manualPlacement!}, exportWidth: manualExportWidth, exportHeight: manualExportHeight}};
+        await saveRecord('mockups', {id, title, productId: product!.id, imageUrl: asset.url, createdAt: id === stored?.id ? stored.createdAt : new Date().toISOString(), source: stored?.source ?? background!.source, status: 'draft', ...(lifestyleRecipe ? {lifestyleRecipe} : {recipe})});
         setEditingMockupId(id);
-        setSnapshot(recipe.productSnapshot);
+        setSnapshot(recipe?.productSnapshot ?? null);
+        setLifestyleSnapshot(lifestyleRecipe?.product ?? null);
         setRecipeWarning('');
         await studio.refresh();
-        studio.notify('Đã lưu recipe và ảnh WebP; mockup trở lại bản nháp cần duyệt');
+        studio.notify(stored && isApproved(stored) ? 'Đã lưu bản nháp mới; giữ nguyên mockup đã duyệt' : 'Đã lưu recipe và ảnh WebP; mockup trở lại bản nháp cần duyệt');
       } else {
         downloadBlob(blob, `${title}.webp`);
         studio.notify(`Đã xuất WebP ${output.width} × ${output.height}`);
@@ -188,25 +234,27 @@ export function MockupsPage() {
   }
 
   async function exportTemplate(save = false) {
+    if (!product) return;
     if (!templateProduct) return;
     setBusy(true);
     try {
-      const output = await renderProductMockup(templateProduct, {view: templateView, maxDimension: 2048});
+      const output = await renderProductMockup(templateProduct, {view: templateView, maxDimension: 2048, strict: true});
       const blob = await canvasToBlob(output, 'image/webp', .92);
       const stored = state.mockups.find((mockup) => mockup.id === templateEditingId);
       const side = templateView === 'front' ? 'mặt trước' : 'mặt sau';
-      const title = stored?.title ?? `${templateProduct.title} · ${side}`;
+      const colorName=templateProduct.catalog?.typeSnapshot.colors.find(c=>c.id===templateProduct.catalog?.selectedColorId)?.name;
+      const title = stored?.title ?? `${templateProduct.title}${colorName?' · '+colorName:''} · ${side}`;
       if (save) {
         const file = new File([blob], `${title}.webp`, {type: 'image/webp'});
         const asset = await api<{url: string}>('/api/assets', {name: file.name, dataUrl: await fileDataUrl(file)});
-        const id = templateEditingId || newId();
+        const id = stored && !isApproved(stored) ? stored.id : newId();
         const productSnapshot = structuredClone(templateProduct);
-        await saveRecord('mockups', {id, title, productId: templateProduct.id, imageUrl: asset.url, createdAt: stored?.createdAt ?? new Date().toISOString(), source: 'product-template', status: 'draft', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', view: templateView, product: productSnapshot}});
+        await saveRecord('mockups', {id, title, productId: templateProduct.id, imageUrl: asset.url, createdAt: id === stored?.id ? stored.createdAt : new Date().toISOString(), source: 'product-template', status: 'draft', templateRecipe: {version: 2, templateRevision: 'native-alpha-v4', compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, view: templateView, product: productSnapshot}});
         setTemplateEditingId(id);
         setTemplateSnapshot(productSnapshot);
         setTemplateWarning('');
         await studio.refresh();
-        studio.notify('Đã lưu mockup WebP. Duyệt ảnh trước khi đồng bộ Shopify.');
+        studio.notify(stored && isApproved(stored) ? 'Đã lưu bản nháp mới; giữ nguyên mockup đã duyệt' : 'Đã lưu mockup WebP. Duyệt ảnh trước khi đồng bộ Shopify.');
       } else {
         downloadBlob(blob, `${title}.webp`);
         studio.notify(`Đã xuất WebP ${output.width} × ${output.height}`);
@@ -247,20 +295,41 @@ export function MockupsPage() {
   }
 
   function openRecipe(mockup: Mockup) {
+    const frozen = mockup.templateRecipe?.product ?? mockup.lifestyleRecipe?.product;
+    const owner = products.find(item => item.id === mockup.productId);
+    if ((frozen?.catalog && !hasCatalogSnapshot(frozen)) || (owner?.catalog && !hasCatalogSnapshot(owner))) { studio.notify('Catalog đã lưu không hợp lệ. Hãy sửa catalog rõ ràng; dữ liệu và ảnh đã lưu được giữ nguyên.', {error: true}); return; }
+
     if (mockup.templateRecipe) {
       const recipe = mockup.templateRecipe;
       if (recipe.version !== 1 && recipe.version !== 2) { studio.notify('Mẫu sản phẩm này chưa được hỗ trợ.', {error: true}); return; }
-      const currentRevision = recipe.version === 2 && recipe.templateRevision === 'native-alpha-v4';
+      const currentRevision = recipe.version === 2 && recipe.templateRevision === 'native-alpha-v4'
+        && mockupCompositor(recipe.product, recipe.compositor, recipe.view) === MOCKUP_COMPOSITOR
+        && mockupProjection(recipe.product, recipe.projection) === MOCKUP_PROJECTION;
       setProductId(products.some((item) => item.id === recipe.product.id) ? recipe.product.id : products[0]?.id ?? '');
       setTemplateView(recipe.view);
       setTemplateSnapshot(structuredClone(recipe.product));
       setTemplateEditingId(currentRevision ? mockup.id : '');
-      setTemplateWarning(currentRevision ? '' : 'Nguồn ảnh mẫu của mockup này đã thay đổi. Studio đang dùng thiết kế cũ trên mẫu mới để bạn tạo một bản mới; ảnh đã lưu sẽ không bị ghi đè.');
+      setTemplateWarning(currentRevision ? '' : 'Nguồn ảnh mẫu hoặc phép chiếu của mockup này đã thay đổi. Studio đang dùng thiết kế cũ trên mẫu mới để bạn tạo một bản mới; ảnh đã lưu sẽ không bị ghi đè.');
       setTab('template');
       window.scrollTo({top: 0, behavior: 'smooth'});
       return;
     }
     const current = products.find((item) => item.id === mockup.productId);
+    if (mockup.lifestyleRecipe) {
+      const recipe = mockup.lifestyleRecipe;
+      if (recipe.version !== 1 || recipe.projection !== LIFESTYLE_PROJECTION || recipe.compositor !== MOCKUP_COMPOSITOR || !recipe.product?.catalog || !Array.isArray(recipe.quad) || recipe.quad.length !== 4 || validateQuad(recipe.quad)) { studio.notify('Recipe lifestyle chưa được hỗ trợ.', {error: true}); return; }
+      if (!current) { studio.notify('Sản phẩm gốc không còn tồn tại.', {error: true}); return; }
+      setProductId(current.id);
+      setBackground({url: recipe.backgroundUrl, name: recipe.backgroundName ?? 'Ảnh nền đã lưu', assetId: assetIdFromUrl(recipe.backgroundUrl), source: mockup.source ?? 'recipe'});
+      setMaskUrl(recipe.maskUrl ?? ''); setQuad(normalizeQuad(recipe.quad));
+      setTexture(recipe.texture); setShadow(recipe.shadow); setOpacity(recipe.opacity); setDisplacement(recipe.displacement);
+      setSnapshot(null); setLifestyleSnapshot(structuredClone(recipe.product)); setLifestyleView(recipe.view);
+      setEditingMockupId(mockup.id); setShowComposite(true); setTab('lifestyle');
+      const outdated = JSON.stringify(catalogLifestyleVisualState(recipe.product, recipe)) !== JSON.stringify(catalogLifestyleVisualState(current, recipe));
+      setRecipeWarning(outdated ? 'Mockup giữ các lớp, màu và bề mặt đã lưu. Sản phẩm hiện tại đã thay đổi; tạo bản mới để dùng thiết kế hiện tại.' : '');
+      window.scrollTo({top: 0, behavior: 'smooth'});
+      return;
+    }
     if (!mockup.recipe) { studio.notify('Mockup cũ chỉ có ảnh đã kết xuất, không có recipe để sửa.', {error: true}); return; }
     if (!current) { studio.notify('Sản phẩm gốc không còn tồn tại hoặc không còn artwork.', {error: true}); return; }
     const recipe = mockup.recipe;
@@ -273,7 +342,8 @@ export function MockupsPage() {
     setShadow(recipe.shadow);
     setOpacity(recipe.opacity);
     setDisplacement(recipe.displacement);
-    setSnapshot(recipe.productSnapshot);
+    setSnapshot(structuredClone(recipe.productSnapshot));
+    setLifestyleSnapshot(null);
     setRecipeVersion(recipe.version);
     setEditingMockupId(mockup.id);
     setShowComposite(true);
@@ -287,7 +357,9 @@ export function MockupsPage() {
     const approved = isApproved(mockup);
     setBusy(true);
     try {
-      await saveRecord('mockups', {...mockup, status: approved ? 'draft' : 'approved'});
+      const updatedMockup: Mockup = {...mockup, status: approved ? 'draft' : 'approved'};
+      await saveRecord('mockups', updatedMockup);
+      // The API atomically demotes products when their last current proof is revoked.
       await studio.refresh();
       studio.notify(approved ? 'Đã chuyển mockup về bản nháp' : 'Đã duyệt mockup để dùng cho listing');
     } catch (error) {
@@ -297,7 +369,47 @@ export function MockupsPage() {
     }
   }
 
-  const removeMockup = (mockup: Mockup) => studio.removeWithUndo('mockups', mockup, `Đã xóa “${mockup.title}”`);
+  async function removeMockup(mockup: Mockup) {
+    setBusy(true);
+    try {
+      const before = await api<typeof state>('/api/state');
+      const original = before.mockups.find(item => item.id === mockup.id);
+      if (!original) return;
+      const previous = before.products.find(item => item.id === original.productId);
+      await deleteRecord('mockups', original.id);
+      const deleted = await api<typeof state>('/api/state');
+      const demoted = deleted.products.find(item => item.id === original.productId);
+      const content = (value: Product & {updatedAt?: string}) => { const {status, revision, updatedAt, ...rest} = value; return JSON.stringify(rest); };
+      const mayRestoreReady = previous && demoted && hasCatalogSnapshot(previous)
+        && ['ready', 'synced'].includes(previous.status) && demoted.status === 'draft'
+        && Number.isSafeInteger(previous.revision) && demoted.revision === previous.revision! + 1
+        && content(previous) === content(demoted)
+        && countCurrentApprovedMockups(previous, before.mockups, before.mockupApprovals) > 0;
+      await studio.refresh();
+      studio.notify(`Đã xóa “${original.title}”`, {undo: async () => {
+        try {
+          const current = await api<typeof state>('/api/state');
+          if (current.mockups.some(item => item.id === original.id)) throw new Error('Mockup này đã được tạo lại. Hoàn tác không ghi đè bản hiện tại.');
+          const response = await fetch('/api/records/mockups', {method: 'POST', headers: {'content-type': 'application/json', 'if-none-match': '*'}, body: JSON.stringify(original)});
+          const restored = await response.json();
+          if (!response.ok) throw new Error(restored.error || 'Không thể khôi phục mockup.');
+          const fresh = await api<typeof state>('/api/state');
+          const owner = fresh.products.find(item => item.id === original.productId);
+          const unchanged = owner && demoted && JSON.stringify(owner) === JSON.stringify(demoted)
+            && JSON.stringify(current.products.find(item => item.id === original.productId)) === JSON.stringify(demoted);
+          if (mayRestoreReady && unchanged && countCurrentApprovedMockups(owner!, fresh.mockups, fresh.mockupApprovals) > 0) {
+            await saveRecord('products', {...owner!, status: 'ready'});
+            studio.notify(previous!.status === 'synced' ? 'Đã khôi phục mockup và trạng thái Sẵn sàng. Hãy đồng bộ lại Shopify.' : 'Đã khôi phục mockup và trạng thái Sẵn sàng.');
+          } else studio.notify('Đã khôi phục mockup. Trạng thái sản phẩm hiện tại được giữ; hãy kiểm tra và đánh dấu Sẵn sàng khi phù hợp.');
+          await studio.refresh();
+        } catch (error) { await studio.refresh(); studio.notify((error as Error).message, {error: true}); }
+      }});
+    } catch (error) {
+      studio.notify((error as Error).message, {error: true});
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function moveHandle(event: ReactPointerEvent<HTMLCanvasElement>) {
     if (dragging === null) return;
@@ -347,12 +459,13 @@ export function MockupsPage() {
           />
         }
       />
+      {(needsCatalogRepair || templateNeedsRepair || lifestyleNeedsRepair) && <p className="inline-error" role="alert">Catalog đã lưu không hợp lệ. Hãy sửa catalog rõ ràng trước khi tạo mockup; dữ liệu và ảnh đã lưu được giữ nguyên.</p>}
 
       {tab === 'template' && (
         <div className="mk-template">
           <section className="panel mk-form">
             <label className="field">Sản phẩm
-              <select value={product?.id} onChange={(event) => { setProductId(event.target.value); setTemplateSnapshot(null); setTemplateEditingId(''); setTemplateWarning(''); }}>
+              <select value={selectedProduct?.id} onChange={(event) => { setProductId(event.target.value); setTemplateSnapshot(null); setTemplateEditingId(''); setTemplateWarning(''); }}>
                 {products.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
               </select>
             </label>
@@ -367,7 +480,8 @@ export function MockupsPage() {
                 />
               </div>
             )}
-            {!templateArtworkUrl && <p className="warn-card">Mặt này chưa có artwork. File xuất sẽ là sản phẩm trơn.</p>}
+            {templateProduct?.catalog && <div className="catalog-swatches" aria-label="Màu mockup">{templateProduct.catalog.typeSnapshot.colors.filter(c=>templateProduct.catalog!.variants.some(v=>v.enabled&&v.colorId===c.id)).map(c=><button type="button" key={c.id} className={templateProduct.catalog!.selectedColorId===c.id?'selected':''} onClick={()=>{const next=structuredClone(templateProduct);next.catalog!.selectedColorId=c.id;const variant=next.catalog!.variants.find(v=>v.enabled&&v.colorId===c.id)!;next.catalog!.selectedSizeId=variant.sizeId;next.color=c.hex;setTemplateSnapshot(next);setTemplateEditingId('');setTemplateWarning('');}}><i style={{background:c.hex}}/>{c.name}</button>)}</div>}
+            {!templateHasInk && <p className="warn-card">Mặt này chưa có artwork. File xuất sẽ là sản phẩm trơn.</p>}
             {templateSnapshot && (
               <div className="mk-snapshot">
                 <span>{templateWarning || 'Đang dùng trạng thái sản phẩm đã lưu trên đúng phiên bản ảnh mẫu để tái tạo mockup.'}</span>
@@ -376,8 +490,8 @@ export function MockupsPage() {
             )}
             <p className="note-card">Màu sản phẩm, hình in, độ cong và ánh sáng được ghép nhất quán giữa bản xem trước và file WebP.</p>
             <div className="mk-actions">
-              <button type="button" className="button" disabled={busy} onClick={() => exportTemplate(false)}><Download size={16} />Xuất WebP</button>
-              <button type="button" className="button primary" disabled={busy} onClick={() => exportTemplate(true)}>
+              <button type="button" className="button" disabled={busy || !product || templateNeedsRepair} onClick={() => exportTemplate(false)}><Download size={16} />Xuất WebP</button>
+              <button type="button" className="button primary" disabled={busy || !product || templateNeedsRepair} onClick={() => exportTemplate(true)}>
                 {busy ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />}Lưu bản nháp
               </button>
             </div>
@@ -385,6 +499,7 @@ export function MockupsPage() {
           <div className="mk-template-stage">
             {templateProduct && templatePlacement && (
               <ProductPreview
+                catalog={templateProduct.catalog}
                 kind={templateProduct.kind}
                 color={templateProduct.color}
                 mockupBackgroundColor={templateProduct.mockupBackgroundColor}
@@ -396,7 +511,7 @@ export function MockupsPage() {
                 height={430}
               />
             )}
-            <span className="mk-stage-badge">{templateView === 'front' ? 'MẶT TRƯỚC' : 'MẶT SAU'} · WEBP 2048</span>
+            <span className="mk-stage-badge">{templateView === 'front' ? 'MẶT TRƯỚC' : 'MẶT SAU'} · WEBP</span>
           </div>
         </div>
       )}
@@ -405,27 +520,28 @@ export function MockupsPage() {
         <>
           <div className="mk-strip">
             <label className="field">Sản phẩm
-              <select value={product?.id} onChange={(event) => { setProductId(event.target.value); resetComposer(); }}>
+              <select value={selectedProduct?.id} onChange={(event) => { setProductId(event.target.value); resetComposer(); }}>
                 {products.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
               </select>
             </label>
-            {artworkUrl ? (
+            {catalogLifestyle && <Segmented<'front'|'back'> value={lifestyleView} onChange={setLifestyleView} options={[{id:'front',label:'Mặt trước'},{id:'back',label:'Mặt sau'}]} />}
+            {lifestyleHasInk ? (
               <div className="mk-artwork-chip">
-                <img src={artworkUrl} alt="Artwork đang dùng" />
+                {catalogLifestyle ? <ImageIcon size={24} /> : <img src={artworkUrl} alt="Artwork đang dùng" />}
                 <span>
-                  <strong>{snapshot?.title ?? product?.title}</strong>
-                  <small>Artwork gốc được giữ nguyên khi ghép lên bề mặt.</small>
+                  <strong>{snapshot?.title ?? lifestyleProduct?.title}</strong>
+                  <small>{catalogLifestyle ? 'Ghép toàn bộ lớp của màu và vùng in đã chọn. Ảnh nền giữ màu sản phẩm trong ảnh; hãy chọn ảnh phù hợp.' : 'Artwork gốc được giữ nguyên khi ghép lên bề mặt.'}</small>
                 </span>
               </div>
             ) : (
-              <p className="warn-card">Sản phẩm chưa có artwork để ghép ảnh lifestyle.</p>
+              <p className="warn-card">Bề mặt đã chọn chưa có lớp thiết kế để ghép ảnh lifestyle.</p>
             )}
             <span className="spacer" />
             {background && (
               <>
                 {editingMockupId && <button type="button" className="button" onClick={resetComposer}><Plus size={15} />Tạo bản mới</button>}
-                <button type="button" className="button" disabled={busy || Boolean(quadError) || !artworkUrl} onClick={() => exportWebp(false)}><Download size={16} />Xuất WebP</button>
-                <button type="button" className="button primary" disabled={busy || Boolean(quadError) || !artworkUrl} onClick={() => exportWebp(true)}>
+                <button type="button" className="button" disabled={busy || Boolean(quadError) || !lifestyleHasInk || !product || lifestyleNeedsRepair} onClick={() => exportWebp(false)}><Download size={16} />Xuất WebP</button>
+                <button type="button" className="button primary" disabled={busy || Boolean(quadError) || !lifestyleHasInk || !product || lifestyleNeedsRepair} onClick={() => exportWebp(true)}>
                   {busy ? <LoaderCircle className="spin" size={16} /> : <Save size={16} />}Lưu bản nháp
                 </button>
               </>
@@ -435,7 +551,7 @@ export function MockupsPage() {
           {recipeWarning && (
             <div className="mk-snapshot wide">
               <span>{recipeWarning}</span>
-              <button type="button" className="text-button" onClick={() => { setSnapshot(null); setRecipeVersion(2); setRecipeWarning(''); studio.notify('Đã chuyển sang artwork, vị trí và kích thước hiện tại. Lưu lại để cập nhật mockup.'); }}>Dùng sản phẩm hiện tại</button>
+              <button type="button" className="text-button" onClick={() => { setSnapshot(null); setLifestyleSnapshot(null); setEditingMockupId(''); setRecipeVersion(2); setRecipeWarning(''); studio.notify('Đã dùng thiết kế hiện tại. Lưu thành bản mới để giữ ảnh đã duyệt.'); }}>Dùng sản phẩm hiện tại</button>
             </div>
           )}
 
@@ -605,17 +721,17 @@ export function MockupsPage() {
                     </button>
                     <div className="item-body">
                       <h3 title={mockup.title}>{mockup.title}</h3>
-                      <p className="meta">{dateLabel(mockup.createdAt)} · WebP 2048</p>
+                      <p className="meta">{dateLabel(mockup.createdAt)} · WebP</p>
                       <StatusPill tone={approved ? 'ready' : 'pending'}>{approved ? 'Đã duyệt' : 'Chờ duyệt'}</StatusPill>
-                      <div className="item-actions">
-                        <button type="button" className={`button small ${approved ? '' : 'dark'}`} disabled={busy} onClick={() => toggleApproval(mockup)}>
-                          {approved ? 'Bỏ duyệt' : <><Check size={14} />Duyệt</>}
-                        </button>
-                        <span className="spacer" />
-                        <IconButton label="Tải WebP" disabled={busy} onClick={() => downloadSavedWebp(mockup)}><Download size={15} /></IconButton>
-                        <IconButton label="Mở lại recipe" onClick={() => openRecipe(mockup)}><Pencil size={15} /></IconButton>
-                        <IconButton label="Xóa" danger onClick={() => removeMockup(mockup)}><Trash2 size={15} /></IconButton>
-                      </div>
+                    </div>
+                    <div className="item-foot">
+                      <button type="button" className={`button small ${approved ? '' : 'dark'}`} disabled={busy} onClick={() => toggleApproval(mockup)}>
+                        {approved ? 'Bỏ duyệt' : <><Check size={14} />Duyệt</>}
+                      </button>
+                      <span className="spacer" />
+                      <IconButton label="Tải WebP" disabled={busy} onClick={() => downloadSavedWebp(mockup)}><Download size={15} /></IconButton>
+                      <IconButton label="Mở lại recipe" onClick={() => openRecipe(mockup)}><Pencil size={15} /></IconButton>
+                      <IconButton label="Xóa" danger disabled={busy} onClick={() => removeMockup(mockup)}><Trash2 size={15} /></IconButton>
                     </div>
                   </article>
                 );
@@ -640,7 +756,7 @@ export function MockupsPage() {
                       <button type="button" className={`button small ${approved ? '' : 'dark'}`} disabled={busy} onClick={() => toggleApproval(mockup)}>{approved ? 'Bỏ duyệt' : 'Duyệt'}</button>
                       <IconButton label="Tải WebP" disabled={busy} onClick={() => downloadSavedWebp(mockup)}><Download size={15} /></IconButton>
                       <IconButton label="Mở lại recipe" onClick={() => openRecipe(mockup)}><Pencil size={15} /></IconButton>
-                      <IconButton label="Xóa" danger onClick={() => removeMockup(mockup)}><Trash2 size={15} /></IconButton>
+                      <IconButton label="Xóa" danger disabled={busy} onClick={() => removeMockup(mockup)}><Trash2 size={15} /></IconButton>
                     </td>
                   </tr>
                 );

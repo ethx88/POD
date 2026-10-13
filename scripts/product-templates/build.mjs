@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { compileCutout } from '../material-v3/cutout.mjs';
+import { getMaterialProfile, validateShadowType } from '../material-v3/material-profiles.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, '../..');
@@ -44,6 +45,8 @@ export async function buildProductTemplate({ specPath, outputDir } = {}) {
 
   for (const view of ['front', 'back']) {
     const viewSpec = spec.views[view];
+    const materialType = viewSpec.materialType ?? spec.materialType;
+    const shadowType = viewSpec.shadowType ?? spec.stage.shadowType;
     const originalPath = originalPaths[view];
     const originalBytes = await fs.readFile(originalPath);
     const metadata = await sharp(originalBytes).metadata();
@@ -74,9 +77,12 @@ export async function buildProductTemplate({ specPath, outputDir } = {}) {
       outputDir: viewOutputDir,
       stageSize: spec.stage.stageSize,
       occupancy: spec.stage.occupancy,
-      materialType: spec.materialType,
+      materialType,
+      shadowType,
     });
     manifest.views[view] = {
+      materialType,
+      shadowType: compiled.material.shadowType,
       original: {
         path: relative(originalPath),
         sha256: sha256(originalBytes),
@@ -104,14 +110,16 @@ export async function buildProductTemplate({ specPath, outputDir } = {}) {
   return { manifestPath, manifest };
 }
 
-function validateSpec(value) {
+export function validateSpec(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Spec must be a JSON object');
   if (value.version !== 1) throw new Error('spec.version must be 1');
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value.kind ?? '')) {
     throw new Error('spec.kind must be a lowercase slug');
   }
-  if (!['cloth', 'ceramic'].includes(value.materialType)) {
-    throw new Error('spec.materialType must be cloth or ceramic');
+  try {
+    getMaterialProfile(value.materialType);
+  } catch (error) {
+    throw new Error(`spec.${error instanceof Error ? error.message : String(error)}`);
   }
   if (!value.views?.front?.source || !value.views?.back?.source) {
     throw new Error('spec.views.front.source and spec.views.back.source are required');
@@ -120,6 +128,9 @@ function validateSpec(value) {
   const occupancy = value.stage?.occupancy ?? 0.82;
   if (!Number.isInteger(stageSize) || stageSize < 320) throw new Error('spec.stage.stageSize must be an integer >= 320');
   if (!(occupancy > 0.5 && occupancy < 0.96)) throw new Error('spec.stage.occupancy must be between 0.5 and 0.96');
+  if (value.stage?.shadowType !== undefined) {
+    validateSpecShadowType(value.stage.shadowType, 'spec.stage.shadowType');
+  }
   for (const view of ['front', 'back']) {
     const item = value.views[view];
     if (typeof item.source !== 'string' || path.isAbsolute(item.source)) {
@@ -128,9 +139,30 @@ function validateSpec(value) {
     if (item.crop !== undefined && (!item.crop || typeof item.crop !== 'object' || Array.isArray(item.crop))) {
       throw new Error(`spec.views.${view}.crop must be an object`);
     }
+    if (item.materialType !== undefined) {
+      try {
+        getMaterialProfile(item.materialType);
+      } catch (error) {
+        throw new Error(`spec.views.${view}.${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    if (item.shadowType !== undefined) {
+      validateSpecShadowType(item.shadowType, `spec.views.${view}.shadowType`);
+    }
     if (item.printQuad !== undefined) validateQuad(item.printQuad, view);
   }
-  return { ...value, stage: { stageSize, occupancy } };
+  const stage = { stageSize, occupancy };
+  if (value.stage?.shadowType !== undefined) stage.shadowType = value.stage.shadowType;
+  return { ...value, stage };
+}
+
+function validateSpecShadowType(value, label) {
+  try {
+    validateShadowType(value);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`${label}${message.slice('shadowType'.length)}`);
+  }
 }
 
 function validateCrop(crop, width, height, view) {

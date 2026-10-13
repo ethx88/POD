@@ -37,7 +37,7 @@
         "front": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/tshirt-front.png",
+          "sourcePath": "artifacts/material-v3/source/tshirt-front.png",
           "sourceSha256": "6f1c8ab6525096828bd7d1b1ee82c9daac7a338e57797bf9469b23faec160186",
           "source": {
             "width": 1254,
@@ -171,7 +171,7 @@
         "back": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/tshirt-back.png",
+          "sourcePath": "artifacts/material-v3/source/tshirt-back.png",
           "sourceSha256": "4946695e653386ac43d7794815463ab7dfed85562f30bd41260611c829b33e67",
           "source": {
             "width": 1254,
@@ -335,7 +335,7 @@
         "front": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/sweatshirt-front.png",
+          "sourcePath": "artifacts/material-v3/source/sweatshirt-front.png",
           "sourceSha256": "19a3b8dea585361697a3e0cd27ceccc52681b79ce5272e691322ec55d2bfd520",
           "source": {
             "width": 887,
@@ -469,7 +469,7 @@
         "back": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/sweatshirt-back.png",
+          "sourcePath": "artifacts/material-v3/source/sweatshirt-back.png",
           "sourceSha256": "fe1eaf641ec138192b23d1909dbff592ac529fb8d2e8f8e5450e27ff58d1026a",
           "source": {
             "width": 887,
@@ -633,7 +633,7 @@
         "front": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/hoodie-cordless-v2-front.png",
+          "sourcePath": "artifacts/material-v3/source/hoodie-cordless-v2-front.png",
           "sourceSha256": "2cd2337bd7b1476df9d312cde27b9f95743926c3eadf5b75fb2ecb8b755feea7",
           "source": {
             "width": 1254,
@@ -774,7 +774,7 @@
         "back": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/hoodie-cordless-v2-back.png",
+          "sourcePath": "artifacts/material-v3/source/hoodie-cordless-v2-back.png",
           "sourceSha256": "c0e92dad3bef87df26e906976a7baee37b96248cf9af9192c68e642326d5cf91",
           "source": {
             "width": 1254,
@@ -945,7 +945,7 @@
         "front": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/mug-satin-front.png",
+          "sourcePath": "artifacts/material-v3/source/mug-satin-front.png",
           "sourceSha256": "93faf55bd6789d24920bb5d1d8a76a106396381d5c2477310284634ba82c45e8",
           "source": {
             "width": 1254,
@@ -1086,7 +1086,7 @@
         "back": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/mug-satin-back.png",
+          "sourcePath": "artifacts/material-v3/source/mug-satin-back.png",
           "sourceSha256": "d34cfbfde18e9ac94b136b546baab89540f5c1027f7eaeab32a652da106d3403",
           "source": {
             "width": 1254,
@@ -1257,7 +1257,7 @@
         "front": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/tote-front.png",
+          "sourcePath": "artifacts/material-v3/source/tote-front.png",
           "sourceSha256": "af594ae5f9cb9613abc0fefcd1ee59f410634d2dec6896bd2648549cfe9eaca4",
           "source": {
             "width": 887,
@@ -1391,7 +1391,7 @@
         "back": {
           "version": 3,
           "compiler": "native-alpha-cutout",
-          "sourcePath": "/Users/ethan/VibeCoding/POD-Shopify/artifacts/material-v3/source/tote-back.png",
+          "sourcePath": "artifacts/material-v3/source/tote-back.png",
           "sourceSha256": "b8651ca1cef7b51f5c25dc04c4a69c01cbda9470e8ddeeb9d8894e3a8e4e946b",
           "source": {
             "width": 887,
@@ -1520,6 +1520,4860 @@
               "bytes": 83086,
               "sha256": "d70116de37429ab8e5e49657036d4b8c8ecdfa926bea7b33b6f11ec01366f18f"
             }
+          }
+        }
+      }
+    },
+    "pillow": {
+      "files": {
+        "photo": {
+          "file": "pillow.png",
+          "sha256": "12a18dee2f0af35518a8ed8d7a5fce890b153116b49b662b0ae02b4a2d01b313"
+        },
+        "material": {
+          "file": "layers/pillow-material.png",
+          "sha256": "a6b8f3a97411b519c5b2cd2fd680419dad5cc2c018b57dfc0f97bf362b0006b8"
+        },
+        "optical": {
+          "file": "layers/pillow-optical.png",
+          "sha256": "1f8f23916279a071d49b372c167833617163c70bc244a91ffbdcdee7daab67a7"
+        },
+        "shadow": {
+          "file": "layers/pillow-shadow.png",
+          "sha256": "8429ffe19168ced6ac7caa9874a4672e70a2a7c9dd8fa62152df0a3bca584ad8"
+        },
+        "coverage": {
+          "file": "layers/pillow-source.png",
+          "sha256": "58b2b8a65f050e4e191e94398bba486bb9d55355d413809b4d3fcc528eecbb91"
+        },
+        "backdrop": {
+          "file": "layers/pillow-backdrop.png",
+          "sha256": "7a2a40fd6f1f66181a6a9d08019157e0f2e88846280cd7d0fedea0f644f2c405"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/pillow-front-v1.png",
+          "sourceSha256": "38e83d2c246685b139e50e2aedf0fada454392a124b3e97dbd2332c1fe5820b9",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 791725,
+            "solidPixels": 760877,
+            "partialPixels": 19914,
+            "borderNonZeroPixels": 40,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.8321902874132804,
+            "sourceCrop": {
+              "left": 93,
+              "top": 129,
+              "width": 1068,
+              "height": 992,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 26,
+              "discardedAlpha": {
+                "nonZeroPixels": 484,
+                "alphaSum": 484,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 67,
+              "top": 99,
+              "width": 889,
+              "height": 826
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 123,
+              "right": 931,
+              "bottom": 900,
+              "width": 840,
+              "height": 778
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 135,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 1288442,
+              "sha256": "2e4cbd9517ac6900f7bf37d04571336bda0c5071e5969137d8da9d8e242e48b2"
+            },
+            "backdrop": {
+              "bytes": 74770,
+              "sha256": "8eb90d8a21e352c7532599a6e77bffd2b436e328a2cd5411c1cd01670d56954d"
+            },
+            "shadow": {
+              "bytes": 40167,
+              "sha256": "379cd6baeea8824eba7ace4c79047fad1ffd546a285433d2add418c3e5f4e7b6"
+            },
+            "optical": {
+              "bytes": 940132,
+              "sha256": "de076c1feb04d4cc77149fb0e69257e5409f58635ef7dc1ad69b943e7150a66e"
+            },
+            "masterSource": {
+              "bytes": 1240353,
+              "sha256": "395b82a9b440a4222054a51506e4e721e24b7004434805300cc5c6f23dfaf43b"
+            },
+            "material": {
+              "bytes": 1183173,
+              "sha256": "2c532982331fac42e806d98eba7d0a0fbab9df8f4882c8d75f03d90d6ec5303e"
+            },
+            "masterWhite": {
+              "bytes": 613792,
+              "sha256": "1fda5e976f3499c6cb2305ec8bfb31f7455d23c72d2f5e76ca59340f7ad8229e"
+            },
+            "preview-red": {
+              "bytes": 835820,
+              "sha256": "d06efcfef17c6f5edb3eca7f799f268aafd5f313c2ac6d8198dde431278d21a4"
+            },
+            "preview-black": {
+              "bytes": 679415,
+              "sha256": "35e8c4d2c90cd7b9996b71f8f6b86a1b754aeb8efd095c3025d6799a3a5e7deb"
+            },
+            "preview-white": {
+              "bytes": 613792,
+              "sha256": "1fda5e976f3499c6cb2305ec8bfb31f7455d23c72d2f5e76ca59340f7ad8229e"
+            },
+            "preview-navy": {
+              "bytes": 782621,
+              "sha256": "579de298b82c65f2a53b399cac06cff49efcd8648820ddb5c4d6f504ff04f632"
+            },
+            "edges-red-4x": {
+              "bytes": 70944,
+              "sha256": "1f74b52712f34a442e66dcf055486635bea1e52c063788fc3b4ae117e971ec5e"
+            },
+            "edges-black-4x": {
+              "bytes": 63199,
+              "sha256": "15176dbf3deafb07bcc3906de334083da090290fa56cfc6649894ce025c14536"
+            },
+            "edges-white-4x": {
+              "bytes": 59661,
+              "sha256": "d7935c583799415dc56c808937999a9abc971e15a70ba337e1763eaf37664220"
+            },
+            "edges-navy-4x": {
+              "bytes": 67866,
+              "sha256": "12fb31ba2c11d05a1c8663eca85bb9fdab98cc8fa255fa72869dd7b698d699f2"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/pillow-back-v1.png",
+          "sourceSha256": "1af82a7d91912c01785252b16c32f86502b44741e1857f278a2eddf4d84dc344",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 787368,
+            "solidPixels": 760947,
+            "partialPixels": 24201,
+            "borderNonZeroPixels": 53,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.8289042448173741,
+            "sourceCrop": {
+              "left": 88,
+              "top": 127,
+              "width": 1078,
+              "height": 999,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 26,
+              "discardedAlpha": {
+                "nonZeroPixels": 195,
+                "alphaSum": 195,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 65,
+              "top": 98,
+              "width": 894,
+              "height": 828
+            },
+            "productBounds": {
+              "left": 93,
+              "top": 122,
+              "right": 931,
+              "bottom": 900,
+              "width": 839,
+              "height": 779
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 140,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 1215132,
+              "sha256": "961e63b5a4e9c58b979f447346186494a1695c4a353d13427264f2342225e5fe"
+            },
+            "backdrop": {
+              "bytes": 76521,
+              "sha256": "66d274acdbf5716290800b46235bd456fffba005c1aba650782127e9e7d043df"
+            },
+            "shadow": {
+              "bytes": 41205,
+              "sha256": "41b5bd4098adc521c6a4aac14d6494c7384e73b5f47536e11a540a58f0ac6665"
+            },
+            "optical": {
+              "bytes": 921340,
+              "sha256": "6fd95f6c8cf3c19dce6be1895dccf6ca9a1736fd7cc13d6b3a34e810342ba8ee"
+            },
+            "masterSource": {
+              "bytes": 1177872,
+              "sha256": "5f2227185081eeb716d27d7d782ef99c6c31290d93f25e2eaa276d06bb2d74ac"
+            },
+            "material": {
+              "bytes": 1164755,
+              "sha256": "386c8d84c6ad41f6c8b57a720c940653fb1d9e1f445bded9e0a1df2a07d32797"
+            },
+            "masterWhite": {
+              "bytes": 599985,
+              "sha256": "83f3f8cf2face5a15ac95535422733a5199a9cf29a90a5f59095719bcb504ef2"
+            },
+            "preview-red": {
+              "bytes": 804051,
+              "sha256": "10a9a63d46de4fb01c3946de8782a70a152853cdb0aadc8946679e2d855d926b"
+            },
+            "preview-black": {
+              "bytes": 664839,
+              "sha256": "be35b6478f4ef96f859e7087dc47423215b8735ada333afdc5f4d73a587cdb1c"
+            },
+            "preview-white": {
+              "bytes": 599985,
+              "sha256": "83f3f8cf2face5a15ac95535422733a5199a9cf29a90a5f59095719bcb504ef2"
+            },
+            "preview-navy": {
+              "bytes": 751923,
+              "sha256": "0b9fcae055c7bb73f383eb7365f670eda358665e5ef8fbca19e33668a67c1733"
+            },
+            "edges-red-4x": {
+              "bytes": 74277,
+              "sha256": "fca25593e8b52fcadeb35f72d27f9a5ed1c77a1acf66d8510171aa6c2526c00b"
+            },
+            "edges-black-4x": {
+              "bytes": 65999,
+              "sha256": "d9a538de7a887ab270c2e97536141e5324a1574295d845c2f4922cc3e4e31211"
+            },
+            "edges-white-4x": {
+              "bytes": 63288,
+              "sha256": "501f5b6c85dd482cb19a0dd626d043e790da9a78af785c204877f561328b0a51"
+            },
+            "edges-navy-4x": {
+              "bytes": 70677,
+              "sha256": "c20dce64e3ac795b025fe20d80bb361c00372c4dc4080cc0478fdaa8a7792860"
+            }
+          }
+        }
+      },
+      "template": {
+        "manifestPath": "artifacts/product-templates/pillow/manifest.json",
+        "manifestSha256": "792ed038a4835c41b5ba998ca3144fa022544b969c7116df13ca88fa043c77d3",
+        "original": {
+          "front": {
+            "path": "assets/product-sources/expansion-15/pillow-front-v1.png",
+            "sha256": "38e83d2c246685b139e50e2aedf0fada454392a124b3e97dbd2332c1fe5820b9",
+            "width": 1254,
+            "height": 1254
+          },
+          "back": {
+            "path": "assets/product-sources/expansion-15/pillow-back-v1.png",
+            "sha256": "1af82a7d91912c01785252b16c32f86502b44741e1857f278a2eddf4d84dc344",
+            "width": 1254,
+            "height": 1254
+          }
+        }
+      }
+    },
+    "blanket": {
+      "files": {
+        "photo": {
+          "file": "blanket.png",
+          "sha256": "2c6581dadadcd24b923e8a83c92607ce6da0973577646525f9fd80919aed5d72"
+        },
+        "material": {
+          "file": "layers/blanket-material.png",
+          "sha256": "da6e3f0f00cd844e364ac39f57c2486e298d2fc88a09135c6eff88050138453c"
+        },
+        "optical": {
+          "file": "layers/blanket-optical.png",
+          "sha256": "c77da619f6aba33fc598d5a244a6adbeeae420f3f8d996905e517c578a1a3079"
+        },
+        "shadow": {
+          "file": "layers/blanket-shadow.png",
+          "sha256": "ba1788307b3ab66879cadb83436f114a3c3039613faf3ebb7dfb7b82b398f20e"
+        },
+        "coverage": {
+          "file": "layers/blanket-source.png",
+          "sha256": "588a59b45687d8a34881fc19624b19c2b5f7d9eaa835e05fc376d1cead6b16c9"
+        },
+        "backdrop": {
+          "file": "layers/blanket-backdrop.png",
+          "sha256": "99bbf923565c145785412ad3c147584eba12acef646779e9eff4ee79d44eb847"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/blanket-front-v1.png",
+          "sourceSha256": "4227eb006e756c6daea9ef1a177b208f38de1637dde829e8cb9cb2a041343ede",
+          "source": {
+            "width": 1024,
+            "height": 1536,
+            "transparentPixels": 458261,
+            "solidPixels": 1096642,
+            "partialPixels": 17961,
+            "borderNonZeroPixels": 0,
+            "borderMaxAlpha": 0
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.6429402756508422,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1024,
+              "height": 1536,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 182,
+              "top": 13,
+              "width": 658,
+              "height": 988
+            },
+            "productBounds": {
+              "left": 231,
+              "top": 92,
+              "right": 791,
+              "bottom": 931,
+              "width": 561,
+              "height": 840
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 135,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 1007032,
+              "sha256": "aeed41332d57c6e2f0638bada92a8c64706883b468b70613eb4771f4a1c75fb7"
+            },
+            "backdrop": {
+              "bytes": 71522,
+              "sha256": "37b6795fdcd45ff801f0aabbc254fa0ed733c984d2750fd66579dcab704c32ad"
+            },
+            "shadow": {
+              "bytes": 39316,
+              "sha256": "58bbf28654e323efacb761848e1bf992abd3b7977313cbb7094d04da4bb74b98"
+            },
+            "optical": {
+              "bytes": 821942,
+              "sha256": "2ec154b74fd65213a3fdf0ef3d0f0920d47da4c90f45570e4ed3985a0cb7f240"
+            },
+            "masterSource": {
+              "bytes": 990870,
+              "sha256": "743abba0526678caec27f3b53f2bc73991fc27607617f8b0c11d09a137c682e4"
+            },
+            "material": {
+              "bytes": 1026287,
+              "sha256": "99a04e693e245d309b545d5e2e3f985d4bb1f76040be7af179b704e25351c542"
+            },
+            "masterWhite": {
+              "bytes": 516482,
+              "sha256": "c17a58bee8acc56cd6c0e2d66c9f97ae577c388b5a103145a8fb0588cdebc40e"
+            },
+            "preview-red": {
+              "bytes": 688350,
+              "sha256": "e77595981767968ea665f138dc0fefa3d68f5de096e195e1706afb3e978ec34e"
+            },
+            "preview-black": {
+              "bytes": 574735,
+              "sha256": "4d574f759e232218aaf536734a12bddf5306c58f0d3ec45c4f0643e78207556e"
+            },
+            "preview-white": {
+              "bytes": 516482,
+              "sha256": "c17a58bee8acc56cd6c0e2d66c9f97ae577c388b5a103145a8fb0588cdebc40e"
+            },
+            "preview-navy": {
+              "bytes": 642334,
+              "sha256": "7099e45c3600446af44451b1719f0d26edb2a333d25d941f6f920ca08d5dd648"
+            },
+            "edges-red-4x": {
+              "bytes": 98465,
+              "sha256": "b181e8016c75adbe1d714e972e7ca23e96b4dd715f352b7fd41cfffeff61a07b"
+            },
+            "edges-black-4x": {
+              "bytes": 86458,
+              "sha256": "f4566871935120881fab99f8ac76a0172f04783097019f2ca0d54bdbc1ae83a7"
+            },
+            "edges-white-4x": {
+              "bytes": 81631,
+              "sha256": "7b12a8b2013d098a639025f0c41967472574072d0c7386fbb05ffdb5304603b5"
+            },
+            "edges-navy-4x": {
+              "bytes": 93950,
+              "sha256": "c427ca5efcd78e69ba61a789e5b7cc36e82db61fe9fa85e6ee61b88d9e9e0c07"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/blanket-back-v1.png",
+          "sourceSha256": "0dbc4e0af38bac445cb8917348b33c2c31601d6a3acf50079312aae6fd6b4254",
+          "source": {
+            "width": 1024,
+            "height": 1536,
+            "transparentPixels": 415420,
+            "solidPixels": 1135342,
+            "partialPixels": 22102,
+            "borderNonZeroPixels": 1,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.6380547112462006,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1024,
+              "height": 1536,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 184,
+              "top": 30,
+              "width": 653,
+              "height": 980
+            },
+            "productBounds": {
+              "left": 226,
+              "top": 92,
+              "right": 796,
+              "bottom": 931,
+              "width": 571,
+              "height": 840
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 138,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 1012818,
+              "sha256": "572cc62011a17fd0c62f2484136ac36cb74e7b21b3152b21d10a115fbe363500"
+            },
+            "backdrop": {
+              "bytes": 71811,
+              "sha256": "f7ba745df1f925bf1cae9abfb00ae85416a8aa4c5276d19fa120d202ed77eab9"
+            },
+            "shadow": {
+              "bytes": 39237,
+              "sha256": "7cd09b38bdd95091bd77aefeaefc025efc5253a8461345c85c7bfa56b1a9fb09"
+            },
+            "optical": {
+              "bytes": 824164,
+              "sha256": "c0c6e5c755064794dd7d91790a726083f5a482842a123da83b5ca17ff2020712"
+            },
+            "masterSource": {
+              "bytes": 978717,
+              "sha256": "7549e5e35ec3fbf9f12166fbeea4cf324b8c963e9e63be70f0f8a0bb4fba24ea"
+            },
+            "material": {
+              "bytes": 1036101,
+              "sha256": "19e8ce1e14eb655c30583ab76c034b40b9a221687dd89367be022dff4fac854c"
+            },
+            "masterWhite": {
+              "bytes": 510543,
+              "sha256": "0c4e6e4719ed92362d152aad2e85b82e3fcdfcbc9df4133a1296e912b9a861f8"
+            },
+            "preview-red": {
+              "bytes": 677175,
+              "sha256": "ea40717297e603d0155f6979e786c1d212e2fcfe6dfebc4c01c4c69cf5d4cb55"
+            },
+            "preview-black": {
+              "bytes": 574593,
+              "sha256": "400b43280b8a3c7f35114921f8fbafb64a2eead856526859721d3ccc07e097a2"
+            },
+            "preview-white": {
+              "bytes": 510543,
+              "sha256": "0c4e6e4719ed92362d152aad2e85b82e3fcdfcbc9df4133a1296e912b9a861f8"
+            },
+            "preview-navy": {
+              "bytes": 649717,
+              "sha256": "4d029c829fadb7a0c45f04bee1fd9e60f5df4eda6da168bdb70c8228031a433b"
+            },
+            "edges-red-4x": {
+              "bytes": 95572,
+              "sha256": "b638e73971e9ee76ee46bfd23f26cd54e6cd487f127c0fa85c98e58779037ff2"
+            },
+            "edges-black-4x": {
+              "bytes": 85748,
+              "sha256": "50ab6e7a21615ca08815b8e07e951fb7aaafb05652df3ef9c48a988019e91725"
+            },
+            "edges-white-4x": {
+              "bytes": 80126,
+              "sha256": "92b13f261350b7d123f4986fa4725b774040827e3995f538953a79de49990185"
+            },
+            "edges-navy-4x": {
+              "bytes": 91954,
+              "sha256": "f9101689261eb25535ba1b77d601f13510fa23565aead4f2e58b9d67a9edb681"
+            }
+          }
+        }
+      },
+      "template": {
+        "manifestPath": "artifacts/product-templates/blanket/manifest.json",
+        "manifestSha256": "976f0ead126bb3bb7d301229eee3364da4f909180ba2728222ac9970447af402",
+        "original": {
+          "front": {
+            "path": "assets/product-sources/expansion-15/blanket-front-v1.png",
+            "sha256": "4227eb006e756c6daea9ef1a177b208f38de1637dde829e8cb9cb2a041343ede",
+            "width": 1024,
+            "height": 1536
+          },
+          "back": {
+            "path": "assets/product-sources/expansion-15/blanket-back-v1.png",
+            "sha256": "0dbc4e0af38bac445cb8917348b33c2c31601d6a3acf50079312aae6fd6b4254",
+            "width": 1024,
+            "height": 1536
+          }
+        }
+      }
+    },
+    "tumbler": {
+      "files": {
+        "photo": {
+          "file": "tumbler.png",
+          "sha256": "f310e539b5b2e8beda60b70687ee8b85dda0a78eda09a499f5924829e6262911"
+        },
+        "material": {
+          "file": "layers/tumbler-material.png",
+          "sha256": "38c56b2de3482cf30e7cfd334fda1da93a9d722fa6e02d91f041438c1104442a"
+        },
+        "optical": {
+          "file": "layers/tumbler-optical.png",
+          "sha256": "020ffcdcf4adf0dbff65aa158e6e287aadfbe41a5a54f167b3a880f997f6f6c0"
+        },
+        "shadow": {
+          "file": "layers/tumbler-shadow.png",
+          "sha256": "e132a15f5355bfb863ca07f11738676190695a2dcb2b9d8aa27a271e62989edf"
+        },
+        "coverage": {
+          "file": "layers/tumbler-source.png",
+          "sha256": "9b527ec3c15dc7fbc6b1fa7bde80d075b1545fccb31bf8b35e5fe59050493919"
+        },
+        "backdrop": {
+          "file": "layers/tumbler-backdrop.png",
+          "sha256": "f3f85c92efebf275e831488f826bb0a8731ce787541b6735dd0a796ccbef3b6a"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/tumbler-front-v1.png",
+          "sourceSha256": "fd4a8bd9d43892f473a8e66edb9c68e0388943e38c067d0659ccfff80dc6252f",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 1057804,
+            "solidPixels": 502089,
+            "partialPixels": 12623,
+            "borderNonZeroPixels": 0,
+            "borderMaxAlpha": 0
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.7760443622920518,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1254,
+              "height": 1254,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 25,
+              "top": 25,
+              "width": 973,
+              "height": 973
+            },
+            "productBounds": {
+              "left": 310,
+              "top": 93,
+              "right": 713,
+              "bottom": 931,
+              "width": 404,
+              "height": 839
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "coated-metal",
+            "shadowType": "foot",
+            "alphaWeightedBlurSigma": 20.48,
+            "whiteReference": 125,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.8,
+            "detailStrength": 0.2,
+            "maximumHighlight": 0.12,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 674366,
+              "sha256": "b4cea4c03fa6fa7b429b51b91faab46adaadb076ddb85e623f6e2ba50070c16e"
+            },
+            "backdrop": {
+              "bytes": 31608,
+              "sha256": "82a1cc0c16385d6dedbdfe55234a635f7eac1b11a72e503722958194ba525439"
+            },
+            "shadow": {
+              "bytes": 7842,
+              "sha256": "61c0d832c5ebabe3ffd1bd75097f8df9c25db1a635a464ba2bee748b40cfb358"
+            },
+            "optical": {
+              "bytes": 412505,
+              "sha256": "a1a79719b38b875cfb7c4b21ef114e52bf72f83526f5e7f6c2e550763fdf38c2"
+            },
+            "masterSource": {
+              "bytes": 647602,
+              "sha256": "25980e004cff4194af8e19a928e99a965adcf1258f90825ef144e16accf61556"
+            },
+            "material": {
+              "bytes": 539619,
+              "sha256": "0a27662c5a35e321d8bef586965309d71c4ecff2ac67010da3a93b893c2bc276"
+            },
+            "masterWhite": {
+              "bytes": 241864,
+              "sha256": "9c3ebf6f542a2c2636ee209977c749fbfa37d3654835acb3c3f60e9ff1be92c8"
+            },
+            "preview-red": {
+              "bytes": 348985,
+              "sha256": "6f3d22947f7a84eafc39089b1fb890f2b3c3256ce2afc16eed7f7b4f17a68a83"
+            },
+            "preview-black": {
+              "bytes": 246095,
+              "sha256": "ad119dd6218db7a1357822667e26985cc5a570b1caa04cb9cff7d8802a439c03"
+            },
+            "preview-white": {
+              "bytes": 241864,
+              "sha256": "9c3ebf6f542a2c2636ee209977c749fbfa37d3654835acb3c3f60e9ff1be92c8"
+            },
+            "preview-navy": {
+              "bytes": 292544,
+              "sha256": "a1d0c71e9bdbc3692ab757d37ef127e211eaad5460c926e971f7c0425aa5ec95"
+            },
+            "edges-red-4x": {
+              "bytes": 70005,
+              "sha256": "55b9eb76fabdf53e3b9dcb685310bdac38ba84a0d939d552ac6a3d3834759ed8"
+            },
+            "edges-black-4x": {
+              "bytes": 50518,
+              "sha256": "6f2e3c31be80cc38401ff97bf3867ce0dd036cfa8c55dbe0766421b160424b34"
+            },
+            "edges-white-4x": {
+              "bytes": 54898,
+              "sha256": "110932aece3d2002482ca53e61382f8331c0f2f845a1c3469ff9db7241f73b1f"
+            },
+            "edges-navy-4x": {
+              "bytes": 60233,
+              "sha256": "9481aa3dcfb9431e7dd3e46b6addbef7adbc76edaf78a8479372bbc74686f9a2"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/tumbler-back-v1.png",
+          "sourceSha256": "158fa11580e2bb19e4114710876540052becc13b937af22f22a8a2b14333fdcf",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 1052744,
+            "solidPixels": 506892,
+            "partialPixels": 12880,
+            "borderNonZeroPixels": 0,
+            "borderMaxAlpha": 0
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.7746125461254612,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1254,
+              "height": 1254,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 26,
+              "top": 26,
+              "width": 971,
+              "height": 971
+            },
+            "productBounds": {
+              "left": 309,
+              "top": 93,
+              "right": 713,
+              "bottom": 931,
+              "width": 405,
+              "height": 839
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "coated-metal",
+            "shadowType": "foot",
+            "alphaWeightedBlurSigma": 20.48,
+            "whiteReference": 132,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.8,
+            "detailStrength": 0.2,
+            "maximumHighlight": 0.12,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 647204,
+              "sha256": "52b2ac8cc459d77dca73c700885a5b49340dec982f49cf40cd65725c32e5ad92"
+            },
+            "backdrop": {
+              "bytes": 31732,
+              "sha256": "b3d92a34ecf14cb7488a3a433c75aa338a824f9bd8b997c84b3bd3b373484dfc"
+            },
+            "shadow": {
+              "bytes": 7929,
+              "sha256": "ddf7c4f75235464c03c9b3f5f461ca4b6bdc5c4ad47f407c5459210731b7018e"
+            },
+            "optical": {
+              "bytes": 369734,
+              "sha256": "8432f26c7157469de4d609189d6df5cad1aba86d7822458e879adbfc940258fe"
+            },
+            "masterSource": {
+              "bytes": 619948,
+              "sha256": "e4e4641a9003d03d7a96df47e12fc043c62a0faa6d39a3f70c659f57e9c32c08"
+            },
+            "material": {
+              "bytes": 500878,
+              "sha256": "a29dab6897e31f9dbba4c3314267ef441fc4d62767ecba189de0b0b5d0cc7b1f"
+            },
+            "masterWhite": {
+              "bytes": 217099,
+              "sha256": "7e7e6a3bc674700faac8d8056567a454f68a25c757ab3df00fb992ab55dcffdc"
+            },
+            "preview-red": {
+              "bytes": 309522,
+              "sha256": "cc6d66f72fc884208c0ca00b35ae1f84c50fa7e05788e66c6dd5767317a12249"
+            },
+            "preview-black": {
+              "bytes": 218842,
+              "sha256": "a95af7d9fe2bdb6ddfa06c61dab99363fcf41be41f8cf149403a45d2193056b5"
+            },
+            "preview-white": {
+              "bytes": 217099,
+              "sha256": "7e7e6a3bc674700faac8d8056567a454f68a25c757ab3df00fb992ab55dcffdc"
+            },
+            "preview-navy": {
+              "bytes": 261446,
+              "sha256": "3cb3e08feb2d18cb308b1909657362ab8315dbd35ad0a98af2f50e2f71eabdbe"
+            },
+            "edges-red-4x": {
+              "bytes": 66466,
+              "sha256": "faf52de16ad375ee68d7533b1a27ab1709fddd77c38bf57e254b9cfb89ddaed9"
+            },
+            "edges-black-4x": {
+              "bytes": 48847,
+              "sha256": "064fd2f4410ed14318bad62448742daeee82fb977bc52fd5898938ea3e3d3154"
+            },
+            "edges-white-4x": {
+              "bytes": 52100,
+              "sha256": "94ed3af3bcf6eb1af2f6ad930089801ef3e7b88bab36c475844664afeea712c5"
+            },
+            "edges-navy-4x": {
+              "bytes": 56522,
+              "sha256": "662a741a2380bb90ceb7e07b0f169e99904de919e99daf65f9c171b97d52fcd6"
+            }
+          }
+        }
+      },
+      "template": {
+        "manifestPath": "artifacts/product-templates/tumbler/manifest.json",
+        "manifestSha256": "75db6f70076cf12eb6561049f9a692992b1b4fe3966acf79e5cdff7de031167f",
+        "original": {
+          "front": {
+            "path": "assets/product-sources/expansion-15/tumbler-front-v1.png",
+            "sha256": "fd4a8bd9d43892f473a8e66edb9c68e0388943e38c067d0659ccfff80dc6252f",
+            "width": 1254,
+            "height": 1254
+          },
+          "back": {
+            "path": "assets/product-sources/expansion-15/tumbler-back-v1.png",
+            "sha256": "158fa11580e2bb19e4114710876540052becc13b937af22f22a8a2b14333fdcf",
+            "width": 1254,
+            "height": 1254
+          }
+        }
+      }
+    },
+    "water-bottle": {
+      "files": {
+        "photo": {
+          "file": "water-bottle.png",
+          "sha256": "03cc99603f664c86b2680a7c1c7759ef1f15a08806f2a8d6e9fab94b0f0dcdd6"
+        },
+        "material": {
+          "file": "layers/water-bottle-material.png",
+          "sha256": "c59555752583033d759aa43d7a39a3a22da2bf387fd99bdccf4965a902434be3"
+        },
+        "optical": {
+          "file": "layers/water-bottle-optical.png",
+          "sha256": "f964c6ef742ccce9e5c1f16b4e94b3060131e4de868e73e42eaf7db3936cd261"
+        },
+        "shadow": {
+          "file": "layers/water-bottle-shadow.png",
+          "sha256": "361f3509074954958af83818fcf1d3f5b2898c963d55b1ece97990e12e0c45e2"
+        },
+        "coverage": {
+          "file": "layers/water-bottle-source.png",
+          "sha256": "de314131eb1c180c06cce277d8b0bbbe56c520f93f15340c1ef71b706d15ccc2"
+        },
+        "backdrop": {
+          "file": "layers/water-bottle-backdrop.png",
+          "sha256": "4125a24b2a108e24122f2fd412acffb376439fc7431a04548bd9d0e1f38a02ae"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/water-bottle-front-v1.png",
+          "sourceSha256": "d322883888fffc4a6581c775dc3f0a613425f71a945b631941185728752fa63c",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 1247951,
+            "solidPixels": 313197,
+            "partialPixels": 11368,
+            "borderNonZeroPixels": 0,
+            "borderMaxAlpha": 0
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.8058349328214971,
+            "sourceCrop": {
+              "left": 428,
+              "top": 94,
+              "width": 400,
+              "height": 1105,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 27,
+              "discardedAlpha": {
+                "nonZeroPixels": 70,
+                "alphaSum": 70,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 351,
+              "top": 68,
+              "width": 322,
+              "height": 890
+            },
+            "productBounds": {
+              "left": 376,
+              "top": 92,
+              "right": 647,
+              "bottom": 930,
+              "width": 272,
+              "height": 839
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "coated-metal",
+            "shadowType": "foot",
+            "alphaWeightedBlurSigma": 20.48,
+            "whiteReference": 127,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.8,
+            "detailStrength": 0.2,
+            "maximumHighlight": 0.12,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 435971,
+              "sha256": "f04ca320b8b12185ceea67ad653368e116eb3464f323f9a36bc92f442181ef98"
+            },
+            "backdrop": {
+              "bytes": 31473,
+              "sha256": "8d55bf5d4aebec93d560eaed9c363bec5ebc87640c9366c07694759a33a30842"
+            },
+            "shadow": {
+              "bytes": 7559,
+              "sha256": "2eb86246fed260b5f1289915cbecc192cd1636c410aa7efa7715de149c6853ef"
+            },
+            "optical": {
+              "bytes": 252418,
+              "sha256": "484f79b7fbef8ce8b7479cbd21534b94198fcbe5169326d3284e15bd99a789b7"
+            },
+            "masterSource": {
+              "bytes": 425111,
+              "sha256": "7802c8991ccf6b006c78db2c1c458a32476675e0d0022a913b710f41b9f70a39"
+            },
+            "material": {
+              "bytes": 339659,
+              "sha256": "7902f6cb7e7de6982d91871692212d38b85bdf6124b1800c5a4823167f330933"
+            },
+            "masterWhite": {
+              "bytes": 154093,
+              "sha256": "313a1cee8b2b2278471ee08c13f18ff67f93232b4e911c43001e278edf52153c"
+            },
+            "preview-red": {
+              "bytes": 214349,
+              "sha256": "2ec95ac3f9a468d24e053cc6cd1ef2fa80ee4ae7cbcb843cc1bf933ca8febc6d"
+            },
+            "preview-black": {
+              "bytes": 152069,
+              "sha256": "6b1f1208a9cd422dcb2b1554f2dda2cff467541ea355d7df1deffdb2918760af"
+            },
+            "preview-white": {
+              "bytes": 154093,
+              "sha256": "313a1cee8b2b2278471ee08c13f18ff67f93232b4e911c43001e278edf52153c"
+            },
+            "preview-navy": {
+              "bytes": 186661,
+              "sha256": "d7a10845ef87ff5f4988d1dbe4f08b2cf4686ad1c5df38bf00c81a3d18eab06c"
+            },
+            "edges-red-4x": {
+              "bytes": 61004,
+              "sha256": "b9d136c5bf97aa4f7c19a43b18207a2605ad08d7da632dca4e33c0b5d97d2a76"
+            },
+            "edges-black-4x": {
+              "bytes": 47706,
+              "sha256": "c5faf7302b63e0f137532c2ba65d8044b95bcb66a1f40a88168efc04dc756230"
+            },
+            "edges-white-4x": {
+              "bytes": 44604,
+              "sha256": "9234a599840ec8fb511272ad67148b97eab17a2514b5652d60c05ac1b22e131b"
+            },
+            "edges-navy-4x": {
+              "bytes": 55149,
+              "sha256": "2d0de4018bed8c53009af1cc1ad1ec76b4fbab79ff4c0bee957a06406a48bf02"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/water-bottle-back-v1.png",
+          "sourceSha256": "231a9da3cfb5a739898c39f697e2cf0968ac012390c2cc714f1484be6729e12f",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 1243330,
+            "solidPixels": 317260,
+            "partialPixels": 11926,
+            "borderNonZeroPixels": 0,
+            "borderMaxAlpha": 0
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.8042911877394635,
+            "sourceCrop": {
+              "left": 427,
+              "top": 93,
+              "width": 402,
+              "height": 1107,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 27,
+              "discardedAlpha": {
+                "nonZeroPixels": 10,
+                "alphaSum": 10,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 351,
+              "top": 67,
+              "width": 323,
+              "height": 890
+            },
+            "productBounds": {
+              "left": 376,
+              "top": 92,
+              "right": 647,
+              "bottom": 930,
+              "width": 272,
+              "height": 839
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "coated-metal",
+            "shadowType": "foot",
+            "alphaWeightedBlurSigma": 20.48,
+            "whiteReference": 133,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.8,
+            "detailStrength": 0.2,
+            "maximumHighlight": 0.12,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 433720,
+              "sha256": "81d479752bfd892604afbff6d4e0c40a831c22d12c8e459e0012a8c4caf60e3a"
+            },
+            "backdrop": {
+              "bytes": 31375,
+              "sha256": "69dacb5ccda31ab9a4d1994c5c8ea0e07e1a20ed7dcc2cf415eff70cf4cb1d8c"
+            },
+            "shadow": {
+              "bytes": 7540,
+              "sha256": "9e028a901c21dbca2d4d4068627c222ad50aed5efe97820c6f5f909e7f4ac065"
+            },
+            "optical": {
+              "bytes": 241758,
+              "sha256": "53e5b1ec71cb51fd084ee0c8d6420c5a08053a509677c7d11909ea8766a087ba"
+            },
+            "masterSource": {
+              "bytes": 420020,
+              "sha256": "f666e1f13b6fc6316b8c1a23aba84a45cb795337510872376513e6dc6f8f8422"
+            },
+            "material": {
+              "bytes": 338073,
+              "sha256": "95db74c03430594da881454fb1b7abbc35b201529d32d6413e4871788bd6a3b5"
+            },
+            "masterWhite": {
+              "bytes": 146778,
+              "sha256": "abfbd3d8ec3c6010b8131fc83bd4b9fedbe70edb76521c8096141dc406681dc5"
+            },
+            "preview-red": {
+              "bytes": 202263,
+              "sha256": "d61e7ef51f07d5c27de77ea0aa01070bd213cad47a4bce8181fa49d163c009dd"
+            },
+            "preview-black": {
+              "bytes": 147358,
+              "sha256": "8e580d538ce0d47c3947a5266fb6273a26084d8202ea4fa3cb12cfddf1ca7354"
+            },
+            "preview-white": {
+              "bytes": 146778,
+              "sha256": "abfbd3d8ec3c6010b8131fc83bd4b9fedbe70edb76521c8096141dc406681dc5"
+            },
+            "preview-navy": {
+              "bytes": 174132,
+              "sha256": "7eb23a50eaffed2b44d93679c0c36761ff8de7de895c7d7794cc6caabb15496c"
+            },
+            "edges-red-4x": {
+              "bytes": 57002,
+              "sha256": "0be08956f35e9ad214c530864c1e4610904bc2f7a9be148781e82890971e300e"
+            },
+            "edges-black-4x": {
+              "bytes": 44123,
+              "sha256": "59fc65ab94112a1248f73cc10588e4fab0c9e289093c709a7200b3b13bcde80d"
+            },
+            "edges-white-4x": {
+              "bytes": 43016,
+              "sha256": "9209d292514b123db4692bfabe8892167e82629d84620d3ae970fdb11b34b292"
+            },
+            "edges-navy-4x": {
+              "bytes": 50782,
+              "sha256": "db2cd1af9c87d2b7a2f7e4fd277ab7b5007895ea4f37af5e03d4d449b24985b3"
+            }
+          }
+        }
+      },
+      "template": {
+        "manifestPath": "artifacts/product-templates/water-bottle/manifest.json",
+        "manifestSha256": "51cad7a1d4a28797c53e3457e5059ae33b4c7a5c8616f28c2f1ee07dd9cb862c",
+        "original": {
+          "front": {
+            "path": "assets/product-sources/expansion-15/water-bottle-front-v1.png",
+            "sha256": "d322883888fffc4a6581c775dc3f0a613425f71a945b631941185728752fa63c",
+            "width": 1254,
+            "height": 1254
+          },
+          "back": {
+            "path": "assets/product-sources/expansion-15/water-bottle-back-v1.png",
+            "sha256": "231a9da3cfb5a739898c39f697e2cf0968ac012390c2cc714f1484be6729e12f",
+            "width": 1254,
+            "height": 1254
+          }
+        }
+      }
+    },
+    "mousepad": {
+      "files": {
+        "photo": {
+          "file": "mousepad.png",
+          "sha256": "51c39cbd567181a8fefb69b859ad5ace9349abf8f0d08123d0331e3cfda212e5"
+        },
+        "material": {
+          "file": "layers/mousepad-material.png",
+          "sha256": "723156811501cc1956df60b3591229abea7c533afca77b7c7e850fa859e7ba19"
+        },
+        "optical": {
+          "file": "layers/mousepad-optical.png",
+          "sha256": "e3074d8417b3391b087d5797e00eb89fcf90b78f828b74b3fcc728e2897078b2"
+        },
+        "shadow": {
+          "file": "layers/mousepad-shadow.png",
+          "sha256": "4808589eec48433e00a70df1f28b111cd89d70f067a51ad4c61941b665dae1d2"
+        },
+        "coverage": {
+          "file": "layers/mousepad-source.png",
+          "sha256": "e432d4ef9cd84be63528d21ea3b0a6ea3e3f0cbe0109efd4885db3a22a7ba130"
+        },
+        "backdrop": {
+          "file": "layers/mousepad-backdrop.png",
+          "sha256": "684330e7649d8a5023687c75c28d21f1f550671efc3dfc70839329cb993fe382"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/mousepad-front-v1.png",
+          "sourceSha256": "8391b6ad9690e3902990056985737e107d8547fef4fec696187f6554fa060d70",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 591877,
+            "solidPixels": 950583,
+            "partialPixels": 30056,
+            "borderNonZeroPixels": 281,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.7753277931671283,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1254,
+              "height": 1254,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 26,
+              "top": 24,
+              "width": 972,
+              "height": 972
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 167,
+              "right": 930,
+              "bottom": 856,
+              "width": 839,
+              "height": 690
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 136,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 1301735,
+              "sha256": "c1770c20aa7ceac4f1623a0eac6d5c509c5cf7fa8dbe69a1be4503d162043468"
+            },
+            "backdrop": {
+              "bytes": 46180,
+              "sha256": "e657b410dd8cc2c37c68c43cc9563ae296ccf8fe052df5f573eca8db0e27ce7b"
+            },
+            "shadow": {
+              "bytes": 18905,
+              "sha256": "b5f53cf148a71d0d1078d5981278f0cd467e8d7ddfd3c88c7a65edbd8f24307c"
+            },
+            "optical": {
+              "bytes": 971792,
+              "sha256": "f598ccbbaba9a4cc10ca078a06aeb1602df988664644094c429bed157da26047"
+            },
+            "masterSource": {
+              "bytes": 1272750,
+              "sha256": "67e7847ad1c94b24c2cae42ff2152c964b8c54c89baabf243b5f12710835e4ba"
+            },
+            "material": {
+              "bytes": 1206490,
+              "sha256": "3342c1339cb4310cf2ccb1fbf012293c79d40c5fb5276f9c9c54baf8421b477d"
+            },
+            "masterWhite": {
+              "bytes": 632384,
+              "sha256": "5ffeae42bffa69a41366efcf5dc19dfc9f07977ca312b3835f0c829c81d4f875"
+            },
+            "preview-red": {
+              "bytes": 863381,
+              "sha256": "7ddd60eaed7fbe132299dfd1bd292aad235d998a43d7357305025702d23af8e5"
+            },
+            "preview-black": {
+              "bytes": 700351,
+              "sha256": "1cee00c51f07a5e075a110f788f899ff21989fb68ca05796733ed7a9612af700"
+            },
+            "preview-white": {
+              "bytes": 632384,
+              "sha256": "5ffeae42bffa69a41366efcf5dc19dfc9f07977ca312b3835f0c829c81d4f875"
+            },
+            "preview-navy": {
+              "bytes": 769769,
+              "sha256": "3683a2d82a2a0bc8cc7422218f5877193810f8d3d82434f9cc4445f8d1dbddb8"
+            },
+            "edges-red-4x": {
+              "bytes": 106145,
+              "sha256": "36f63e7faa257aa4c579754fa9056be4cfb2d06cf2001aaf793c6b056dd80bf8"
+            },
+            "edges-black-4x": {
+              "bytes": 90844,
+              "sha256": "2ab885c868d2c75c5542912707c2e7e2527c4eab1296ddd2486b515ffe978021"
+            },
+            "edges-white-4x": {
+              "bytes": 86279,
+              "sha256": "6678320683b2146c8df7f3c3d1c6f765675a8beee88908009050e5a0069bbf54"
+            },
+            "edges-navy-4x": {
+              "bytes": 98920,
+              "sha256": "501273af6bb55a3875e14e2e9abed49d0bd5694adee8d4b349b1132c090896cb"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/mousepad-back-v1.png",
+          "sourceSha256": "ba5b5e05fc7c2df42dab22e47c8e41b947621c48508d22a992e12309dec8f1f7",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 599119,
+            "solidPixels": 957153,
+            "partialPixels": 16244,
+            "borderNonZeroPixels": 23,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.7724747010119595,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1254,
+              "height": 1254,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 28,
+              "top": 26,
+              "width": 969,
+              "height": 969
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 167,
+              "right": 931,
+              "bottom": 856,
+              "width": 840,
+              "height": 690
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "rubber",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 12.288,
+            "whiteReference": 76,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.44,
+            "detailStrength": 0.48,
+            "maximumHighlight": 0.035,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 1134659,
+              "sha256": "0c8f1303f571c3895125899a39be4e0b830ed214b9cf863a9a26bda9941df65e"
+            },
+            "backdrop": {
+              "bytes": 45633,
+              "sha256": "eea251ccb02151833c470d2d7803da7f124671e584da61c532fc8faca9a9f55f"
+            },
+            "shadow": {
+              "bytes": 18397,
+              "sha256": "2af5a5244fec52806dc567ec8b83da5b68283290bc60702155e823d4169c7772"
+            },
+            "optical": {
+              "bytes": 894617,
+              "sha256": "f3a3b2fa683f8413c000b18f5d0823b812f3e797c02385cf2ef3f6bcfcbdd3c9"
+            },
+            "masterSource": {
+              "bytes": 1117986,
+              "sha256": "890454a59828447494b12aaddb11895a535ab62e69f8690a88ec9d1be90be9e7"
+            },
+            "material": {
+              "bytes": 1105756,
+              "sha256": "c74b7782f347d41ae5107824560599985e90c341f86c7f31898e16c658079ff7"
+            },
+            "masterWhite": {
+              "bytes": 622263,
+              "sha256": "3195ba7e6985e88c6a8af9a394608c11898809e46950eedd8a3f7f669b36ce79"
+            },
+            "preview-red": {
+              "bytes": 745321,
+              "sha256": "49f4a6e0b8578c7923af9c460fcc1c235432d9d05b557fe2f51e5d2cd02c49e9"
+            },
+            "preview-black": {
+              "bytes": 567736,
+              "sha256": "dfcbca2ffc86d3e8c563c224d4e66dab8daacf5b66063cefddd889224c44e557"
+            },
+            "preview-white": {
+              "bytes": 622263,
+              "sha256": "3195ba7e6985e88c6a8af9a394608c11898809e46950eedd8a3f7f669b36ce79"
+            },
+            "preview-navy": {
+              "bytes": 669885,
+              "sha256": "0196c97dd9ef4adbf87df399f3b48bef6ca7817965fb170380036dc30516f8b3"
+            },
+            "edges-red-4x": {
+              "bytes": 96879,
+              "sha256": "37ea72f816a4a9ea40e52a168dd3d557af5ec830de79cd8a42444a68073425ce"
+            },
+            "edges-black-4x": {
+              "bytes": 79120,
+              "sha256": "f41d9241efd7d61859c8034654a2bb609565a63dfb453cdb7eb4020ba64deb1d"
+            },
+            "edges-white-4x": {
+              "bytes": 85399,
+              "sha256": "3d5b6a166b9e2af2ec47c267edaa4be17592d6d8abc6e580d33f9a9d6fc55adb"
+            },
+            "edges-navy-4x": {
+              "bytes": 90055,
+              "sha256": "b3043d08aacf4f06727eb4497a0c8f90d929872e4bfea09ea7f05918e206128a"
+            }
+          }
+        }
+      },
+      "template": {
+        "manifestPath": "artifacts/product-templates/mousepad/manifest.json",
+        "manifestSha256": "abe5e00c25b104d64690fb7111068cbaea055a58fb39a14e243335176d01888a",
+        "original": {
+          "front": {
+            "path": "assets/product-sources/expansion-15/mousepad-front-v1.png",
+            "sha256": "8391b6ad9690e3902990056985737e107d8547fef4fec696187f6554fa060d70",
+            "width": 1254,
+            "height": 1254
+          },
+          "back": {
+            "path": "assets/product-sources/expansion-15/mousepad-back-v1.png",
+            "sha256": "ba5b5e05fc7c2df42dab22e47c8e41b947621c48508d22a992e12309dec8f1f7",
+            "width": 1254,
+            "height": 1254
+          }
+        }
+      }
+    },
+    "notebook": {
+      "files": {
+        "photo": {
+          "file": "notebook.png",
+          "sha256": "5778af80dddc4cc1824e86e3456b67351f997f55f10fc2e0beadd9320ec4c2c0"
+        },
+        "material": {
+          "file": "layers/notebook-material.png",
+          "sha256": "d63ab2e40b60dc36e71302ec18b1bf3ecff71b1215d043c99ea095c696ad4712"
+        },
+        "optical": {
+          "file": "layers/notebook-optical.png",
+          "sha256": "c353dbdac21a927de384fd548a93534a7dcc323aa86514b9e68d0ac456efea7c"
+        },
+        "shadow": {
+          "file": "layers/notebook-shadow.png",
+          "sha256": "d8e0603ce859488c5de50951eafaba2a48a5a4c740244b13b58e2b756e19170f"
+        },
+        "coverage": {
+          "file": "layers/notebook-source.png",
+          "sha256": "7ba6acb47a03eb8a6277f3078b6a658289bf57c2b6e93c0c949cc1ba95d6e7c8"
+        },
+        "backdrop": {
+          "file": "layers/notebook-backdrop.png",
+          "sha256": "cb0d5202a00f2b5335d1a68806b8b9b239538709b975d691882da04bb9f87cbd"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/notebook-front-v1.png",
+          "sourceSha256": "a96723aaca427ccf5c2c2948c64a46466bcc71a85e3e8b7c4db868d541612fe2",
+          "source": {
+            "width": 1054,
+            "height": 1493,
+            "transparentPixels": 528906,
+            "solidPixels": 1020686,
+            "partialPixels": 24030,
+            "borderNonZeroPixels": 23,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.7003169307756464,
+            "sourceCrop": {
+              "left": 67,
+              "top": 111,
+              "width": 930,
+              "height": 1269,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 31,
+              "discardedAlpha": {
+                "nonZeroPixels": 507,
+                "alphaSum": 507,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 186,
+              "top": 68,
+              "width": 651,
+              "height": 889
+            },
+            "productBounds": {
+              "left": 212,
+              "top": 92,
+              "right": 811,
+              "bottom": 931,
+              "width": 600,
+              "height": 840
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "paper",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 7.168,
+            "whiteReference": 137,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.2,
+            "detailStrength": 0.82,
+            "maximumHighlight": 0.045,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 1000418,
+              "sha256": "6d3262247e8ffe363923f14e715db6b6893325c9f717f353c4dce6ffedebf43f"
+            },
+            "backdrop": {
+              "bytes": 43164,
+              "sha256": "77824edd27605ee556534fedaf8f630e1c49402a4d68cee4c02b4cc186e793e5"
+            },
+            "shadow": {
+              "bytes": 15605,
+              "sha256": "891a4112ccb421eafba5031558e0bc67cda33da87cacc94b5ce9c11934dcc09f"
+            },
+            "optical": {
+              "bytes": 769944,
+              "sha256": "bfb3af9101523ede0823f09ebd37a20a31e6bca5e2beb848a9d5d6c0158bb5bf"
+            },
+            "masterSource": {
+              "bytes": 968184,
+              "sha256": "f7d3035c8543ed290653c084562a4e6e5eed95eaa2fc5f217c53757ad7472554"
+            },
+            "material": {
+              "bytes": 1022325,
+              "sha256": "b5c240b1075fe1f89e07641252b4385faec721021a09a69c97cdd1d7f8d9cfb6"
+            },
+            "masterWhite": {
+              "bytes": 497041,
+              "sha256": "f35772f81fd55074f3d3032877fc469e1b4e1fe541aa1940e513e080e6eac12c"
+            },
+            "preview-red": {
+              "bytes": 571647,
+              "sha256": "ff2dd8f15be157fecdfe715caa55a23f6a843c9952c27558c9e603c4fb229912"
+            },
+            "preview-black": {
+              "bytes": 446407,
+              "sha256": "c5d3ae1afacff4d9182d08dbb7bf9bb9788e7988bfbc5154b76a33a969f4715f"
+            },
+            "preview-white": {
+              "bytes": 497041,
+              "sha256": "f35772f81fd55074f3d3032877fc469e1b4e1fe541aa1940e513e080e6eac12c"
+            },
+            "preview-navy": {
+              "bytes": 560714,
+              "sha256": "83fcae6cb14f9d8299207a1f0d92e27ad74bd0ae04942cef0cfed51e934c208e"
+            },
+            "edges-red-4x": {
+              "bytes": 81939,
+              "sha256": "51892936df7d13089fcbcdff256aca9bffac9b188867e5c1a26ad0ce713af16a"
+            },
+            "edges-black-4x": {
+              "bytes": 67800,
+              "sha256": "a5186e0f202a8f5b25ed54b7587ae6d6e806f857ded65229fe93a0bd0af3dc58"
+            },
+            "edges-white-4x": {
+              "bytes": 74233,
+              "sha256": "5e9c97f951413022f167c7ef59dc42fe221bb0ec491a6ddf4aa3480b22af585a"
+            },
+            "edges-navy-4x": {
+              "bytes": 80640,
+              "sha256": "8bfe0b12b4f5490149c711cbd26755219ddca9aca493bdf2e4118af89eeb195a"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/notebook-back-v1.png",
+          "sourceSha256": "e3b8c9f1c733e37c9664505ed83c44d5c197f0d2121d263d442693c16d40c164",
+          "source": {
+            "width": 1054,
+            "height": 1493,
+            "transparentPixels": 532237,
+            "solidPixels": 1023822,
+            "partialPixels": 17563,
+            "borderNonZeroPixels": 35,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.7009015025041736,
+            "sourceCrop": {
+              "left": 61,
+              "top": 110,
+              "width": 929,
+              "height": 1268,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 31,
+              "discardedAlpha": {
+                "nonZeroPixels": 384,
+                "alphaSum": 384,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 186,
+              "top": 68,
+              "width": 651,
+              "height": 889
+            },
+            "productBounds": {
+              "left": 211,
+              "top": 92,
+              "right": 812,
+              "bottom": 931,
+              "width": 602,
+              "height": 840
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "paper",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 7.168,
+            "whiteReference": 133,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.2,
+            "detailStrength": 0.82,
+            "maximumHighlight": 0.045,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 900796,
+              "sha256": "337adc4b5d0803c52adc7f4232c457b967a4e2624ee3bce31abc269affea7648"
+            },
+            "backdrop": {
+              "bytes": 42482,
+              "sha256": "7f0aa56c7f55498b5c6fb817158c91eac58f49f93c0be9fb7c6ff905cab8557a"
+            },
+            "shadow": {
+              "bytes": 15085,
+              "sha256": "08d55702bf2678debdfaff5bb1c5f535e173bca7ec7387075b3de1b6805ef681"
+            },
+            "optical": {
+              "bytes": 751140,
+              "sha256": "da1caf381943001fbaf2fcb3b8ad782d60ae9eb5fdae8b9ae2b3641bcbd5746c"
+            },
+            "masterSource": {
+              "bytes": 870344,
+              "sha256": "5bd51e026dc39f68a3afdfac37b20c76d6d8188571748a044f7abd7f27e087ea"
+            },
+            "material": {
+              "bytes": 995495,
+              "sha256": "7a514d5a8505ec2172c9f3025202f284a1940dd6a9bd4f7663de1d0b38119ccc"
+            },
+            "masterWhite": {
+              "bytes": 467498,
+              "sha256": "fb784321aac947eccc7c06f616cb76ab4d8702717f93dffee04e770bb0df7d49"
+            },
+            "preview-red": {
+              "bytes": 538845,
+              "sha256": "bfab960afdd3adf3bf766ac6cfa9d94b0e052c69f5e79c32fc0735d13f23739c"
+            },
+            "preview-black": {
+              "bytes": 405848,
+              "sha256": "36119a102297febe0fa90cb094f853b288e2a1e593aa1093275eb761bc0b8b6d"
+            },
+            "preview-white": {
+              "bytes": 467498,
+              "sha256": "fb784321aac947eccc7c06f616cb76ab4d8702717f93dffee04e770bb0df7d49"
+            },
+            "preview-navy": {
+              "bytes": 516964,
+              "sha256": "bb8229e2a981e1e59d1e7233ba3ccd9498ac9550c150998fe2c6d1723b33298c"
+            },
+            "edges-red-4x": {
+              "bytes": 80324,
+              "sha256": "46ee6dfaf791ca0c779eb49212d7dd59acb9c07a07740012df139635a03cca6e"
+            },
+            "edges-black-4x": {
+              "bytes": 64893,
+              "sha256": "45bf1c61be52683279d78357097a12c8030fecf20d7397d4a36989234f5ac2f3"
+            },
+            "edges-white-4x": {
+              "bytes": 71906,
+              "sha256": "392c874ba3c30ced5de524b7c0ca0fa360de3ff3a230b946adbe46fd0411aebe"
+            },
+            "edges-navy-4x": {
+              "bytes": 77170,
+              "sha256": "f479c8e434a701dbb959b9172a6f42c37b8449245b4cb74889d0b72769e06f57"
+            }
+          }
+        }
+      },
+      "template": {
+        "manifestPath": "artifacts/product-templates/notebook/manifest.json",
+        "manifestSha256": "c37839994c56a0cedd13896e66ff4c241a10bb474f9e1b15a573cd4516815150",
+        "original": {
+          "front": {
+            "path": "assets/product-sources/expansion-15/notebook-front-v1.png",
+            "sha256": "a96723aaca427ccf5c2c2948c64a46466bcc71a85e3e8b7c4db868d541612fe2",
+            "width": 1054,
+            "height": 1493
+          },
+          "back": {
+            "path": "assets/product-sources/expansion-15/notebook-back-v1.png",
+            "sha256": "e3b8c9f1c733e37c9664505ed83c44d5c197f0d2121d263d442693c16d40c164",
+            "width": 1054,
+            "height": 1493
+          }
+        }
+      }
+    },
+    "phone-case": {
+      "files": {
+        "photo": {
+          "file": "phone-case.png",
+          "sha256": "e3bfeacef821c0d3dc1078407b88dc8605a292b6af9fd386ff363e7c95e240f8"
+        },
+        "material": {
+          "file": "layers/phone-case-material.png",
+          "sha256": "5a232bdc6dc82a273d7493944afe0cad26463c179bca7e00da35a8f15698503a"
+        },
+        "optical": {
+          "file": "layers/phone-case-optical.png",
+          "sha256": "4aaab3024be37e7df92e307c0433bea2ddee80142fa660bbee892565704e9aae"
+        },
+        "shadow": {
+          "file": "layers/phone-case-shadow.png",
+          "sha256": "c41215bf22cf04f3a394b88ffae140f87b0466874b9e4de3dc4691f891fffe79"
+        },
+        "coverage": {
+          "file": "layers/phone-case-source.png",
+          "sha256": "53f4ce931043e1f4293dc9daf12fbd599b918e20d522012b56f2e6d730524cfb"
+        },
+        "backdrop": {
+          "file": "layers/phone-case-backdrop.png",
+          "sha256": "123e8222f7a2336a9181b896ede6f7eff0e66571ff721b9350d3e3b6e4aa405a"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/phone-case-front-v1.png",
+          "sourceSha256": "14bd2b345cd1ba381d4e402c44b763f1c02f81e220a9f110b3c65b2ba28993b9",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 954522,
+            "solidPixels": 601096,
+            "partialPixels": 16898,
+            "borderNonZeroPixels": 6,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.737208077260755,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1254,
+              "height": 1254,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 50,
+              "top": 49,
+              "width": 924,
+              "height": 924
+            },
+            "productBounds": {
+              "left": 296,
+              "top": 92,
+              "right": 726,
+              "bottom": 930,
+              "width": 431,
+              "height": 839
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "polymer",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 14.336,
+            "whiteReference": 131,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.5,
+            "detailStrength": 0.36,
+            "maximumHighlight": 0.055,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 549854,
+              "sha256": "e2574bd9ee052ce2bf6648c4ae060ae8c2b4c6282af9ee98a8ba2e3583f76e25"
+            },
+            "backdrop": {
+              "bytes": 54971,
+              "sha256": "d6d2328c98e7a7b24d01aebd8ed79495f997ac73e16103cf5359b1f73749c0ce"
+            },
+            "shadow": {
+              "bytes": 27125,
+              "sha256": "39ef7117fc06c0eeb609c4dd8409c5bc673b1eda1f49d2d22c0c188b42f78ace"
+            },
+            "optical": {
+              "bytes": 390303,
+              "sha256": "e3588ec4336d86f9919cd7bf7bce37ec4f57437a1a8833a401867b27b4fb23db"
+            },
+            "masterSource": {
+              "bytes": 536430,
+              "sha256": "a11179f738e61b387756ffd8c75d31645855d518bf5070f86bb0429b963537dd"
+            },
+            "material": {
+              "bytes": 556035,
+              "sha256": "0516ca0acf7979c2e69c16045ce85976920c6db198b8aaad364272fa02c7286e"
+            },
+            "masterWhite": {
+              "bytes": 233693,
+              "sha256": "3a7a073f5de0c15751654a9ab7fddc5decfae3560bbdeaa6da22e1d519723cde"
+            },
+            "preview-red": {
+              "bytes": 279197,
+              "sha256": "5f0fd05147a94309ff4fe7cb4b6c9adbde0bfe6cb706ee431691abb2a6ed2a37"
+            },
+            "preview-black": {
+              "bytes": 217607,
+              "sha256": "256b0b4444d4de78c5bb7548750dd0d2d131c98593a9a1934220d9d1c7bafa94"
+            },
+            "preview-white": {
+              "bytes": 233693,
+              "sha256": "3a7a073f5de0c15751654a9ab7fddc5decfae3560bbdeaa6da22e1d519723cde"
+            },
+            "preview-navy": {
+              "bytes": 255133,
+              "sha256": "0b82512c4db68c64f9a390991ca9282f8d25487587640d5cf71ab07f5842bf66"
+            },
+            "edges-red-4x": {
+              "bytes": 66852,
+              "sha256": "11d7c680aa42ca54e741c580456762a2ac24a3b4ae03a93b7d9c6d0c1b16176f"
+            },
+            "edges-black-4x": {
+              "bytes": 54625,
+              "sha256": "974e3841509ba6a4258c10a6771945267988188846e54c668719285e07a63cee"
+            },
+            "edges-white-4x": {
+              "bytes": 56494,
+              "sha256": "c6e45139dbad36905d4e8ebbabbd8806c6ae7e6db939b72dc37d9b24de009ba7"
+            },
+            "edges-navy-4x": {
+              "bytes": 62243,
+              "sha256": "888b3880100360299c54dd2842dc3fdf720028f1cf8e79bbaaa335218397d0da"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/phone-case-back-v1.png",
+          "sourceSha256": "8031692d78662a20d2d4c9ed1110e1debc708ae9e082c5966c4243f4ef48deba",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 951394,
+            "solidPixels": 604218,
+            "partialPixels": 16904,
+            "borderNonZeroPixels": 1,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.7352714535901926,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1254,
+              "height": 1254,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 51,
+              "top": 51,
+              "width": 922,
+              "height": 922
+            },
+            "productBounds": {
+              "left": 295,
+              "top": 92,
+              "right": 728,
+              "bottom": 931,
+              "width": 434,
+              "height": 840
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "polymer",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 14.336,
+            "whiteReference": 131,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.5,
+            "detailStrength": 0.36,
+            "maximumHighlight": 0.055,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 577356,
+              "sha256": "4dfd33f2bf4cc01dacb027515e5c1e989762f2627844947ac694d47706a8c0ee"
+            },
+            "backdrop": {
+              "bytes": 55507,
+              "sha256": "939dbb43a945fb5dc8a9504f120edb08e6f4b276d7c728451cf035f3d1353886"
+            },
+            "shadow": {
+              "bytes": 27566,
+              "sha256": "f3ca5f3c14467c900847f7b21b1debede99e3aa739a0d841e17d023d0a763739"
+            },
+            "optical": {
+              "bytes": 413148,
+              "sha256": "be2ab1596a7ecc4edc9ad54959605d80fb5d091f7b828cb9fcf3d20bab42ec02"
+            },
+            "masterSource": {
+              "bytes": 569050,
+              "sha256": "29749f351f50329d2227300b7771a9bb81b4c7f8ab811d08deb17d19ad8bd11c"
+            },
+            "material": {
+              "bytes": 576391,
+              "sha256": "b651fddc1321695850e50012152a716b02d760511aef77beaefadbd9ebffbdd9"
+            },
+            "masterWhite": {
+              "bytes": 246005,
+              "sha256": "1633036066f22b94ae2533f0707a7a43199cfc5b348b8b2cef9900a96d1c6308"
+            },
+            "preview-red": {
+              "bytes": 301611,
+              "sha256": "3cdbc1c7fddff8ab6cf9453b18330af0ac88ef76738058d7f8018c7f0e54e882"
+            },
+            "preview-black": {
+              "bytes": 230789,
+              "sha256": "17fc1818ff69998ef7a03c0f0a8828a6b9813dbb5b91359ff8fc2ec3cc2bc202"
+            },
+            "preview-white": {
+              "bytes": 246005,
+              "sha256": "1633036066f22b94ae2533f0707a7a43199cfc5b348b8b2cef9900a96d1c6308"
+            },
+            "preview-navy": {
+              "bytes": 257149,
+              "sha256": "aebaaa716253d6bb8ee82173825cf19e81a6a42874a30cf1283b56e27e5c16e7"
+            },
+            "edges-red-4x": {
+              "bytes": 69102,
+              "sha256": "748765bf4fe1466aa45df22c648e94a46f8be9ccbd30aec1b5dc1b815df29230"
+            },
+            "edges-black-4x": {
+              "bytes": 55642,
+              "sha256": "3c95d49d22e68b2f986b71a1edd3fc9f09102d84c05c2d240b977c4cc8e25536"
+            },
+            "edges-white-4x": {
+              "bytes": 60883,
+              "sha256": "63776985cd0ffe0d1069fe5451cf3309eb84ec082a4acbdf8339b18e6b8fbf68"
+            },
+            "edges-navy-4x": {
+              "bytes": 62128,
+              "sha256": "3c4527334c62c89ad9e9e059c02ee6a0bc69802ab11e3ed5f0a08e0b64fc381e"
+            }
+          }
+        }
+      },
+      "template": {
+        "manifestPath": "artifacts/product-templates/phone-case/manifest.json",
+        "manifestSha256": "8d93baa6bfd0ed3519774803d3f1f57574fa0399000c31e372ba80d597de47a2",
+        "original": {
+          "front": {
+            "path": "assets/product-sources/expansion-15/phone-case-front-v1.png",
+            "sha256": "14bd2b345cd1ba381d4e402c44b763f1c02f81e220a9f110b3c65b2ba28993b9",
+            "width": 1254,
+            "height": 1254
+          },
+          "back": {
+            "path": "assets/product-sources/expansion-15/phone-case-back-v1.png",
+            "sha256": "8031692d78662a20d2d4c9ed1110e1debc708ae9e082c5966c4243f4ef48deba",
+            "width": 1254,
+            "height": 1254
+          }
+        }
+      }
+    },
+    "cap": {
+      "files": {
+        "photo": {
+          "file": "cap.png",
+          "sha256": "c622cd4c63724976e8802385a574234be349cbeced8aa8313465f67924dee2b3"
+        },
+        "material": {
+          "file": "layers/cap-material.png",
+          "sha256": "13d949603641438e4f5895dcf2b5f3081366fcc74f54a05caeb9381a97fc2bec"
+        },
+        "optical": {
+          "file": "layers/cap-optical.png",
+          "sha256": "f01d0b9238227f6ce9b302d47472e06e12d38cc6ea39ea503edc7d8436cf1409"
+        },
+        "shadow": {
+          "file": "layers/cap-shadow.png",
+          "sha256": "91752b298f276a8c14dc24d57b6692dd7d5a8b075673746ae4753f1fda13515f"
+        },
+        "coverage": {
+          "file": "layers/cap-source.png",
+          "sha256": "b8787ce078aee6fb74bb2f322df8e8bac371ebe6839b2934fbd2657d6a4def75"
+        },
+        "backdrop": {
+          "file": "layers/cap-backdrop.png",
+          "sha256": "d36819211b05836a1862a355aa496eaa507c2a84519424a6f229622022f39d75"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/cap-front-v1.png",
+          "sourceSha256": "a6b9fcf99ff6da1aeaee220d5408e628c8d97f5a440a2a726b830b2c0070e17a",
+          "source": {
+            "width": 1350,
+            "height": 1165,
+            "transparentPixels": 698102,
+            "solidPixels": 857128,
+            "partialPixels": 17520,
+            "borderNonZeroPixels": 77,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.7365614035087719,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1350,
+              "height": 1165,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 15,
+              "top": 84,
+              "width": 994,
+              "height": 858
+            },
+            "productBounds": {
+              "left": 93,
+              "top": 140,
+              "right": 931,
+              "bottom": 883,
+              "width": 839,
+              "height": 744
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 142,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 1069812,
+              "sha256": "9d28e171dc02387ee798a084500c374ea3744df7f45fab4ed3389b32899ebbac"
+            },
+            "backdrop": {
+              "bytes": 72424,
+              "sha256": "8583e9c207315735267b2756c6d34f78fff3602a2bf47122d5550aaf3680e619"
+            },
+            "shadow": {
+              "bytes": 38563,
+              "sha256": "6f9cc09f785b7a54911e72d562c70c08e81c2bbdd035895f4bf90b5c516fcd67"
+            },
+            "optical": {
+              "bytes": 850252,
+              "sha256": "da3fb42d2e23404cfa02e164aeb3cb2947d611c8bf85f72d393c08faef8e4627"
+            },
+            "masterSource": {
+              "bytes": 1071801,
+              "sha256": "ac7dba316c4f64cc4d9384d7854a528d70acf0837cc43998e18948fabc937be2"
+            },
+            "material": {
+              "bytes": 1054084,
+              "sha256": "29c8ae585622f0024d28871a4135133424e0953a942c58b398149dc75191bf47"
+            },
+            "masterWhite": {
+              "bytes": 557016,
+              "sha256": "c82327b20c1c465b4798a7095898baf6b1018884d541c37cabf61a7f251c5ee3"
+            },
+            "preview-red": {
+              "bytes": 766057,
+              "sha256": "68d930dacd8ff5e5ff59332c4a4d795c3d0bba4433383da26674db46532f2eef"
+            },
+            "preview-black": {
+              "bytes": 604132,
+              "sha256": "15fcc017d42cd476659dcb676d433d40ae5a9a3123dd8a1f6ab473a34dc15ffc"
+            },
+            "preview-white": {
+              "bytes": 557016,
+              "sha256": "c82327b20c1c465b4798a7095898baf6b1018884d541c37cabf61a7f251c5ee3"
+            },
+            "preview-navy": {
+              "bytes": 677800,
+              "sha256": "127142e9e4e657166977f9217a0be1b21528a34dabd5481b8cbe74724806cd60"
+            },
+            "edges-red-4x": {
+              "bytes": 95737,
+              "sha256": "2e3f6b0bca651a5c6769b1b29539cb303d81564059fa4fdcee608ca63ceeb47e"
+            },
+            "edges-black-4x": {
+              "bytes": 83177,
+              "sha256": "6f52e9d9d7bc4cafe3abcf4b152a848f25a605d195faf664b84c5e10b3a17b5c"
+            },
+            "edges-white-4x": {
+              "bytes": 79238,
+              "sha256": "a06846a47448838b27cc49c767e7fb4b6334e7ed1e69aa01a83994469e930364"
+            },
+            "edges-navy-4x": {
+              "bytes": 89899,
+              "sha256": "a396f0b5ed9668b60d607f36c64fcd29122cdce0ad2eb727b4b161b8b9f3008f"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/cap-back-v1.png",
+          "sourceSha256": "352286b0c5937da7613273a8548a5cb37eab0bd6ee5c59a630b9b49a2a2c140a",
+          "source": {
+            "width": 1350,
+            "height": 1165,
+            "transparentPixels": 813962,
+            "solidPixels": 735172,
+            "partialPixels": 23616,
+            "borderNonZeroPixels": 15,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.7079932546374367,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1350,
+              "height": 1165,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 34,
+              "top": 113,
+              "width": 956,
+              "height": 825
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 185,
+              "right": 931,
+              "bottom": 838,
+              "width": 840,
+              "height": 654
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 140,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 866091,
+              "sha256": "97c013c296a2853401996907413b55303dba7e67629bd36eac84821cd7721e91"
+            },
+            "backdrop": {
+              "bytes": 76776,
+              "sha256": "7b136e3b695bb688a9435993a47124df1628ad2e46455ce6920b458313739f66"
+            },
+            "shadow": {
+              "bytes": 44710,
+              "sha256": "04e02add721f8cab479452940d0a10f74cfebc337c5f3b6a369d6aee129d647e"
+            },
+            "optical": {
+              "bytes": 694240,
+              "sha256": "63003b6de6307329f3fd124e2ce2f423b797b45255fff7126333188ca6994e08"
+            },
+            "masterSource": {
+              "bytes": 869518,
+              "sha256": "7c0f96fa3f871481476730766f4234ded8327f87742e78f92c0dea43b3d4985b"
+            },
+            "material": {
+              "bytes": 877268,
+              "sha256": "9b6407df998711637f98e8fb6b0bdf58b0ef17bdc2d6be8a2e285df674b4683a"
+            },
+            "masterWhite": {
+              "bytes": 466396,
+              "sha256": "c09c654ebcf9ea99910fafc6955764e67cf121e2b33184453073420aecfe95c3"
+            },
+            "preview-red": {
+              "bytes": 633891,
+              "sha256": "6aaf56319e1356c948c0732e333cec6e06cef485078e2587c80bd137a17a91a0"
+            },
+            "preview-black": {
+              "bytes": 506139,
+              "sha256": "8d027d38354738e87741fed63888db91472691dadbba478487ecea4f713fa9d1"
+            },
+            "preview-white": {
+              "bytes": 466396,
+              "sha256": "c09c654ebcf9ea99910fafc6955764e67cf121e2b33184453073420aecfe95c3"
+            },
+            "preview-navy": {
+              "bytes": 565434,
+              "sha256": "a93dea03739f7b91e218e15af60951a0e033dc05fe308fc067059b6193b99e0e"
+            },
+            "edges-red-4x": {
+              "bytes": 101676,
+              "sha256": "4f70da10a847d87b4d763c51b8f3d90bc3e405d3370c4176159837c74196769d"
+            },
+            "edges-black-4x": {
+              "bytes": 87016,
+              "sha256": "1cee30538b00396b9400189a3e47d64ac7cacb2fd18d91676dad178d6a90a388"
+            },
+            "edges-white-4x": {
+              "bytes": 82423,
+              "sha256": "6f2549f8e88fc982e88732f50405ba924621ce7bf8cf109623e934519211ee8a"
+            },
+            "edges-navy-4x": {
+              "bytes": 94343,
+              "sha256": "70fa88ea7fa5f094f166b5652fca8935803628e5e0b97072e433629de019d4a3"
+            }
+          }
+        }
+      },
+      "template": {
+        "manifestPath": "artifacts/product-templates/cap/manifest.json",
+        "manifestSha256": "fcd5fd6a2c29e55050e2a00f5198adccbd4704743797ce3943e87d7ea91e4cdf",
+        "original": {
+          "front": {
+            "path": "assets/product-sources/expansion-15/cap-front-v1.png",
+            "sha256": "a6b9fcf99ff6da1aeaee220d5408e628c8d97f5a440a2a726b830b2c0070e17a",
+            "width": 1350,
+            "height": 1165
+          },
+          "back": {
+            "path": "assets/product-sources/expansion-15/cap-back-v1.png",
+            "sha256": "352286b0c5937da7613273a8548a5cb37eab0bd6ee5c59a630b9b49a2a2c140a",
+            "width": 1350,
+            "height": 1165
+          }
+        }
+      }
+    },
+    "apron": {
+      "files": {
+        "photo": {
+          "file": "apron.png",
+          "sha256": "31014a5b204d211d61aca9382d652e6b9b52e0625383cc82508b21027ffa5b95"
+        },
+        "material": {
+          "file": "layers/apron-material.png",
+          "sha256": "5331a7a1083ada9f71628322f9e6430b3a1fb38588a6e959f8ee38d0334bec13"
+        },
+        "optical": {
+          "file": "layers/apron-optical.png",
+          "sha256": "4c4df5415c393b5c926b62a429f8b6bcb80814185a9d529a566def035875e501"
+        },
+        "shadow": {
+          "file": "layers/apron-shadow.png",
+          "sha256": "9da68d622cb9b470823fd0c9d271416b7847f381f96de88f00cc88d35bc0b9d0"
+        },
+        "coverage": {
+          "file": "layers/apron-source.png",
+          "sha256": "865f4349112c24a7050c188e6ba545656774da1c77e17f10d0f8b7372219d6b1"
+        },
+        "backdrop": {
+          "file": "layers/apron-backdrop.png",
+          "sha256": "50be77f6c93372d0db4849bc9994bd50a8cc9e50a482a34fce1d020d18e1182b"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/apron-front-v1.png",
+          "sourceSha256": "2bc726055f56d3d448a380ce48699766b5ce50d888aaba8c918a76d687c0e754",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 952195,
+            "solidPixels": 590977,
+            "partialPixels": 29344,
+            "borderNonZeroPixels": 0,
+            "borderMaxAlpha": 0
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.6997333333333333,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1254,
+              "height": 1254,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 72,
+              "top": 77,
+              "width": 877,
+              "height": 877
+            },
+            "productBounds": {
+              "left": 157,
+              "top": 92,
+              "right": 865,
+              "bottom": 930,
+              "width": 709,
+              "height": 839
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 120,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 588661,
+              "sha256": "0a85f9eb05afb7e34dd8ace0c43c6dc79521af5163fa5774289428ac32526076"
+            },
+            "backdrop": {
+              "bytes": 89140,
+              "sha256": "c4881591b4aecb893a306da5380de273971704ea822774e8acee7d3cee650f09"
+            },
+            "shadow": {
+              "bytes": 55115,
+              "sha256": "18aef55e997ed9d4af65a359f57adbc79c9435b8feb06c401193b207f90e6405"
+            },
+            "optical": {
+              "bytes": 531567,
+              "sha256": "14d1ae15f31bbe562ffcd59606ca1a01dc3ca5a3b6317dfc23e03f56a5886924"
+            },
+            "masterSource": {
+              "bytes": 588251,
+              "sha256": "4ee28fb27f2b812b4eea807abf1ce66b1ed8e09890492047ae1da71e3de970bb"
+            },
+            "material": {
+              "bytes": 705596,
+              "sha256": "81cf71c52bc1e73af0a4fe701ef1c83ad218dcb8d17d2d5559631eba511e12c9"
+            },
+            "masterWhite": {
+              "bytes": 359142,
+              "sha256": "bfb5f01d9c4407b7d1a819966f2b1de3b8efb4a96f76d452437c314cfd38d9a5"
+            },
+            "preview-red": {
+              "bytes": 462863,
+              "sha256": "799ad7afdb0175b216e6dd287186137670a70c1d656b2817995552f5eada0799"
+            },
+            "preview-black": {
+              "bytes": 404977,
+              "sha256": "c70334621f7dd4c7d240a34be262ae0796edd3041ff3042774626d4455c91b48"
+            },
+            "preview-white": {
+              "bytes": 359142,
+              "sha256": "bfb5f01d9c4407b7d1a819966f2b1de3b8efb4a96f76d452437c314cfd38d9a5"
+            },
+            "preview-navy": {
+              "bytes": 447126,
+              "sha256": "db42e9d63aa3c8a52c9706942221f11fab67040368f64812191f969dbf424d9d"
+            },
+            "edges-red-4x": {
+              "bytes": 67531,
+              "sha256": "46bb43f2383779d0a4a5a696fb97f2a83010208d4f8fbad53398c46af7a8fddf"
+            },
+            "edges-black-4x": {
+              "bytes": 61066,
+              "sha256": "4ee6cdab5b96bc161177544da7aaedbbff50bca53076d4481a0be4d62743d30e"
+            },
+            "edges-white-4x": {
+              "bytes": 57925,
+              "sha256": "861a75c69e2a5432cbe44e1e2d9af5e311662be991bced2f883f64b15fcb2689"
+            },
+            "edges-navy-4x": {
+              "bytes": 65764,
+              "sha256": "d7cebd0f9335f1556beaeb4ca366c18c54bc0ccf61f8f07a105ae0c194701adf"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/apron-back-v1.png",
+          "sourceSha256": "b288e5b1402cdcf95f1ec0c50f231814ef8705a31edfc7efc5bedece68dce58b",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 926428,
+            "solidPixels": 613566,
+            "partialPixels": 32522,
+            "borderNonZeroPixels": 0,
+            "borderMaxAlpha": 0
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.6974086378737541,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1254,
+              "height": 1254,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 73,
+              "top": 80,
+              "width": 875,
+              "height": 875
+            },
+            "productBounds": {
+              "left": 148,
+              "top": 92,
+              "right": 875,
+              "bottom": 931,
+              "width": 728,
+              "height": 840
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 118,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 573723,
+              "sha256": "5ee031881ec593c3cad9661d6e05558a307bc915172ce27648396066acb3a6e2"
+            },
+            "backdrop": {
+              "bytes": 91333,
+              "sha256": "c7c0f8ba96dba1d91622e7e1aa50f5d6c451b9f4440b13037a340f690a4873ce"
+            },
+            "shadow": {
+              "bytes": 57214,
+              "sha256": "2e1bc07bd656e65d75d4a0eb1b0a2dce4cd7d8f55565cbb9768c4993a0691212"
+            },
+            "optical": {
+              "bytes": 530030,
+              "sha256": "8b155bcc3ed434e787c104f35d611a90e8f6420c010612904aa593c8676e7b16"
+            },
+            "masterSource": {
+              "bytes": 582168,
+              "sha256": "7f18aa37c047c1dd0ed8850d9fbef90f4cab9eb668e8ef22b97dc7f912523e0d"
+            },
+            "material": {
+              "bytes": 706341,
+              "sha256": "c9bba3f4734adacb90df5d1c6c96a9c81e46ad7a1684dcb5a9e41ad92054eac7"
+            },
+            "masterWhite": {
+              "bytes": 362201,
+              "sha256": "c0c2606a7b68041123bd2ec9e3edb054445032c475174be0878fa07b94b7a937"
+            },
+            "preview-red": {
+              "bytes": 466779,
+              "sha256": "ccef50288ee8fa9d65b4abd70e46eedcf335b1f0b4ed64ece44af96251b035c9"
+            },
+            "preview-black": {
+              "bytes": 408992,
+              "sha256": "3b9dbb0cc3ae0008052562127a6a94563899011611ae9cca83f52fac646ccbb4"
+            },
+            "preview-white": {
+              "bytes": 362201,
+              "sha256": "c0c2606a7b68041123bd2ec9e3edb054445032c475174be0878fa07b94b7a937"
+            },
+            "preview-navy": {
+              "bytes": 446294,
+              "sha256": "9c20bfcb6e143f5711c238d2a0f1bd8e0fe2d691968504e1de6c457991419dfc"
+            },
+            "edges-red-4x": {
+              "bytes": 68332,
+              "sha256": "83fc93ae07d2192b8a32c54b01d06bd4c3607b7da753237e9ad29b6979a9da52"
+            },
+            "edges-black-4x": {
+              "bytes": 61498,
+              "sha256": "17290aa2c604e4582aa708c9bffdb9fc54b2f83f6178990bd7ecdca6b483933e"
+            },
+            "edges-white-4x": {
+              "bytes": 58310,
+              "sha256": "e2d5df3a35f2a9ff116cf9a722390649e2e5b710cbd793e362413b7dd5e54691"
+            },
+            "edges-navy-4x": {
+              "bytes": 66414,
+              "sha256": "87d8e9228b58a516bea0023e3788346d5e6b5607c81769ada5219aa390af8a63"
+            }
+          }
+        }
+      },
+      "template": {
+        "manifestPath": "artifacts/product-templates/apron/manifest.json",
+        "manifestSha256": "d1426a6d9727bd5b9028a81c0bcbcb86d5ba546318509eb4081615668ac19523",
+        "original": {
+          "front": {
+            "path": "assets/product-sources/expansion-15/apron-front-v1.png",
+            "sha256": "2bc726055f56d3d448a380ce48699766b5ce50d888aaba8c918a76d687c0e754",
+            "width": 1254,
+            "height": 1254
+          },
+          "back": {
+            "path": "assets/product-sources/expansion-15/apron-back-v1.png",
+            "sha256": "b288e5b1402cdcf95f1ec0c50f231814ef8705a31edfc7efc5bedece68dce58b",
+            "width": 1254,
+            "height": 1254
+          }
+        }
+      }
+    },
+    "towel": {
+      "files": {
+        "photo": {
+          "file": "towel.png",
+          "sha256": "b1ae200cbd33f8c2c633e2487818dfafb3c09ccc370fda1689fd3874687e30f7"
+        },
+        "material": {
+          "file": "layers/towel-material.png",
+          "sha256": "56c315daf0cf5dd1019157ee7336f064dc435baacecaabb0c360005ea0ac1f37"
+        },
+        "optical": {
+          "file": "layers/towel-optical.png",
+          "sha256": "a1798489425e3cbbc4c6a7cae51d6f7e55f4bc7920e07269664eb453cdee02ca"
+        },
+        "shadow": {
+          "file": "layers/towel-shadow.png",
+          "sha256": "80ba6bfee86c013d7e124e40083caa85390c15806675554a24d4fcc586b848ce"
+        },
+        "coverage": {
+          "file": "layers/towel-source.png",
+          "sha256": "d5cae9df4dd21c1b4451054aa93c1d9a5ce34560c39d24ed47027626af4dbec2"
+        },
+        "backdrop": {
+          "file": "layers/towel-backdrop.png",
+          "sha256": "a044673e866ff1ccccf0154e58ea5594d42ffb7d42470a63c8a43d19e6385bd3"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/towel-front-v1.png",
+          "sourceSha256": "719c6de821f24a33be4840bc3c66c2f5b459fe504dd923f6e9c3682eaaac53a3",
+          "source": {
+            "width": 1024,
+            "height": 1536,
+            "transparentPixels": 616445,
+            "solidPixels": 941847,
+            "partialPixels": 14572,
+            "borderNonZeroPixels": 2,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.6210650887573964,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1024,
+              "height": 1536,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 194,
+              "top": 36,
+              "width": 636,
+              "height": 954
+            },
+            "productBounds": {
+              "left": 292,
+              "top": 92,
+              "right": 730,
+              "bottom": 931,
+              "width": 439,
+              "height": 840
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 133,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 828624,
+              "sha256": "342bb73c9e8c35194fafdab74cce1757e58d917e98597ad38343bdf0b4797f2c"
+            },
+            "backdrop": {
+              "bytes": 45968,
+              "sha256": "3b2c8ac7d759971f685d6698c0ceed29e614ace413b0b627a6d26392c036a8be"
+            },
+            "shadow": {
+              "bytes": 18099,
+              "sha256": "0cff6a5853bed2a1012bc886bfbd2e5553f227feffc84080d2cdf43327de5987"
+            },
+            "optical": {
+              "bytes": 666847,
+              "sha256": "c31a00a75526816fdcaeb7fb5bea882b4da74cbdc934b9a09aa378107eb2b345"
+            },
+            "masterSource": {
+              "bytes": 802742,
+              "sha256": "fe359f74450b40e480c010ce4f91d932086550d12382fa46de7c62b5696ee455"
+            },
+            "material": {
+              "bytes": 840596,
+              "sha256": "349c742d6eaa9b699fc743807945ab85cc025bf38fc681072b62e3dcb289b807"
+            },
+            "masterWhite": {
+              "bytes": 425718,
+              "sha256": "d7d6acbf0fff782150871672c241d9d892262033dbcb480e6a04649b775e72c1"
+            },
+            "preview-red": {
+              "bytes": 561852,
+              "sha256": "8164fe699c6fa9f97957a06b9fc808c6ae5cc854723121296f34abc33604adb2"
+            },
+            "preview-black": {
+              "bytes": 475321,
+              "sha256": "0fda757185dd9b01aaddd3825eee366d9f943938432c5ba29a4f21b3c0e3f4b2"
+            },
+            "preview-white": {
+              "bytes": 425718,
+              "sha256": "d7d6acbf0fff782150871672c241d9d892262033dbcb480e6a04649b775e72c1"
+            },
+            "preview-navy": {
+              "bytes": 539655,
+              "sha256": "68e903304b9b20dff7d78b6cecfb7fb86621e99c364bdaf9b1a018807905763e"
+            },
+            "edges-red-4x": {
+              "bytes": 89250,
+              "sha256": "66556ec2a5f4278faa0731911e4c70782386ed3113fbf1e0e378430456cf946c"
+            },
+            "edges-black-4x": {
+              "bytes": 80495,
+              "sha256": "c4ae5165477691ffb5bcdd5df4c8a2a0e51b9804cd04c732b3cc2310236d8d5b"
+            },
+            "edges-white-4x": {
+              "bytes": 75363,
+              "sha256": "7e4b19f293b78b1427b60aed1f92f6ba17bd06ccf884a952882e4349178453c3"
+            },
+            "edges-navy-4x": {
+              "bytes": 86940,
+              "sha256": "3f4526f0253b6dcc30c447589a7582168d483dc077ef4027f53d0f3ce0183184"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/towel-back-v1.png",
+          "sourceSha256": "343315aae3e79192e76bcf23e83ae97ef2879f0c0fdf38a3d1697f647eb77355",
+          "source": {
+            "width": 1024,
+            "height": 1536,
+            "transparentPixels": 613329,
+            "solidPixels": 945474,
+            "partialPixels": 14061,
+            "borderNonZeroPixels": 4,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.6210650887573964,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1024,
+              "height": 1536,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 194,
+              "top": 37,
+              "width": 636,
+              "height": 954
+            },
+            "productBounds": {
+              "left": 292,
+              "top": 92,
+              "right": 731,
+              "bottom": 931,
+              "width": 440,
+              "height": 840
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 128,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 746317,
+              "sha256": "89bda380687b7c648cf7f5a296be18bc76ff31e5aed31b1eb99c2f54576fcef7"
+            },
+            "backdrop": {
+              "bytes": 43372,
+              "sha256": "ac664f3e41dc1e0236da582d501fc4428b1bf0151267618372b097d12e7afbdf"
+            },
+            "shadow": {
+              "bytes": 16141,
+              "sha256": "7d4158087e0ab01e4d5a569189b75a0be69a897605cee5a4a4a4a9cf1486fdca"
+            },
+            "optical": {
+              "bytes": 646659,
+              "sha256": "2c6c5106607354f9fc3086d103397364aafb3d6e8724fa22ddba9f3e0b49c5c1"
+            },
+            "masterSource": {
+              "bytes": 721080,
+              "sha256": "cb33e2c3e89a6dd8e9e07edf1758b7d0464d6b7530fde3d8b788476ac8529acb"
+            },
+            "material": {
+              "bytes": 797358,
+              "sha256": "31f3d49a67a03a11244a2a02c6986153a6ae77748a99357852d5a6db18fbb61d"
+            },
+            "masterWhite": {
+              "bytes": 394178,
+              "sha256": "eb378a102dcf517b396db5f6ade894be20473bbdce00d1fed9f6bee7ae10322a"
+            },
+            "preview-red": {
+              "bytes": 516175,
+              "sha256": "03e786a124f09b2533fb0577f0601ba4243b8b00a3caac5c1796bcff524a5e07"
+            },
+            "preview-black": {
+              "bytes": 443312,
+              "sha256": "9d91598b008d5ab0a1e11782ebb839a2fd0502667a3e5f9d7cd7fb11c2d09120"
+            },
+            "preview-white": {
+              "bytes": 394178,
+              "sha256": "eb378a102dcf517b396db5f6ade894be20473bbdce00d1fed9f6bee7ae10322a"
+            },
+            "preview-navy": {
+              "bytes": 499105,
+              "sha256": "4b41e655c06b96b61994c1fbc5d7080b2c2bc7ccece4e7dabc565fea04db68d6"
+            },
+            "edges-red-4x": {
+              "bytes": 83816,
+              "sha256": "5322ec03d5fabfc7ec31b2fccfd454438a4882a3b5a591f2c0c9607a529a4d31"
+            },
+            "edges-black-4x": {
+              "bytes": 75511,
+              "sha256": "817b5ccdf7269db8cf05992e2f61d44ec4c66ac1e6a7e707c1ad3fc84be19359"
+            },
+            "edges-white-4x": {
+              "bytes": 70171,
+              "sha256": "f6f8115e9cdbee6be8f145a59b412b1238703ef202aa087d983f1f42044c3ed1"
+            },
+            "edges-navy-4x": {
+              "bytes": 82005,
+              "sha256": "bd427dbad2600cc8680893e0a98dae04f4d57479fb0799490ebb8fb6956ef7f3"
+            }
+          }
+        }
+      },
+      "template": {
+        "manifestPath": "artifacts/product-templates/towel/manifest.json",
+        "manifestSha256": "da0edfb12591fa09d67e9770e358017b7f16cb52b4ac2f5687974a02b1282984",
+        "original": {
+          "front": {
+            "path": "assets/product-sources/expansion-15/towel-front-v1.png",
+            "sha256": "719c6de821f24a33be4840bc3c66c2f5b459fe504dd923f6e9c3682eaaac53a3",
+            "width": 1024,
+            "height": 1536
+          },
+          "back": {
+            "path": "assets/product-sources/expansion-15/towel-back-v1.png",
+            "sha256": "343315aae3e79192e76bcf23e83ae97ef2879f0c0fdf38a3d1697f647eb77355",
+            "width": 1024,
+            "height": 1536
+          }
+        }
+      }
+    },
+    "doormat": {
+      "files": {
+        "photo": {
+          "file": "doormat.png",
+          "sha256": "c878f4eead439665ba7891c509d032a178749a620d48da2c8c50df06e4d2004c"
+        },
+        "material": {
+          "file": "layers/doormat-material.png",
+          "sha256": "3d15f16a432363b279834123f9427f63523546e525c2850aae52dec4c942660c"
+        },
+        "optical": {
+          "file": "layers/doormat-optical.png",
+          "sha256": "7365da53c2ea1d830b60ce726370fd2a0c00d11adbd5f7100bb0e98f1305c01d"
+        },
+        "shadow": {
+          "file": "layers/doormat-shadow.png",
+          "sha256": "146d771d1c0321f5391fb054fb18d584f4654d9766e41a764b222716cc92436b"
+        },
+        "coverage": {
+          "file": "layers/doormat-source.png",
+          "sha256": "b47016c089c0f2f6ceac896a906b8d158498a5fd03c104e6509997a2e2381de3"
+        },
+        "backdrop": {
+          "file": "layers/doormat-backdrop.png",
+          "sha256": "ce2233e4af6a862a607c0c64c722dd5792d1c596fbd0b6360465a116110838e7"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/doormat-front-v1.png",
+          "sourceSha256": "9dfb2edcf424504ee123914e6ba705a5c9b37b6a0c18473d84e26657a2448041",
+          "source": {
+            "width": 1536,
+            "height": 1024,
+            "transparentPixels": 405234,
+            "solidPixels": 1151393,
+            "partialPixels": 16237,
+            "borderNonZeroPixels": 18,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.6174117647058823,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1536,
+              "height": 1024,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 38,
+              "top": 196,
+              "width": 948,
+              "height": 632
+            },
+            "productBounds": {
+              "left": 93,
+              "top": 249,
+              "right": 931,
+              "bottom": 774,
+              "width": 839,
+              "height": 526
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 112,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 1030384,
+              "sha256": "989d9a7b148b6c90d09b31ff5f46f0a42d5828a3fdedc894b2665b5ca56e9315"
+            },
+            "backdrop": {
+              "bytes": 39255,
+              "sha256": "4b03e123f61cae9386e909ee024bea7ca0da20989b8975c4d84ab1415d03de5d"
+            },
+            "shadow": {
+              "bytes": 13296,
+              "sha256": "95d06f243da9b08875515a4d4a78a2bb9895c33f0732b7a77bb162ae95a01d8c"
+            },
+            "optical": {
+              "bytes": 697911,
+              "sha256": "9be276db6cfb3255814ff6468b60ba691a2482a2b184bcc0beed981d294140c3"
+            },
+            "masterSource": {
+              "bytes": 1022734,
+              "sha256": "307b404e88eef532acfdfc07139cf01ef9e518b55f0261fdadbaade5bbae4840"
+            },
+            "material": {
+              "bytes": 879899,
+              "sha256": "e9f6946f74ec16c29a898f095f065e2c51a586981d0d5b5fad02509a49665f5d"
+            },
+            "masterWhite": {
+              "bytes": 495974,
+              "sha256": "8924933aa72d9f12dbe5f25bf6acfd741d00197d174a1624d6543bef0d978215"
+            },
+            "preview-red": {
+              "bytes": 669372,
+              "sha256": "9c9f7102d1c0f15ebbcfc5266d02c2a0af64e8c4805e4476c33497ae762c62a7"
+            },
+            "preview-black": {
+              "bytes": 541961,
+              "sha256": "687c196074b68e82098b3dde8855192a99e5d9b44a5f9be2118d49ce4c5ddc2d"
+            },
+            "preview-white": {
+              "bytes": 495974,
+              "sha256": "8924933aa72d9f12dbe5f25bf6acfd741d00197d174a1624d6543bef0d978215"
+            },
+            "preview-navy": {
+              "bytes": 596035,
+              "sha256": "f22e25c0fb3c70bffc1c9b22b00d2ffe7a3f2733095e9f83da0fa78146dc32d4"
+            },
+            "edges-red-4x": {
+              "bytes": 99293,
+              "sha256": "cde80a786df0a6d10e24d7fd3446b80206cf5f5c317e89b5e6c78e850515b358"
+            },
+            "edges-black-4x": {
+              "bytes": 83802,
+              "sha256": "f5fb16e5a8c61b6a2d201cc2a3eeb35edb26ef05c3094f4372e76068a4867cd8"
+            },
+            "edges-white-4x": {
+              "bytes": 80970,
+              "sha256": "a29bc561ba66d548c2d965c2f82470f1b30e49fd33e44dd0a9d8e77a15e1ff62"
+            },
+            "edges-navy-4x": {
+              "bytes": 91992,
+              "sha256": "4795ce60ab5e9a9a27d77381277d9a3a37b6c0ddd744fc17923f765b1b942e43"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/doormat-back-v1.png",
+          "sourceSha256": "01ca98bdc564663c73cda645ec8f5300ce3cfd6d9b52205820ad67f1deae0b3d",
+          "source": {
+            "width": 1536,
+            "height": 1024,
+            "transparentPixels": 434635,
+            "solidPixels": 1121055,
+            "partialPixels": 17174,
+            "borderNonZeroPixels": 0,
+            "borderMaxAlpha": 0
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.6242973977695166,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1536,
+              "height": 1024,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 32,
+              "top": 192,
+              "width": 959,
+              "height": 639
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 250,
+              "right": 931,
+              "bottom": 772,
+              "width": 840,
+              "height": 523
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "rubber",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 12.288,
+            "whiteReference": 57,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.44,
+            "detailStrength": 0.48,
+            "maximumHighlight": 0.035,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 829259,
+              "sha256": "82e1e4733e22c819bed40311c6e710cb5fbc92271b88ed852b041359a431905c"
+            },
+            "backdrop": {
+              "bytes": 38709,
+              "sha256": "c62766a9006618624d40a68ed80391fb120f5abc3108cba84a66425d7ec64d72"
+            },
+            "shadow": {
+              "bytes": 12979,
+              "sha256": "667178984fbe8769ea0a572f82c0d6db56e4a96600d3bce8a773c983295241e6"
+            },
+            "optical": {
+              "bytes": 633814,
+              "sha256": "0af87cb7073101032a592b937882dda48a78e0dff351ad73e631abe37c566fcb"
+            },
+            "masterSource": {
+              "bytes": 822216,
+              "sha256": "9991323007ab3f745fc0ddf7bffed46b46a52faa3089cbb55d47e64366bf544b"
+            },
+            "material": {
+              "bytes": 801635,
+              "sha256": "7666c72263b09d13704b840f3a0b8d9a298fd593d87255621c93a4dab5a94c32"
+            },
+            "masterWhite": {
+              "bytes": 466672,
+              "sha256": "841939396c0de66cd17aaaec67ccccf09f602bfcec21bcb6f173cdb0d8df5278"
+            },
+            "preview-red": {
+              "bytes": 587049,
+              "sha256": "574badcdd3b68521894ee444f51acdd18f9145825ba24747d28fb12fe4f50473"
+            },
+            "preview-black": {
+              "bytes": 424356,
+              "sha256": "35153c4efe2ae348c6c07bed4d753a4e869c8baef2fd57322a0819bca4043472"
+            },
+            "preview-white": {
+              "bytes": 466672,
+              "sha256": "841939396c0de66cd17aaaec67ccccf09f602bfcec21bcb6f173cdb0d8df5278"
+            },
+            "preview-navy": {
+              "bytes": 514995,
+              "sha256": "8d78db83b687eedb7290e01a718b2bdba176a373527b7a158a7893f812794895"
+            },
+            "edges-red-4x": {
+              "bytes": 88748,
+              "sha256": "7fff2f938ff8b17d4cdd16f57fcb1f45e7005d1c68e540448e75fbefcd07381d"
+            },
+            "edges-black-4x": {
+              "bytes": 71610,
+              "sha256": "30b9f9c15307d57388cf58ee912b4d6291de1f02beb69d3f381b94d8b40263ed"
+            },
+            "edges-white-4x": {
+              "bytes": 76357,
+              "sha256": "8811a4e5f07050d3ebce743b8be55ee75164d6adfb8c372720a38f5c9ce15392"
+            },
+            "edges-navy-4x": {
+              "bytes": 82500,
+              "sha256": "6395cc3cf270a518fa1671db68b96a56832744f19694870849a4d7294e6e6e6a"
+            }
+          }
+        }
+      },
+      "template": {
+        "manifestPath": "artifacts/product-templates/doormat/manifest.json",
+        "manifestSha256": "d2773775955c00e259c8fc1022176b14aa827341d74723b2a313c7199f013cde",
+        "original": {
+          "front": {
+            "path": "assets/product-sources/expansion-15/doormat-front-v1.png",
+            "sha256": "9dfb2edcf424504ee123914e6ba705a5c9b37b6a0c18473d84e26657a2448041",
+            "width": 1536,
+            "height": 1024
+          },
+          "back": {
+            "path": "assets/product-sources/expansion-15/doormat-back-v1.png",
+            "sha256": "01ca98bdc564663c73cda645ec8f5300ce3cfd6d9b52205820ad67f1deae0b3d",
+            "width": 1536,
+            "height": 1024
+          }
+        }
+      }
+    },
+    "coaster": {
+      "files": {
+        "photo": {
+          "file": "coaster.png",
+          "sha256": "6d0626c7deb9747ef1e6ccb087acc5f77a24b34d4ea2d47c1dd287872d2a2426"
+        },
+        "material": {
+          "file": "layers/coaster-material.png",
+          "sha256": "31f477b32c7e420dd3899f5f8b9fd011317519a560afc5553c4b66a63dccecb0"
+        },
+        "optical": {
+          "file": "layers/coaster-optical.png",
+          "sha256": "fa55577d816cd5ba50907eb86433d63e4ebb3eb6e6c54353d0f845998bc9d6bc"
+        },
+        "shadow": {
+          "file": "layers/coaster-shadow.png",
+          "sha256": "dfc76a8aceaa7bdba5c50047aabe2750229ca8f1e193e0d21dd67160fa83cd0d"
+        },
+        "coverage": {
+          "file": "layers/coaster-source.png",
+          "sha256": "653efefedd0a027be87cb10fed298973212792c628c7e410828ed64e27cf6f13"
+        },
+        "backdrop": {
+          "file": "layers/coaster-backdrop.png",
+          "sha256": "fc6695bbf8c615d473f959eb192626d905cc5250d6b1b80f2f3018138833ee01"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/coaster-front-v1.png",
+          "sourceSha256": "3d0e9190f2425523a7c1fbeeb58bfe57ab7adb19a4568bc7e4fe183db9e335d9",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 862921,
+            "solidPixels": 697286,
+            "partialPixels": 12309,
+            "borderNonZeroPixels": 6,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.8876109936575053,
+            "sourceCrop": {
+              "left": 126,
+              "top": 128,
+              "width": 1005,
+              "height": 997,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 24,
+              "discardedAlpha": {
+                "nonZeroPixels": 37,
+                "alphaSum": 37,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 67,
+              "top": 70,
+              "width": 892,
+              "height": 885
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 94,
+              "right": 931,
+              "bottom": 930,
+              "width": 840,
+              "height": 837
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "ceramic",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 22.528,
+            "whiteReference": 141,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.72,
+            "detailStrength": 0.28,
+            "maximumHighlight": 0.075,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 894285,
+              "sha256": "65861d360de457c5c4e6504d23dcd1035768fe1ee9c233bdf7f76a64aa0d4a67"
+            },
+            "backdrop": {
+              "bytes": 65957,
+              "sha256": "3f6c247fde96599b51b3ec45d93727688b3429213033d9475f0dd2233d17a9f0"
+            },
+            "shadow": {
+              "bytes": 35437,
+              "sha256": "ec99a03dc588fac86b10f6cc08250156898c63f305a096ae65e00aaaa48969b8"
+            },
+            "optical": {
+              "bytes": 558264,
+              "sha256": "1c826c8db1f4319be0e5b66ef961b86b82f8d7ffe2aa061994fb7a3f77801fd1"
+            },
+            "masterSource": {
+              "bytes": 871488,
+              "sha256": "672769014ea277e5bd3ebb6559f23830c9e87e7698c3c10a00d19202195058c4"
+            },
+            "material": {
+              "bytes": 796101,
+              "sha256": "634abede8c534ca1b9f8440638c659b257fea0be3411e385d7029ac3d4202c8b"
+            },
+            "masterWhite": {
+              "bytes": 324208,
+              "sha256": "876ae051dbd45696359ce1ee53e41fb6303643de29ccf6c7c517d4a0c56334e8"
+            },
+            "preview-red": {
+              "bytes": 402942,
+              "sha256": "f38621ebb9944a8d1ddd22443055e59e0382e953945f52f987b5628f6de88120"
+            },
+            "preview-black": {
+              "bytes": 303035,
+              "sha256": "8971a3a56ec4fd243e73fbe7e7bb2a07636ee54afa3143a593ac256f30f5b9ee"
+            },
+            "preview-white": {
+              "bytes": 324208,
+              "sha256": "876ae051dbd45696359ce1ee53e41fb6303643de29ccf6c7c517d4a0c56334e8"
+            },
+            "preview-navy": {
+              "bytes": 347180,
+              "sha256": "ca476ca60475bb74a50be291b8ec3f2e56d30333b363519c5f7805472607a9cc"
+            },
+            "edges-red-4x": {
+              "bytes": 64662,
+              "sha256": "a7a7a58dc88c9d3b0eb1bb2a40b41b08113dd202a128338b96de0ee75ec0da4d"
+            },
+            "edges-black-4x": {
+              "bytes": 54361,
+              "sha256": "951c37b71a89e0bfe81298aae72d1931f345352521973d44f88952fb52d21671"
+            },
+            "edges-white-4x": {
+              "bytes": 55712,
+              "sha256": "35a455571502243f2ebb8a06be81225d64eb61a782d2b19c0820e04dddec5807"
+            },
+            "edges-navy-4x": {
+              "bytes": 59765,
+              "sha256": "cdfaece321f500b802de39b0cd18e9a5a818dd1346d6bcd1f5c13ead98a5ab1d"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/coaster-back-v1.png",
+          "sourceSha256": "a885f9f4b02fef093bf8c5bd4c19bb637df50c33aca8b6af90a0367c79d63980",
+          "source": {
+            "width": 1254,
+            "height": 1254,
+            "transparentPixels": 868095,
+            "solidPixels": 691786,
+            "partialPixels": 12635,
+            "borderNonZeroPixels": 1,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.8894915254237288,
+            "sourceCrop": {
+              "left": 127,
+              "top": 128,
+              "width": 1000,
+              "height": 992,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 24,
+              "discardedAlpha": {
+                "nonZeroPixels": 13,
+                "alphaSum": 13,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 67,
+              "top": 70,
+              "width": 889,
+              "height": 882
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 94,
+              "right": 930,
+              "bottom": 928,
+              "width": 839,
+              "height": 835
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "ceramic",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 22.528,
+            "whiteReference": 148,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.72,
+            "detailStrength": 0.28,
+            "maximumHighlight": 0.075,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 1033458,
+              "sha256": "ba3215cc67044e865daab2ec20ec8330e897fbbba8bdb391c618e60af3cd238c"
+            },
+            "backdrop": {
+              "bytes": 66288,
+              "sha256": "6ba3d786a6a63340c76740ac642f16e52be2ed06d61106775d63ef56b7d27f59"
+            },
+            "shadow": {
+              "bytes": 35939,
+              "sha256": "fc244a4cec039a746559f95077e75fd05335455251d6e142581c32bebfbdcfa4"
+            },
+            "optical": {
+              "bytes": 616465,
+              "sha256": "42392d0f66c90c3213a60a06ee57b6fbce6f9bef0e827831dfad689b1c3eb0c7"
+            },
+            "masterSource": {
+              "bytes": 1011982,
+              "sha256": "6098310c28250cc85afaea184448e75a811dc4741f6df3fa0caf12820332ce83"
+            },
+            "material": {
+              "bytes": 847422,
+              "sha256": "8864aefea126f392e6436ca9b998cc997722b0c202493a4564b6a671629ce390"
+            },
+            "masterWhite": {
+              "bytes": 356479,
+              "sha256": "908b1fa43b7235244e4e4ccd4923ad85f779cfc5a3ed86ac553673d9bffe8316"
+            },
+            "preview-red": {
+              "bytes": 451968,
+              "sha256": "6616e6a4da9bc177239a0684c12d33389bcaf57f44c5cb5e5a396587a6733ae1"
+            },
+            "preview-black": {
+              "bytes": 328471,
+              "sha256": "1b5403db7224c94eda3fff1d32ad23b522a522995f0022859482db2137531a99"
+            },
+            "preview-white": {
+              "bytes": 356479,
+              "sha256": "908b1fa43b7235244e4e4ccd4923ad85f779cfc5a3ed86ac553673d9bffe8316"
+            },
+            "preview-navy": {
+              "bytes": 395269,
+              "sha256": "417fe61c33a98455cbeb4ae9f91f63d815a02f759300334506aaccfd70853c13"
+            },
+            "edges-red-4x": {
+              "bytes": 69940,
+              "sha256": "22c2606a1cfc825281986f06a61d5ee7ee1154251c7fdf876042a548217870a5"
+            },
+            "edges-black-4x": {
+              "bytes": 57031,
+              "sha256": "b9047e3a4aa84a56c9b52da21397738f20ef69232b353b07a6fba6ea8c65bd7b"
+            },
+            "edges-white-4x": {
+              "bytes": 58568,
+              "sha256": "419aaedcf9b1ffe3c41053da7805290f630ca883310cecd7da70d06eba428e19"
+            },
+            "edges-navy-4x": {
+              "bytes": 65510,
+              "sha256": "af1d7695ca9956eb240daa94d67cccd970d50d8dd25997b9fbb491fa325705a8"
+            }
+          }
+        }
+      },
+      "template": {
+        "manifestPath": "artifacts/product-templates/coaster/manifest.json",
+        "manifestSha256": "187ce3b4fc58cf016b585f01801b6e006dbb9e97a7e625d692089575501bc6be",
+        "original": {
+          "front": {
+            "path": "assets/product-sources/expansion-15/coaster-front-v1.png",
+            "sha256": "3d0e9190f2425523a7c1fbeeb58bfe57ab7adb19a4568bc7e4fe183db9e335d9",
+            "width": 1254,
+            "height": 1254
+          },
+          "back": {
+            "path": "assets/product-sources/expansion-15/coaster-back-v1.png",
+            "sha256": "a885f9f4b02fef093bf8c5bd4c19bb637df50c33aca8b6af90a0367c79d63980",
+            "width": 1254,
+            "height": 1254
+          }
+        }
+      }
+    },
+    "canvas": {
+      "files": {
+        "photo": {
+          "file": "canvas.png",
+          "sha256": "f081bc5aeda83d8eaeeeb1d0db0e08c656bf898123687841b2ad4def1a6d8246"
+        },
+        "material": {
+          "file": "layers/canvas-material.png",
+          "sha256": "555daa98fe52be1bc3f3927a6a93d4fc4a2917c04fe6668e65921d25a74a2fef"
+        },
+        "optical": {
+          "file": "layers/canvas-optical.png",
+          "sha256": "bd2c0d0612d1067f3962ee6bd4c1b0421cd55d75a0696a7086152ed35bdd7afd"
+        },
+        "shadow": {
+          "file": "layers/canvas-shadow.png",
+          "sha256": "65ed1c743b5e34c3d443788b18218bc5471bd1ed1baa582d4bb8fd5e61ae2ac7"
+        },
+        "coverage": {
+          "file": "layers/canvas-source.png",
+          "sha256": "f9aa3573ac25d40bb65b0bc20862640fba735410345f4efe0bb2e97d3ed22f09"
+        },
+        "backdrop": {
+          "file": "layers/canvas-backdrop.png",
+          "sha256": "bd5c4267d2942030419f0392a7afe097969731833060a1e6387fb64856dadcf1"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/canvas-front-v1.png",
+          "sourceSha256": "637e1ec7b5b33a930994033b0d000980d85d10f755a747c7cf80b6f0b97fd810",
+          "source": {
+            "width": 1086,
+            "height": 1448,
+            "transparentPixels": 626775,
+            "solidPixels": 922480,
+            "partialPixels": 23273,
+            "borderNonZeroPixels": 20,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.7654329990884229,
+            "sourceCrop": {
+              "left": 86,
+              "top": 157,
+              "width": 915,
+              "height": 1158,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 28,
+              "discardedAlpha": {
+                "nonZeroPixels": 400,
+                "alphaSum": 400,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 162,
+              "top": 69,
+              "width": 700,
+              "height": 886
+            },
+            "productBounds": {
+              "left": 186,
+              "top": 92,
+              "right": 837,
+              "bottom": 930,
+              "width": 652,
+              "height": 839
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "canvas",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 6.144,
+            "whiteReference": 177,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.22,
+            "detailStrength": 0.92,
+            "maximumHighlight": 0.065,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 1157094,
+              "sha256": "b82074923498ff7caad60fbbcfe4fb60b81f72391c4ab4298d25a5ceb393d6f1"
+            },
+            "backdrop": {
+              "bytes": 43465,
+              "sha256": "2dc5d6e7b35f23da2147ec7c09eab597798bbff1b3077c21f080a48257628f24"
+            },
+            "shadow": {
+              "bytes": 15445,
+              "sha256": "991a1a0cc741d067494cf48afac1a63cd662b22f988e60f80105d55720e5d2af"
+            },
+            "optical": {
+              "bytes": 867914,
+              "sha256": "1cfcaae56a424d309d58c4da79054300b6e3a6b70bbae33cc2a32dfebcda1f16"
+            },
+            "masterSource": {
+              "bytes": 1072699,
+              "sha256": "e489d72a69328d4cfaf583572dd5cf55227644fc10468af79e78b1b383b6ef59"
+            },
+            "material": {
+              "bytes": 1128341,
+              "sha256": "6f9097f1588418a81f1d72fba254d1d940c8abc1a7849731b1b5270c5b14c800"
+            },
+            "masterWhite": {
+              "bytes": 557637,
+              "sha256": "49cabdefc43682c5a6aad6acceef36c616f0e5b96caaf8e6e7c6d808635fd570"
+            },
+            "preview-red": {
+              "bytes": 703449,
+              "sha256": "a60d85e4296c65e5da80916f26111b5af5bdbb1ea02381a9274c15aa1a1c6aa5"
+            },
+            "preview-black": {
+              "bytes": 609128,
+              "sha256": "c02b7d4449e6ec02d857f05b3f5ddf98676afc42573391dd39419688bcda08c5"
+            },
+            "preview-white": {
+              "bytes": 557637,
+              "sha256": "49cabdefc43682c5a6aad6acceef36c616f0e5b96caaf8e6e7c6d808635fd570"
+            },
+            "preview-navy": {
+              "bytes": 690507,
+              "sha256": "8a8b05e63eb4f5a76ceed5c40c2ff9ab6c42d88c0ca529db8cbcb8246777c9af"
+            },
+            "edges-red-4x": {
+              "bytes": 92369,
+              "sha256": "273f799447e72fb92ee14fe1a3b5f75c4e6c0bbc0995e3e13b27c31222e828e2"
+            },
+            "edges-black-4x": {
+              "bytes": 80825,
+              "sha256": "16b7e248578c06a8d50a27d61cabcaab9618fdd3472940b40d9d25e91d4e7bf4"
+            },
+            "edges-white-4x": {
+              "bytes": 76134,
+              "sha256": "18ece437c220b20f12de70f610a2e8fb040a210f56160209c530a4f5f48485dd"
+            },
+            "edges-navy-4x": {
+              "bytes": 90627,
+              "sha256": "8e7a0684cdf18639a4c6b4ca96c14f925551e7b10ab5cf7abb2869a9f0ab1626"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/canvas-back-v1.png",
+          "sourceSha256": "30fd17bb993bbf38e5eeef015ec19cd09885c5fffb1e04a50baf5b2d53319996",
+          "source": {
+            "width": 1086,
+            "height": 1448,
+            "transparentPixels": 626457,
+            "solidPixels": 932604,
+            "partialPixels": 13467,
+            "borderNonZeroPixels": 28,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.7675319926873857,
+            "sourceCrop": {
+              "left": 83,
+              "top": 162,
+              "width": 919,
+              "height": 1156,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 28,
+              "discardedAlpha": {
+                "nonZeroPixels": 124,
+                "alphaSum": 124,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 160,
+              "top": 68,
+              "width": 705,
+              "height": 887
+            },
+            "productBounds": {
+              "left": 184,
+              "top": 91,
+              "right": 840,
+              "bottom": 930,
+              "width": 657,
+              "height": 840
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "canvas",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 6.144,
+            "whiteReference": 190,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.22,
+            "detailStrength": 0.92,
+            "maximumHighlight": 0.065,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 1322271,
+              "sha256": "3613fba8f77785def61ff7d381fdde80750edbef4b4e570e6c0579d4d4c1249b"
+            },
+            "backdrop": {
+              "bytes": 41727,
+              "sha256": "3a17c56112fbad7cd696f3807281f2313c3134d992a1bdbc1edd5fc236f251fc"
+            },
+            "shadow": {
+              "bytes": 14183,
+              "sha256": "49a3ad66c206e09fc9cc82e9922ad33749b2d0559146cbda8248aeaf59eb0abb"
+            },
+            "optical": {
+              "bytes": 914521,
+              "sha256": "56f7a73f9e64bdd1d8147dab985ccef326c6e7678d290b28c0569ed2256d31e1"
+            },
+            "masterSource": {
+              "bytes": 1278790,
+              "sha256": "6b0fba577c2fd3e2022870b7d1dee991aeca150db1307f7cedeb41dec751469c"
+            },
+            "material": {
+              "bytes": 1154641,
+              "sha256": "4512dc09f4a67076dfdf27b07d2a5d830662ec21e71874df9baf00083e9d112d"
+            },
+            "masterWhite": {
+              "bytes": 565251,
+              "sha256": "8d6426070a28ac46e25d7e5f765fd8eb09dfa829137f02b7bf4e8d8b4a0ecf5a"
+            },
+            "preview-red": {
+              "bytes": 731946,
+              "sha256": "bddfa32b71331b6938d7e87d1fdf3a72452a47b4b1505bad057cb3766976bf87"
+            },
+            "preview-black": {
+              "bytes": 598550,
+              "sha256": "243d6950121c2d55f4c09ff289b6b22f8dbd70573448f45acf633df095a3dddc"
+            },
+            "preview-white": {
+              "bytes": 565251,
+              "sha256": "8d6426070a28ac46e25d7e5f765fd8eb09dfa829137f02b7bf4e8d8b4a0ecf5a"
+            },
+            "preview-navy": {
+              "bytes": 682248,
+              "sha256": "3f850dc0830ec7587063a1a9a76f06de16a8a3aa4f601010d7ce55aa83a61204"
+            },
+            "edges-red-4x": {
+              "bytes": 89251,
+              "sha256": "473dce14bbba39242a8a1ba57701b0eec235d4b73ac12c7bee431dc413eef9a7"
+            },
+            "edges-black-4x": {
+              "bytes": 75231,
+              "sha256": "c600c6d849788867ed4f8166e4742a8b24edd358b3d3e62355bdf5dfb5a34810"
+            },
+            "edges-white-4x": {
+              "bytes": 72927,
+              "sha256": "25a02a10e12fec4f23468b2e38aa8c1330109b4d2f9efe49798858d5023dd66e"
+            },
+            "edges-navy-4x": {
+              "bytes": 82442,
+              "sha256": "516f8f784f606a94f526160bc7aee2f834e0f805c50edb2af51fed899affa7af"
+            }
+          }
+        }
+      },
+      "template": {
+        "manifestPath": "artifacts/product-templates/canvas/manifest.json",
+        "manifestSha256": "dc7107d9a9917c2aa7dc7f7954ed8da908b9319b5a18adc96c957284209618fc",
+        "original": {
+          "front": {
+            "path": "assets/product-sources/expansion-15/canvas-front-v1.png",
+            "sha256": "637e1ec7b5b33a930994033b0d000980d85d10f755a747c7cf80b6f0b97fd810",
+            "width": 1086,
+            "height": 1448
+          },
+          "back": {
+            "path": "assets/product-sources/expansion-15/canvas-back-v1.png",
+            "sha256": "30fd17bb993bbf38e5eeef015ec19cd09885c5fffb1e04a50baf5b2d53319996",
+            "width": 1086,
+            "height": 1448
+          }
+        }
+      }
+    },
+    "ornament": {
+      "files": {
+        "photo": {
+          "file": "ornament.png",
+          "sha256": "9ca109ad0a1f497f19637f9eebc1bcc2cfbdb2bdf8b99eb7355b04656f4eff30"
+        },
+        "material": {
+          "file": "layers/ornament-material.png",
+          "sha256": "71688b790f0ad67c223c9f2023e65ee8c90f41f993480251ada16fd89c2b4e76"
+        },
+        "optical": {
+          "file": "layers/ornament-optical.png",
+          "sha256": "d1b5e94485cb36dab5ebf257b8f766dee8e5a03ba91c88255e93cbe58a5eb8db"
+        },
+        "shadow": {
+          "file": "layers/ornament-shadow.png",
+          "sha256": "e3085e3178df5cce3da887d56bfa3f48ed4651b3040beee797268c107a4ab836"
+        },
+        "coverage": {
+          "file": "layers/ornament-source.png",
+          "sha256": "c76efdf5f43f963e466d69b2b7d98c9ef1c72a2cc6df00449d3b4ebd2373a845"
+        },
+        "backdrop": {
+          "file": "layers/ornament-backdrop.png",
+          "sha256": "f00accfd0783b0cb9b754a280ff7bb08f4ee2883dabdef7982cba342c1016baa"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/ornament-front-v1.png",
+          "sourceSha256": "5a978a6abe613608073271f60cc3d4989bc93191289a329324491f94ff8904a0",
+          "source": {
+            "width": 1283,
+            "height": 1226,
+            "transparentPixels": 846839,
+            "solidPixels": 713617,
+            "partialPixels": 12502,
+            "borderNonZeroPixels": 0,
+            "borderMaxAlpha": 0
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.8764926931106471,
+            "sourceCrop": {
+              "left": 131,
+              "top": 106,
+              "width": 1014,
+              "height": 1014,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 25,
+              "discardedAlpha": {
+                "nonZeroPixels": 45,
+                "alphaSum": 45,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 68,
+              "top": 68,
+              "width": 889,
+              "height": 889
+            },
+            "productBounds": {
+              "left": 93,
+              "top": 92,
+              "right": 931,
+              "bottom": 932,
+              "width": 839,
+              "height": 841
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "ceramic",
+            "shadowType": "none",
+            "alphaWeightedBlurSigma": 22.528,
+            "whiteReference": 185,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.72,
+            "detailStrength": 0.28,
+            "maximumHighlight": 0.075,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 803512,
+              "sha256": "89255c16bb3ce4a63ac74e6b27a62c11a2534d1447cfa1834522d18d49d1dd4e"
+            },
+            "backdrop": {
+              "bytes": 27304,
+              "sha256": "e35b6b0a5345c0fe4d784c6c1b8b2bc245f2c63f9c72ef1bf4e88d5cabac8913"
+            },
+            "shadow": {
+              "bytes": 4165,
+              "sha256": "700a3c7c064afe56ecbbcf3e0c6f1c19a675c8e9088cf5561ab87c826542f57d"
+            },
+            "optical": {
+              "bytes": 428280,
+              "sha256": "78e17424b8e37a6091ea4053d4da86fc4d93d3e5a2a1b2779253319e3af1c1da"
+            },
+            "masterSource": {
+              "bytes": 747707,
+              "sha256": "677895658479394f715cacf04f2a4e0409a6969f30afa8f92c4751d8e9ad4641"
+            },
+            "material": {
+              "bytes": 655155,
+              "sha256": "7f76b202766e4ae7333b601069b388425475caa0186613585e520bd0a0c44c54"
+            },
+            "masterWhite": {
+              "bytes": 213162,
+              "sha256": "617bc634b14e6c77411c834151d2b9e3e482a10bdf4076e6597c0c019a4a37d4"
+            },
+            "preview-red": {
+              "bytes": 284017,
+              "sha256": "28b7a937a08af34793df2813218fc527e32d8c3e96ece839fe1f2394de3234e2"
+            },
+            "preview-black": {
+              "bytes": 211215,
+              "sha256": "4cb2461863814da57aeae7ea2a6ce7f68675bb309793e2535fe1307eea53c11b"
+            },
+            "preview-white": {
+              "bytes": 213162,
+              "sha256": "617bc634b14e6c77411c834151d2b9e3e482a10bdf4076e6597c0c019a4a37d4"
+            },
+            "preview-navy": {
+              "bytes": 253353,
+              "sha256": "703337192f479008490f8c813123d66a8714cc89e42839111cb485362b783ab6"
+            },
+            "edges-red-4x": {
+              "bytes": 52910,
+              "sha256": "93bb81678ae34debc21de53006c6ffd64f110bbd3f388a1289d492ad00d32442"
+            },
+            "edges-black-4x": {
+              "bytes": 43052,
+              "sha256": "1fc83f43c365cc035cc209cabf289351ced483ed6976285218c13f4784c8a2b4"
+            },
+            "edges-white-4x": {
+              "bytes": 44477,
+              "sha256": "6cb6ccaae325b295679a429fb87259c830d008c61bfd732cbd71831e078e1cfd"
+            },
+            "edges-navy-4x": {
+              "bytes": 46778,
+              "sha256": "333f2463af164d175f84ea5e9e7bfe3604c21d64a4cb62e755945e35d3150bb9"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/ornament-back-v1.png",
+          "sourceSha256": "f9e101d97593b8634338794dbd33f8e072780ee6d1bea58d36556cf423b7c2ec",
+          "source": {
+            "width": 1283,
+            "height": 1226,
+            "transparentPixels": 844680,
+            "solidPixels": 716651,
+            "partialPixels": 11627,
+            "borderNonZeroPixels": 0,
+            "borderMaxAlpha": 0
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.8719418483904464,
+            "sourceCrop": {
+              "left": 129,
+              "top": 105,
+              "width": 1019,
+              "height": 1016,
+              "mode": "native-alpha-content-window",
+              "framingAlphaThreshold": 2,
+              "margin": 25,
+              "discardedAlpha": {
+                "nonZeroPixels": 33,
+                "alphaSum": 33,
+                "maxAlpha": 1
+              }
+            },
+            "placement": {
+              "left": 69,
+              "top": 69,
+              "width": 889,
+              "height": 886
+            },
+            "productBounds": {
+              "left": 93,
+              "top": 93,
+              "right": 932,
+              "bottom": 930,
+              "width": 840,
+              "height": 838
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "ceramic",
+            "shadowType": "none",
+            "alphaWeightedBlurSigma": 22.528,
+            "whiteReference": 172,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.72,
+            "detailStrength": 0.28,
+            "maximumHighlight": 0.075,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 780713,
+              "sha256": "76e77e95af94d4c4279a4ee4b216040e26dbf9b541beed1adfa4bc6ea689e74d"
+            },
+            "backdrop": {
+              "bytes": 27304,
+              "sha256": "e35b6b0a5345c0fe4d784c6c1b8b2bc245f2c63f9c72ef1bf4e88d5cabac8913"
+            },
+            "shadow": {
+              "bytes": 4165,
+              "sha256": "700a3c7c064afe56ecbbcf3e0c6f1c19a675c8e9088cf5561ab87c826542f57d"
+            },
+            "optical": {
+              "bytes": 398936,
+              "sha256": "a82e811e9c2d851ae1558cbccf085a9d835c13c4d5e7e6001c392b688447c9ba"
+            },
+            "masterSource": {
+              "bytes": 721487,
+              "sha256": "358449bf6d1f0cfbcf8b829b0bf7ade2080da6dae3cc9198ce76b7d195ce64a8"
+            },
+            "material": {
+              "bytes": 619016,
+              "sha256": "caeedf187fe0c885dce511345f2ff805cbdc59b3c0c12966134a5c9e5feb76dc"
+            },
+            "masterWhite": {
+              "bytes": 206847,
+              "sha256": "6972a5c8f345fd01b98db0a5ab9087bd3cae7d0329db16cc2b5b4a1ac267e207"
+            },
+            "preview-red": {
+              "bytes": 278011,
+              "sha256": "e9c631254d2bc19ebf1afcb5074a46c4c2d5bccd9b9a75e026a4e7d07540a02e"
+            },
+            "preview-black": {
+              "bytes": 205861,
+              "sha256": "5bc096192fac7b25bc02924902d6cbbe3b1a7eff4c9d53423b5c62e96399ce2f"
+            },
+            "preview-white": {
+              "bytes": 206847,
+              "sha256": "6972a5c8f345fd01b98db0a5ab9087bd3cae7d0329db16cc2b5b4a1ac267e207"
+            },
+            "preview-navy": {
+              "bytes": 247172,
+              "sha256": "71c6ef7f355ae95a34aa9d1c12c28134774e81dc223ea6da78eb18591281a79d"
+            },
+            "edges-red-4x": {
+              "bytes": 51759,
+              "sha256": "5aa18d3ca32e0b9f6eabdd0e7ca2a9ed47792ef8e648af200f4d3aab5ce7eb81"
+            },
+            "edges-black-4x": {
+              "bytes": 42209,
+              "sha256": "3d6bc542aee1b8e5e629572248a3d6835d8e139b267e96bb79af75d9095d99fe"
+            },
+            "edges-white-4x": {
+              "bytes": 43141,
+              "sha256": "71c9b7a9595871c5eb44626a552c8bebeea43f12e4f1cad6f6fe098971a42a4d"
+            },
+            "edges-navy-4x": {
+              "bytes": 47462,
+              "sha256": "9d92968c6eb7aa8acb1b2902395a9b509c2cc3f2ef5c658dc90a5bf517c244ba"
+            }
+          }
+        }
+      },
+      "template": {
+        "manifestPath": "artifacts/product-templates/ornament/manifest.json",
+        "manifestSha256": "ad15697ed96ab76b7f9b4b6b99f8054b8194729a1b0c7af793eba4d5ac3c8d24",
+        "original": {
+          "front": {
+            "path": "assets/product-sources/expansion-15/ornament-front-v1.png",
+            "sha256": "5a978a6abe613608073271f60cc3d4989bc93191289a329324491f94ff8904a0",
+            "width": 1283,
+            "height": 1226
+          },
+          "back": {
+            "path": "assets/product-sources/expansion-15/ornament-back-v1.png",
+            "sha256": "f9e101d97593b8634338794dbd33f8e072780ee6d1bea58d36556cf423b7c2ec",
+            "width": 1283,
+            "height": 1226
+          }
+        }
+      }
+    },
+    "cosmetic-pouch": {
+      "files": {
+        "photo": {
+          "file": "cosmetic-pouch.png",
+          "sha256": "1b183ef6d36cb75674433da2ca2bf04d58141e2c3464887ae3fa534ac9604f94"
+        },
+        "material": {
+          "file": "layers/cosmetic-pouch-material.png",
+          "sha256": "30dcfdc4c67d76522bb53da4146deb778862e03d48dead9414ce52acf87dc189"
+        },
+        "optical": {
+          "file": "layers/cosmetic-pouch-optical.png",
+          "sha256": "c6b97ed17291b67f04454b2e46f128efead2c30d8667467db1ad1db0475a32e1"
+        },
+        "shadow": {
+          "file": "layers/cosmetic-pouch-shadow.png",
+          "sha256": "3f4443928b88c47e1041f4c402339beebf92f7331f32f119b1f7e56374754a06"
+        },
+        "coverage": {
+          "file": "layers/cosmetic-pouch-source.png",
+          "sha256": "c277376533ceaf8b405d7f04056779942cda812c2270c6da6dbfc5770fb9d0e1"
+        },
+        "backdrop": {
+          "file": "layers/cosmetic-pouch-backdrop.png",
+          "sha256": "dd7b230997ed0e78d85c4f8d9c8d20418325338efc51785bb0aa322bc2483dcc"
+        }
+      },
+      "views": {
+        "front": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/cosmetic-pouch-front-v1.png",
+          "sourceSha256": "3862e67d1fa8486748f4675fe4628bcb5c88ec77f812a37403096b93e6dfe244",
+          "source": {
+            "width": 1514,
+            "height": 1039,
+            "transparentPixels": 597844,
+            "solidPixels": 947246,
+            "partialPixels": 27956,
+            "borderNonZeroPixels": 112,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.6327656367746797,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1514,
+              "height": 1039,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 47,
+              "top": 177,
+              "width": 958,
+              "height": 657
+            },
+            "productBounds": {
+              "left": 93,
+              "top": 255,
+              "right": 931,
+              "bottom": 767,
+              "width": 839,
+              "height": 513
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 153,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 814030,
+              "sha256": "648781ff4f0b331aa3ad0e0a19f3610d4b9e7b562e8dfafaa8ca0baf4c91c23b"
+            },
+            "backdrop": {
+              "bytes": 57000,
+              "sha256": "5d452fbc69efc2508a4b290dde1b146849e7c749dcc10c260a6de7d029d64802"
+            },
+            "shadow": {
+              "bytes": 27951,
+              "sha256": "38f1c2aa578274b0f412d27f7c72a939f9d3784d2f5ef8502507f97b875dd695"
+            },
+            "optical": {
+              "bytes": 643971,
+              "sha256": "54ce47faf0e902244ea9f4b06b53ef4cf98f8ee496698726aef8dbf6391f19f9"
+            },
+            "masterSource": {
+              "bytes": 804013,
+              "sha256": "f3e818ebfa4b560bfad65456c9174369bc8d38067be8f4628cb325d2b670e21f"
+            },
+            "material": {
+              "bytes": 810684,
+              "sha256": "fe7abe435ae0b794461359df7f0b32dcda41acd2e9b58da6e006888c0a0ebf30"
+            },
+            "masterWhite": {
+              "bytes": 412526,
+              "sha256": "e0a2143f566314016943c6136f9111c746ad20a32f42df1c0ced99d84c8a84e2"
+            },
+            "preview-red": {
+              "bytes": 544068,
+              "sha256": "4c4ab5ec2f8882c5318192c6817332293bf85b07dc5a08f64645c6c821b751de"
+            },
+            "preview-black": {
+              "bytes": 451549,
+              "sha256": "ff6fdc7e759c7651f24ac0c06755b4425dff8274d2c61a8177f9f507d2306a21"
+            },
+            "preview-white": {
+              "bytes": 412526,
+              "sha256": "e0a2143f566314016943c6136f9111c746ad20a32f42df1c0ced99d84c8a84e2"
+            },
+            "preview-navy": {
+              "bytes": 504993,
+              "sha256": "ea31adf88a247847951017b124352b32e3a3d62dcda76c5a8cb5ba812e48a639"
+            },
+            "edges-red-4x": {
+              "bytes": 87943,
+              "sha256": "a9055c93175e01f98cad15a6b5ffb72a42703c68e0c6936111c85eaa9148b234"
+            },
+            "edges-black-4x": {
+              "bytes": 74972,
+              "sha256": "1c4446156f10ea4d41c1239a434d3f6c87e9e5ff8c8715e0717d0c50684934b8"
+            },
+            "edges-white-4x": {
+              "bytes": 74314,
+              "sha256": "d7e6845124df6e2543b024473d83a9103c3b1f6e70f8ae7199fed0f1a2fdb5bc"
+            },
+            "edges-navy-4x": {
+              "bytes": 82369,
+              "sha256": "39668a1e7e946891ccbfffaad2b6953d96a2d8abcf2fc87347369908957ec074"
+            }
+          }
+        },
+        "back": {
+          "version": 3,
+          "compiler": "native-alpha-cutout",
+          "sourcePath": "assets/product-sources/expansion-15/cosmetic-pouch-back-v1.png",
+          "sourceSha256": "cfe588cb1215fa11951cb88b6e7faa633d0ed3be481748d39db2e8933b7000fa",
+          "source": {
+            "width": 1515,
+            "height": 1038,
+            "transparentPixels": 602355,
+            "solidPixels": 943065,
+            "partialPixels": 27150,
+            "borderNonZeroPixels": 11,
+            "borderMaxAlpha": 1
+          },
+          "stage": {
+            "width": 1024,
+            "height": 1024,
+            "occupancy": 0.82,
+            "scale": 0.6390258751902587,
+            "sourceCrop": {
+              "left": 0,
+              "top": 0,
+              "width": 1515,
+              "height": 1038,
+              "mode": "full-source"
+            },
+            "placement": {
+              "left": 16,
+              "top": 176,
+              "width": 968,
+              "height": 663
+            },
+            "productBounds": {
+              "left": 92,
+              "top": 253,
+              "right": 931,
+              "bottom": 770,
+              "width": 840,
+              "height": 518
+            }
+          },
+          "material": {
+            "blendMode": "source-over",
+            "colorIndependent": true,
+            "nativeAlphaDirect": true,
+            "materialType": "cloth",
+            "shadowType": "flat",
+            "alphaWeightedBlurSigma": 9.216,
+            "whiteReference": 147,
+            "whiteReferencePercentile": 0.75,
+            "broadStructureStrength": 0.32,
+            "detailStrength": 0.7,
+            "maximumHighlight": 0.09,
+            "layerContract": {
+              "coverage": "source.png native alpha",
+              "optical": "neutral source-over response, unclipped by coverage",
+              "shadow": "black RGBA background shadow",
+              "compositeOrder": [
+                "background",
+                "shadow",
+                "product-color-and-artwork",
+                "optical",
+                "destination-in-source-alpha"
+              ]
+            }
+          },
+          "colors": {
+            "red": "#AD3B35",
+            "black": "#16191C",
+            "white": "#FFFFFF",
+            "navy": "#24394A"
+          },
+          "outputs": {
+            "source": {
+              "bytes": 779670,
+              "sha256": "19fecd44dc348bae549b43134d32b85249e215c426774f1b23af66cbf5c3c1d1"
+            },
+            "backdrop": {
+              "bytes": 56919,
+              "sha256": "ed64966057788f75c439aa719dfd4d4457db29d1ee4da93ded818753b0cdbf3e"
+            },
+            "shadow": {
+              "bytes": 27789,
+              "sha256": "22a21ad464cd7d6ceaec12c0fc62a58bdefd9ad2df2da7d0859a887a85926cba"
+            },
+            "optical": {
+              "bytes": 635685,
+              "sha256": "318882b4663cf33735332d13a9181680c775c166b0cc1016e2f32a174b88796d"
+            },
+            "masterSource": {
+              "bytes": 776109,
+              "sha256": "7636c31525f7b65c816018df5034cc5a5a49a51d4dc40f2ed97e42a03a6ad058"
+            },
+            "material": {
+              "bytes": 797888,
+              "sha256": "5a1ba8c1e2dc3f7d9931070eff987acf1fc9d33d27af6e41dfd0a4f054faf900"
+            },
+            "masterWhite": {
+              "bytes": 400511,
+              "sha256": "8b4034a8461f107fb29046b20ed59621162e86410bb3af8de4fdf4cbc61d5177"
+            },
+            "preview-red": {
+              "bytes": 526348,
+              "sha256": "bd3e193ca0f17176f88b57bc53f3108d90a4565bd8f82e658dcdb4e637737438"
+            },
+            "preview-black": {
+              "bytes": 438527,
+              "sha256": "6907fa984ad7cc42833ef4f52e54ce6b6b7180c402197ed7c513c9de719cbdee"
+            },
+            "preview-white": {
+              "bytes": 400511,
+              "sha256": "8b4034a8461f107fb29046b20ed59621162e86410bb3af8de4fdf4cbc61d5177"
+            },
+            "preview-navy": {
+              "bytes": 483419,
+              "sha256": "7ce6c057c9d50e85c8f69ea673ee038033b1c1468cdff655ebb7d883e2e61651"
+            },
+            "edges-red-4x": {
+              "bytes": 92356,
+              "sha256": "df6eaef41055754db600132c362ea4c9ad6c8a09028852289385b8b827975172"
+            },
+            "edges-black-4x": {
+              "bytes": 78921,
+              "sha256": "397703dffe44fed1d3f010c2301c5788721e87742e4efef71f3afcca876bf697"
+            },
+            "edges-white-4x": {
+              "bytes": 76748,
+              "sha256": "b2e2dc727ec704562c241fa358079eb9298f25f5903346a5e782b0a63c8a7f13"
+            },
+            "edges-navy-4x": {
+              "bytes": 86301,
+              "sha256": "50a9756883edf6b116f082e3446942d5a7fea25d430b4f8f254b506063f93cd5"
+            }
+          }
+        }
+      },
+      "template": {
+        "manifestPath": "artifacts/product-templates/cosmetic-pouch/manifest.json",
+        "manifestSha256": "82005ebfa7fec6bcc8e1c7b3a6c3486b1ca24d603ccdbb861a5f38b69c9fb06b",
+        "original": {
+          "front": {
+            "path": "assets/product-sources/expansion-15/cosmetic-pouch-front-v1.png",
+            "sha256": "3862e67d1fa8486748f4675fe4628bcb5c88ec77f812a37403096b93e6dfe244",
+            "width": 1514,
+            "height": 1039
+          },
+          "back": {
+            "path": "assets/product-sources/expansion-15/cosmetic-pouch-back-v1.png",
+            "sha256": "cfe588cb1215fa11951cb88b6e7faa633d0ed3be481748d39db2e8933b7000fa",
+            "width": 1515,
+            "height": 1038
           }
         }
       }

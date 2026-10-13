@@ -1,0 +1,24 @@
+{
+  "date": "2026-09-22T07:42:16.905Z",
+  "newKinds": 15,
+  "allKinds": 21,
+  "tests": {
+    "pass": 241,
+    "fail": 0
+  },
+  "installed": true,
+  "signed": true,
+  "normalProfileOpened": true,
+  "oldRecordsUnchanged": 18,
+  "oldAssetsUnchanged": 2,
+  "actualInstalledWebP": 45,
+  "editorSaveReopenKinds": 15,
+  "recipeReopenKinds": 15,
+  "review": "no open findings",
+  "defaultTextSmoke": {
+    "cap": 19,
+    "ornament": 16,
+    "pillow": 42
+  },
+  "shopify": "local contracts only"
+}

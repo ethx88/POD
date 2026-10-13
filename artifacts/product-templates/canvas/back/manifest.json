@@ -1,0 +1,142 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "assets/product-sources/expansion-15/canvas-back-v1.png",
+  "sourceSha256": "30fd17bb993bbf38e5eeef015ec19cd09885c5fffb1e04a50baf5b2d53319996",
+  "source": {
+    "width": 1086,
+    "height": 1448,
+    "transparentPixels": 626457,
+    "solidPixels": 932604,
+    "partialPixels": 13467,
+    "borderNonZeroPixels": 28,
+    "borderMaxAlpha": 1
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.7675319926873857,
+    "sourceCrop": {
+      "left": 83,
+      "top": 162,
+      "width": 919,
+      "height": 1156,
+      "mode": "native-alpha-content-window",
+      "framingAlphaThreshold": 2,
+      "margin": 28,
+      "discardedAlpha": {
+        "nonZeroPixels": 124,
+        "alphaSum": 124,
+        "maxAlpha": 1
+      }
+    },
+    "placement": {
+      "left": 160,
+      "top": 68,
+      "width": 705,
+      "height": 887
+    },
+    "productBounds": {
+      "left": 184,
+      "top": 91,
+      "right": 840,
+      "bottom": 930,
+      "width": 657,
+      "height": 840
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "canvas",
+    "shadowType": "flat",
+    "alphaWeightedBlurSigma": 6.144,
+    "whiteReference": 190,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.22,
+    "detailStrength": 0.92,
+    "maximumHighlight": 0.065,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 1322271,
+      "sha256": "3613fba8f77785def61ff7d381fdde80750edbef4b4e570e6c0579d4d4c1249b"
+    },
+    "backdrop": {
+      "bytes": 41727,
+      "sha256": "3a17c56112fbad7cd696f3807281f2313c3134d992a1bdbc1edd5fc236f251fc"
+    },
+    "shadow": {
+      "bytes": 14183,
+      "sha256": "49a3ad66c206e09fc9cc82e9922ad33749b2d0559146cbda8248aeaf59eb0abb"
+    },
+    "optical": {
+      "bytes": 914521,
+      "sha256": "56f7a73f9e64bdd1d8147dab985ccef326c6e7678d290b28c0569ed2256d31e1"
+    },
+    "masterSource": {
+      "bytes": 1278790,
+      "sha256": "6b0fba577c2fd3e2022870b7d1dee991aeca150db1307f7cedeb41dec751469c"
+    },
+    "material": {
+      "bytes": 1154641,
+      "sha256": "4512dc09f4a67076dfdf27b07d2a5d830662ec21e71874df9baf00083e9d112d"
+    },
+    "masterWhite": {
+      "bytes": 565251,
+      "sha256": "8d6426070a28ac46e25d7e5f765fd8eb09dfa829137f02b7bf4e8d8b4a0ecf5a"
+    },
+    "preview-red": {
+      "bytes": 731946,
+      "sha256": "bddfa32b71331b6938d7e87d1fdf3a72452a47b4b1505bad057cb3766976bf87"
+    },
+    "preview-black": {
+      "bytes": 598550,
+      "sha256": "243d6950121c2d55f4c09ff289b6b22f8dbd70573448f45acf633df095a3dddc"
+    },
+    "preview-white": {
+      "bytes": 565251,
+      "sha256": "8d6426070a28ac46e25d7e5f765fd8eb09dfa829137f02b7bf4e8d8b4a0ecf5a"
+    },
+    "preview-navy": {
+      "bytes": 682248,
+      "sha256": "3f850dc0830ec7587063a1a9a76f06de16a8a3aa4f601010d7ce55aa83a61204"
+    },
+    "edges-red-4x": {
+      "bytes": 89251,
+      "sha256": "473dce14bbba39242a8a1ba57701b0eec235d4b73ac12c7bee431dc413eef9a7"
+    },
+    "edges-black-4x": {
+      "bytes": 75231,
+      "sha256": "c600c6d849788867ed4f8166e4742a8b24edd358b3d3e62355bdf5dfb5a34810"
+    },
+    "edges-white-4x": {
+      "bytes": 72927,
+      "sha256": "25a02a10e12fec4f23468b2e38aa8c1330109b4d2f9efe49798858d5023dd66e"
+    },
+    "edges-navy-4x": {
+      "bytes": 82442,
+      "sha256": "516f8f784f606a94f526160bc7aee2f834e0f805c50edb2af51fed899affa7af"
+    }
+  }
+}

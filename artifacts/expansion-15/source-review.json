@@ -1,0 +1,27 @@
+{
+  "sourcePairs": 15,
+  "sourceSides": 30,
+  "pairSheetsReviewed": true,
+  "allEdgeSheets3xReviewed": true,
+  "accepted": true,
+  "limitations": "Generic generated product photographs, not supplier-certified.",
+  "adjudications": [
+    {
+      "sources": [
+        "water-bottle-front",
+        "water-bottle-back",
+        "notebook-front"
+      ],
+      "finding": "Numerical disconnected alpha components",
+      "decision": "Accepted after black/white targeted crops: one-pixel antialias edge runs max alpha10-12 immediately beside silhouette, no visible detached solid noise. Original alpha retained."
+    },
+    {
+      "sources": [
+        "apron-front",
+        "apron-back"
+      ],
+      "finding": "Small original margin",
+      "decision": "Accepted after full pair and3x edge views: neck loop and all ties intact, compiler places object with .82 occupancy; no cropped silhouette."
+    }
+  ]
+}

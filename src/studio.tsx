@@ -2,7 +2,7 @@ import {createContext, useContext} from 'react';
 import type {AppState, Product, ProductKind} from '../shared/types';
 import type {ConfirmRequest, ViewMode} from './components/ui';
 
-export type Page = 'home' | 'designs' | 'products' | 'ai' | 'mockups' | 'templates' | 'stores' | 'orders' | 'customize' | 'settings';
+export type Page = 'home' | 'product-types' | 'designs' | 'products' | 'ai' | 'mockups' | 'templates' | 'stores' | 'orders' | 'customize' | 'settings';
 export type LayoutMode = 'fluid' | 'fixed';
 export type SidebarMode = 'auto' | 'open' | 'closed';
 export type AiMode = 'chat' | 'design';
@@ -23,6 +23,7 @@ export interface Studio {
   notify: (message: string, options?: NotifyOptions) => void;
   ask: (request: ConfirmRequest) => void;
   goto: (page: Page) => void;
+  applyDesign: (designId?:string, typeId?:string) => void;
   openEditor: (product: Product) => void;
   createProduct: (kind: ProductKind, extra?: Partial<Product>) => Promise<void>;
   search: string;

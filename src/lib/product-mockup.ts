@@ -1,10 +1,13 @@
-import type { Placement, Product } from '../../shared/types';
+import {constrainSurfacePlacement, layersForColor, layoutDrawsInk, normalizeZone, resolveLayoutArtwork, resolvePrintSurface, zoneToQuad} from '../../shared/print-layout.mjs';
+import type { Layer, Placement, PrintZone, Product, PrintSurface, SurfaceLayout } from '../../shared/types';
 import { constrainPlacement, drawFlatArtwork } from '../editor/geometry.mjs';
+import { composeLayers, ensureFontsReady } from '../editor/layer-composite';
 import {
   edgeOpacity,
   fitArtworkWindow,
   getSurfaceConfig,
   inverseBilinear,
+  inverseSurfaceProjection,
   normalizeView,
   samplePremultipliedBilinear,
 } from './product-surfaces.mjs';
@@ -12,6 +15,12 @@ import {
 export type ProductMockupOptions = {
   view?: 'front' | 'back';
   maxDimension?: number;
+  zone?: PrintZone;
+  quad?: PrintSurface['quad'];
+  // The caller already flattened every layer into product.artworkUrl, so the stored layout artwork must not win.
+  compositedArtwork?: boolean;
+  // An export fails loudly when a layer source will not decode, so a saved file never quietly misses content.
+  strict?: boolean;
 };
 
 const IMAGE_CACHE_LIMIT = 24;
@@ -19,10 +28,34 @@ const imageCache = new Map<string, Promise<HTMLImageElement>>();
 
 export async function renderProductMockup(product: Product, options: ProductMockupOptions = {}): Promise<HTMLCanvasElement> {
   const view = normalizeView(options.view);
+  const catalog = product.catalog;
+  const printSurface = resolvePrintSurface(catalog,view);
+  const layout = catalog?.layouts.find(l=>l.surfaceId===printSurface?.id);
+  if(catalog) {
+    const variant=catalog.variants.find(v=>v.colorId===catalog.selectedColorId&&v.sizeId===catalog.selectedSizeId);
+    product={...product,kind:catalog.typeSnapshot.templateKind,color:variant?.colorHex??product.color};
+    if(layout&&printSurface) {
+      const size={exportWidth:Math.round(printSurface.widthMm*printSurface.dpi/25.4),exportHeight:Math.round(printSurface.heightMm*printSurface.dpi/25.4)};
+      const url=resolveLayoutArtwork(layout,catalog.selectedColorId);
+      product=options.compositedArtwork?{...product,...size}:{...product,...size,...(view==='front'?{artworkUrl:url,placement:layout.placement}:{backArtworkUrl:url,backPlacement:layout.placement})};
+    }
+  }
+  // A catalog view without a printable surface is intentionally blank. Legacy fields
+  // may survive a type update, but cannot create a new print surface on the back.
+  if (catalog && !printSurface) product = {...product, artworkUrl: '', backArtworkUrl: ''};
   const maxDimension = clamp(Math.round(options.maxDimension ?? 1400), 320, 2400);
-  if (product.kind === 'poster') return renderPoster(product, view, maxDimension);
+  // A layout with layers carries text as well as images, so the shared compositor draws it instead of the flat placement.
+  // The stack is read as a list, not as anything carrying a count: a record that reached storage before the validator
+  // read the stack field by field would otherwise throw in the middle of a draw instead of rendering the flat artwork.
+  const layerArtwork = Array.isArray(layout?.layers) && layout.layers.length && printSurface && !options.compositedArtwork ? layersForColor(layout, catalog!.selectedColorId) : undefined;
+  if (product.kind === 'poster') return renderPoster(product, view, maxDimension, layerArtwork ? await composeSurfaceLayers(layerArtwork, printSurface!, options.strict) : undefined);
 
-  const surface = getSurfaceConfig(product.kind, view);
+  const baseSurface = getSurfaceConfig(product.kind, view);
+  const overrideQuad = options.quad ?? (printSurface?.quad?.length===4 ? printSurface.quad
+    : options.zone ? zoneToQuad(normalizeZone(options.zone, product.kind, view))
+    : printSurface?.zone ? zoneToQuad(normalizeZone(printSurface.zone, product.kind, view))
+    : undefined);
+  const surface = overrideQuad ? {...baseSurface,quad:overrideQuad} : baseSurface;
   const [template, materialImage, coverageImage, shadowImage] = await Promise.all([
     loadImage(surface.templateUrl),
     loadImage(surface.materialLayerUrl),
@@ -46,6 +79,15 @@ export async function renderProductMockup(product: Product, options: ProductMock
   const materialCanvas = cropLayer(materialImage, sourceX, sourceY, sourceWidth, sourceHeight, width, height);
   const coverageCanvas = cropLayer(coverageImage, sourceX, sourceY, sourceWidth, sourceHeight, width, height);
   const shadowCanvas = cropLayer(shadowImage, sourceX, sourceY, sourceWidth, sourceHeight, width, height);
+  // Non-printable rubber bases and wooden stretchers keep their photographed
+  // materials. Their native RGBA already contains coverage, applied once here.
+  if (surface.preserveSourceColor) {
+    context.fillStyle = normalizeBackgroundColor(product.mockupBackgroundColor);
+    context.fillRect(0, 0, width, height);
+    context.drawImage(shadowCanvas, 0, 0);
+    context.drawImage(coverageCanvas, 0, 0);
+    return canvas;
+  }
   const productCanvas = createProductColorLayer(width, height, product.color);
   const productContext = getContext(productCanvas);
   const blankProductCanvas = createCanvas(width, height);
@@ -54,14 +96,26 @@ export async function renderProductMockup(product: Product, options: ProductMock
   blankProductContext.drawImage(materialCanvas, 0, 0);
 
   const artworkUrl = view === 'front' ? product.artworkUrl : (product.backArtworkUrl ?? '');
-  if (artworkUrl) {
+  // A text only layout has no artwork URL, yet its layers still have to reach the surface. Only a layer the
+  // compositor actually draws counts as ink: a blank text and an image without a source leave the product plain.
+  // The second artwork of an opposed wrap draws on its own, so it counts even when no layer does.
+  const fromLayout = !!layout && !!printSurface && !options.compositedArtwork
+    && layoutDrawsInk(layout, printSurface, catalog!.selectedColorId);
+  const hasInk = !!artworkUrl || fromLayout;
+  if (hasInk) {
     const placement = view === 'front' ? product.placement : (product.backPlacement ?? product.placement);
-    const artwork = await loadImage(artworkUrl);
-    const flat = renderFlatArtwork(artwork, placement, product.exportWidth ?? 1800, product.exportHeight ?? 2400);
-    compositeWarpedArtwork(productContext, originalPixels, flat, surface);
+    // The layered path composes the sources of its own layers, so the artwork URL the layout still carries never
+    // reaches the canvas. Loading it anyway let a stale or broken URL throw and blank the whole preview.
+    const layered = !!layout && !!printSurface && !options.compositedArtwork && !!layout.layers?.length;
+    const artwork = artworkUrl && !layered ? await loadImage(artworkUrl) : undefined;
+    // A caller that already flattened the layers still goes through the catalog path, so the wrap of a mug and
+    // the opposed side reach the preview exactly as they reach the saved file.
+    const flat = layout && printSurface ? await renderCatalogArtwork(artwork,layout,printSurface,catalog!.selectedColorId,options.strict,options.compositedArtwork)
+      : renderFlatArtwork(artwork!, placement, product.exportWidth ?? 1800, product.exportHeight ?? 2400);
+    compositeWarpedArtwork(productContext, originalPixels, flat, surface, printSurface?.kind==='wrap' ? (view==='front'?[0,.5]:[.5,1]) : undefined);
   }
   productContext.drawImage(materialCanvas, 0, 0);
-  if (artworkUrl) restoreOcclusions(productContext, blankProductCanvas, surface.occlusions, width, height);
+  if (hasInk) restoreOcclusions(productContext, blankProductCanvas, surface.occlusions, width, height);
   // Apply native product coverage exactly once, after all material and ink.
   // No backdrop RGB is present in the product layers, including partial edges.
   productContext.globalCompositeOperation = 'destination-in';
@@ -72,6 +126,29 @@ export async function renderProductMockup(product: Product, options: ProductMock
   context.drawImage(shadowCanvas, 0, 0);
   context.drawImage(productCanvas, 0, 0);
   return canvas;
+}
+
+export async function renderCatalogArtwork(image:HTMLImageElement|undefined,layout:SurfaceLayout,surface:PrintSurface,colorId:string,strict?:boolean,preComposited?:boolean) {
+ const scale=Math.min(1,1200/Math.max(surface.widthMm*surface.dpi/25.4,surface.heightMm*surface.dpi/25.4));
+ const width=Math.max(1,Math.round(surface.widthMm*surface.dpi/25.4*scale));
+ const height=Math.max(1,Math.round(surface.heightMm*surface.dpi/25.4*scale));
+ const canvas=createCanvas(width,height); const context=getContext(canvas);
+ // A pre composited image already carries every layer of the zone, so it covers the zone whole.
+ const composited=preComposited?image:layout.layers?.length?await composeSurfaceLayers(layersForColor(layout,colorId),surface,strict):undefined;
+ if(composited)context.drawImage(composited,0,0,width,height);
+ else if(image)drawFlatArtwork(context,image,constrainSurfacePlacement(layout.placement,surface),width,height);
+ if(surface.kind==='wrap'&&layout.mode==='opposed') {
+  const secondary=layout.secondaryArtworkUrl?await loadImage(layout.secondaryArtworkUrl):composited?undefined:image;
+  const placement=layout.secondaryPlacement??{...layout.placement,x:layout.placement.x+.5};
+  if(secondary)drawFlatArtwork(context,secondary,constrainSurfacePlacement(placement,surface),width,height);
+  // Without a second artwork the composited layers repeat half a turn away, drawn twice so the copy wraps across the seam.
+  else if(composited) {
+   const shift=Math.round(width/2);
+   context.drawImage(composited,shift,0,width,height);
+   context.drawImage(composited,shift-width,0,width,height);
+  }
+ }
+ return context.getImageData(0,0,width,height);
 }
 
 function renderFlatArtwork(image: HTMLImageElement, placement: Placement, outputWidth: number, outputHeight: number) {
@@ -93,6 +170,7 @@ function compositeWarpedArtwork(
   source: ImageData,
   artwork: ImageData,
   surface: ReturnType<typeof getSurfaceConfig>,
+  viewport?:number[],
 ) {
   const width = source.width;
   const height = source.height;
@@ -103,22 +181,22 @@ function compositeWarpedArtwork(
   const maxY = clamp(Math.ceil(Math.max(...quad.map(({ y }: { y: number }) => y)) * height), 0, height - 1);
   const layer = context.createImageData(width, height);
   const radius = Math.max(2, Math.round(Math.min(width, height) * .004));
-  const artworkWindow = fitArtworkWindow(quad, width, height, artwork.width / artwork.height);
+  const artworkWindow = fitArtworkWindow(quad, width, height, artwork.width * (viewport ? viewport[1]-viewport[0] : 1) / artwork.height);
 
   for (let y = minY; y <= maxY; y += 1) {
     for (let x = minX; x <= maxX; x += 1) {
-      const uv = inverseBilinear(quad, (x + .5) / width, (y + .5) / height);
-      if (!uv) continue;
+      const projected = inverseBilinear(quad, (x + .5) / width, (y + .5) / height);
+      if (!projected) continue;
+      const uv = inverseSurfaceProjection(projected.u, projected.v, surface.cylindricalArc, surface.cylindricalSag, surface.verticalArc);
       if (uv.u < artworkWindow.uMin || uv.u > artworkWindow.uMax || uv.v < artworkWindow.vMin || uv.v > artworkWindow.vMax) continue;
       let u = (uv.u - artworkWindow.uMin) / (artworkWindow.uMax - artworkWindow.uMin);
       let v = (uv.v - artworkWindow.vMin) / (artworkWindow.vMax - artworkWindow.vMin);
-      u = inverseCylinder(u, surface.cylindricalArc);
       const gradientX = luminanceAt(source.data, width, height, x + radius, y) - luminanceAt(source.data, width, height, x - radius, y);
       const gradientY = luminanceAt(source.data, width, height, x, y + radius) - luminanceAt(source.data, width, height, x, y - radius);
       u -= (gradientX / 255) * .02 * surface.displacement;
       v -= (gradientY / 255) * .014 * surface.displacement;
       if (u < 0 || u > 1 || v < 0 || v > 1) continue;
-      const ink = samplePremultipliedBilinear(artwork, u, v);
+      const ink = samplePremultipliedBilinear(artwork, viewport ? viewport[0]+u*(viewport[1]-viewport[0]) : u, v);
       if (ink.a === 0) continue;
       const offset = (y * width + x) * 4;
       layer.data[offset] = ink.r;
@@ -132,7 +210,7 @@ function compositeWarpedArtwork(
   context.drawImage(layerCanvas, 0, 0);
 }
 
-function renderPoster(product: Product, view: 'front' | 'back', maxDimension: number) {
+function renderPoster(product: Product, view: 'front' | 'back', maxDimension: number, layerCanvas?: CanvasImageSource) {
   const canvas = createCanvas(maxDimension, maxDimension);
   const context = getContext(canvas);
   context.fillStyle = normalizeBackgroundColor(product.mockupBackgroundColor);
@@ -161,18 +239,30 @@ function renderPoster(product: Product, view: 'front' | 'back', maxDimension: nu
 
   const artworkUrl = view === 'front' ? product.artworkUrl : (product.backArtworkUrl ?? '');
   const placement = view === 'front' ? product.placement : (product.backPlacement ?? product.placement);
-  if (!artworkUrl) return canvas;
-  return loadImage(artworkUrl).then((image) => {
+  const paint = (image: CanvasImageSource, fill: boolean) => {
     context.save();
     context.translate(x, y);
     context.beginPath();
     context.rect(0, 0, paperWidth, paperHeight);
     context.clip();
     context.scale(paperWidth / artworkWidth, paperHeight / artworkHeight);
-    drawFlatArtwork(context, image, constrainPlacement(placement, aspect), artworkWidth, artworkHeight);
+    if (fill) context.drawImage(image, 0, 0, artworkWidth, artworkHeight);
+    else drawFlatArtwork(context, image as HTMLImageElement, constrainPlacement(placement, aspect), artworkWidth, artworkHeight);
     context.restore();
     return canvas;
-  });
+  };
+  if (layerCanvas) return Promise.resolve(paint(layerCanvas, true));
+  if (!artworkUrl) return canvas;
+  return loadImage(artworkUrl).then((image) => paint(image, false));
+}
+
+// Flattens the layers of a surface into a canvas at the print resolution of that surface.
+async function composeSurfaceLayers(layers: Layer[], surface: PrintSurface, strict?: boolean) {
+  const scale = Math.min(1, 1200 / Math.max(surface.widthMm * surface.dpi / 25.4, surface.heightMm * surface.dpi / 25.4));
+  const width = Math.max(1, Math.round(surface.widthMm * surface.dpi / 25.4 * scale));
+  const height = Math.max(1, Math.round(surface.heightMm * surface.dpi / 25.4 * scale));
+  await ensureFontsReady(layers);
+  return await composeLayers(layers, {width, height, zoneHeightMm: surface.heightMm, strict}) as CanvasImageSource;
 }
 
 function cropLayer(
@@ -220,12 +310,6 @@ function restoreOcclusions(
 
 function normalizeColor(value: string) {
   return /^#[\da-f]{6}$/i.test(value) ? value : '#e8e4db';
-}
-
-function inverseCylinder(value: number, arc: number) {
-  if (!arc) return value;
-  const projected = clamp((value * 2 - 1) * Math.sin(arc / 2), -1, 1);
-  return clamp(Math.asin(projected) / arc + .5, 0, 1);
 }
 
 function luminanceAt(data: Uint8ClampedArray, width: number, height: number, x: number, y: number) {

@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-09-13T07:47:51.627Z",
+  "endpoint": "https://pod-shopify-storefront.ho-31c.workers.dev",
+  "deploymentVersion": "aa37d914-ac7e-436f-8334-fe99b45b0f0a",
+  "status": "pass_with_r2_metric_lag",
+  "fixture": {
+    "productId": "qa-cloud-guards-1789285634320",
+    "rateProductId": "qa-cloud-guards-1789285634320-rate",
+    "containsSecretsOrTokens": false
+  },
+  "checks": {
+    "unauthorizedAdminStatus": {
+      "status": "pass",
+      "httpStatus": 403
+    },
+    "malformedPublicToken": {
+      "status": "pass",
+      "httpStatus": 404
+    },
+    "fixtureImport": {
+      "status": "pass",
+      "httpStatus": 201
+    },
+    "snapshotCreate": {
+      "status": "pass",
+      "httpStatus": 201
+    },
+    "adminSnapshotRead": {
+      "status": "pass",
+      "httpStatus": 200
+    },
+    "idempotentReplay": {
+      "status": "pass",
+      "httpStatus": 201,
+      "sameCustomizationToken": true,
+      "sameSnapshotId": true,
+      "d1CustomizationCountUnchanged": true,
+      "d1AssetCountUnchanged": true,
+      "r2ReportedObjectCountUnchanged": true
+    },
+    "changedAttemptPayload": {
+      "status": "pass",
+      "httpStatus": 409,
+      "d1CustomizationCountUnchanged": true,
+      "d1AssetCountUnchanged": true,
+      "r2ReportedObjectCountUnchanged": true
+    },
+    "rateLimit": {
+      "status": "pass",
+      "firstTwentyInvalidSnapshotsStatus": 400,
+      "twentyFirstStatus": 429,
+      "retryAfterSeconds": 596,
+      "d1CustomizationCountUnchanged": true,
+      "d1AssetCountUnchanged": true,
+      "r2ReportedObjectCountUnchanged": true
+    }
+  },
+  "counts": {
+    "baseline": {
+      "d1Customizations": 8,
+      "d1Assets": 11,
+      "d1Secrets": 19,
+      "r2ReportedObjects": 0
+    },
+    "beforeReplay": {
+      "d1Customizations": 10,
+      "d1Assets": 13,
+      "d1Secrets": 24,
+      "r2ReportedObjects": 0
+    },
+    "afterReplay": {
+      "d1Customizations": 10,
+      "d1Assets": 13,
+      "d1Secrets": 24,
+      "r2ReportedObjects": 0
+    },
+    "afterChangedPayload": {
+      "d1Customizations": 10,
+      "d1Assets": 13,
+      "d1Secrets": 25,
+      "r2ReportedObjects": 0
+    },
+    "beforeRateLimit": {
+      "d1Customizations": 11,
+      "d1Assets": 13,
+      "d1Secrets": 26,
+      "r2ReportedObjects": 0
+    },
+    "afterRateLimit": {
+      "d1Customizations": 11,
+      "d1Assets": 13,
+      "d1Secrets": 26,
+      "r2ReportedObjects": 0
+    }
+  },
+  "observations": [
+    "The changed-payload check did not create a customization or asset. The D1 secret count increased by one because the preceding authenticated snapshot read issued a fresh bounded asset-access grant.",
+    "Wrangler R2 bucket info reported object_count 0 and bucket_size 0 B both before and after the checks while D1 contained 13 asset metadata rows. The R2 metric was therefore treated as delayed and only its unchanged reported value was asserted; it is not proof of the immediate physical object count."
+  ],
+  "setupAttemptsRetained": [
+    {
+      "productId": "qa-cloud-guards-1789285534693",
+      "result": "template_imported_snapshot_rejected_text_overflow"
+    },
+    {
+      "productId": "qa-cloud-guards-1789285554444",
+      "result": "template_imported_snapshot_rejected_text_overflow"
+    },
+    {
+      "productId": "qa-cloud-guards-1789285582074",
+      "result": "template_and_snapshot_created_validation_script_compared_access_grant_secret_count"
+    }
+  ],
+  "cleanupPerformed": false
+}

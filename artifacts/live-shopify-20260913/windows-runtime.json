@@ -1,0 +1,14 @@
+{
+  "date": "2026-09-13T08:13:44.131Z",
+  "executable": "D:\\a\\POD-Shopify\\POD-Shopify\\release\\win-unpacked\\POD Studio.exe",
+  "platform": "win32",
+  "appTitle": "POD Studio",
+  "rendererHeading": "Tổng quan",
+  "rendererReady": true,
+  "startupVerified": true,
+  "apiVerified": true,
+  "persistedRecordId": "windows-smoke-1789287220504",
+  "restartVerified": true,
+  "screenshotPath": "artifacts/release/windows-runtime.png",
+  "screenshotBytes": 54820
+}

@@ -5,15 +5,27 @@ import {
   fitArtworkWindow,
   getSurfaceConfig,
   inverseBilinear,
+  inverseSurfaceProjection,
   mapArtworkPoint,
   normalizeView,
   samplePremultipliedBilinear,
 } from '../src/lib/product-surfaces.mjs';
+import { NEW_PRODUCT_PROFILES, PHOTO_PRODUCT_KINDS } from '../shared/product-kinds.mjs';
+
+const photoKinds = [...PHOTO_PRODUCT_KINDS];
+const views = ['front', 'back'];
+
+function expectedMaterial(kind, view) {
+  if (view === 'back' && (kind === 'mousepad' || kind === 'doormat')) return 'rubber';
+  return NEW_PRODUCT_PROFILES[kind]?.profile ?? (kind === 'mug' ? 'ceramic' : 'cloth');
+}
 
 test('each photo surface keeps its calibrated print quad inside one square view', () => {
-  for (const kind of ['tshirt', 'sweatshirt', 'hoodie', 'mug', 'tote']) {
-    for (const view of ['front', 'back']) {
+  assert.equal(photoKinds.length, 20);
+  for (const kind of photoKinds) {
+    for (const view of views) {
       const surface = getSurfaceConfig(kind, view);
+      assert.equal(surface.kind, kind, `${kind} ${view} must not use the T-shirt fallback`);
       assert.equal(surface.templateView.x, view === 'front' ? 0 : 0.5);
       assert.equal(surface.templateView.width, 0.5);
       assert.equal(surface.templateView.height, 1);
@@ -89,10 +101,86 @@ test('cordless hoodie does not erase artwork with obsolete cord occlusions', () 
 });
 
 test('every product view uses one fixed material overlay independent of selected color', () => {
-  for (const kind of ['tshirt', 'sweatshirt', 'hoodie', 'mug', 'tote']) {
+  for (const kind of photoKinds) {
     const front = getSurfaceConfig(kind, 'front');
     const back = getSurfaceConfig(kind, 'back');
     assert.equal(front.materialLayerUrl, `/mockup-templates/v4/layers/${kind}-optical.png`);
     assert.equal(back.materialLayerUrl, front.materialLayerUrl);
+  }
+});
+
+test('every product view uses its physical material profile and selected backs preserve source color', () => {
+  for (const kind of photoKinds) {
+    for (const view of views) {
+      const surface = getSurfaceConfig(kind, view);
+      assert.equal(surface.material, expectedMaterial(kind, view), `${kind} ${view} material`);
+      assert.equal(surface.preserveSourceColor, view === 'back' && ['mousepad', 'doormat', 'canvas'].includes(kind), `${kind} ${view} preserveSourceColor`);
+    }
+  }
+});
+
+
+test('mug cylinder bends horizontal rings and compresses the sides without mirroring', () => {
+  for (const view of ['front', 'back']) {
+    const {cylindricalArc: arc, cylindricalSag: sag} = getSurfaceConfig('mug', view);
+    const project = (u, v) => {
+      const theta = (u - .5) * arc;
+      return {
+        u: .5 + Math.sin(theta) / (2 * Math.sin(arc / 2)),
+        v: v * (1 - sag) + sag * (Math.cos(theta) - Math.cos(arc / 2)) / (1 - Math.cos(arc / 2)),
+      };
+    };
+    const middle = project(.5, .5);
+    assert.ok(middle.v > project(.1, .5).v + .01, 'a horizontal line visibly bows toward the camera');
+    assert.ok(project(.2, .5).u - project(.1, .5).u < project(.6, .5).u - project(.5, .5).u, 'equal ink widths compress near the sides');
+    let previousX = -1;
+    for (const u of [0, .1, .25, .5, .75, .9, 1]) {
+      for (const v of [0, .1, .5, .9, 1]) {
+        const p = project(u, v);
+        const restored = inverseSurfaceProjection(p.u, p.v, arc, sag);
+        assert.ok(Math.abs(restored.u - u) < 1e-9 && Math.abs(restored.v - v) < 1e-9);
+        assert.ok(p.v >= 0 && p.v <= 1, 'curved print remains inside the calibrated quad');
+      }
+      const x = project(u, .5).u;
+      assert.ok(x > previousX, 'text order remains left to right on both views');
+      previousX = x;
+    }
+  }
+});
+
+test('non-cylindrical surfaces retain their original coordinates', () => {
+  for (const kind of ['tshirt', 'sweatshirt', 'hoodie', 'tote']) {
+    const s = getSurfaceConfig(kind);
+    assert.deepEqual(inverseSurfaceProjection(.23, .67, s.cylindricalArc, s.cylindricalSag), {u:.23,v:.67});
+  }
+});
+
+test('cap uses negative sag and pillow bends artwork across both surface axes', () => {
+  const cap = getSurfaceConfig('cap', 'front');
+  assert.ok(cap.cylindricalSag < 0, 'cap front keeps its upward crown sag');
+  assert.ok(cap.cylindricalArc > 0);
+  const capPoint = inverseSurfaceProjection(.72, .58, cap.cylindricalArc, cap.cylindricalSag, cap.verticalArc);
+  assert.ok(Number.isFinite(capPoint.u) && Number.isFinite(capPoint.v));
+  assert.notEqual(capPoint.v, .58);
+
+  for (const view of views) {
+    const pillow = getSurfaceConfig('pillow', view);
+    assert.ok(pillow.cylindricalArc > 0 && pillow.verticalArc > 0, `pillow ${view} needs two-axis curvature`);
+    const pillowPoint = inverseSurfaceProjection(.72, .68, pillow.cylindricalArc, pillow.cylindricalSag, pillow.verticalArc);
+    assert.notEqual(pillowPoint.u, .72);
+    assert.notEqual(pillowPoint.v, .68);
+  }
+});
+
+test('tumbler and water bottle compress side ink and bow horizontal rings', () => {
+  for (const kind of ['tumbler', 'water-bottle']) {
+    for (const view of views) {
+      const surface = getSurfaceConfig(kind, view);
+      assert.ok(surface.cylindricalArc > 1, `${kind} ${view} curvature`);
+      assert.ok(surface.cylindricalSag > 0, `${kind} ${view} horizontal bow`);
+      const projected = inverseSurfaceProjection(.78, .52, surface.cylindricalArc, surface.cylindricalSag, surface.verticalArc);
+      assert.ok(projected.u < .78 && projected.u > .5, `${kind} ${view} compresses its side`);
+      assert.notEqual(projected.v, .52, `${kind} ${view} bends horizontal rings`);
+    }
   }
 });

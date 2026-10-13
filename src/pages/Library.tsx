@@ -14,6 +14,10 @@ const SAMPLES: Record<string, string> = {
 const sourceLabel = (design: Design) =>
   design.source?.startsWith('sample') ? 'Mẫu studio' : design.source === 'upload' ? 'Đã upload' : 'AI design';
 
+// The meta line already names the source, so a tag repeating it only adds noise to the card.
+const designTags = (design: Design) => Array.isArray(design.tags) ? design.tags.filter((tag): tag is string => typeof tag === 'string') : [];
+const extraTags = (design: Design) => designTags(design).filter((tag) => tag !== sourceLabel(design));
+
 export function LibraryPage() {
   const studio = useStudio();
   const {state, search} = studio;
@@ -34,7 +38,7 @@ export function LibraryPage() {
       || (filter === 'sample' ? design.source?.startsWith('sample')
         : filter === 'upload' ? design.source === 'upload'
           : !design.source?.startsWith('sample') && design.source !== 'upload'))
-    .filter((design) => matches(search, design.title, design.tags));
+    .filter((design) => matches(search, design.title, designTags(design)));
 
   async function upload(files: FileList | null) {
     if (!files?.length) return;
@@ -94,7 +98,7 @@ export function LibraryPage() {
 
   async function duplicate(design: Design) {
     try {
-      await saveRecord('designs', {...design, id: newId(), title: copyName(design.title), createdAt: now(), source: 'upload'});
+      await saveRecord('designs', {...design, tags: designTags(design), id: newId(), title: copyName(design.title), createdAt: now(), source: 'upload'});
       await studio.refresh();
       studio.notify('Đã nhân bản design');
     } catch (cause) {
@@ -102,11 +106,7 @@ export function LibraryPage() {
     }
   }
 
-  const useDesign = (design: Design) => studio.createProduct('tshirt', {
-    title: design.title,
-    artworkUrl: design.imageUrl,
-    designId: design.id,
-  });
+  const useDesign = (design: Design) => studio.applyDesign(design.id);
 
   const remove = (design: Design) => studio.removeWithUndo('designs', design, `Đã xóa “${design.title}”`);
 
@@ -182,15 +182,15 @@ export function LibraryPage() {
               <div className="item-body">
                 <h3 title={design.title}>{design.title}</h3>
                 <p className="meta">{dateLabel(design.createdAt)} · {sourceLabel(design)}</p>
-                {design.tags.length > 0 && (
-                  <div className="tags">{design.tags.map((tag) => <span className="tag-chip" key={tag}>{tag}</span>)}</div>
+                {extraTags(design).length > 0 && (
+                  <div className="tags">{extraTags(design).map((tag) => <span className="tag-chip" key={tag}>{tag}</span>)}</div>
                 )}
-                <div className="item-actions">
-                  <button type="button" className="text-button" onClick={() => useDesign(design)}>Tạo sản phẩm<ArrowUpRight size={14} /></button>
-                  <span className="spacer" />
-                  <IconButton label="Nhân bản" onClick={() => duplicate(design)}><Copy size={15} /></IconButton>
-                  <IconButton label="Xóa" danger onClick={() => remove(design)}><Trash2 size={15} /></IconButton>
-                </div>
+              </div>
+              <div className="item-foot">
+                <button type="button" className="text-button" title="Áp dụng lên sản phẩm" onClick={() => useDesign(design)}>Áp dụng<ArrowUpRight size={14} /></button>
+                <span className="spacer" />
+                <IconButton label="Nhân bản" onClick={() => duplicate(design)}><Copy size={15} /></IconButton>
+                <IconButton label="Xóa" danger onClick={() => remove(design)}><Trash2 size={15} /></IconButton>
               </div>
             </article>
           ))}
@@ -206,7 +206,7 @@ export function LibraryPage() {
                 </button>
               </td>
               <td>{sourceLabel(design)}</td>
-              <td>{design.tags.join(', ') || '-'}</td>
+              <td>{designTags(design).join(', ') || '-'}</td>
               <td>V{design.version ?? 1}</td>
               <td>{dateLabel(design.createdAt)}</td>
               <td className="actions-cell">
@@ -234,7 +234,7 @@ export function LibraryPage() {
 function DesignModal({design, onClose, onUse, onDelete}: {design: Design; onClose: () => void; onUse: () => void; onDelete: () => void}) {
   const studio = useStudio();
   const [title, setTitle] = useState(design.title);
-  const [tags, setTags] = useState(design.tags.join(', '));
+  const [tags, setTags] = useState(designTags(design).join(', '));
   const [busy, setBusy] = useState(false);
 
   return (
@@ -266,7 +266,7 @@ function DesignModal({design, onClose, onUse, onDelete}: {design: Design; onClos
           <p className="subtle">{sourceLabel(design)} · {dateLabel(design.createdAt)} · phiên bản {design.version ?? 1}. Artwork gốc được giữ riêng với mockup.</p>
           <div style={{display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14}}>
             <button className="button primary" type="submit" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu thay đổi'}</button>
-            <button type="button" className="button" onClick={onUse}>Tạo sản phẩm<ArrowUpRight size={15} /></button>
+            <button type="button" className="button" onClick={onUse}>Áp dụng lên sản phẩm<ArrowUpRight size={15} /></button>
             <button type="button" className="button danger-outline" onClick={onDelete}><Trash2 size={15} />Xóa design</button>
           </div>
         </form>

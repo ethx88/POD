@@ -1,9 +1,9 @@
-import type { Placement } from '../../shared/types';
+import type { Placement, ProductKind } from '../../shared/types';
 
-export const PRINT_ZONES: Readonly<Record<'tshirt' | 'sweatshirt' | 'hoodie' | 'mug' | 'tote' | 'poster', Readonly<Record<'front' | 'back', Readonly<Omit<Placement, 'rotation'>>>>>>;
-export const PRINT_SURFACE_DIMENSIONS: Readonly<Record<'tshirt' | 'sweatshirt' | 'hoodie' | 'mug' | 'tote', Readonly<{ width: number; height: number }>>>;
-export function mapPlacementToPrintZone(kind: keyof typeof PRINT_ZONES, view: 'front' | 'back', placement: Placement, aspect?: number): Placement;
-export function fitPrintCanvasToZone(kind: keyof typeof PRINT_ZONES, view: 'front' | 'back', outputAspect?: number): Placement;
+export const PRINT_ZONES: Readonly<Record<ProductKind, Readonly<Record<'front' | 'back', Readonly<Omit<Placement, 'rotation'>>>>>>;
+export const PRINT_SURFACE_DIMENSIONS: Readonly<Record<ProductKind, Readonly<{ width: number; height: number }>>>;
+export function mapPlacementToPrintZone(kind: ProductKind, view: 'front' | 'back', placement: Placement, aspect?: number): Placement;
+export function fitPrintCanvasToZone(kind: ProductKind, view: 'front' | 'back', outputAspect?: number): Placement;
 
 export function rotatedExtents(width: number, height: number, rotation: number, aspect?: number): { x: number; y: number };
 export function constrainPlacement(input: Placement, aspect?: number): Placement;
@@ -27,3 +27,4 @@ export function drawFlatArtwork(
   width: number,
   height: number,
 ): ReturnType<typeof getExportPlan>;
+export function textLineOffset(lineWidth: number, blockWidth: number, align: 'left' | 'center' | 'right'): number;

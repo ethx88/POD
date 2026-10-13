@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "doormat",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/doormat.json",
+    "sha256": "a18465e739b745dfd02b1b6b9dd4450c21aa1fad0f126dac482ad3a9396d820f"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/doormat-front-v1.png",
+        "sha256": "9dfb2edcf424504ee123914e6ba705a5c9b37b6a0c18473d84e26657a2448041",
+        "width": 1536,
+        "height": 1024
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/doormat-front-v1.png",
+        "sha256": "9dfb2edcf424504ee123914e6ba705a5c9b37b6a0c18473d84e26657a2448041"
+      },
+      "outputDir": "artifacts/product-templates/doormat/front",
+      "printQuad": {
+        "left": 0.15,
+        "top": 0.28,
+        "right": 0.85,
+        "bottom": 0.72
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6174117647058823,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1536,
+          "height": 1024,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 38,
+          "top": 196,
+          "width": 948,
+          "height": 632
+        },
+        "productBounds": {
+          "left": 93,
+          "top": 249,
+          "right": 931,
+          "bottom": 774,
+          "width": 839,
+          "height": 526
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1030384,
+          "sha256": "989d9a7b148b6c90d09b31ff5f46f0a42d5828a3fdedc894b2665b5ca56e9315"
+        },
+        "shadow": {
+          "bytes": 13296,
+          "sha256": "95d06f243da9b08875515a4d4a78a2bb9895c33f0732b7a77bb162ae95a01d8c"
+        },
+        "optical": {
+          "bytes": 697911,
+          "sha256": "9be276db6cfb3255814ff6468b60ba691a2482a2b184bcc0beed981d294140c3"
+        }
+      }
+    },
+    "back": {
+      "materialType": "rubber",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/expansion-15/doormat-back-v1.png",
+        "sha256": "01ca98bdc564663c73cda645ec8f5300ce3cfd6d9b52205820ad67f1deae0b3d",
+        "width": 1536,
+        "height": 1024
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/expansion-15/doormat-back-v1.png",
+        "sha256": "01ca98bdc564663c73cda645ec8f5300ce3cfd6d9b52205820ad67f1deae0b3d"
+      },
+      "outputDir": "artifacts/product-templates/doormat/back",
+      "printQuad": {
+        "left": 0.15,
+        "top": 0.28,
+        "right": 0.85,
+        "bottom": 0.72
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6242973977695166,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1536,
+          "height": 1024,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 32,
+          "top": 192,
+          "width": 959,
+          "height": 639
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 250,
+          "right": 931,
+          "bottom": 772,
+          "width": 840,
+          "height": 523
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 829259,
+          "sha256": "82e1e4733e22c819bed40311c6e710cb5fbc92271b88ed852b041359a431905c"
+        },
+        "shadow": {
+          "bytes": 12979,
+          "sha256": "667178984fbe8769ea0a572f82c0d6db56e4a96600d3bce8a773c983295241e6"
+        },
+        "optical": {
+          "bytes": 633814,
+          "sha256": "0af87cb7073101032a592b937882dda48a78e0dff351ad73e631abe37c566fcb"
+        }
+      }
+    }
+  }
+}

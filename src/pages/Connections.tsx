@@ -3,11 +3,16 @@ import {
   CheckCircle2, ExternalLink, KeyRound, Pencil, PlugZap, Plus, RefreshCw, ShieldCheck,
   ShoppingBag, Store as StoreIcon, Trash2, Type,
 } from 'lucide-react';
-import type {Connection, Order, Product, Store} from '../../shared/types';
+import type {AppState, Connection, Mockup, Order, Product, Store} from '../../shared/types';
 import {api, dateLabel, dateTimeLabel, deleteRecord, newId, saveRecord} from '../lib/api';
+import {StorefrontConnection} from '../components/StorefrontConnection';
 import {Chips, Empty, IconButton, Modal, PageHeader, StatusPill, Submit, TableWrap, ViewToggle} from '../components/ui';
-import {byNewest, matches, useStudio} from '../studio';
+import {NumberField} from '../components/fields';
+import {ROTATE_SNAP_OPTIONS, setDisplaySettings, useDisplaySettings} from '../lib/display-settings';
+import {matches, useStudio} from '../studio';
 import type {LayoutMode, SidebarMode} from '../studio';
+import {countCurrentApprovedMockups} from '../../shared/mockup-readiness.mjs';
+import {hasCatalogSnapshot} from '../../shared/catalog.mjs';
 
 const PROVIDER_LABEL: Record<Connection['provider'], string> = {
   'codex-acp': 'Codex · ACP',
@@ -30,14 +35,18 @@ export function ConnectionsPage() {
   const connections = state.connections.filter((item) => matches(search, item.name, item.model, PROVIDER_LABEL[item.provider]));
 
   const add = () => { setEdit({id: newId(), name: 'Codex ACP', provider: 'codex-acp', model: ''}); setSecret(''); };
-  const preset = (current: Connection, provider: Connection['provider']) => setEdit({
+  const preset = (current: Connection, provider: Connection['provider']) => {
+    if (current.provider !== provider) setSecret('');
+    setEdit({
     ...current,
     provider,
+    hasSecret: current.provider === provider ? current.hasSecret : false,
     name: PROVIDER_LABEL[provider].replace(' · ACP', ' ACP').replace(' · API', ' API'),
     model: provider === 'openai' ? 'gpt-4.1' : provider === 'anthropic' ? 'claude-sonnet-4-6' : '',
     command: undefined,
     args: undefined,
-  });
+    });
+  };
 
   async function test(connection: Connection) {
     setBusy(true);
@@ -77,7 +86,9 @@ export function ConnectionsPage() {
         actions={<button type="button" className="button primary" onClick={add}><Plus size={16} />Thêm kết nối AI</button>}
       />
 
-      <div className="section-head" style={{marginTop: 0}}>
+      <StorefrontConnection />
+
+      <div className="section-head">
         <h2>Kết nối AI</h2>
         <ViewToggle value={studio.view} onChange={studio.setView} />
       </div>
@@ -188,6 +199,7 @@ export function ConnectionsPage() {
 
 function DisplaySettings() {
   const studio = useStudio();
+  const display = useDisplaySettings();
   return (
     <>
       <div className="section-head"><h2>Hiển thị</h2><span className="note">{studio.workspaceWidth}px · thanh bên {studio.sidebar === 'auto' ? 'tự động' : studio.sidebar === 'open' ? 'luôn mở' : 'luôn thu gọn'}</span></div>
@@ -219,6 +231,20 @@ function DisplaySettings() {
             />
           </div>
         </div>
+        <div className="group">
+          <span className="eyebrow">Thao tác trong editor</span>
+          <div className="field-row">
+            <NumberField label="Ngưỡng bám (px)" value={display.snapPx} min={2} max={20} step={1} suffix="px" onChange={(value) => setDisplaySettings({snapPx: Math.round(value)})} />
+            <NumberField label="Nhịp preview (fps)" value={display.previewFps} min={2} max={30} step={1} suffix="fps" onChange={(value) => setDisplaySettings({previewFps: Math.round(value)})} />
+          </div>
+          <div className="chip-row" style={{marginBottom: 0}}>
+            <Chips
+              value={String(display.rotateSnap)}
+              onChange={(id) => setDisplaySettings({rotateSnap: Number(id)})}
+              options={ROTATE_SNAP_OPTIONS.map((step) => ({id: String(step), label: step === 0 ? 'Xoay tự do' : `Bám ${step}°`}))}
+            />
+          </div>
+        </div>
         <p className="subtle">Chế độ Focus ẩn thanh bên và thanh trên cho editor, Mockup studio và Cá nhân hóa. Nhấn Esc để thoát. Cài đặt hiển thị được lưu theo máy.</p>
       </div>
     </>
@@ -227,9 +253,32 @@ function DisplaySettings() {
 
 /* ===================== Cửa hàng ===================== */
 
-const approvedCount = (mockups: {productId: string; status?: string}[], id: string) =>
-  mockups.filter((mockup) => mockup.productId === id && (mockup.status === 'approved' || mockup.status === 'ready')).length;
+const approvedCount = (mockups: Mockup[], product: Product, approvals?: AppState['mockupApprovals']) =>
+  countCurrentApprovedMockups(product, mockups, approvals);
 const productCanSync = (status: Product['status']) => status === 'ready' || status === 'synced';
+const productNeedsCatalogRepair = (product: Product) => Boolean(product.catalog) && !hasCatalogSnapshot(product);
+const productEligibleForSync = (mockups: Mockup[], product: Product, approvals?: AppState['mockupApprovals']) =>
+  !productNeedsCatalogRepair(product) && productCanSync(product.status) && approvedCount(mockups, product, approvals) > 0;
+
+const storeIdentity = (store: Store) => JSON.stringify([
+  store.domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, ''),
+  store.authMode ?? 'token',
+  store.authMode === 'client_credentials' ? (store.clientId ?? '').trim() : '',
+]);
+
+function normalizeOrderDomain(domain: string) {
+  return domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
+}
+
+function orderStoreScope(order: Order & {remoteStoreDomain?: string; remoteId?: unknown}, stores: Store[]) {
+  const domain = typeof order.remoteStoreDomain === 'string' ? normalizeOrderDomain(order.remoteStoreDomain) : '';
+  const current = stores.find(store => store.id === order.storeId);
+  const provenOrder = typeof order.remoteId === 'string' && /^gid:\/\/shopify\/Order\/[1-9]\d*$/.test(order.remoteId);
+  if (domain && current && provenOrder && normalizeOrderDomain(current.domain) === domain) return {id: current.id, label: current.name};
+  return domain
+    ? {id: JSON.stringify(['history', order.storeId, domain]), label: domain}
+    : {id: JSON.stringify(['legacy', order.storeId]), label: `Không rõ cửa hàng (${order.storeId})`};
+}
 
 export function StoresPage() {
   const studio = useStudio();
@@ -240,9 +289,26 @@ export function StoresPage() {
   const [syncStore, setSyncStore] = useState<Store | null>(null);
 
   const stores = state.stores.filter((store) => matches(search, store.name, store.domain));
-  const eligible = state.products.filter((product) => productCanSync(product.status) && approvedCount(state.mockups, product.id) > 0);
+  const eligible = state.products.filter((product) => productEligibleForSync(state.mockups, product, state.mockupApprovals));
+  const needsRepair = state.products.filter(productNeedsCatalogRepair);
+  const blockedSyncMessage = needsRepair.length
+    ? 'Có sản phẩm cần sửa catalog. Hãy mở sản phẩm để sửa trước khi đồng bộ; dữ liệu và ảnh đã lưu được giữ nguyên.'
+    : 'Cần sản phẩm sẵn sàng và ít nhất một mockup đã duyệt';
+  const openSync = (store: Store) => {
+    if (!eligible.length) {studio.notify(blockedSyncMessage, {error: true}); return;}
+    setSyncStore(store);
+  };
 
   const add = () => { setEdit({id: newId(), name: '', domain: '', authMode: 'token'}); setSecret(''); };
+
+  const editIdentity = (current: Store, patch: Partial<Store>) => {
+    const next = {...current, ...patch};
+    if (storeIdentity(current) !== storeIdentity(next)) {
+      next.hasSecret = false;
+      setSecret('');
+    }
+    setEdit(next);
+  };
 
   async function test(store: Store) {
     setBusy(true);
@@ -260,13 +326,10 @@ export function StoresPage() {
   function remove(store: Store) {
     studio.ask({
       title: 'Gỡ cửa hàng?',
-      description: `“${store.name}” sẽ bị xóa khỏi studio cùng credential và các đơn đã tải về. Dữ liệu trên Shopify không bị ảnh hưởng.`,
+      description: `“${store.name}” sẽ bị xóa khỏi studio cùng credential và các đơn xác định thuộc cửa hàng hiện tại. Lịch sử thuộc cửa hàng cũ hoặc chưa rõ nguồn được giữ lại. Dữ liệu trên Shopify không bị ảnh hưởng.`,
       action: 'Gỡ cửa hàng',
       onConfirm: async () => {
         try {
-          for (const order of state.orders.filter((item) => item.storeId === store.id)) {
-            await deleteRecord('orders', order.id);
-          }
           await deleteRecord('stores', store.id);
           await studio.refresh();
           studio.notify('Đã gỡ cửa hàng');
@@ -277,7 +340,7 @@ export function StoresPage() {
     });
   }
 
-  const readOrders = (id: string) => state.orders.filter((order) => order.storeId === id && order.reviewStatus === 'reviewed').length;
+  const readOrders = (id: string) => state.orders.filter((order) => orderStoreScope(order, state.stores).id === id && order.reviewStatus === 'reviewed').length;
 
   return (
     <>
@@ -319,8 +382,8 @@ export function StoresPage() {
                   type="button"
                   className="button dark"
                   disabled={!eligible.length}
-                  title={!eligible.length ? 'Cần sản phẩm sẵn sàng và ít nhất một mockup đã duyệt' : undefined}
-                  onClick={() => setSyncStore(store)}
+                  title={!eligible.length ? blockedSyncMessage : undefined}
+                  onClick={() => openSync(store)}
                 ><RefreshCw size={15} />Đồng bộ</button>
                 <button type="button" className="text-button" disabled={busy} onClick={() => test(store)}>Kiểm tra</button>
                 <span className="spacer" />
@@ -340,7 +403,7 @@ export function StoresPage() {
               <td>{store.lastSync ? dateLabel(store.lastSync) : '-'}</td>
               <td>{readOrders(store.id)}</td>
               <td className="actions-cell">
-                <IconButton label="Đồng bộ" disabled={!eligible.length} onClick={() => setSyncStore(store)}><RefreshCw size={15} /></IconButton>
+                <IconButton label="Đồng bộ" disabled={!eligible.length} onClick={() => openSync(store)}><RefreshCw size={15} /></IconButton>
                 <IconButton label="Kiểm tra" disabled={busy} onClick={() => test(store)}><PlugZap size={15} /></IconButton>
                 <IconButton label="Sửa cửa hàng" onClick={() => { setEdit({...store}); setSecret(''); }}><Pencil size={15} /></IconButton>
                 <IconButton label="Gỡ cửa hàng" danger onClick={() => remove(store)}><Trash2 size={15} /></IconButton>
@@ -349,6 +412,8 @@ export function StoresPage() {
           ))}
         </TableWrap>
       )}
+
+      {needsRepair.length > 0 && <p className="inline-error" role="alert">{needsRepair.length} sản phẩm cần sửa catalog trước khi đồng bộ. Dữ liệu và ảnh đã lưu được giữ nguyên.</p>}
 
       <p className="note-card" style={{marginTop: 16}}>
         <strong>Đồng bộ có kiểm soát.</strong> Mỗi sản phẩm cần ở trạng thái Sẵn sàng và có ít nhất một mockup WebP đã duyệt. Luồng mặc định thêm hoặc cập nhật ảnh đã duyệt trên bản nháp Shopify. Bỏ duyệt trong studio không tự xóa ảnh đã có trên Shopify.
@@ -374,23 +439,23 @@ export function StoresPage() {
               <input required value={edit.name} onChange={(event) => setEdit({...edit, name: event.target.value})} placeholder="Thương hiệu của tôi" />
             </label>
             <label className="field">Shopify domain
-              <input required value={edit.domain} onChange={(event) => setEdit({...edit, domain: event.target.value})} placeholder="your-store.myshopify.com" />
+              <input required value={edit.domain} onChange={(event) => editIdentity(edit, {domain: event.target.value})} placeholder="your-store.myshopify.com" />
             </label>
             <label className="field">Xác thực
-              <select value={edit.authMode ?? 'token'} onChange={(event) => setEdit({...edit, authMode: event.target.value as Store['authMode']})}>
+              <select value={edit.authMode ?? 'token'} onChange={(event) => editIdentity(edit, {authMode: event.target.value as Store['authMode']})}>
                 <option value="token">Admin API access token</option>
                 <option value="client_credentials">Client ID + Client secret</option>
               </select>
             </label>
             {edit.authMode === 'client_credentials' && (
               <label className="field">Client ID
-                <input required value={edit.clientId ?? ''} onChange={(event) => setEdit({...edit, clientId: event.target.value})} />
+                <input required value={edit.clientId ?? ''} onChange={(event) => editIdentity(edit, {clientId: event.target.value})} />
               </label>
             )}
             <label className="field">{edit.authMode === 'client_credentials' ? 'Client secret' : 'Admin API access token'}
               <input type="password" autoComplete="off" value={secret} onChange={(event) => setSecret(event.target.value)} placeholder={edit.hasSecret ? 'Để trống để giữ credential hiện tại' : 'Credential riêng của store'} />
             </label>
-            <p className="subtle">Token cần quyền đọc/ghi sản phẩm và đọc đơn cho tính năng tương ứng. Client credentials chỉ áp dụng khi app/store đáp ứng điều kiện Shopify.</p>
+            <p className="subtle">Đổi domain, phương thức xác thực hoặc Client ID cần nhập credential mới. Token cần quyền đọc/ghi sản phẩm và đọc đơn cho tính năng tương ứng. Client credentials chỉ áp dụng khi app/store đáp ứng điều kiện Shopify.</p>
             <div className="modal-foot"><Submit busy={busy}>Lưu cửa hàng</Submit></div>
           </form>
         </Modal>
@@ -404,14 +469,15 @@ export function StoresPage() {
 export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => void}) {
   const studio = useStudio();
   const {state} = studio;
-  const candidates = state.products.filter((product) => productCanSync(product.status) && approvedCount(state.mockups, product.id) > 0);
-  const [productId, setProductId] = useState(candidates[0]?.id ?? '');
-  const [reconcile, setReconcile] = useState<{remoteTitle: string; remoteUpdatedAt: string; status: string; localTitle: string} | null>(null);
+  const candidates = state.products.filter((product) => productEligibleForSync(state.mockups, product, state.mockupApprovals));
+  const [productId, setProductId] = useState(()=>new URLSearchParams(window.location.hash.split('?')[1]).get('product')??candidates[0]?.id??'');
+  const [reconcile, setReconcile] = useState<{remoteTitle?: string; remoteUpdatedAt?: string; status?: string; localTitle: string; pendingCreate?: boolean; recoverable?: boolean; requiresRemoteConfirmation?: boolean} | null>(null);
   const [busy, setBusy] = useState(false);
 
   const product = state.products.find((item) => item.id === productId);
-  const approved = product ? approvedCount(state.mockups, product.id) : 0;
-  const canSync = Boolean(product && productCanSync(product.status) && approved > 0);
+  const needsRepair = Boolean(product && productNeedsCatalogRepair(product));
+  const approved = product && !needsRepair ? approvedCount(state.mockups, product, state.mockupApprovals) : 0;
+  const canSync = Boolean(product && productEligibleForSync(state.mockups, product, state.mockupApprovals));
 
   return (
     <Modal title={`Đồng bộ bản nháp → ${store.domain}`} width={560} onClose={onClose}>
@@ -434,8 +500,8 @@ export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => v
           <select required value={productId} onChange={(event) => { setProductId(event.target.value); setReconcile(null); }}>
             <option value="" disabled>Chọn sản phẩm</option>
             {state.products.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.title} · {productCanSync(item.status) ? (item.status === 'synced' ? 'Đã đồng bộ' : 'Sẵn sàng') : 'Chưa sẵn sàng'} · {approvedCount(state.mockups, item.id)} ảnh duyệt
+              <option key={item.id} value={item.id} disabled={productNeedsCatalogRepair(item)}>
+                {item.title} · {productNeedsCatalogRepair(item) ? 'Cần sửa catalog' : productCanSync(item.status) ? (item.status === 'synced' ? 'Đã đồng bộ' : 'Sẵn sàng') : 'Chưa sẵn sàng'} · {productNeedsCatalogRepair(item) ? 0 : approvedCount(state.mockups, item, state.mockupApprovals)} ảnh duyệt
               </option>
             ))}
           </select>
@@ -445,9 +511,10 @@ export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => v
           <div><dt>Media WebP</dt><dd>{approved} ảnh đã duyệt</dd></div>
           <div><dt>Giá</dt><dd>{product?.price ?? 0} · theo tiền tệ store</dd></div>
         </dl>
-        {!canSync && <p className="inline-error">Hãy đánh dấu sản phẩm Sẵn sàng và duyệt ít nhất một mockup WebP trước khi đồng bộ.</p>}
+        {needsRepair ? <p className="inline-error" role="alert">Catalog đã lưu không hợp lệ. Hãy mở sản phẩm để sửa catalog trước khi đồng bộ; dữ liệu và ảnh đã lưu được giữ nguyên.</p> : !canSync && <p className="inline-error">Hãy đánh dấu sản phẩm Sẵn sàng và duyệt ít nhất một mockup WebP trước khi đồng bộ.</p>}
         <p className="subtle">Thao tác này tạo hoặc cập nhật bản nháp sản phẩm và thêm các ảnh đã duyệt lên đúng cửa hàng đã chọn. Ảnh đã bỏ duyệt không tự bị xóa khỏi Shopify.</p>
         <button type="button" className="text-button" disabled={busy || !canSync} onClick={async () => {
+          if (!canSync) return;
           setBusy(true);
           try {
             setReconcile(await api(`/api/stores/${store.id}/reconcile`, {productId}));
@@ -460,20 +527,29 @@ export function SyncDraftModal({store, onClose}: {store: Store; onClose: () => v
         {reconcile && (
           <div className="warn-card">
             <strong>Đối chiếu trước khi tiếp tục</strong>
-            <p>Bản local: {reconcile.localTitle}<br />Trên Shopify: {reconcile.remoteTitle} · {reconcile.status}<br />Cập nhật: {dateTimeLabel(reconcile.remoteUpdatedAt)}</p>
+            <p>Bản local: {reconcile.localTitle}<br />Trên Shopify: {reconcile.remoteTitle ?? 'Chưa tìm thấy listing của lần tạo đang chờ'} · {reconcile.status ?? 'Pending'}<br />Cập nhật: {reconcile.remoteUpdatedAt ? dateTimeLabel(reconcile.remoteUpdatedAt) : 'Chưa có'}</p>
+            {reconcile.pendingCreate && <p>Lần tạo trước đang chờ xác minh. Khôi phục sẽ giữ listing đúng handle nếu đã tạo, hoặc chuẩn bị lần tạo mới nếu Shopify xác nhận chưa có listing. Thao tác này không ghi nội dung lên Shopify.</p>}
             <p>Xác nhận cho phép lần đồng bộ kế tiếp dùng nội dung, giá và size trong app. Bạn vẫn cần bấm Đồng bộ bản nháp để ghi lên store.</p>
-            <button type="button" className="button small" style={{marginTop: 8}} disabled={busy} onClick={async () => {
+            <button type="button" className="button small" style={{marginTop: 8}} disabled={busy || !canSync} onClick={async () => {
+              if (!canSync) return;
               setBusy(true);
               try {
-                await api(`/api/stores/${store.id}/reconcile`, {productId, expectedRemoteUpdatedAt: reconcile.remoteUpdatedAt});
-                setReconcile(null);
-                studio.notify('Đã xác nhận phiên bản Shopify. Có thể đồng bộ lại bản local.');
+                if (reconcile.pendingCreate) {
+                  const recovered = await api<typeof reconcile>(`/api/stores/${store.id}/reconcile`, {productId, recoverPendingCreate: true});
+                  setReconcile(recovered?.requiresRemoteConfirmation ? recovered : null);
+                  studio.notify(recovered?.requiresRemoteConfirmation ? 'Đã khôi phục liên kết. Hãy xác nhận phiên bản Shopify trước khi đồng bộ.' : 'Đã chuẩn bị lại lần tạo. Có thể đồng bộ bản local.');
+                } else {
+                  await api(`/api/stores/${store.id}/reconcile`, {productId, expectedRemoteUpdatedAt: reconcile.remoteUpdatedAt});
+                  setReconcile(null);
+                  studio.notify('Đã xác nhận phiên bản Shopify. Có thể đồng bộ lại bản local.');
+                }
+                await studio.refresh();
               } catch (cause) {
                 studio.notify((cause as Error).message, {error: true});
               } finally {
                 setBusy(false);
               }
-            }}>Xác nhận dùng bản local</button>
+            }}>{reconcile.pendingCreate ? 'Khôi phục lần tạo đang chờ' : 'Xác nhận dùng bản local'}</button>
           </div>
         )}
         <div className="modal-foot">
@@ -495,7 +571,14 @@ export function OrdersPage() {
   const [filter, setFilter] = useState('all');
   const [selected, setSelected] = useState<Order | null>(null);
 
-  const scoped = byNewest(state.orders.filter((order) => !storeFilter || order.storeId === storeFilter));
+  const storeOptions = new Map(state.stores.map(store => [store.id, store.name]));
+  for (const order of state.orders) {
+    const scope = orderStoreScope(order, state.stores);
+    storeOptions.set(scope.id, scope.label);
+  }
+  const orderTimestamp = (order: Order) => typeof order.createdAt === 'string' && Number.isFinite(Date.parse(order.createdAt)) ? order.createdAt : '';
+  const scoped = state.orders.filter((order) => !storeFilter || orderStoreScope(order, state.stores).id === storeFilter)
+    .sort((a, b) => orderTimestamp(b).localeCompare(orderTimestamp(a)));
   const counts = {
     all: scoped.length,
     unseen: scoped.filter((order) => order.reviewStatus !== 'reviewed').length,
@@ -505,7 +588,7 @@ export function OrdersPage() {
     .filter((order) => filter === 'all' || (filter === 'reviewed' ? order.reviewStatus === 'reviewed' : order.reviewStatus !== 'reviewed'))
     .filter((order) => matches(search, order.name, order.financialStatus));
 
-  const storeName = (id: string) => state.stores.find((store) => store.id === id)?.name ?? '-';
+  const storeName = (order: Order) => orderStoreScope(order, state.stores).label;
 
   async function fetchOrders() {
     setBusy(true);
@@ -526,7 +609,7 @@ export function OrdersPage() {
 
   async function setReview(order: Order, reviewed: boolean) {
     try {
-      await saveRecord('orders', {...order, reviewStatus: reviewed ? 'reviewed' : 'new'});
+      await saveRecord('orders', {id: order.id, reviewStatus: reviewed ? 'reviewed' : 'new'});
       await studio.refresh();
       setSelected(null);
       studio.notify(reviewed ? 'Đã đánh dấu kiểm tra nội dung' : 'Đã chuyển đơn về Chưa xem');
@@ -559,7 +642,7 @@ export function OrdersPage() {
         <span className="spacer" />
         <select className="table-select" aria-label="Lọc cửa hàng" value={storeFilter} onChange={(event) => setStoreFilter(event.target.value)}>
           <option value="">Tất cả cửa hàng</option>
-          {state.stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
+          {[...storeOptions].map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </div>
 
@@ -574,7 +657,7 @@ export function OrdersPage() {
           {orders.map((order) => (
             <tr key={order.id} className="clickable" onClick={() => setSelected(order)}>
               <td><strong>{order.name}</strong></td>
-              <td>{storeName(order.storeId)}</td>
+              <td>{storeName(order)}</td>
               <td>{dateTimeLabel(order.createdAt)}</td>
               <td>{order.financialStatus ?? 'Chưa rõ'}</td>
               <td>{order.lineItems?.length ?? 0}{order.lineItemsIncomplete ? ' (chưa đủ)' : ''}</td>
@@ -592,7 +675,7 @@ export function OrdersPage() {
       {selected && (
         <Modal title={`Đơn ${selected.name}`} width={680} onClose={() => setSelected(null)}>
           <dl className="dl-grid">
-            <div><dt>Cửa hàng</dt><dd>{storeName(selected.storeId)}</dd></div>
+            <div><dt>Cửa hàng</dt><dd>{storeName(selected)}</dd></div>
             <div><dt>Tạo lúc</dt><dd>{dateTimeLabel(selected.createdAt)}</dd></div>
             <div><dt>Thanh toán</dt><dd>{selected.financialStatus ?? 'Chưa rõ'}</dd></div>
             <div><dt>Giao hàng</dt><dd>{selected.fulfillmentStatus ?? 'Chưa có'}</dd></div>
@@ -625,6 +708,8 @@ interface OrderLine {
   sku?: string;
   variantTitle?: string;
   customAttributes?: {key: string; value: string}[];
+  customizationSnapshotId?: string;
+  customizationReviewReason?: string;
 }
 
 interface CustomizationSnapshot {
@@ -634,12 +719,26 @@ interface CustomizationSnapshot {
   previewUrl: string;
 }
 
+function customizationReviewLabel(reason: string) {
+  const labels: Record<string, string> = {
+    snapshot_binding_missing: 'Snapshot cũ chưa có liên kết Shopify để xác minh.',
+    snapshot_store_mismatch: 'Snapshot thuộc cửa hàng Shopify khác.',
+    snapshot_product_mismatch: 'Snapshot thuộc sản phẩm Shopify khác.',
+    snapshot_variant_mismatch: 'Snapshot không khớp variant của dòng đơn hàng.',
+    order_identity_missing: 'Dòng đơn hàng thiếu thông tin sản phẩm hoặc variant để xác minh.',
+    snapshot_not_found: 'Không tìm thấy snapshot đã ghi nhận.',
+    snapshot_resolution_failed: 'Không xác minh được snapshot từ dịch vụ cá nhân hóa. Hãy thử đọc lại đơn.',
+  };
+  return labels[reason] ?? 'Liên kết snapshot chưa được xác minh.';
+}
+
 function OrderItems({items}: {items: unknown[]}) {
   const [snapshots, setSnapshots] = useState<Record<string, CustomizationSnapshot>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState('');
 
   async function load(token: string) {
+    if (!(items as OrderLine[]).some(item => item.customizationSnapshotId && !item.customizationReviewReason && item.customAttributes?.some(attribute => attribute.key === '_pod_customization_token' && attribute.value === token))) return;
     setLoading(token);
     try {
       const result = await api<CustomizationSnapshot>(`/api/customize/snapshots/${encodeURIComponent(token)}`);
@@ -655,7 +754,8 @@ function OrderItems({items}: {items: unknown[]}) {
   return (
     <div style={{display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16}}>
       {(items as OrderLine[]).map((item, index) => {
-        const token = item.customAttributes?.find((attribute) => attribute.key === '_pod_customization_token')?.value;
+        const rawToken = item.customAttributes?.find((attribute) => attribute.key === '_pod_customization_token')?.value;
+        const token = item.customizationSnapshotId && !item.customizationReviewReason ? rawToken : undefined;
         const snapshot = token ? snapshots[token] : undefined;
         return (
           <article className="order-line" key={item.id ?? index}>
@@ -676,6 +776,7 @@ function OrderItems({items}: {items: unknown[]}) {
                 <ExternalLink size={14} />{loading === token ? 'Đang mở…' : 'Xem nội dung cá nhân hóa'}
               </button>
             )}
+            {rawToken && !token && <p className="inline-error">Nội dung cá nhân hóa cần đối chiếu thủ công vì chưa có liên kết snapshot hợp lệ với dòng đơn hàng này.{item.customizationReviewReason && <small> Lý do: {customizationReviewLabel(item.customizationReviewReason)}</small>}</p>}
             {token && errors[token] && (
               <p className="inline-error">{errors[token]} Nội dung cần nằm trên cùng dịch vụ đã nhận upload của khách.</p>
             )}

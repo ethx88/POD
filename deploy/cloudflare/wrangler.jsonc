@@ -1,0 +1,50 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pod-shopify-storefront",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-13",
+  "account_id": "31c6286f65f3f17c109c51e75c4a228e",
+  "workers_dev": true,
+  "vars": {
+    "POD_STOREFRONT_PUBLIC_URL": "https://pod-shopify-storefront.ho-31c.workers.dev",
+    "POD_STOREFRONT_ORIGINS": ""
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pod-shopify-storefront",
+      "database_id": "037f47d0-14f7-4ef5-8517-be292da79f94",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "ASSETS",
+      "bucket_name": "pod-shopify-storefront-assets"
+    }
+  ],
+  "containers": [
+    {
+      "class_name": "PodStorefrontContainer",
+      "image": "./Dockerfile",
+      "instance_type": "standard-1",
+      "max_instances": 1
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "STOREFRONT",
+        "class_name": "PodStorefrontContainer"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "PodStorefrontContainer"
+      ]
+    }
+  ]
+}

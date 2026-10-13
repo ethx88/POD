@@ -1,0 +1,45 @@
+{
+  "checkedAt": "2026-09-13T08:22:54.023Z",
+  "order": {
+    "id": "gid://shopify/Order/6444109922404",
+    "name": "#ECZ21001",
+    "test": true,
+    "displayFinancialStatus": "AUTHORIZED",
+    "displayFulfillmentStatus": "UNFULFILLED",
+    "paymentGatewayNames": [
+      "bogus"
+    ]
+  },
+  "total": "72.0",
+  "currency": "USD",
+  "cartTokensPreserved": true,
+  "distinctSnapshots": 2,
+  "lines": [
+    {
+      "snapshotId": "e3e5bcb5-e182-4d24-9a99-28428d8cd853",
+      "tokenSha256": "3a11decd1ff562acc23372b5ceb1bf1635a36ba28442f7395e204689848ac2cc",
+      "texts": [
+        "Gia đình Việt"
+      ],
+      "imageSha256": [
+        "9121cff748bb19011fab35b89be3546bacf2372ceb1a1890c47d99f8b981150b"
+      ],
+      "quantity": 1
+    },
+    {
+      "snapshotId": "97da388a-0d42-4750-8b34-63e9eb9fe20e",
+      "tokenSha256": "1c762f0308ccef8cd99def9b7b3dd708d18e02a5b8ea002b721023c40c99c74d",
+      "texts": [
+        "Nhà mình vui"
+      ],
+      "imageSha256": [
+        "9121cff748bb19011fab35b89be3546bacf2372ceb1a1890c47d99f8b981150b"
+      ],
+      "quantity": 1
+    }
+  ],
+  "nativeAppUiVerified": true,
+  "realPayment": false,
+  "realCustomerDataUsed": false,
+  "immutablePayloadsMatchPreCheckoutSnapshots": true
+}

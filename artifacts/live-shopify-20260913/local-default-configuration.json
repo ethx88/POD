@@ -1,0 +1,33 @@
+{
+  "checkedAt": "2026-09-13T07:57:22.302Z",
+  "dataDirectory": "~/Library/Application Support/POD Studio Personal",
+  "shopCredentialStorage": {
+    "persisted": true
+  },
+  "cloudCredentialPersisted": true,
+  "shopTest": {
+    "ok": true,
+    "shop": {
+      "name": "eCuzy",
+      "domain": "ecuzy.myshopify.com"
+    }
+  },
+  "cloudTest": {
+    "ok": true,
+    "message": "Đã kết nối dịch vụ cá nhân hóa HTTPS."
+  },
+  "existingRecordsPreserved": true,
+  "restartVerified": true,
+  "restartStatuses": {
+    "/api/stores/test/ecuzy": 200,
+    "/api/storefront/connection/test": 200
+  },
+  "finalVerifiedAt": "2026-09-13T08:06:59.908Z",
+  "runtimeSourceCommit": "787fb32",
+  "defaultCounts": {
+    "designs": 1,
+    "products": 1,
+    "stores": 1
+  },
+  "appDebugDisabled": true
+}

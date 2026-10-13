@@ -1,37 +1,48 @@
-import { useEffect, useRef, useState } from 'react';
-import type { Placement, Product, ProductKind } from '../../shared/types';
+import { memo, useEffect, useRef, useState } from 'react';
+import type { Placement, PrintZone, Product, ProductKind, ProductCatalog, PrintSurface } from '../../shared/types';
 import { renderProductMockup } from '../lib/product-mockup';
 import './editor.css';
 
 export interface ProductPreviewProps {
+  catalog?: ProductCatalog;
   kind: ProductKind;
   color: string;
   mockupBackgroundColor?: string;
   artworkUrl: string;
   placement: Placement;
   view?: 'front' | 'back';
+  zone?: PrintZone;
+  quad?: PrintSurface['quad'];
   exportWidth?: number;
   exportHeight?: number;
   width?: number;
   height?: number;
+  // True when artworkUrl already holds every composited layer, so the stored layout artwork must be ignored.
+  compositedArtwork?: boolean;
 }
 
-export function ProductPreview({
+function ProductPreviewImpl({
+  catalog,
   kind,
   color,
   mockupBackgroundColor = '#e8e6e2',
   artworkUrl,
   placement,
   view = 'front',
+  zone,
+  quad,
   exportWidth = 1800,
   exportHeight = 2400,
   width,
   height,
+  compositedArtwork = false,
 }: ProductPreviewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderVersion = useRef(0);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
+  const quadKey = quad ? JSON.stringify(quad) : '';
+  const zoneKey = zone ? zone.join(',') : '';
 
   useEffect(() => {
     const version = ++renderVersion.current;
@@ -39,6 +50,7 @@ export function ProductPreview({
       setMessage('');
       const previewProduct: Product = {
         id: 'preview',
+        catalog,
         title: 'Preview',
         kind,
         color,
@@ -55,7 +67,7 @@ export function ProductPreview({
       };
       const density = Math.min(window.devicePixelRatio || 1, 2);
       const maxDimension = Math.round(Math.max(width ?? 620, height ?? 620) * density);
-      void renderProductMockup(previewProduct, { view, maxDimension }).then((rendered) => {
+      void renderProductMockup(previewProduct, { view, maxDimension, zone, quad, compositedArtwork }).then((rendered) => {
         if (version !== renderVersion.current || !canvasRef.current) return;
         const canvas = canvasRef.current;
         canvas.width = rendered.width;
@@ -76,7 +88,7 @@ export function ProductPreview({
       window.clearTimeout(timer);
       renderVersion.current += 1;
     };
-  }, [artworkUrl, color, exportHeight, exportWidth, height, kind, mockupBackgroundColor, placement.height, placement.rotation, placement.width, placement.x, placement.y, view, width]);
+  }, [catalog, artworkUrl, color, compositedArtwork, exportHeight, exportWidth, height, kind, mockupBackgroundColor, placement.height, placement.rotation, placement.width, placement.x, placement.y, view, width, zoneKey, quadKey]);
 
   return (
     <div className="pod-preview-host" style={{ width: width ?? '100%', height: height ?? width ?? '100%' }}>
@@ -86,3 +98,5 @@ export function ProductPreview({
     </div>
   );
 }
+
+export const ProductPreview = memo(ProductPreviewImpl);

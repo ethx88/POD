@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "tumbler",
+  "materialType": "coated-metal",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "foot"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/expansion-15/tumbler-front-v1.png",
+      "printQuad": {
+        "left": 0.335,
+        "top": 0.25,
+        "right": 0.665,
+        "bottom": 0.84
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/expansion-15/tumbler-back-v1.png",
+      "printQuad": {
+        "left": 0.335,
+        "top": 0.25,
+        "right": 0.665,
+        "bottom": 0.84
+      }
+    }
+  }
+}

@@ -1,9 +1,14 @@
-import {useEffect, useState} from 'react';
+import {useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
-  ArrowUpRight, BookOpen, Clock, Copy, Image, MessageSquare, Pencil, Plus, Send, Square, Trash2,
+  ArrowUpRight, BookOpen, ChevronRight, Clock, Copy, Image, MessageSquare, Pencil, Plus, Send, Square, Trash2,
 } from 'lucide-react';
-import type {Job, PromptTemplate} from '../../shared/types';
+import type {AgentCommand, Job, JobBlock, PromptTemplate} from '../../shared/types';
 import {api, copyName, newId, saveRecord} from '../lib/api';
+import {applyCommand, commandTriggers, filterCommands, matchTrigger} from '../lib/slash-commands.mjs';
+import {useAgentCommands} from '../lib/use-agent-commands';
+import type {AgentCommandsState} from '../lib/use-agent-commands';
+import {useJobStream} from '../lib/use-job-stream';
+import {Markdown} from '../components/Markdown';
 import {Chips, Empty, IconButton, Modal, PageHeader, Segmented, StatusPill, Submit, TableWrap, ViewToggle} from '../components/ui';
 import type {StatusTone} from '../components/ui';
 import {byNewest, matches, now, useStudio} from '../studio';
@@ -56,6 +61,35 @@ export function AIPage() {
     .filter((job) => matches(search, job.prompt, job.output))
     .reverse();
 
+  // Typing a trigger as a new word lists what the selected agent can run; picking one only writes its name.
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const nextCursorRef = useRef<number | null>(null);
+  const menuId = useId();
+  const [cursor, setCursor] = useState(0);
+  const [dismissed, setDismissed] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const provider = state.connections.find((connection) => connection.id === selected)?.provider;
+  const triggers = useMemo(() => commandTriggers(provider), [provider]);
+  const agentCommands = useAgentCommands(selected, triggers.length > 0);
+  const commandMatch = useMemo(() => (dismissed ? null : matchTrigger(prompt, cursor, triggers)), [dismissed, prompt, cursor, triggers]);
+  const commandItems = useMemo(() => (commandMatch ? filterCommands(agentCommands.commands, commandMatch) : []), [agentCommands.commands, commandMatch]);
+  const activeCommand = commandItems[Math.min(activeIndex, commandItems.length - 1)];
+  useEffect(() => { setActiveIndex(0); }, [commandMatch?.query, commandMatch?.trigger]);
+  useLayoutEffect(() => {
+    if (nextCursorRef.current == null) return;
+    textareaRef.current?.focus();
+    textareaRef.current?.setSelectionRange(nextCursorRef.current, nextCursorRef.current);
+    nextCursorRef.current = null;
+  }, [prompt]);
+
+  function pickCommand(command: AgentCommand) {
+    if (!commandMatch) return;
+    const next = applyCommand(prompt, commandMatch, command);
+    nextCursorRef.current = next.cursor;
+    setPrompt(next.text);
+    setCursor(next.cursor);
+  }
+
   async function send() {
     if (!prompt.trim() || !selected) return;
     setBusy(true);
@@ -105,7 +139,24 @@ export function AIPage() {
     }
   }
 
-  const removeJob = (job: Job) => studio.removeWithUndo('jobs', job, 'Đã xóa tác vụ khỏi lịch sử');
+  const removeJob = (job: Job) => {
+    if (job.status === 'queued' || job.status === 'running') return;
+    return studio.removeWithUndo('jobs', job, 'Đã xóa tác vụ khỏi lịch sử');
+  };
+
+  // The list follows the stream only while the reader sits at the bottom; scrolling up to read holds it still.
+  const messagesRef = useRef<HTMLDivElement>(null);
+  const pinnedRef = useRef(true);
+  const followStream = useCallback(() => {
+    const element = messagesRef.current;
+    if (element && pinnedRef.current) element.scrollTop = element.scrollHeight;
+  }, []);
+  useLayoutEffect(() => {
+    pinnedRef.current = true;
+    followStream();
+  }, [jobs.length, followStream]);
+  const refreshState = studio.refresh;
+  const refreshJobs = useCallback(() => { void refreshState(); }, [refreshState]);
 
   return (
     <>
@@ -128,7 +179,14 @@ export function AIPage() {
             </select>
           </div>
 
-          <div className="chat-messages">
+          <div
+            className="chat-messages"
+            ref={messagesRef}
+            onScroll={(event) => {
+              const element = event.currentTarget;
+              pinnedRef.current = element.scrollHeight - element.scrollTop - element.clientHeight < 24;
+            }}
+          >
             {!jobs.length ? (
               <div className="chat-welcome">
                 <h2>Bắt đầu bằng một câu</h2>
@@ -145,45 +203,68 @@ export function AIPage() {
                   <span className="chat-avatar">E</span>
                   <p className="chat-bubble">{job.prompt}</p>
                 </div>
-                <div className="chat-answer">
-                  <span className="chat-avatar ai">✳</span>
-                  <div>
-                    <div className="chat-meta">
-                      <strong>{state.connections.find((connection) => connection.id === job.connectionId)?.name ?? 'Trợ lý AI'}</strong>
-                      <StatusPill tone={STATUS_TONE[job.status]}>{STATUS_LABEL[job.status]}</StatusPill>
-                      <span className="spacer" />
-                      <IconButton label="Xóa tác vụ" danger onClick={() => removeJob(job)}><Trash2 size={14} /></IconButton>
-                    </div>
-                    {job.output && <div className="chat-output">{job.output}</div>}
-                    {job.assetUrl && (
-                      <>
-                        <img className="chat-image" src={job.assetUrl} alt="Kết quả tạo ảnh" />
-                        <button type="button" className="button small" style={{alignSelf: 'flex-start'}} onClick={() => saveToLibrary(job)}>
-                          <Plus size={14} />Lưu vào thư viện
-                        </button>
-                      </>
-                    )}
-                    {job.error && <p className="inline-error">{job.error}</p>}
-                    {(job.status === 'queued' || job.status === 'running') && (
-                      <button type="button" className="text-button" onClick={() => cancel(job)}><Square size={12} />Dừng tác vụ</button>
-                    )}
-                  </div>
-                </div>
+                <ChatAnswer
+                  job={job}
+                  name={state.connections.find((connection) => connection.id === job.connectionId)?.name ?? 'Trợ lý AI'}
+                  onRemove={removeJob}
+                  onCancel={cancel}
+                  onSave={saveToLibrary}
+                  onSettled={refreshJobs}
+                  onGrow={followStream}
+                />
               </article>
             ))}
           </div>
 
           <div className="composer">
+            {commandMatch && (
+              <CommandMenu
+                id={menuId}
+                state={agentCommands}
+                items={commandItems}
+                active={activeCommand}
+                onHover={setActiveIndex}
+                onPick={pickCommand}
+                onRetry={agentCommands.retry}
+              />
+            )}
             <textarea
+              ref={textareaRef}
               aria-label="Nội dung gửi AI"
+              aria-autocomplete={triggers.length ? 'list' : undefined}
+              aria-controls={commandMatch ? menuId : undefined}
+              aria-expanded={triggers.length ? Boolean(commandMatch) : undefined}
+              aria-activedescendant={commandMatch && activeCommand ? `${menuId}-${commandItems.indexOf(activeCommand)}` : undefined}
+              role={triggers.length ? 'combobox' : undefined}
               rows={3}
-              placeholder={mode === 'design' ? 'Mô tả design bạn muốn tạo…' : 'Chia sẻ ý tưởng của bạn…'}
+              placeholder={mode === 'design' ? 'Mô tả design bạn muốn tạo…' : triggers.length ? 'Chia sẻ ý tưởng của bạn, gõ / để gọi skill…' : 'Chia sẻ ý tưởng của bạn…'}
               value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
+              onChange={(event) => {
+                setPrompt(event.target.value);
+                setCursor(event.target.selectionStart);
+                setDismissed(false);
+              }}
+              onSelect={(event) => setCursor(event.currentTarget.selectionStart)}
+              onBlur={() => setDismissed(true)}
+              onFocus={() => setDismissed(false)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
                   event.preventDefault();
                   void send();
+                  return;
+                }
+                // Keys pressed while an input method composes a Vietnamese word belong to that word.
+                if (!commandMatch || event.nativeEvent.isComposing) return;
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  setDismissed(true);
+                } else if (commandItems.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+                  event.preventDefault();
+                  const step = event.key === 'ArrowDown' ? 1 : -1;
+                  setActiveIndex((commandItems.indexOf(activeCommand) + step + commandItems.length) % commandItems.length);
+                } else if (activeCommand && (event.key === 'Tab' || (event.key === 'Enter' && !event.shiftKey))) {
+                  event.preventDefault();
+                  pickCommand(activeCommand);
                 }
               }}
             />
@@ -228,6 +309,125 @@ export function AIPage() {
         </aside>
       </div>
     </>
+  );
+}
+
+type ChatAnswerProps = {
+  job: Job;
+  name: string;
+  onRemove: (job: Job) => void;
+  onCancel: (job: Job) => void;
+  onSave: (job: Job) => void;
+  onSettled: () => void;
+  onGrow: () => void;
+};
+
+function ChatAnswer({job: record, name, onRemove, onCancel, onSave, onSettled, onGrow}: ChatAnswerProps) {
+  const {job, blocks, progress, streaming} = useJobStream(record, onSettled);
+  useLayoutEffect(onGrow, [blocks, progress, job.status, onGrow]);
+
+  return (
+    <div className="chat-answer">
+      <span className="chat-avatar ai">✳</span>
+      <div>
+        <div className="chat-meta">
+          <strong>{name}</strong>
+          <StatusPill tone={STATUS_TONE[job.status]}>{STATUS_LABEL[job.status]}</StatusPill>
+          <span className="spacer" />
+          <IconButton label="Xóa tác vụ" danger disabled={job.status === 'queued' || job.status === 'running'} onClick={() => onRemove(job)}><Trash2 size={14} /></IconButton>
+        </div>
+        {blocks.map((block, index) => block.type === 'thinking'
+          ? <ThinkingBlock key={index} block={block} active={streaming && index === blocks.length - 1} onToggle={onGrow} />
+          : <Markdown key={index} className="chat-output" text={block.text} />)}
+        {streaming && (
+          <p className="chat-progress" role="status">
+            <span className="chat-progress-dot" />
+            {blocks.length ? progress ?? 'Đang trả lời' : progress ?? 'Đang chờ phản hồi'}
+          </p>
+        )}
+        {job.assetUrl && (
+          <>
+            <img className="chat-image" src={job.assetUrl} alt="Kết quả tạo ảnh" onLoad={onGrow} />
+            <button type="button" className="button small" style={{alignSelf: 'flex-start'}} onClick={() => onSave(job)}>
+              <Plus size={14} />Lưu vào thư viện
+            </button>
+          </>
+        )}
+        {job.error && <p className="inline-error">{job.error}</p>}
+        {(job.status === 'queued' || job.status === 'running') && (
+          <button type="button" className="text-button" onClick={() => onCancel(record)}><Square size={12} />Dừng tác vụ</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Reasoning stays collapsed so the answer leads; its markdown is only parsed while the block is open.
+function CommandMenu({id, state, items, active, onHover, onPick, onRetry}: {
+  id: string;
+  state: AgentCommandsState;
+  items: AgentCommand[];
+  active?: AgentCommand;
+  onHover: (index: number) => void;
+  onPick: (command: AgentCommand) => void;
+  onRetry: () => void;
+}) {
+  const activeRef = useRef<HTMLLIElement>(null);
+  useEffect(() => { activeRef.current?.scrollIntoView({block: 'nearest'}); }, [active]);
+  // The textarea keeps the focus, so nothing in the menu may take it on mouse down.
+  return (
+    <div className="command-menu" onMouseDown={(event) => event.preventDefault()}>
+      {items.length ? (
+        <ul id={id} role="listbox" aria-label="Lệnh và skill của agent">
+          {items.map((command, index) => (
+            <li
+              key={`${command.prefix}${command.name}`}
+              id={`${id}-${index}`}
+              ref={command === active ? activeRef : undefined}
+              role="option"
+              aria-selected={command === active}
+              onMouseMove={() => { if (command !== active) onHover(index); }}
+              onClick={() => onPick(command)}
+            >
+              <span className="command-name">{command.prefix}{command.name}{command.hint && <i> {command.hint}</i>}</span>
+              {command.description && <span className="command-description">{command.description}</span>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p id={id} className="command-status" role="status">
+          {state.status === 'loading' || state.status === 'idle' ? 'Đang tải lệnh của agent…'
+            : state.status === 'error' ? <>Không tải được lệnh: {state.error} <button type="button" className="text-button" onClick={onRetry}>Thử lại</button></>
+              : state.commands.length ? 'Không có lệnh nào khớp' : 'Agent này không công bố lệnh nào'}
+        </p>
+      )}
+      {items.length > 0 && <p className="command-keys">↑ ↓ để chọn · ↵ hoặc Tab để chèn · Esc để đóng</p>}
+    </div>
+  );
+}
+
+function ThinkingBlock({block, active, onToggle}: {block: JobBlock; active: boolean; onToggle: () => void}) {
+  const [open, setOpen] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const startedAt = block.startedAt ?? Date.now();
+    const tick = () => setElapsed(Math.max(0, Date.now() - startedAt));
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [active, block.startedAt]);
+  useLayoutEffect(onToggle, [open, onToggle]);
+
+  const seconds = Math.max(1, Math.round((active ? elapsed : block.durationMs ?? 0) / 1000));
+  const label = active ? `Đang suy luận ${seconds} giây` : block.durationMs == null ? 'Quá trình suy luận' : `Đã suy luận ${seconds} giây`;
+  return (
+    <div className={`chat-thinking${active ? ' active' : ''}`}>
+      <button type="button" className="chat-thinking-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <ChevronRight size={13} />{label}
+      </button>
+      {open && <Markdown className="chat-thinking-body" text={block.text} />}
+    </div>
   );
 }
 

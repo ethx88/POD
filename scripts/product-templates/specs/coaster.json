@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "coaster",
+  "materialType": "ceramic",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/expansion-15/coaster-front-v1.png",
+      "printQuad": {
+        "left": 0.24,
+        "top": 0.24,
+        "right": 0.76,
+        "bottom": 0.76
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/expansion-15/coaster-back-v1.png",
+      "printQuad": {
+        "left": 0.24,
+        "top": 0.24,
+        "right": 0.76,
+        "bottom": 0.76
+      }
+    }
+  }
+}

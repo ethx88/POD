@@ -1,8 +1,13 @@
 const {app,BrowserWindow,safeStorage,shell,dialog}=require('electron');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
+const {readRouteState,sanitizeRouteHash,writeRouteState}=require('./route-state.cjs');
+const {childWindowUrl,shellWindowUrl}=require('./window-url.cjs');
+const {initializeStorefrontFonts}=require('./storefront-fonts.cjs');
 let service;
+let storefrontFonts;
 let closing=false;
+let routeWrite=Promise.resolve();
 async function secureOperation(operation) {
   let timer;
   try {
@@ -14,12 +19,15 @@ if(process.env.POD_DATA_DIR) app.setPath('userData',path.resolve(process.env.POD
 if(process.env.POD_DEBUG_PORT && /^\d+$/.test(process.env.POD_DEBUG_PORT)) app.commandLine.appendSwitch('remote-debugging-port',process.env.POD_DEBUG_PORT);
 if(!app.requestSingleInstanceLock()) app.quit();
 app.whenReady().then(async()=>{
+  storefrontFonts=await initializeStorefrontFonts({appPath:app.getAppPath()});
   const {startServer}=await import(pathToFileURL(path.join(__dirname,'../server/index.mjs')).href);
   service=await startServer({port:0,host:'127.0.0.1',dataDir:app.getPath('userData'),staticDir:path.join(__dirname,'../dist'),encrypt:s=>secureOperation(async()=>{
     if(!await safeStorage.isAsyncEncryptionAvailable()) throw new Error('Kho bảo mật hệ điều hành chưa sẵn sàng.');
     return (await safeStorage.encryptStringAsync(s)).toString('base64');
   }),decrypt:s=>secureOperation(async()=>(await safeStorage.decryptStringAsync(Buffer.from(s,'base64'))).result)});
   const origin=`http://127.0.0.1:${service.port}`;
+  const routeStatePath=path.join(app.getPath('userData'),'route-state');
+  const routeHash=await readRouteState(routeStatePath);
   const win=new BrowserWindow({width:1440,height:960,minWidth:1050,minHeight:700,title:'POD Studio',backgroundColor:'#eeede7',titleBarStyle:'hiddenInset',trafficLightPosition:{x:21,y:20},webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
   win.webContents.session.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
   if(process.env.POD_DOWNLOAD_DIR) {
@@ -27,12 +35,20 @@ app.whenReady().then(async()=>{
     require('node:fs').mkdirSync(directory,{recursive:true});
     win.webContents.session.on('will-download',(_event,item)=>item.setSavePath(path.join(directory,path.basename(item.getFilename()))));
   }
-  win.webContents.setWindowOpenHandler(({url})=>{try { const u=new URL(url); if(u.origin===origin) { const child=new BrowserWindow({width:1100,height:850,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}}); child.loadURL(url); } else if(u.protocol==='https:') shell.openExternal(url); } catch {} return {action:'deny'};});
+  win.webContents.setWindowOpenHandler(({url})=>{try { const u=new URL(url); if(u.origin===origin) { const child=new BrowserWindow({width:1100,height:850,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}}); child.loadURL(childWindowUrl(url)); } else if(u.protocol==='https:') shell.openExternal(url); } catch {} return {action:'deny'};});
   win.webContents.on('will-navigate',(event,url)=>{if(new URL(url).origin!==origin)event.preventDefault();});
-  win.loadURL(origin);
+  win.webContents.on('did-navigate-in-page',(_event,url,isMainFrame)=>{
+    if(!isMainFrame)return;
+    let parsed;
+    try{parsed=new URL(url);}catch{return;}
+    if(parsed.origin!==origin)return;
+    const nextHash=sanitizeRouteHash(parsed.hash);
+    routeWrite=routeWrite.then(()=>writeRouteState(routeStatePath,nextHash)).catch(error=>console.error('POD Studio route save failed:',error.message));
+  });
+  win.loadURL(shellWindowUrl(origin,routeHash,process.platform));
   app.on('second-instance',()=>{if(win.isMinimized())win.restore();win.focus();});
 }).catch(error=>{console.error('POD Studio startup failed:',error.message);dialog.showErrorBox('Không thể mở POD Studio',error.message);app.quit();});
 app.on('window-all-closed',()=>app.quit());
 app.on('before-quit',event=>{
-  if(service&&!closing){event.preventDefault();closing=true;Promise.resolve(service.close()).finally(()=>app.quit());}
+  if((service||storefrontFonts)&&!closing){event.preventDefault();closing=true;Promise.all([service?.close(),routeWrite]).finally(()=>storefrontFonts?.cleanup()).finally(()=>app.quit());}
 });

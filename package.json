@@ -12,7 +12,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "node --test tests/*.test.mjs",
     "typecheck": "tsc --noEmit",
-    "package:mac": "npm run build && electron-builder --mac dir",
+    "package:mac": "node scripts/package-macos-local.mjs",
     "package:win": "npm run build && electron-builder --win zip --x64",
     "sign:mac": "node scripts/sign-macos.mjs"
   },
@@ -21,14 +21,28 @@
     "@agentclientprotocol/codex-acp": "^1.11.0",
     "@agentclientprotocol/sdk": "^0.16.0",
     "@fontsource/be-vietnam-pro": "^5.3.0",
+    "@fontsource/dancing-script": "^5.3.0",
+    "@fontsource/lora": "^5.3.0",
+    "@fontsource/manrope": "^5.3.0",
+    "@fontsource/montserrat": "^5.3.0",
+    "@fontsource/oswald": "^5.3.0",
+    "@fontsource/pacifico": "^5.3.0",
     "@fontsource/playfair-display": "^5.3.0",
+    "@tiptap/extension-link": "^2.27.3",
+    "@tiptap/extension-underline": "^2.27.3",
+    "@tiptap/pm": "^2.27.3",
+    "@tiptap/react": "^2.27.3",
+    "@tiptap/starter-kit": "^2.27.3",
+    "dompurify": "^3.4.15",
     "lucide-react": "^0.468.0",
+    "markdown-it": "^14.3.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "sharp": "^0.35.4",
     "sql.js": "^1.13.0"
   },
   "devDependencies": {
+    "@types/markdown-it": "^14.2.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",
@@ -48,7 +62,9 @@
       "dist/**/*",
       "electron/**/*",
       "server/**/*",
+      "src/lib/product-surfaces.mjs",
       "shared/**/*",
+      "assets/storefront-fonts/**/*",
       "public/samples/**/*",
       "public/storefront/**/*",
       "package.json",
@@ -59,7 +75,8 @@
       "!dist/mockup-templates/v3/**/*"
     ],
     "asarUnpack": [
-      "node_modules/**/*"
+      "node_modules/**/*",
+      "assets/storefront-fonts/**/*"
     ],
     "mac": {
       "identity": "-",

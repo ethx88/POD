@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "kind": "mousepad",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/expansion-15/mousepad-front-v1.png",
+      "printQuad": {
+        "left": 0.14,
+        "top": 0.21,
+        "right": 0.86,
+        "bottom": 0.79
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/expansion-15/mousepad-back-v1.png",
+      "materialType": "rubber",
+      "printQuad": {
+        "left": 0.14,
+        "top": 0.21,
+        "right": 0.86,
+        "bottom": 0.79
+      }
+    }
+  }
+}

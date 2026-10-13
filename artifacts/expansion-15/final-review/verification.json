@@ -1,0 +1,737 @@
+{
+  "generatedAt": "2026-09-22T07:30:35.732Z",
+  "count": {
+    "products": 15,
+    "kinds": 15,
+    "exports": 45
+  },
+  "stateRows": [
+    {
+      "kind": "apron",
+      "title": "Weekend Explorer - Tạp dề",
+      "revision": 5,
+      "texts": [
+        {
+          "text": "POD 123",
+          "x": 0.15,
+          "y": 0.78,
+          "width": 0.7,
+          "height": 0.16,
+          "sizePt": 42
+        }
+      ],
+      "export": [
+        2835,
+        3307
+      ]
+    },
+    {
+      "kind": "blanket",
+      "title": "Weekend Explorer - Blanket",
+      "revision": 4,
+      "texts": [
+        {
+          "text": "POD 123",
+          "x": 0.15,
+          "y": 0.78,
+          "width": 0.7,
+          "height": 0.16,
+          "sizePt": 42
+        }
+      ],
+      "export": [
+        5315,
+        8268
+      ]
+    },
+    {
+      "kind": "canvas",
+      "title": "Weekend Explorer - Tranh canvas căng khung",
+      "revision": 3,
+      "texts": [
+        {
+          "text": "POD 123",
+          "x": 0.15,
+          "y": 0.78,
+          "width": 0.7,
+          "height": 0.16,
+          "sizePt": 42
+        }
+      ],
+      "export": [
+        3071,
+        4252
+      ]
+    },
+    {
+      "kind": "cap",
+      "title": "Weekend Explorer - Mũ lưỡi trai",
+      "revision": 5,
+      "texts": [
+        {
+          "text": "POD 123",
+          "x": 0.15,
+          "y": 0.78,
+          "width": 0.7,
+          "height": 0.16,
+          "sizePt": 18
+        }
+      ],
+      "export": [
+        1181,
+        650
+      ]
+    },
+    {
+      "kind": "coaster",
+      "title": "Weekend Explorer - Đế lót ly",
+      "revision": 4,
+      "texts": [
+        {
+          "text": "POD 123",
+          "x": 0.15,
+          "y": 0.78,
+          "width": 0.7,
+          "height": 0.16,
+          "sizePt": 42
+        }
+      ],
+      "export": [
+        827,
+        827
+      ]
+    },
+    {
+      "kind": "cosmetic-pouch",
+      "title": "Weekend Explorer - Túi đựng mỹ phẩm",
+      "revision": 8,
+      "texts": [
+        {
+          "text": "POD 123",
+          "x": 0.15,
+          "y": 0.78,
+          "width": 0.7,
+          "height": 0.16,
+          "sizePt": 42
+        }
+      ],
+      "export": [
+        2008,
+        1122
+      ]
+    },
+    {
+      "kind": "doormat",
+      "title": "Weekend Explorer - Thảm chùi chân",
+      "revision": 5,
+      "texts": [
+        {
+          "text": "POD 123",
+          "x": 0.15,
+          "y": 0.78,
+          "width": 0.7,
+          "height": 0.16,
+          "sizePt": 42
+        }
+      ],
+      "export": [
+        6378,
+        4016
+      ]
+    },
+    {
+      "kind": "mousepad",
+      "title": "Weekend Explorer - Lót chuột",
+      "revision": 5,
+      "texts": [
+        {
+          "text": "POD 123",
+          "x": 0.15,
+          "y": 0.78,
+          "width": 0.7,
+          "height": 0.16,
+          "sizePt": 42
+        }
+      ],
+      "export": [
+        2598,
+        2126
+      ]
+    },
+    {
+      "kind": "notebook",
+      "title": "Weekend Explorer - Sổ tay",
+      "revision": 4,
+      "texts": [
+        {
+          "text": "POD 123",
+          "x": 0.15,
+          "y": 0.78,
+          "width": 0.7,
+          "height": 0.16,
+          "sizePt": 42
+        }
+      ],
+      "export": [
+        1476,
+        2185
+      ]
+    },
+    {
+      "kind": "ornament",
+      "title": "Weekend Explorer - Ornament treo",
+      "revision": 5,
+      "texts": [
+        {
+          "text": "POD 123",
+          "x": 0.15,
+          "y": 0.78,
+          "width": 0.7,
+          "height": 0.16,
+          "sizePt": 42
+        }
+      ],
+      "export": [
+        567,
+        567
+      ]
+    },
+    {
+      "kind": "phone-case",
+      "title": "Weekend Explorer - Ốp điện thoại",
+      "revision": 4,
+      "texts": [
+        {
+          "text": "POD 123",
+          "x": 0.15,
+          "y": 0.78,
+          "width": 0.7,
+          "height": 0.16,
+          "sizePt": 42
+        }
+      ],
+      "export": [
+        650,
+        1122
+      ]
+    },
+    {
+      "kind": "pillow",
+      "title": "Weekend Explorer - Gối vuông",
+      "revision": 4,
+      "texts": [
+        {
+          "text": "POD 123",
+          "x": 0.15,
+          "y": 0.78,
+          "width": 0.7,
+          "height": 0.16,
+          "sizePt": 42
+        }
+      ],
+      "export": [
+        4252,
+        4252
+      ]
+    },
+    {
+      "kind": "towel",
+      "title": "Weekend Explorer - Khăn tắm",
+      "revision": 5,
+      "texts": [
+        {
+          "text": "POD 123",
+          "x": 0.15,
+          "y": 0.78,
+          "width": 0.7,
+          "height": 0.16,
+          "sizePt": 42
+        }
+      ],
+      "export": [
+        3543,
+        7087
+      ]
+    },
+    {
+      "kind": "tumbler",
+      "title": "Weekend Explorer - Tumbler",
+      "revision": 5,
+      "texts": [
+        {
+          "text": "POD 123",
+          "x": 0.12,
+          "y": 0.78,
+          "width": 0.25,
+          "height": 0.16,
+          "sizePt": 42
+        }
+      ],
+      "export": [
+        2835,
+        1890
+      ]
+    },
+    {
+      "kind": "water-bottle",
+      "title": "Weekend Explorer - Bình nước",
+      "revision": 5,
+      "texts": [
+        {
+          "text": "POD 123",
+          "x": 0.12,
+          "y": 0.78,
+          "width": 0.25,
+          "height": 0.16,
+          "sizePt": 42
+        }
+      ],
+      "export": [
+        2480,
+        1654
+      ]
+    }
+  ],
+  "stateIssues": [],
+  "invalid": [],
+  "duplicateHashes": [],
+  "coverage": {
+    "blanket": [
+      "Trắng/mặt trước",
+      "Đen/mặt sau",
+      "Đen/mặt trước"
+    ],
+    "water-bottle": [
+      "Trắng/mặt trước",
+      "Đen/mặt sau",
+      "Đen/mặt trước"
+    ],
+    "pillow": [
+      "Trắng/mặt trước",
+      "Đen/mặt sau",
+      "Đen/mặt trước"
+    ],
+    "towel": [
+      "Trắng/mặt trước",
+      "Đen/mặt sau",
+      "Đen/mặt trước"
+    ],
+    "mousepad": [
+      "Trắng/mặt trước",
+      "Đen/mặt sau",
+      "Đen/mặt trước"
+    ],
+    "cap": [
+      "Trắng/mặt trước",
+      "Đen/mặt sau",
+      "Đen/mặt trước"
+    ],
+    "ornament": [
+      "Trắng/mặt trước",
+      "Đen/mặt sau",
+      "Đen/mặt trước"
+    ],
+    "notebook": [
+      "Trắng/mặt trước",
+      "Đen/mặt sau",
+      "Đen/mặt trước"
+    ],
+    "doormat": [
+      "Trắng/mặt trước",
+      "Đen/mặt sau",
+      "Đen/mặt trước"
+    ],
+    "canvas": [
+      "Trắng/mặt trước",
+      "Đen/mặt sau",
+      "Đen/mặt trước"
+    ],
+    "tumbler": [
+      "Trắng/mặt trước",
+      "Đen/mặt sau",
+      "Đen/mặt trước"
+    ],
+    "cosmetic-pouch": [
+      "Trắng/mặt trước",
+      "Đen/mặt sau",
+      "Đen/mặt trước"
+    ],
+    "apron": [
+      "Trắng/mặt trước",
+      "Đen/mặt sau",
+      "Đen/mặt trước"
+    ],
+    "coaster": [
+      "Trắng/mặt trước",
+      "Đen/mặt sau",
+      "Đen/mặt trước"
+    ],
+    "phone-case": [
+      "Trắng/mặt trước",
+      "Đen/mặt sau",
+      "Đen/mặt trước"
+    ]
+  },
+  "images": [
+    {
+      "name": "Weekend Explorer - Blanket · Trắng · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 153202,
+      "sha256": "6330cbe2cda4c08a9667dbb703038f88745f2d8fb19d4dbad26d1a367e8dbe5e"
+    },
+    {
+      "name": "Weekend Explorer - Blanket · Đen · mặt sau.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 77346,
+      "sha256": "bc11e42337d486fb9209e555a1781a777abd482d55f4ee9732c3bb306e435ce9"
+    },
+    {
+      "name": "Weekend Explorer - Blanket · Đen · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 100806,
+      "sha256": "1b13c82f036a764f42cd22bbd4b1b792226a1d7641883f73d4cd92a26e327cf6"
+    },
+    {
+      "name": "Weekend Explorer - Bình nước · Trắng · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 10832,
+      "sha256": "810a7538ef6d6bbb2b563f2a382eab7e9140c71525a4f7ebd5933911d5c25f00"
+    },
+    {
+      "name": "Weekend Explorer - Bình nước · Đen · mặt sau.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 7608,
+      "sha256": "283b2df069f075b319ac3ea12f41d4b2331ffe8a73122c108af4dcc145b15925"
+    },
+    {
+      "name": "Weekend Explorer - Bình nước · Đen · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 9840,
+      "sha256": "098b9756dbe5f38355e2667f8d39e11ebec95d78ae03cf06ecf1097d9fbb8361"
+    },
+    {
+      "name": "Weekend Explorer - Gối vuông · Trắng · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 217052,
+      "sha256": "a5bbcef73ac6dd6a1d3bae08d60e80011d8a0f7d3f34536466ffb74164fb860c"
+    },
+    {
+      "name": "Weekend Explorer - Gối vuông · Đen · mặt sau.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 122326,
+      "sha256": "c784c4d20049e2f20dd5751d938c8add8ba4ecdef47dfc0eaee9a832b21d4e0c"
+    },
+    {
+      "name": "Weekend Explorer - Gối vuông · Đen · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 148816,
+      "sha256": "bbf28af752744c5580ea4ff0527d5b8cd0c8dbf34a63f353e99132eb31c3e35c"
+    },
+    {
+      "name": "Weekend Explorer - Khăn tắm · Trắng · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 125386,
+      "sha256": "c83eac0705135d7c916e5d1bb737ef0a5bef7581bf5f8e1101c3a886bdc89484"
+    },
+    {
+      "name": "Weekend Explorer - Khăn tắm · Đen · mặt sau.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 46738,
+      "sha256": "52ddc3f08b59af4349cf3fdb038144651792331204afe1676140059f6fa78e1e"
+    },
+    {
+      "name": "Weekend Explorer - Khăn tắm · Đen · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 85948,
+      "sha256": "081d7bc8a4d675c666334708a06d347e4b1a874dc41ddea307ee9922b9c37c0f"
+    },
+    {
+      "name": "Weekend Explorer - Lót chuột · Trắng · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 232264,
+      "sha256": "470c47e967c64cab7e35dffc5d8ad7e6f4ef091709cb44ff335a18c405f801ef"
+    },
+    {
+      "name": "Weekend Explorer - Lót chuột · Đen · mặt sau.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 169532,
+      "sha256": "e57d5b028fa3cd19c652e3dd3c9c2d36527de639c80e29e8ccbf5404b0376ffe"
+    },
+    {
+      "name": "Weekend Explorer - Lót chuột · Đen · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 162806,
+      "sha256": "9a294f2f72ef085aedf697b70cde1651ca591432f659c2573e4e51bc51467b2b"
+    },
+    {
+      "name": "Weekend Explorer - Mũ lưỡi trai · Trắng · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 174338,
+      "sha256": "ca530a26c01b0efe7a5f4a67915a2444f55ebbe2c46829461a913277c33e875b"
+    },
+    {
+      "name": "Weekend Explorer - Mũ lưỡi trai · Đen · mặt sau.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 86266,
+      "sha256": "1c40b3bcaa112c32d42517b8dc585f6d51d70ac8380279aeeec95d2c9bf5ad76"
+    },
+    {
+      "name": "Weekend Explorer - Mũ lưỡi trai · Đen · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 112366,
+      "sha256": "2990da8a836f3c654d6bc7f51c2ab4a6e21ae225bd3d3d89fdb929145efb1e08"
+    },
+    {
+      "name": "Weekend Explorer - Ornament treo · Trắng · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 16846,
+      "sha256": "a0d2f136315cf20b9ebd76486d0cb97a46d6855c29981df25755b7000058a75b"
+    },
+    {
+      "name": "Weekend Explorer - Ornament treo · Đen · mặt sau.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 13910,
+      "sha256": "e8346de0df5c5e9462bf1b99e6927c2b9a804bdf09037e3fa48103b1bf9735d3"
+    },
+    {
+      "name": "Weekend Explorer - Ornament treo · Đen · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 17216,
+      "sha256": "afdb508e03fac2be0dab253e813cf07013416fbd4a8e0ce762e9b44d8a201e33"
+    },
+    {
+      "name": "Weekend Explorer - Sổ tay · Trắng · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 140162,
+      "sha256": "69cfb371ed15b5e81fed38a3e1b142bc1f4340116271d238a425eb853c3f15fc"
+    },
+    {
+      "name": "Weekend Explorer - Sổ tay · Đen · mặt sau.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 21806,
+      "sha256": "74dc3b9b1394bf4aa60bc7965c9caf759a8165edfef39e863b8ed84fa2291e75"
+    },
+    {
+      "name": "Weekend Explorer - Sổ tay · Đen · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 47938,
+      "sha256": "db86629f7ce9fe35ee8a4f846b4437f20a32784eedc289eae8a66bd8aeffda27"
+    },
+    {
+      "name": "Weekend Explorer - Thảm chùi chân · Trắng · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 192900,
+      "sha256": "7c17a9e6235fa96993b86e612803f937b2663f6e59d51b5e0ad88e205352ec80"
+    },
+    {
+      "name": "Weekend Explorer - Thảm chùi chân · Đen · mặt sau.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 141334,
+      "sha256": "c6ec9f2fb8dc74a098ca04cab09114dda8607c40e20e114f8fa942b8e7bff663"
+    },
+    {
+      "name": "Weekend Explorer - Thảm chùi chân · Đen · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 140042,
+      "sha256": "896ac71316a1ef07a729d158c16644787ef4c8296f5b91a2f2433643a78db699"
+    },
+    {
+      "name": "Weekend Explorer - Tranh canvas căng khung · Trắng · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 191916,
+      "sha256": "3a3d256c3694a3d6334f4596fc098be445d71fb2e8a5de35ded86da3d436108f"
+    },
+    {
+      "name": "Weekend Explorer - Tranh canvas căng khung · Đen · mặt sau.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 155982,
+      "sha256": "5a3a509c8c853b6fa0fba94fc79549bbcbd3753ab4482113104b1bc5c78f9e96"
+    },
+    {
+      "name": "Weekend Explorer - Tranh canvas căng khung · Đen · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 122430,
+      "sha256": "9ec511716f9e8227506f79bb1f1e1aa8a4e491f986109d39920111620f1c2186"
+    },
+    {
+      "name": "Weekend Explorer - Tumbler · Trắng · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 18174,
+      "sha256": "c94d6d4f8c09ff5d30520b2f921f4b642bab226de96e736c3df30ee649247f4b"
+    },
+    {
+      "name": "Weekend Explorer - Tumbler · Đen · mặt sau.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 10332,
+      "sha256": "dcc9816ca09a4c47d8d34336e2ce4411b4111d136ffd71377d427a92c8bdf88c"
+    },
+    {
+      "name": "Weekend Explorer - Tumbler · Đen · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 14322,
+      "sha256": "b3b933977d177e35730124ca0f78be27c423a33361f755c40ba4ae954043f5ec"
+    },
+    {
+      "name": "Weekend Explorer - Túi đựng mỹ phẩm · Trắng · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 136490,
+      "sha256": "70d5e8c503f088dfed06d613e624d9968a33695d923670d1ae2e5a14bcff485b"
+    },
+    {
+      "name": "Weekend Explorer - Túi đựng mỹ phẩm · Đen · mặt sau.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 65320,
+      "sha256": "bf0988c75822a9f93c64303f67ffb313ade028d4b9fbadf104e3b360410312af"
+    },
+    {
+      "name": "Weekend Explorer - Túi đựng mỹ phẩm · Đen · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 88040,
+      "sha256": "4cb2eefc0f89f7b554e1704edbc170f8cb751a8e5b191ea76941a13371d0221a"
+    },
+    {
+      "name": "Weekend Explorer - Tạp dề · Trắng · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 79620,
+      "sha256": "1080d434058b9c0fcc793803518519d2a5396044fff2dc7dfebfd3fa352a22f8"
+    },
+    {
+      "name": "Weekend Explorer - Tạp dề · Đen · mặt sau.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 41852,
+      "sha256": "8561fc26fbd62f0bc575c89d0d6953d3a896564564c826385c2532f92323ffb5"
+    },
+    {
+      "name": "Weekend Explorer - Tạp dề · Đen · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 49846,
+      "sha256": "0dc98b5b6734718a5d9f683592a1f82a835e61610cb01f384c7882c2e3f612be"
+    },
+    {
+      "name": "Weekend Explorer - Đế lót ly · Trắng · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 23534,
+      "sha256": "9bdb959c1451e68c01f3a3c4f9cdc9c4f501563028e9ec892b2b250c6e0291c7"
+    },
+    {
+      "name": "Weekend Explorer - Đế lót ly · Đen · mặt sau.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 14762,
+      "sha256": "9d9df6e69cfd5233ec28c9826241162430d5f04fd7938c6abd7cbe57fc76afa3"
+    },
+    {
+      "name": "Weekend Explorer - Đế lót ly · Đen · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 16994,
+      "sha256": "c62b849babf2934742ec4297b08e57b903ab3db537f3b1ccfe7cff4ff87a92e1"
+    },
+    {
+      "name": "Weekend Explorer - Ốp điện thoại · Trắng · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 15706,
+      "sha256": "48b2329bb298f54e484359fe6c6198ae576ca1fd72ede780217229bbc6ee8d25"
+    },
+    {
+      "name": "Weekend Explorer - Ốp điện thoại · Đen · mặt sau.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 8698,
+      "sha256": "b671f58f543bf6a67f303bb5c5e2b87fe210f1929fa2dab04d20a445e0dd7c87"
+    },
+    {
+      "name": "Weekend Explorer - Ốp điện thoại · Đen · mặt trước.webp",
+      "format": "webp",
+      "width": 1024,
+      "height": 1024,
+      "size": 11408,
+      "sha256": "0f0f245a69ddf5991a042e5a0ebadc9931c2adf3231448d547f5e4a982053cfa"
+    }
+  ]
+}

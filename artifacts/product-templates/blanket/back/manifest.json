@@ -1,0 +1,135 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "assets/product-sources/expansion-15/blanket-back-v1.png",
+  "sourceSha256": "0dbc4e0af38bac445cb8917348b33c2c31601d6a3acf50079312aae6fd6b4254",
+  "source": {
+    "width": 1024,
+    "height": 1536,
+    "transparentPixels": 415420,
+    "solidPixels": 1135342,
+    "partialPixels": 22102,
+    "borderNonZeroPixels": 1,
+    "borderMaxAlpha": 1
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.6380547112462006,
+    "sourceCrop": {
+      "left": 0,
+      "top": 0,
+      "width": 1024,
+      "height": 1536,
+      "mode": "full-source"
+    },
+    "placement": {
+      "left": 184,
+      "top": 30,
+      "width": 653,
+      "height": 980
+    },
+    "productBounds": {
+      "left": 226,
+      "top": 92,
+      "right": 796,
+      "bottom": 931,
+      "width": 571,
+      "height": 840
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "cloth",
+    "shadowType": "flat",
+    "alphaWeightedBlurSigma": 9.216,
+    "whiteReference": 138,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.32,
+    "detailStrength": 0.7,
+    "maximumHighlight": 0.09,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 1012818,
+      "sha256": "572cc62011a17fd0c62f2484136ac36cb74e7b21b3152b21d10a115fbe363500"
+    },
+    "backdrop": {
+      "bytes": 71811,
+      "sha256": "f7ba745df1f925bf1cae9abfb00ae85416a8aa4c5276d19fa120d202ed77eab9"
+    },
+    "shadow": {
+      "bytes": 39237,
+      "sha256": "7cd09b38bdd95091bd77aefeaefc025efc5253a8461345c85c7bfa56b1a9fb09"
+    },
+    "optical": {
+      "bytes": 824164,
+      "sha256": "c0c6e5c755064794dd7d91790a726083f5a482842a123da83b5ca17ff2020712"
+    },
+    "masterSource": {
+      "bytes": 978717,
+      "sha256": "7549e5e35ec3fbf9f12166fbeea4cf324b8c963e9e63be70f0f8a0bb4fba24ea"
+    },
+    "material": {
+      "bytes": 1036101,
+      "sha256": "19e8ce1e14eb655c30583ab76c034b40b9a221687dd89367be022dff4fac854c"
+    },
+    "masterWhite": {
+      "bytes": 510543,
+      "sha256": "0c4e6e4719ed92362d152aad2e85b82e3fcdfcbc9df4133a1296e912b9a861f8"
+    },
+    "preview-red": {
+      "bytes": 677175,
+      "sha256": "ea40717297e603d0155f6979e786c1d212e2fcfe6dfebc4c01c4c69cf5d4cb55"
+    },
+    "preview-black": {
+      "bytes": 574593,
+      "sha256": "400b43280b8a3c7f35114921f8fbafb64a2eead856526859721d3ccc07e097a2"
+    },
+    "preview-white": {
+      "bytes": 510543,
+      "sha256": "0c4e6e4719ed92362d152aad2e85b82e3fcdfcbc9df4133a1296e912b9a861f8"
+    },
+    "preview-navy": {
+      "bytes": 649717,
+      "sha256": "4d029c829fadb7a0c45f04bee1fd9e60f5df4eda6da168bdb70c8228031a433b"
+    },
+    "edges-red-4x": {
+      "bytes": 95572,
+      "sha256": "b638e73971e9ee76ee46bfd23f26cd54e6cd487f127c0fa85c98e58779037ff2"
+    },
+    "edges-black-4x": {
+      "bytes": 85748,
+      "sha256": "50ab6e7a21615ca08815b8e07e951fb7aaafb05652df3ef9c48a988019e91725"
+    },
+    "edges-white-4x": {
+      "bytes": 80126,
+      "sha256": "92b13f261350b7d123f4986fa4725b774040827e3995f538953a79de49990185"
+    },
+    "edges-navy-4x": {
+      "bytes": 91954,
+      "sha256": "f9101689261eb25535ba1b77d601f13510fa23565aead4f2e58b9d67a9edb681"
+    }
+  }
+}
