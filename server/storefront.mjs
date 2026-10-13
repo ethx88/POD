@@ -901,7 +901,7 @@ export async function readRemotePublicationCheckpoint(store, productId, remote, 
 
 export async function recordRemotePublicationPhase(store, productId, remote, published, phase, {storeId, attached} = {}) {
   const intent = await readRemotePublicationCheckpoint(store, productId, remote, published, {storeId});
-  if (!['attaching', 'attached', 'activating', 'active', 'discarded'].includes(phase)) throw importConflict();
+  if (!['attaching', 'attached', 'activating', 'active', 'discarding', 'discarded'].includes(phase)) throw importConflict();
   return store.compareImportAttempt({...intent, ...(phase === 'discarded' ? {state: 'reconciled'} : {}), attachmentPhase: phase, ...(attached ? {attached: clone(attached)} : {})}, intent);
 }
 

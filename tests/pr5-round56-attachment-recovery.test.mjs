@@ -171,3 +171,42 @@ test('invalid durable publication receipt fails closed before recovery dispatch'
   assert.deepEqual(f.operations, before);
   assert.deepEqual(await f.app.store.get('customizations', known.id), invalid);
 });
+
+for (const recover of ['retry', 'reconcile']) test(`lost discard acknowledgement completes cleanup before fresh attachment via ${recover}`, async t => {
+  const f = await fixture(t), product = await f.app.store.get('products', 'product'), mapping = await f.app.store.get('remoteMaps', 'shop:product');
+  const forward = globalThis.fetch;
+  let loseDiscard = true;
+  globalThis.fetch = async (url, options) => {
+    const response = await forward(url, options);
+    if (String(url).endsWith('/abandon-publication') && loseDiscard) {
+      loseDiscard = false;
+      throw new Error('Fixture lost committed discard acknowledgement');
+    }
+    return response;
+  };
+  f.setFailure(true);
+  await expectJson(await f.attach(), 503);
+  const known = (await f.app.store.list('customizations')).find(row => row.kind === 'bridge-import-intent');
+  assert.equal(known.attachmentPhase, 'discarding');
+  assert.equal(await f.remote.store.get('customizations', known.receipt.templateId), null);
+  await f.restart();
+  assert.deepEqual(await f.app.store.get('customizations', known.id), known);
+  f.setFailure(false);
+  const before = [...f.operations];
+  const cleaned = await expectJson(await f[recover === 'retry' ? 'attach' : 'reconcile'](), recover === 'retry' ? 409 : 200);
+  if (recover === 'reconcile') {assert.equal(cleaned.discarded, true); assert.equal(cleaned.state, 'discarded');}
+  assert.deepEqual(f.operations, before, 'cleanup recovery must not mutate Shopify or activate the discarded token');
+  const terminal = await f.app.store.get('customizations', known.id);
+  assert.equal(terminal.state, 'reconciled');
+  assert.equal(terminal.attachmentPhase, 'discarded');
+  const fresh = await expectJson(await f.attach(), 200);
+  const freshToken = new URL(fresh.url).pathname.split('/').pop();
+  assert.notEqual(freshToken, known.receipt.token);
+  assert.notEqual(fresh.templateId, known.receipt.templateId);
+  assert.deepEqual(f.metafieldTokens, [known.receipt.token, freshToken]);
+  assert.deepEqual(f.activationTokens, [freshToken]);
+  assert.equal(f.operations.filter(op => op === 'publish').length, 2);
+  assert.deepEqual(await f.app.store.get('products', product.id), product);
+  assert.deepEqual(await f.app.store.get('remoteMaps', mapping.id), mapping);
+  assert.deepEqual(await readFile(f.asset.path), f.png);
+});

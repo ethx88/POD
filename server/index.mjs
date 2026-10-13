@@ -554,6 +554,14 @@ async function finishRemotePublicationAttachment(store, storeRecord, product, re
   const {attachShopifyCustomizer, readShopifyCustomizerAttachment, assertShopifyCustomizerMapping} = await import('./shopify.mjs');
   const options = {storeId: storeRecord.id};
   const checkpoint = await readRemotePublicationCheckpoint(store, product.id, remote, published, options);
+  if (checkpoint.attachmentPhase === 'discarding') {
+    await assertCurrent();
+    beforeDispatch();
+    await discardRemoteStagedPublication(remote, published);
+    await assertCurrent();
+    await recordRemotePublicationPhase(store, product.id, remote, published, 'discarded', options);
+    return {ok: true, discarded: true};
+  }
   let metafieldDispatched = checkpoint.attachmentPhase !== 'staged', attached;
   try {
     await assertCurrent();
@@ -588,6 +596,7 @@ async function finishRemotePublicationAttachment(store, storeRecord, product, re
     // Uncertain writes retain ownership; retries must read Shopify before activating.
     if (!metafieldDispatched || error.customizerDefinitelyRejected === true) {
       try {
+        await recordRemotePublicationPhase(store, product.id, remote, published, 'discarding', options);
         await discardRemoteStagedPublication(remote, published);
         await recordRemotePublicationPhase(store, product.id, remote, published, 'discarded', options);
       } catch (cleanupError) {
@@ -1145,7 +1154,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
             }
             const recovered = await finishRemotePublicationAttachment(identityStore, initialStore, product, remote, result.published, assertRecoveryCurrent,
               () => {identityStore.assertStoreIdentity(); if (dispatchVersion !== identityStore.mutationVersion()) throw new HttpError(409, 'Dữ liệu recovery đã đổi trước dispatch.');});
-            return sendJson(res, 200, {...recovered, attemptId: result.attemptId, state: 'active'}, origin);
+            return sendJson(res, 200, {...recovered, attemptId: result.attemptId, state: recovered.discarded ? 'discarded' : 'active'}, origin);
           }
           return sendJson(res, 200, result, origin);
         });
@@ -1218,6 +1227,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         await assertCurrentAttachment();
         const published = await publishRemoteTemplate(identityStore, product, remote, {storeId: storeRecord.id, storefrontOrigins, expectedRemoteProductId: mapping.remoteId, beforeDispatch: assertAttachmentDispatch, resumeAttachment: true});
         const result = await finishRemotePublicationAttachment(identityStore, storeRecord, product, remote, published, assertCurrentAttachment, assertAttachmentDispatch);
+        if (result.discarded) throw new HttpError(409, 'Cleanup publication cũ đã hoàn tất. Hãy gắn cá nhân hóa lại để tạo publication mới.');
         return sendJson(res, 200, result, origin);
         });
       }
