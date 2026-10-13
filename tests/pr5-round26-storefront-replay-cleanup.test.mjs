@@ -219,3 +219,22 @@ for (const mode of ['sqlite', 'cloud']) test(`remote abandon adapter uses authen
   assert.equal(await f.store.get('customizations', templateId), null);
   assert.deepEqual(await discardRemoteStagedPublication(f.remote, published), {ok: true, discarded: false, templateId});
 });
+
+for (const mode of ['sqlite', 'cloud']) test(`markerless historical standalone preview remains public after reopen while staged import stays private (${mode})`, async t => {
+  const f = await fixture(t, mode), old = await f.publish(), staged = await f.publish();
+  const record = await f.store.get('customizations', old.templateId);
+  const {importOwnership, ...historical} = record;
+  delete historical.publication.standalonePreview;
+  await f.store.upsert('customizations', historical);
+  await f.restart();
+  for (const route of ['/api/customize/template/', '/customize/']) {
+    assert.equal((await fetch(f.remote.origin + route + old.token)).status, 200);
+    assert.equal((await fetch(f.remote.origin + route + staged.token)).status, 409);
+  }
+  assert.equal((await f.post('/api/customize/snapshots', {token: old.token, variantId: '1', values: [{slotId: 'name', value: 'Historical preview'}]})).status, 201);
+  assert.equal((await f.post('/api/customize/snapshots', {token: staged.token, variantId: '1', values: [{slotId: 'name', value: 'Staged import'}]})).status, 409);
+  assert.deepEqual(await f.store.get('customizations', old.templateId), historical, 'read compatibility must preserve the stored template');
+  for (const id of importOwnership.ownedAssetIds) assert.ok(await f.store.assetById(id));
+  assert.equal((await f.post('/api/customize/admin/activate-publication', {token: staged.token, shopifyBinding: binding})).status, 200);
+  assert.equal((await fetch(f.remote.origin + '/api/customize/template/' + old.token)).status, 409, 'historical preview still retires after listing activation');
+});

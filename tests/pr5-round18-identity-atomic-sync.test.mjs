@@ -33,9 +33,10 @@ async function fixture(t) {
   return {root, api, remote, product, mapping, asset, get app() {return app;}, async restart() {await app.close(); app = await startServer({dataDir: path.join(root, 'local')});}};
 }
 
-for (const stage of ['metafield', 'activation', 'activation-failure']) test(`identity replacement while ${stage} awaits rejects attachment before success`, async t => {
+for (const stage of ['metafield', 'activation', 'activation-failure']) test(`identity replacement while ${stage} awaits is rejected without stranding attachment`, async t => {
   const f = await fixture(t), entered = deferred(), release = deferred();
   const nativeFetch = globalThis.fetch, operations = [];
+  let failedActivation = false;
   globalThis.fetch = async (url, options) => {
     if (String(url).startsWith('https://publication.example/')) {
       const activation = String(url).endsWith('/activate-publication');
@@ -43,7 +44,7 @@ for (const stage of ['metafield', 'activation', 'activation-failure']) test(`ide
       const response = await nativeFetch(String(url).replace('https://publication.example', `http://127.0.0.1:${f.remote.port}`), options);
       if (activation && stage.startsWith('activation')) {
         entered.resolve(); await release.promise;
-        if (stage === 'activation-failure') throw new Error('Fixture lost activation response');
+        if (stage === 'activation-failure' && !failedActivation) {failedActivation = true; throw new Error('Fixture lost activation response');}
       }
       return response;
     }
@@ -61,12 +62,13 @@ for (const stage of ['metafield', 'activation', 'activation-failure']) test(`ide
   try {
     const pending = f.api('/api/stores/shop/customize', {productId: 'product'});
     await Promise.race([entered.promise, pending.then(async response => {throw new Error(`Attachment returned before fixture barrier: ${response.status} ${await response.text()}`);})]);
-    assert.equal((await f.api('/api/records/stores', {...oldStore, domain: 'new.myshopify.com', secret: 'new-fixture'})).status, 200);
+    assert.equal((await f.api('/api/records/stores', {...oldStore, domain: 'new.myshopify.com', secret: 'new-fixture'})).status, 409);
     release.resolve();
-    assert.equal((await pending).status, 409);
-    assert.deepEqual(operations, stage === 'metafield' ? ['metafield'] : ['metafield', 'activate']);
-    assert.equal(await f.app.store.get('remoteMaps', f.mapping.id), null);
-    assert.equal((await f.app.store.get('stores', 'shop')).domain, 'new.myshopify.com');
+    assert.equal((await pending).status, 200);
+    assert.deepEqual(operations, stage === 'activation-failure' ? ['metafield', 'activate', 'activate'] : ['metafield', 'activate']);
+    assert.deepEqual(await f.app.store.get('remoteMaps', f.mapping.id), f.mapping);
+    assert.equal((await f.app.store.get('stores', 'shop')).domain, oldStore.domain);
+    assert.equal(await f.app.store.getSecret('store', 'shop'), 'old-fixture');
     assert.ok(await f.app.store.assetById(f.asset.id));
   } finally {release.resolve(); globalThis.fetch = nativeFetch;}
 });

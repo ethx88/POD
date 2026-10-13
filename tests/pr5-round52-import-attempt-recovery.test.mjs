@@ -241,7 +241,7 @@ test('actual index attachment succeeds with private intent writes and exposes no
  assert.equal((await fetch(`http://127.0.0.1:${f.app.port}/api/records/customizations`)).status, 404);
  const remote = await f.store.get('customizations', intent.receipt.templateId); assert.equal(remote.publication.activationAttempted, true);
 });
-for (const changed of ['product', 'credential']) test(`actual held index recovery keeps pending intent when ${changed} changes before local clear`, async t => {
+for (const changed of ['product', 'credential']) test(`actual held index recovery fences ${changed} changes before local clear`, async t => {
  const f = await indexFixture(t);
  // Fail the publisher transport only after the actual importer has committed.
  const original = globalThis.fetch; let lost = true;
@@ -251,9 +251,10 @@ for (const changed of ['product', 'credential']) test(`actual held index recover
  const held = await f.hold('/api/customize/admin/reconcile-import-attempt'), pending = f.postIndex('/api/stores/shop/customize/reconcile', {productId: f.synced.id}); await Promise.race([held.entered, pending.then(async response => {throw new Error('Recovery never reached held transport: ' + response.status + ' ' + await response.clone().text());})]);
  try {
   if (changed === 'product') await f.app.store.upsert('products', {...f.synced, title: 'Concurrent edit'});
-  else await f.app.store.upsertCredential('stores', {id:'shop',name:'Shop',kind:'shopify',domain:'other.myshopify.com'}, {secret:'new-token',expectedRecord:await f.app.store.get('stores','shop')});
+  else await assert.rejects(f.app.store.upsertCredential('stores', {id:'shop',name:'Shop',kind:'shopify',domain:'other.myshopify.com'}, {secret:'new-token',expectedRecord:await f.app.store.get('stores','shop')}), {status:409});
  } finally {held.release();}
- const response = await pending; assert.equal(response.status, 409, await response.clone().text()); assert.deepEqual(await f.app.store.get('customizations', intent.id), intent);
+ const response = await pending; assert.equal(response.status, changed === 'product' ? 409 : 200, await response.clone().text());
+ assert.deepEqual(await f.app.store.get('customizations', intent.id), changed === 'product' ? intent : {...intent, state:'reconciled'});
 });
 async function independentServer(t, f) {
  const store = await f.factory(), handler = createStorefrontHandler({store, adminToken: f.remote.token});

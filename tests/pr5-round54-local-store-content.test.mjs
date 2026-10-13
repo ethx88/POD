@@ -12,8 +12,8 @@ import {createProductType, createCatalogProduct} from '../shared/catalog.mjs';
 
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'round54-local-content-'));
-  const store = await createStorage({dataDir: root, encrypt: value => Buffer.from(value), decrypt: value => Buffer.from(value).toString()});
-  const handler = createStorefrontHandler({store, adminToken: 'round54-disposable-admin-token-32chars'});
+  let store = await createStorage({dataDir: root, encrypt: value => Buffer.from(value), decrypt: value => Buffer.from(value).toString()});
+  let handler = createStorefrontHandler({store, adminToken: 'round54-disposable-admin-token-32chars'});
   const server = http.createServer(async (req, res) => {if (!await handler(req, res, new URL(req.url, 'http://localhost'))) res.writeHead(404).end();});
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); await store.close(); await fs.rm(root, {recursive: true, force: true});});
@@ -24,7 +24,8 @@ async function fixture(t) {
   Object.assign(product, {description: 'Base plain', descriptionHtml: '<p>Base HTML</p>', exportWidth: 320, exportHeight: 320,
     slots: [{id: 'name', type: 'text', label: 'Name', required: false, x: .2, y: .2, width: .3, height: .1, fontSize: 24, maxLength: 100}]});
   await store.upsert('remoteMaps', {id: 'shop:' + product.id, remoteId: 'gid://shopify/Product/1', catalogVariantIds: {[product.catalog.variants[0].id]: 'gid://shopify/ProductVariant/1'}});
-  return {store, origin, product, asset, bytes, post: (pathname, body) => fetch(origin + pathname, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)})};
+  return {get store(){return store;}, origin, product, asset, bytes,
+    async restart(){await store.close(); store = await createStorage({dataDir: root, encrypt: value => Buffer.from(value), decrypt: value => Buffer.from(value).toString()}); handler = createStorefrontHandler({store, adminToken: 'round54-disposable-admin-token-32chars'});}, post: (pathname, body) => fetch(origin + pathname, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)})};
 }
 
 for (const mode of ['plain', 'clear-plain', 'html', 'clear-html', 'inherit', 'null-inherit', 'unbound']) {
@@ -87,4 +88,22 @@ test('local content bounds reject malformed descriptions before publication whil
   const before = await f.store.list('customizations');
   assert.equal((await f.post('/api/customize/publish', {productId: product.id, storeId: 'missing-store'})).status, 409);
   assert.deepEqual(await f.store.list('customizations'), before);
+});
+
+
+test('historical local bound preview reopens without the new standalone marker and keeps original bytes', async t => {
+  const f = await fixture(t);
+  await f.store.upsert('products', f.product);
+  const receipt = await (await f.post('/api/customize/publish', {productId: f.product.id, storeId: 'shop'})).json();
+  const id = await f.store.getSecret('storefront-publish', createHash('sha256').update(receipt.token).digest('hex'));
+  const historical = await f.store.get('customizations', id);
+  assert.equal(Object.hasOwn(historical, 'importOwnership'), false);
+  delete historical.publication.standalonePreview;
+  await f.store.upsert('customizations', historical);
+  await f.restart();
+  for (const route of ['/api/customize/template/', '/customize/']) assert.equal((await fetch(f.origin + route + receipt.token)).status, 200);
+  assert.equal((await f.post('/api/customize/snapshots', {token: receipt.token, values: [], variantId: '1'})).status, 201);
+  assert.deepEqual(await f.store.get('customizations', id), historical);
+  assert.deepEqual(await f.store.get('products', f.product.id), f.product);
+  assert.deepEqual(await fs.readFile(f.asset.path), f.bytes);
 });
