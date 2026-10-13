@@ -690,16 +690,21 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     for (const orderId of ownedIds) db.run("DELETE FROM records WHERE collection = 'orders' AND id = ?", [orderId]);
   }
 
-  function assertRecoveryOwners({productId, storeId, remoteIdentity} = {}) {
+  function hasRecoveryOwners({productId, storeId, remoteIdentity} = {}) {
     const statement = db.prepare("SELECT data FROM records WHERE collection = 'customizations' AND json_extract(data, '$.kind') = 'bridge-import-intent'");
     try {
       while (statement.step()) {
         const intent = JSON.parse(statement.getAsObject().data);
         if (publicationNeedsRecovery(intent) && (productId !== undefined && productId === intent.productId || storeId !== undefined && storeId === intent.shopifyBinding?.storeId || remoteIdentity !== undefined && remoteIdentity !== intent.remoteIdentity)) {
-          throw Object.assign(new Error('Publication recovery is pending. Reconcile before changing its credential or deleting its product or store.'), {code: 'REVISION_CONFLICT', status: 409});
+          return true;
         }
       }
     } finally {statement.free();}
+    return false;
+  }
+
+  function assertRecoveryOwners(ownership) {
+    if (hasRecoveryOwners(ownership)) throw Object.assign(new Error('Publication recovery is pending. Reconcile before changing its credential or deleting its product or store.'), {code: 'REVISION_CONFLICT', status: 409});
   }
 
   async function remove(collection, id, {requireUnusedStore = false, requireUnusedProductType = false} = {}) {
@@ -884,6 +889,14 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
       const saved = clone(record);
       const identityChanged = collection === 'stores' && current !== null &&
         storeCredentialIdentity(JSON.parse(current)) !== storeCredentialIdentity(saved);
+      if (identityChanged) assertRecoveryOwners({storeId: saved.id});
+      if (collection === 'stores' && (secret || clearSecret) && hasRecoveryOwners({storeId: saved.id})) {
+        let previousSecret;
+        try {previousSecret = await getSecret(scope, saved.id);}
+        catch {throw Object.assign(new Error('Publication recovery credential cannot be read. Restore it before changing store credentials.'), {code: 'REVISION_CONFLICT', status: 409});}
+        // The mutation owns the lock across decrypt; recovery admission cannot interleave with this guard and write.
+        if (Boolean(secret) && secret !== previousSecret || clearSecret && previousSecret !== null) assertRecoveryOwners({storeId: saved.id});
+      }
       db.run('BEGIN TRANSACTION');
       try {
         // Read current mappings only after encryption and credential CAS have succeeded.
