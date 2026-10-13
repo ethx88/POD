@@ -10,6 +10,7 @@ import React, {useMemo, useState} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import * as catalog from '../shared/catalog.mjs';
 import * as readiness from '../shared/mockup-readiness.mjs';
+import {resolvePrintSurface} from '../shared/print-layout.mjs';
 import {startServer} from '../server/index.mjs';
 import {createStorage} from '../server/storage.mjs';
 
@@ -241,7 +242,7 @@ test('type combination defaults refresh through the actual Products callback, pr
     let saved; const notices = [];
     await execute('apply', {product: f.source, target, current: type, palette, prices: true, surfaces: false,
       storePrices: {}, missingForeignPrices: [], variantsForTypeUpdate, projectTypeUpdateGroups,
-      countCurrentApprovedMockups: readiness.countCurrentApprovedMockups, typeUpdateChangesVisualState: () => false,
+      countCurrentApprovedMockups: readiness.countCurrentApprovedMockups, typeUpdateChangesVisualState: () => false, resolvePrintSurface,
       validateCatalogProduct: catalog.validateCatalogProduct, validateStoreOverrides: catalog.validateStoreOverrides,
       setBusy() {}, studio: {state: {stores: [], mockups: []}, notify: (...args) => notices.push(args)}, onSaved() {},
       saveRecord: async (_collection, value) => {const response = await f.post(value); assert.equal(response.status, 200, await response.clone().text()); saved = await response.json();}})();

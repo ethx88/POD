@@ -8,8 +8,9 @@ import {resolveSurfaceZone, resolveSurfaceProjection} from '../shared/print-layo
 
 const text = readFileSync(new URL('../src/pages/ProductTypes.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('ProductTypes.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const SAMPLE_PLACEMENT = Function(`return (${ast.statements.filter(ts.isVariableStatement).flatMap(statement => [...statement.declarationList.declarations]).find(node => node.name.getText(ast) === 'SAMPLE_PLACEMENT').initializer.getText(ast)});`)();
 function actualFunctions() {
-  const names = ['priceRange', 'surfaceView', 'surfaceZone', 'ProductTypeRow'], declarations = [], components = new Set();
+  const names = ['typePreviewCatalog', 'priceRange', 'surfaceView', 'surfaceZone', 'ProductTypeRow'], declarations = [], components = new Set();
   let money;
   function visit(node) {
     if (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) declarations.push(node.getText(ast));
@@ -18,8 +19,8 @@ function actualFunctions() {
     ts.forEachChild(node, visit);
   }
   visit(ast); assert.equal(declarations.length, names.length); assert.ok(money);
-  const bindings = {...Object.fromEntries([...components].map(name => [name, name])), PRODUCT_LABELS, resolveSurfaceZone, resolveSurfaceProjection,
-    STATUS_TONE: {draft: 'draft', ready: 'ready'}, STATUS_LABEL: {draft: 'Nháp', ready: 'Sẵn sàng'}, SAMPLE_PLACEMENT: {},
+  const bindings = {SAMPLE_PLACEMENT, ...Object.fromEntries([...components].map(name => [name, name])), PRODUCT_LABELS, resolveSurfaceZone, resolveSurfaceProjection,
+    STATUS_TONE: {draft: 'draft', ready: 'ready'}, STATUS_LABEL: {draft: 'Nháp', ready: 'Sẵn sàng'},
     React: {createElement(type, props, ...children) {return {type, props: {...props, children}};}},
   };
   const compiled = ts.transpileModule(`const ${money};\n${declarations.join('\n')}\nreturn {priceRange, ProductTypeRow};`, {compilerOptions: {target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React}}).outputText;

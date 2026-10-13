@@ -7,6 +7,8 @@ import path from 'node:path';
 import ts from 'typescript';
 import sharp from 'sharp';
 import * as catalog from '../shared/catalog.mjs';
+import {resolvePrintSurface} from '../shared/print-layout.mjs';
+import {createCalendarLayers, normalizeCalendarYear} from '../shared/calendar.mjs';
 import {startServer} from '../server/index.mjs';
 import {deriveMockupApprovals} from '../server/shopify.mjs';
 import {renderNativeSnapshotView} from '../server/native-snapshot.mjs';
@@ -36,7 +38,7 @@ test('actual type update callback uses bounded generator for new long-ID variant
   const size = {...target.sizes[0], id: 'S'.repeat(128), name: 'New size'}; target.sizes.push(size);
   target.combinations.push({colorId: target.colors[0].id, sizeId: size.id, enabled: true});
   let saved; const notices = [];
-  await execute('apply', {product, target, current: type, palette: true, prices: true, surfaces: false, storePrices: {}, missingForeignPrices: [], variantsForTypeUpdate, projectTypeUpdateGroups, countCurrentApprovedMockups, typeUpdateChangesVisualState, validateCatalogProduct: catalog.validateCatalogProduct, validateStoreOverrides: catalog.validateStoreOverrides, setBusy() {}, studio: {state: {stores: [], mockups: []}, notify: (...args) => notices.push(args)}, onSaved() {}, saveRecord: async (_collection, value) => {const response = await f.post(value); assert.equal(response.status, 200, await response.clone().text()); saved = await response.json();}})();
+  await execute('apply', {resolvePrintSurface, createCalendarLayers, normalizeCalendarYear, product, target, current: type, palette: true, prices: true, surfaces: false, storePrices: {}, missingForeignPrices: [], variantsForTypeUpdate, projectTypeUpdateGroups, countCurrentApprovedMockups, typeUpdateChangesVisualState, validateCatalogProduct: catalog.validateCatalogProduct, validateStoreOverrides: catalog.validateStoreOverrides, setBusy() {}, studio: {state: {stores: [], mockups: []}, notify: (...args) => notices.push(args)}, onSaved() {}, saveRecord: async (_collection, value) => {const response = await f.post(value); assert.equal(response.status, 200, await response.clone().text()); saved = await response.json();}})();
   assert.ok(saved, JSON.stringify(notices));
   const added = saved.catalog.variants.find(v => v.sizeId === size.id);
   assert.equal(added.sku.length, 255); assert.equal(added.sku, catalog.createCatalogProduct(target, {id: 'design', title: 'Design', imageUrl: ''}, {id: product.id}).catalog.variants.find(v => v.sizeId === size.id).sku);

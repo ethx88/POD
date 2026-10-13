@@ -29,6 +29,7 @@ const expectedKinds = [
   'pillow', 'blanket', 'tumbler', 'water-bottle', 'mousepad', 'notebook',
   'phone-case', 'cap', 'apron', 'towel', 'doormat', 'coaster', 'canvas',
   'ornament', 'cosmetic-pouch',
+  'backpack', 'socks', 'calendar', 'bucket-hat', 'pet-bowl',
 ];
 
 function design(kind) {
@@ -49,10 +50,10 @@ async function api(app, pathname, options = {}) {
   });
 }
 
-test('all 21 product kinds create valid types and products from registry profiles', () => {
+test('all 26 product kinds create valid types and products from registry profiles', () => {
   assert.deepEqual(PRODUCT_KINDS, expectedKinds);
   assert.deepEqual(createSeedProductTypes().map(type => type.id), expectedKinds.map(kind => `generic-${kind}`));
-  assert.equal(NEW_PRODUCT_KINDS.length, 15);
+  assert.equal(NEW_PRODUCT_KINDS.length, 20);
 
   for (const kind of PRODUCT_KINDS) {
     const type = createProductType(kind, `type-${kind}`);
@@ -77,7 +78,9 @@ test('all 21 product kinds create valid types and products from registry profile
       assert.equal(type.surfaces[0].kind, 'wrap');
       assert.deepEqual(type.surfaces[0].views, ['front', 'back']);
     } else {
-      assert.deepEqual(type.surfaces.map(surface => surface.views[0]), profile.views);
+      if(kind==='backpack')assert.deepEqual(type.surfaces.map(surface=>surface.views[0]),['front','front']);
+      else if(kind==='calendar')assert.deepEqual(type.surfaces.map(surface=>surface.views[0]),Array(13).fill('front'));
+      else assert.deepEqual(type.surfaces.map(surface => surface.views[0]), profile.views);
       assert.equal(type.surfaces.every(surface => surface.kind === 'flat'), true);
     }
   }
@@ -146,7 +149,7 @@ test('seed migration adds only missing kinds and preserves existing records on r
 });
 
 test('wrap products share one surface and initialize both preview sides', () => {
-  assert.deepEqual(WRAP_PRODUCT_KINDS, ['mug', 'tumbler', 'water-bottle']);
+  assert.deepEqual(WRAP_PRODUCT_KINDS, ['mug', 'tumbler', 'water-bottle', 'pet-bowl']);
   for (const kind of WRAP_PRODUCT_KINDS) {
     const type = createProductType(kind, `type-${kind}`);
     const product = createCatalogProduct(type, design(kind), {id: `product-${kind}`});
@@ -161,8 +164,9 @@ test('wrap products share one surface and initialize both preview sides', () => 
 test('one-sided types omit a back layout and an optional blank back does not block ink readiness', () => {
   for (const kind of NEW_PRODUCT_KINDS.filter(kind => NEW_PRODUCT_PROFILES[kind].views.length === 1)) {
     const product = createCatalogProduct(createProductType(kind, `type-${kind}`), design(kind), {id: `product-${kind}`});
-    assert.equal(product.catalog.layouts.length, 1);
-    assert.equal(product.catalog.layouts[0].surfaceId, 'front');
+    assert.equal(product.catalog.layouts.length,product.catalog.typeSnapshot.surfaces.length);
+    assert.ok(product.catalog.typeSnapshot.surfaces.every(surface=>surface.views.length===1&&surface.views[0]==='front'));
+    assert.equal(product.catalog.layouts.length,kind==='calendar'?13:kind==='backpack'?2:1);
   }
 
   const twoSided = createCatalogProduct(createProductType('pillow', 'type-pillow'), design('pillow'), {id: 'product-pillow'});

@@ -1,0 +1,203 @@
+{
+  "version": 1,
+  "reviewedAt": "2026-10-02T04:23:23.335Z",
+  "reviewer": "independent-review-agent",
+  "kind": "pet-bowl",
+  "verdict": "historical-source-pair-rejected-for-geometry-mismatch",
+  "publicationBlockersInReviewedScope": [
+    "front/back body height and rim camera mismatch"
+  ],
+  "scope": {
+    "sourceFilesInspected": 2,
+    "sourceBackgroundCompositesInspected": 4,
+    "pairSheetsInspected": 1,
+    "sourceEdges3xInspected": 1,
+    "compilerPreviewsInspected": 8,
+    "compilerEdges4xInspected": 8,
+    "colors": [
+      "white",
+      "red",
+      "navy",
+      "black"
+    ],
+    "excluded": [
+      "runtime app WebP",
+      "save/reload",
+      "final publish approval",
+      "rejected previous sources"
+    ]
+  },
+  "sources": [
+    {
+      "view": "front",
+      "path": "assets/product-sources/hard-products/pet-bowl-front-v5.png",
+      "sha256": "2c31e8d2975177228a32a4431a6c5045d44dcf02d8df56ed447a8502aa7770e1",
+      "hashMatchesCompiler": true,
+      "hashMatchesQa": true,
+      "status": "pass",
+      "checks": {
+        "rawFullSize": true,
+        "darkWarmFullSize": true,
+        "pair": true,
+        "sourceEdges3x": true,
+        "fourColorCompilerFullSize": true,
+        "fourColorCompilerEdges4x": true,
+        "truncation": false,
+        "broadHalo": false,
+        "visibleLooseParticles": false,
+        "bakedBackground": false,
+        "openingGeometryDefect": false,
+        "printQuadWithinOuterWall": true
+      },
+      "observation": "Bowl có rim oval liên tục, thành trụ thấp và đáy bo. Vùng in [0.18,0.40,0.82,0.63] nằm dưới rim và trong thành ngoài ở view này. Biên giữ sạch qua các nền đã xem.",
+      "warningsAdjudication": [
+        {
+          "severity": "warning",
+          "code": "source-margin-below-review-target",
+          "minimumMargin": 100,
+          "minimumMarginRatio": 0.07974481658692185,
+          "decision": "accepted-after-visual-review",
+          "reason": "Margin thấp hơn target khuyến nghị nhưng nguồn giữ trọn rim, thành và đáy; không thấy crop."
+        },
+        {
+          "severity": "warning",
+          "code": "small-disconnected-alpha-components",
+          "componentCount": 4,
+          "disconnectedPixels": 4,
+          "obviousCount": 0,
+          "decision": "accepted-after-visual-review",
+          "reason": "Component alpha thấp sát contour; không thấy hạt rời trên dark/warm, pair xanh, full-size compiler hay edges 4x. Giữ nguyên source."
+        }
+      ],
+      "compilerDiscardedAlpha": {
+        "nonZeroPixels": 361,
+        "alphaSum": 361,
+        "maxAlpha": 1
+      },
+      "evidencePaths": [
+        "assets/product-sources/hard-products/pet-bowl-front-v5.png",
+        "artifacts/hard-products/source-backgrounds/pet-bowl-front-dark.png",
+        "artifacts/hard-products/source-backgrounds/pet-bowl-front-warm.png",
+        "artifacts/hard-products/source-qa/pairs/pet-bowl-pair.png",
+        "artifacts/hard-products/source-qa/edges/pet-bowl-edges-3x.png",
+        "artifacts/product-templates/pet-bowl/manifest.json",
+        "artifacts/product-templates/pet-bowl/front/preview-white.png",
+        "artifacts/product-templates/pet-bowl/front/edges/white-edges-4x.png",
+        "artifacts/product-templates/pet-bowl/front/preview-red.png",
+        "artifacts/product-templates/pet-bowl/front/edges/red-edges-4x.png",
+        "artifacts/product-templates/pet-bowl/front/preview-navy.png",
+        "artifacts/product-templates/pet-bowl/front/edges/navy-edges-4x.png",
+        "artifacts/product-templates/pet-bowl/front/preview-black.png",
+        "artifacts/product-templates/pet-bowl/front/edges/black-edges-4x.png"
+      ]
+    },
+    {
+      "view": "back",
+      "path": "assets/product-sources/hard-products/pet-bowl-back-v2.png",
+      "sha256": "af0a0eb010f437e3b0df2e329922bbd8ec2f82e74d1c8871c143487d7ab57b53",
+      "hashMatchesCompiler": true,
+      "hashMatchesQa": true,
+      "status": "pass",
+      "checks": {
+        "rawFullSize": true,
+        "darkWarmFullSize": true,
+        "pair": true,
+        "sourceEdges3x": true,
+        "fourColorCompilerFullSize": true,
+        "fourColorCompilerEdges4x": true,
+        "truncation": false,
+        "broadHalo": false,
+        "visibleLooseParticles": false,
+        "bakedBackground": false,
+        "openingGeometryDefect": false,
+        "printQuadWithinOuterWall": true
+      },
+      "observation": "Bowl có rim oval liên tục, thành trụ thấp và đáy bo. Vùng in [0.18,0.40,0.82,0.63] nằm dưới rim và trong thành ngoài ở view này. Biên giữ sạch qua các nền đã xem.",
+      "warningsAdjudication": [
+        {
+          "severity": "warning",
+          "code": "sub-threshold-alpha-dust-on-border",
+          "pixels": 4,
+          "maximumAlpha": 1,
+          "decision": "accepted-after-visual-review",
+          "reason": "Border chỉ alpha=1, không có alpha>=8; compiler chỉ loại alpha=1 ngoài content window có evidence."
+        },
+        {
+          "severity": "warning",
+          "code": "small-disconnected-alpha-components",
+          "componentCount": 8,
+          "disconnectedPixels": 22,
+          "obviousCount": 0,
+          "decision": "accepted-after-visual-review",
+          "reason": "Component alpha thấp sát contour; không thấy hạt rời trên dark/warm, pair xanh, full-size compiler hay edges 4x. Giữ nguyên source."
+        }
+      ],
+      "compilerDiscardedAlpha": {
+        "nonZeroPixels": 395,
+        "alphaSum": 395,
+        "maxAlpha": 1
+      },
+      "evidencePaths": [
+        "assets/product-sources/hard-products/pet-bowl-back-v2.png",
+        "artifacts/hard-products/source-backgrounds/pet-bowl-back-dark.png",
+        "artifacts/hard-products/source-backgrounds/pet-bowl-back-warm.png",
+        "artifacts/hard-products/source-qa/pairs/pet-bowl-pair.png",
+        "artifacts/hard-products/source-qa/edges/pet-bowl-edges-3x.png",
+        "artifacts/product-templates/pet-bowl/manifest.json",
+        "artifacts/product-templates/pet-bowl/back/preview-white.png",
+        "artifacts/product-templates/pet-bowl/back/edges/white-edges-4x.png",
+        "artifacts/product-templates/pet-bowl/back/preview-red.png",
+        "artifacts/product-templates/pet-bowl/back/edges/red-edges-4x.png",
+        "artifacts/product-templates/pet-bowl/back/preview-navy.png",
+        "artifacts/product-templates/pet-bowl/back/edges/navy-edges-4x.png",
+        "artifacts/product-templates/pet-bowl/back/preview-black.png",
+        "artifacts/product-templates/pet-bowl/back/edges/black-edges-4x.png"
+      ]
+    }
+  ],
+  "pairAssessment": {
+    "status": "rejected",
+    "warning": "minor-view-height-variation",
+    "frontBounds": {
+      "left": 92,
+      "top": 347,
+      "right": 931,
+      "bottom": 676,
+      "width": 840,
+      "height": 330
+    },
+    "backBounds": {
+      "left": 92,
+      "top": 361,
+      "right": 931,
+      "bottom": 662,
+      "width": 840,
+      "height": 302
+    },
+    "heightDeltaPixels": 28,
+    "heightDeltaRatioOfFront": 0.08484848484848485,
+    "adjudication": "Historical acceptance was incorrect: 330/302 px body height at equal width does not meet paired-source geometry/camera contract. Original measurements and sources are retained. New immutable pet-bowl-r2 uses regenerated back-v3 with front-v5; old public assets and saved recipes stay unchanged."
+  },
+  "summary": {
+    "sourcesPassed": 2,
+    "sourcesFailed": 0,
+    "sourceWarningsAdjudicated": 4,
+    "pairWarnings": 1,
+    "sourceMutation": false,
+    "codeMutation": false,
+    "published": false,
+    "runtimeAcceptance": "pending",
+    "finalPublishApproval": false
+  },
+  "limits": [
+    "Compiler đã xem bốn màu trên nền sáng trung tính; source đã xem nền tối, ấm, xanh pair và raw. Chưa đủ toàn bộ ma trận runtime bốn màu nhân bốn nền.",
+    "Nghiệm thu này chỉ source/compiler. Root cần WebP thực xuất từ app, artwork placement, save/reload và preservation runtime trước Done."
+  ],
+  "replacementReview": {
+    "assetRevision": "pet-bowl-r2",
+    "provenance": "assets/product-sources/hard-products/pet-bowl-r2-provenance.json",
+    "manifest": "public/mockup-templates/v4/revisions/pet-bowl-r2/manifest.json",
+    "rendererEvidence": "artifacts/hard-products/round19-bowl/evidence.json",
+    "scope": "native source/compiler and actual app renderer WebP; full-wrap seam, installed/live/physical unverified"
+  }
+}

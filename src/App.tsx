@@ -378,7 +378,7 @@ export default function App() {
                 }}
                 onExport={(blob, name) => {
                   downloadBlob(blob, name);
-                  notify('Đã xuất PNG artwork');
+                  notify(name.endsWith('.zip')?'Đã xuất bộ artwork ZIP':'Đã xuất PNG artwork');
                 }}
                 onNotify={notify}
                 onDuplicate={async (product) => {

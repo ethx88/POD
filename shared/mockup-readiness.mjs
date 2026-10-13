@@ -11,7 +11,7 @@ export function stableVisualValue(value) {
   return Object.fromEntries(Object.keys(value).filter(key => !ignored.has(key)).sort().map(key => [key, stableVisualValue(value[key])]));
 }
 
-export function catalogVisualState(product, recipeRevision, view, compositor, projection) {
+export function catalogVisualState(product, recipeRevision, view, compositor, projection, surfaceId) {
   const catalog = product.catalog;
   if (!hasCatalogSnapshot(product)) return null;
   const snapshot = catalog.typeSnapshot || {};
@@ -19,14 +19,24 @@ export function catalogVisualState(product, recipeRevision, view, compositor, pr
   // The renderer reads the size through the resolved print zone. Sizes that paint the same pixels may share
   // approved media; syncCatalogMedia assigns different geometry only to its matching variants.
   const variant = (catalog.variants || []).find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId);
-  // A recipe renders one surface, the one resolvePrintSurface picks for its view, with the print zone the
-  // selected size overrides. The layouts of the other surfaces reach their own mockups, never this image.
-  const surface = resolvePrintSurface(catalog, view);
-  const layouts = (catalog.layouts || []).filter(layout => layout.surfaceId === surface?.id).map(layout => {
+  if (surfaceId && !(snapshot.surfaces || []).some(panel => panel.id === surfaceId && panel.views.includes(view))) {
+    throw preflightError('Mockup is missing its selected print panel.');
+  }
+  const selected = resolvePrintSurface(catalog, view, surfaceId);
+  const panels = nativePrintPanels(product, view, surfaceId);
+  // The renderer skips panels that put no ink on the product. Keep the single-panel
+  // signature shape when an added peer is blank, and retain the draw order of inked peers.
+  const drawn = panels.filter(panel => panelDrawsInk(product, panel, selected, view));
+  const visibleSurfaces = drawn.length ? drawn : (selected ? [selected] : []);
+  const surface = visibleSurfaces[0];
+  const layouts = visibleSurfaces.flatMap(panel => {
+    const layout = (catalog.layouts || []).find(item => item.surfaceId === panel.id);
+    if (!layout) return [];
+    const surface = panel;
     // Once a layout carries layers the compositor draws those and never reads the artwork URL of the layout,
     // which layoutWithLayers keeps in sync with the first image layer even when that layer draws nothing.
     const layered = !!layout.layers?.length;
-    const layers = visualLayers(layersForColor(layout, catalog.selectedColorId));
+    const layers = visualLayers(layersForColor(layout, catalog.selectedColorId, variant?.colorHex ?? product.color));
     const artworkUrl = layered ? '' : (layout.colorArtworks?.[catalog.selectedColorId] ?? layout.artworkUrl ?? '');
     const drawsPrimary = layered ? layers.length > 0 : !!artworkUrl;
     // An opposed wrap repeats what the layout draws half a turn away unless it carries a second artwork of its
@@ -46,17 +56,16 @@ export function catalogVisualState(product, recipeRevision, view, compositor, pr
       layers
     };
   });
-  // renderProductMockup takes the export size from the print surface it resolves for the view whenever that surface
-  // carries a layout, and reads the fields of the product only without one. Those fields hold the size of the front
-  // surface, which syncCatalogProduct rewrites whenever a size override moves it, so reading them for a back mockup
-  // retired an approved image whose own surface never moved a pixel. Without a layout the renderer draws the flat
-  // artwork of the product and its placement as well, so they decide every pixel of that mockup and travel with the
-  // size: leaving them out let an artwork swapped after an approval hand Shopify the image of the artwork before it.
-  const flat = surface && layouts.length
+  // Each inked catalog panel uses its own physical export size. Blank peers cannot
+  // affect these pixels. A selected layoutless panel instead reads the product's
+  // flat artwork and placement through the same physical panel rasterization.
+  const selectedLayout = (catalog.layouts || []).find(item => item.surfaceId === selected?.id);
+  const drawsFlatFallback = selected && !selectedLayout && panelDrawsInk(product, selected, selected, view);
+  const flat = surface && !drawsFlatFallback
     ? {exportWidth: Math.max(1, Math.round(surface.widthMm * surface.dpi / 25.4)), exportHeight: Math.max(1, Math.round(surface.heightMm * surface.dpi / 25.4))}
     : {
-      exportWidth: product.exportWidth,
-      exportHeight: product.exportHeight,
+      exportWidth: selected ? Math.max(1, Math.round(selected.widthMm * selected.dpi / 25.4)) : product.exportWidth,
+      exportHeight: selected ? Math.max(1, Math.round(selected.heightMm * selected.dpi / 25.4)) : product.exportHeight,
       flatArtworkUrl: (view === 'back' ? product.backArtworkUrl : product.artworkUrl) ?? '',
       flatPlacement: (view === 'back' ? product.backPlacement : product.placement) ?? null
     };
@@ -67,10 +76,11 @@ export function catalogVisualState(product, recipeRevision, view, compositor, pr
     view,
     kind: snapshot.templateKind || product.kind,
     templateRevision: snapshot.templateRevision,
+    ...(snapshot.templateAssetRevision === undefined ? {} : {templateAssetRevision: snapshot.templateAssetRevision}),
     selectedColorId: catalog.selectedColorId,
     color: color && {id: color.id, hex: color.hex},
     variant: variant && {colorId: variant.colorId, colorHex: variant.colorHex},
-    surface,
+    surface:visibleSurfaces.length>1?visibleSurfaces:surface,
     layouts,
     mockupBackgroundColor: product.mockupBackgroundColor ?? snapshot.defaultBackground,
     ...flat
@@ -78,11 +88,14 @@ export function catalogVisualState(product, recipeRevision, view, compositor, pr
 }
 
 export function legacyVisualState(product, recipeRevision, view, projection) {
+  // A migrated legacy product renders the asset identity frozen in its catalog snapshot.
+  const templateAssetRevision = product.catalog ? product.catalog.typeSnapshot.templateAssetRevision : product.templateAssetRevision;
   return stableVisualValue({
     recipeRevision,
     projection,
     view,
     kind: product.kind,
+    ...(templateAssetRevision === undefined ? {} : {templateAssetRevision}),
     color: product.color,
     mockupBackgroundColor: product.mockupBackgroundColor,
     artworkUrl: product.artworkUrl,
@@ -100,15 +113,19 @@ export function catalogMockupVariants(mockup, product) {
   const recipe = mockup.templateRecipe;
   const renderedProduct = recipe?.product;
   if (!recipe || !renderedProduct) throw preflightError(`Mockup ${mockup.id} is missing its visual snapshot.`);
+  if (!hasValidCalendarMockupPage(recipe, product)) {
+    throw preflightError(`Mockup ${mockup.id} was approved for an older calendar page. Render and approve a current mockup before Shopify sync.`);
+  }
   if (renderedProduct.catalog) {
     if (!hasCatalogSnapshot(renderedProduct)) throw preflightError(`Mockup ${mockup.id} has an invalid catalog snapshot.`);
-    const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupCompositor(renderedProduct, recipe.compositor, recipe.view), mockupProjection(renderedProduct, recipe.projection));
+    const rendered = catalogVisualState(renderedProduct, recipe.templateRevision, recipe.view, mockupCompositor(renderedProduct, recipe.compositor, recipe.view, recipe.surfaceId), mockupProjection(renderedProduct, recipe.projection), recipe.surfaceId);
     const colorId = renderedProduct.catalog.selectedColorId;
     const visualKey = JSON.stringify(rendered);
     const variantIds = (product.catalog.variants || []).filter(variant => {
       if (!variant.enabled || variant.colorId !== colorId) return false;
       const candidate = {...product, catalog: {...product.catalog, selectedColorId: colorId, selectedSizeId: variant.sizeId}};
-      return visualKey === JSON.stringify(catalogVisualState(candidate, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION));
+      const surfaceId = calendarRecipeSurface(recipe, candidate)?.id ?? recipe.surfaceId;
+      return visualKey === JSON.stringify(calendarVisualIdentity(catalogVisualState(candidate, CURRENT_MOCKUP_RECIPE_REVISION, recipe.view, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, surfaceId), recipe, surfaceId));
     }).map(variant => variant.id);
     if (!variantIds.length) {
       throw preflightError(`Mockup ${mockup.id} was approved for an older visual layout or no matching enabled size. Render and approve a current mockup before Shopify sync.`);
@@ -135,16 +152,83 @@ export function catalogMockupVariants(mockup, product) {
 
 // Lifestyle projects the print stack onto a user photograph, not a native-alpha template.
 // Its identity binds its own photo, mask, mesh and effects to the selected print geometry.
+function isCalendarProduct(product) {
+  return product?.kind === 'calendar' || product?.catalog?.typeSnapshot?.kind === 'calendar' || product?.catalog?.typeSnapshot?.templateKind === 'calendar';
+}
+
+function calendarRecipeSurface(recipe, product) {
+  const frozen = recipe.product;
+  if (!isCalendarProduct(frozen) || !isCalendarProduct(product) || recipe.view !== 'front'
+    || typeof recipe.surfaceId !== 'string' || !recipe.surfaceId || !hasCatalogSnapshot(frozen) || !hasCatalogSnapshot(product)) return null;
+  const oldType = frozen.catalog.typeSnapshot, type = product.catalog.typeSnapshot;
+  if (!Number.isInteger(oldType.calendarYear) || oldType.calendarYear < 1900 || oldType.calendarYear > 9999 || oldType.calendarYear !== type.calendarYear) return null;
+  const validPage = surface => surface.views.includes('front') && (surface.pageRole === 'cover'
+    || (surface.pageRole === 'month' && Number.isInteger(surface.month) && surface.month >= 1 && surface.month <= 12));
+  const pages = oldType.surfaces.filter(surface => surface.id === recipe.surfaceId && validPage(surface));
+  const selectedId = product.catalog.selectedSurfaceId ?? type.surfaces.find(surface => surface.views.includes('front'))?.id;
+  if (pages.length !== 1 || !type.surfaces.some(surface => surface.id === selectedId && validPage(surface))) return null;
+  const page = pages[0];
+  const samePage = surface => validPage(surface) && surface.pageRole === page.pageRole && (page.pageRole === 'cover' || surface.month === page.month);
+  const matches = type.surfaces.filter(samePage);
+  return oldType.surfaces.filter(samePage).length === 1 && matches.length === 1 ? matches[0] : null;
+}
+
+// Only semantic calendar page IDs differ here; every pixel-bearing field stays in the fingerprint.
+function calendarVisualIdentity(visual, recipe, surfaceId) {
+  if (!visual || !isCalendarProduct(recipe.product) || surfaceId === recipe.surfaceId) return visual;
+  const remap = surface => surface?.id === surfaceId ? {...surface, id: recipe.surfaceId} : surface;
+  return {...visual, surface: Array.isArray(visual.surface) ? visual.surface.map(remap) : remap(visual.surface),
+    layouts: visual.layouts?.map(layout => layout.surfaceId === surfaceId ? {...layout, surfaceId: recipe.surfaceId} : layout)};
+}
+
+export function hasValidCalendarMockupPage(recipe, product) {
+  if ([recipe.product, product].some(item => item?.catalog && !hasCatalogSnapshot(item))) return false;
+  if (!isCalendarProduct(recipe.product) && !isCalendarProduct(product)) return true;
+  return Boolean(calendarRecipeSurface(recipe, product === undefined ? recipe.product : product));
+}
+
 export function catalogLifestyleVisualState(product, recipe) {
-  const visual = catalogVisualState(product, LIFESTYLE_PROJECTION, recipe.view, MOCKUP_COMPOSITOR, LIFESTYLE_PROJECTION);
-  if (!visual) return null;
-  const {templateRevision, mockupBackgroundColor, ...printed} = visual;
-  if (printed.surface) {
-    const {quad, zone, ...surface} = printed.surface;
-    printed.surface = surface;
-  }
-  return stableVisualValue({printed, backgroundUrl: recipe.backgroundUrl, maskUrl: recipe.maskUrl ?? '',
-    quad: recipe.quad, texture: recipe.texture, shadow: recipe.shadow, opacity: recipe.opacity, displacement: recipe.displacement});
+  if (!hasCatalogSnapshot(product) || !hasValidCalendarMockupPage(recipe, product)) return null;
+  // Recipes saved before explicit panel IDs rendered the first surface of their frozen snapshot.
+  // Never borrow today's editor selection for an old saved image.
+  const semanticSurface = calendarRecipeSurface(recipe, product);
+  let surfaceId = semanticSurface?.id ?? recipe.surfaceId;
+  try { surfaceId ??= resolvePrintSurface(recipe.product?.catalog, recipe.view)?.id; }
+  catch { return null; }
+  let surface;
+  try { surface = resolvePrintSurface(product.catalog, recipe.view, surfaceId); }
+  catch { return null; }
+  if (!surface) return null;
+  const catalog = product.catalog;
+  // Editor selection must remain valid, but cannot transfer ownership of a saved flat URL.
+  // A pinned recipe retains the fallback owner captured when its pixels were rendered.
+  if (!lifestyleFallbackSurface(product, recipe.view)) return null;
+  const fallback = lifestyleFallbackSurface(recipe.product, recipe.view);
+  if (!fallback) return null;
+  const variant = catalog.variants.find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId);
+  const color = variant?.colorHex ?? product.color;
+  // One user quad depicts one print panel, even when the native renderer paints other panels of this view.
+  // Resolve automatic text ink with the exact variant color passed to the print compositor.
+  const fallbackId = semanticSurface && fallback.id === recipe.surfaceId ? surface.id : fallback.id;
+  const mayUseFallback = surface.id === fallbackId || catalog.layouts.some(layout => layout.surfaceId === surface.id);
+  const capturedLayout = recipe.product.catalog.layouts.find(layout => layout.surfaceId === (recipe.surfaceId ?? surfaceId));
+  // Historical flat fallback used legacy dimensions, bounds and image sampling.
+  // Without an explicit rasterization marker the shared proof cannot establish pixel parity.
+  // Keep the captured recipe and image, but require a new physical-panel proof.
+  if (!capturedLayout && surface.id === fallbackId && recipe.fallbackRasterization !== 'physical-panel-v1') return null;
+
+  const scoped = {...product, ...(!mayUseFallback ? {artworkUrl: '', backArtworkUrl: ''} : {}), catalog: {...catalog, selectedSurfaceId: surface.id,
+    typeSnapshot: {...catalog.typeSnapshot, surfaces: catalog.typeSnapshot.surfaces.filter(item => item.id === surface.id)},
+    layouts: catalog.layouts.filter(item => item.surfaceId === surface.id).map(layout => ({...layout,
+      ...(layout.layers?.length ? {layers: layersForColor(layout, catalog.selectedColorId, color)} : {})}))}};
+  const visual = catalogVisualState(scoped, LIFESTYLE_PROJECTION, recipe.view, MOCKUP_COMPOSITOR, LIFESTYLE_PROJECTION, surface.id);
+  const {templateRevision, templateAssetRevision, mockupBackgroundColor, ...printed} = visual;
+  const {quad, zone, ...physicalSurface} = printed.surface;
+  printed.surface = physicalSurface;
+  return stableVisualValue({printed: calendarVisualIdentity(printed, recipe, surface.id), surfaceId: semanticSurface ? recipe.surfaceId : surface.id,
+    ...(catalog.typeSnapshot.kind === 'calendar' || catalog.typeSnapshot.templateKind === 'calendar' ? {calendarYear: catalog.typeSnapshot.calendarYear} : {}),
+    backgroundUrl: recipe.backgroundUrl, maskUrl: recipe.maskUrl ?? '', quad: recipe.quad,
+    texture: recipe.texture, shadow: recipe.shadow, opacity: recipe.opacity, displacement: recipe.displacement});
 }
 
 function catalogLifestyleMockupVariants(mockup, product) {
@@ -155,7 +239,9 @@ function catalogLifestyleMockupVariants(mockup, product) {
     throw preflightError(`Mockup ${mockup.id} is missing a current lifestyle visual snapshot.`);
   }
   const colorId = recipe.product.catalog.selectedColorId;
-  const visualKey = JSON.stringify(catalogLifestyleVisualState(recipe.product, recipe));
+  const rendered = catalogLifestyleVisualState(recipe.product, recipe);
+  if (!rendered) throw preflightError(`Mockup ${mockup.id} is missing a valid lifestyle print panel.`);
+  const visualKey = JSON.stringify(rendered);
   const variantIds = (product.catalog?.variants || []).filter(variant => {
     if (!variant.enabled || variant.colorId !== colorId) return false;
     const candidate = {...product, catalog: {...product.catalog, selectedColorId: colorId, selectedSizeId: variant.sizeId}};
@@ -186,6 +272,8 @@ function preflightError(message) {
 
 export function isCurrentApprovedMockup(mockup, product) {
   if (product.catalog && !hasCatalogSnapshot(product)) return false;
+  const frozenProduct = (mockup.lifestyleRecipe ?? mockup.templateRecipe)?.product;
+  if (frozenProduct?.catalog && !hasCatalogSnapshot(frozenProduct)) return false;
   if (mockup.productId !== product.id || !mockup.imageUrl) return false;
   const migratedCanonical = product.catalog?.typeSnapshot?.legacyProductId === product.id && !!(mockup.templateRecipe || mockup.lifestyleRecipe);
   if (!migratedCanonical && Array.isArray(product.mockupIds) && !product.mockupIds.includes(mockup.id)) return false;
@@ -211,19 +299,61 @@ export function isCurrentApprovedMockup(mockup, product) {
   return true;
 }
 
+// Native photos draw every visible panel; calendars and Lifestyle draw one pinned page/panel.
+function nativePrintPanels(product, view, surfaceId) {
+  const catalog = product.catalog;
+  if (!catalog || !['front', 'back'].includes(view)) return [];
+  const selected = resolvePrintSurface(catalog, view, surfaceId);
+  if (!selected) return [];
+  const snapshot = catalog.typeSnapshot || {};
+  if (snapshot.kind === 'calendar' || snapshot.templateKind === 'calendar') return [selected];
+  return (snapshot.surfaces || []).filter(panel => panel.views.includes(view))
+    .map(panel => resolvePrintSurface(catalog, view, panel.id)).filter(Boolean);
+}
+
+function panelDrawsInk(product, panel, selected, view) {
+  const catalog = product.catalog;
+  const layout = (catalog.layouts || []).find(item => item.surfaceId === panel.id);
+  if (layout) return layoutDrawsInk(layout, panel, catalog.selectedColorId);
+  // Only the selected layoutless panel can read the legacy flat artwork fallback.
+  return panel.id === selected?.id && !!(view === 'back' ? product.backArtworkUrl : product.artworkUrl);
+}
+
+function lifestyleFallbackSurface(product, view) {
+  const catalog = product.catalog;
+  const savedId = catalog.selectedSurfaceId;
+  const saved = catalog.typeSnapshot.surfaces.find(surface => surface.id === savedId);
+  if (savedId != null && !saved) return undefined;
+  return resolvePrintSurface(catalog, view, saved?.views.includes(view) ? saved.id : undefined);
+}
+
 export function mockupDrawsInk(mockup, product) {
   if (product.catalog && !hasCatalogSnapshot(product)) return false;
   const recipe = mockup.lifestyleRecipe ?? mockup.templateRecipe;
   if (recipe?.product?.catalog && !hasCatalogSnapshot(recipe.product)) return false;
   if (recipe && product.catalog) {
-    const catalog = recipe.product?.catalog ?? product.catalog;
-    const surface = resolvePrintSurface(catalog, recipe.view);
-    if (!surface) return false;
-    const layout = catalog.layouts.find(item => item.surfaceId === surface?.id);
-    return surface && layout ? layoutDrawsInk(layout, surface, catalog.selectedColorId)
-      : !!(recipe.view === 'back' ? product.backArtworkUrl : product.artworkUrl);
+    if (!['front', 'back'].includes(recipe.view) || !hasValidCalendarMockupPage(recipe, product)) return false;
+    const frozen = recipe.product ?? product;
+    const rendered = frozen.catalog ? frozen : {...frozen, catalog: product.catalog};
+    const catalog = rendered.catalog;
+    const pinned = mockup.lifestyleRecipe
+      ? recipe.surfaceId ?? resolvePrintSurface(recipe.product?.catalog, recipe.view)?.id
+      : recipe.surfaceId;
+    const exists = candidate => (candidate?.typeSnapshot?.surfaces || []).some(panel => panel.views.includes(recipe.view) && (pinned == null || panel.id === pinned));
+    const currentPinned = calendarRecipeSurface(recipe, product)?.id ?? pinned;
+    if (!exists(catalog) || !(product.catalog.typeSnapshot.surfaces || []).some(panel => panel.views.includes(recipe.view) && (currentPinned == null || panel.id === currentPinned))) return false;
+    const selected = resolvePrintSurface(catalog, recipe.view, pinned);
+    if (!selected) return false;
+    if (mockup.lifestyleRecipe) {
+      // A Lifestyle recipe never borrows ink from a peer outside its user quad.
+      const owner = lifestyleFallbackSurface(rendered, recipe.view);
+      return !!owner && panelDrawsInk(rendered, selected, owner, recipe.view);
+    }
+    return nativePrintPanels(rendered, recipe.view, pinned)
+      .some(panel => panelDrawsInk(rendered, panel, selected, recipe.view));
   }
   if (mockup.recipe) return !!mockup.recipe.productSnapshot?.artworkUrl;
+  if (recipe?.product) return !!(recipe.view === 'back' ? recipe.product.backArtworkUrl : recipe.product.artworkUrl);
   return !!product.artworkUrl;
 }
 

@@ -5,30 +5,34 @@ import './editor.css';
 
 export interface ProductPreviewProps {
   catalog?: ProductCatalog;
+  templateAssetRevision?: Product['templateAssetRevision'];
   kind: ProductKind;
   color: string;
   mockupBackgroundColor?: string;
   artworkUrl: string;
   placement: Placement;
   view?: 'front' | 'back';
+  surfaceId?: string;
   zone?: PrintZone;
   quad?: PrintSurface['quad'];
   exportWidth?: number;
   exportHeight?: number;
   width?: number;
   height?: number;
-  // True when artworkUrl already holds every composited layer, so the stored layout artwork must be ignored.
+  // True when artworkUrl holds the selected surface composite; other panels retain their catalog layers.
   compositedArtwork?: boolean;
 }
 
 function ProductPreviewImpl({
   catalog,
+  templateAssetRevision,
   kind,
   color,
   mockupBackgroundColor = '#e8e6e2',
   artworkUrl,
   placement,
   view = 'front',
+  surfaceId,
   zone,
   quad,
   exportWidth = 1800,
@@ -46,11 +50,13 @@ function ProductPreviewImpl({
 
   useEffect(() => {
     const version = ++renderVersion.current;
+    setStatus('loading');
     const timer = window.setTimeout(() => {
       setMessage('');
       const previewProduct: Product = {
         id: 'preview',
         catalog,
+        templateAssetRevision,
         title: 'Preview',
         kind,
         color,
@@ -67,7 +73,7 @@ function ProductPreviewImpl({
       };
       const density = Math.min(window.devicePixelRatio || 1, 2);
       const maxDimension = Math.round(Math.max(width ?? 620, height ?? 620) * density);
-      void renderProductMockup(previewProduct, { view, maxDimension, zone, quad, compositedArtwork }).then((rendered) => {
+      void renderProductMockup(previewProduct, { view, surfaceId, maxDimension, zone, quad, compositedArtwork }).then((rendered) => {
         if (version !== renderVersion.current || !canvasRef.current) return;
         const canvas = canvasRef.current;
         canvas.width = rendered.width;
@@ -88,7 +94,7 @@ function ProductPreviewImpl({
       window.clearTimeout(timer);
       renderVersion.current += 1;
     };
-  }, [catalog, artworkUrl, color, compositedArtwork, exportHeight, exportWidth, height, kind, mockupBackgroundColor, placement.height, placement.rotation, placement.width, placement.x, placement.y, view, width, zoneKey, quadKey]);
+  }, [catalog, artworkUrl, color, compositedArtwork, exportHeight, exportWidth, height, kind, mockupBackgroundColor, placement.height, placement.rotation, placement.width, placement.x, placement.y, templateAssetRevision, view, surfaceId, width, zoneKey, quadKey]);
 
   return (
     <div className="pod-preview-host" style={{ width: width ?? '100%', height: height ?? width ?? '100%' }}>

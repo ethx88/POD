@@ -1,7 +1,8 @@
-import { colorChangesInk, constrainSurfacePlacement, getPrintableRect, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface } from './print-layout.mjs';
+import { colorChangesInk, constrainSurfacePlacement, fitLayerToSurfaces, getPrintableRect, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface, resolvePrintSurfaces } from './print-layout.mjs';
 import { isAllowedFont, normalizeWeight } from './fonts.mjs';
 import { assertCatalogTextRasterBudget } from './text-raster-budget.mjs';
 import { NEW_PRODUCT_PROFILES, PRODUCT_KINDS, WRAP_PRODUCT_KINDS } from './product-kinds.mjs';
+import {createCalendarSurfaces, createCalendarLayers} from './calendar.mjs';
 
 const PRODUCT_KIND_SET = new Set(PRODUCT_KINDS);
 const WRAP_PRODUCT_KIND_SET = new Set(WRAP_PRODUCT_KINDS);
@@ -10,6 +11,7 @@ const STATUS_VALUES = new Set(['draft', 'ready', 'archived']);
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const PRODUCT_TITLE_LIMIT = 240;
 const SHOPIFY_OPTION_LABEL_LIMIT = 255;
+export const PRINT_PANEL_LIMITS = Object.freeze({perView: 2, total: 4, calendarPages: 13});
 const DEFAULT_PLACEMENT = Object.freeze({ x: .2, y: .2, width: .6, height: .6, rotation: 0 });
 const MUG_PLACEMENT = Object.freeze({ x: .1, y: .2, width: .3, height: .6, rotation: 0 });
 
@@ -205,6 +207,7 @@ function assertLayers(layers, field) {
       assertLayerSource(layer.src, `${field} source`);
       if (layer.designId != null) assertId(layer.designId, `${field} design id`);
     } else if (layer.type === 'text') {
+      if (layer.autoContrast != null && typeof layer.autoContrast !== 'boolean') fail(`Invalid ${field} autoContrast flag`);
       if (typeof layer.text !== 'string' || layer.text.length > 5000) fail(`Invalid ${field} text`);
       if (!isAllowedFont(layer.font)) fail(`Invalid ${field} font: use a bundled font family`);
       if (layer.weight !== normalizeWeight(layer.font, layer.weight)) fail(`Invalid ${field} weight for its font family`);
@@ -220,6 +223,11 @@ function assertLayers(layers, field) {
 
 function defaultSurfaces(kind, defaults) {
   const dimensions = defaults.surface;
+  if(kind==='calendar')return createCalendarSurfaces();
+  if(kind==='backpack')return [
+    {id:'main-panel',name:'Panel chính',kind:'flat',widthMm:200,heightMm:220,dpi:300,safeInsetMm:5,handleGapMm:0,views:['front'],quad:[{x:.33,y:.31},{x:.67,y:.31},{x:.69,y:.58},{x:.31,y:.58}]},
+    {id:'front-pocket',name:'Túi ngoài',kind:'flat',widthMm:200,heightMm:110,dpi:300,safeInsetMm:5,handleGapMm:0,views:['front'],quad:[{x:.30,y:.67},{x:.70,y:.67},{x:.70,y:.84},{x:.30,y:.84}]},
+  ];
   if (WRAP_PRODUCT_KIND_SET.has(kind)) {
     return [{
       id: 'wrap', name: 'Quanh thân', kind: 'wrap', widthMm: dimensions[0], heightMm: dimensions[1],
@@ -238,7 +246,9 @@ function defaultSurfaces(kind, defaults) {
 // the way the stage does and kerning, ligatures and joined scripts reach the print. Every release before layers-v4
 // drew the code points one at a time, which placed the glyphs of a line differently wherever the line holds more than
 // one, and layers-v4 itself dropped the tracking on the way to the canvas.
-export const MOCKUP_COMPOSITOR = 'layers-v5';
+// layers-v6 composites every visible print surface. Earlier recipes that contain ink on an additional panel
+// need a new image; single-panel recipes and blank additional panels keep their existing approved pixels.
+export const MOCKUP_COMPOSITOR = 'layers-v6';
 
 // The mug renderer used to curve only the horizontal coordinate. cylinder-v2 also bends horizontal rings vertically,
 // so every mug recipe records which projection drew its approved pixels. Other product kinds never enter this branch;
@@ -251,7 +261,7 @@ export function mockupProjection(product, projection) {
   return kind === 'mug' ? projection || LEGACY_MUG_PROJECTION : MOCKUP_PROJECTION;
 }
 
-// Every release of the layer compositor changed only how it draws text: layers-v2 clipped the glyphs that layers-v1
+// These earlier releases changed only how they draw text: layers-v2 clipped the glyphs that layers-v1
 // painted outside the box, layers-v3 centers the block of lines the way the stage does, layers-v4 shapes a line whole
 // and layers-v5 tracks it. The image branch has drawn the same rectangle throughout, so a stack of images alone
 // renders the same pixels under any of them. A release that changes how an image is drawn drops its predecessors.
@@ -355,7 +365,7 @@ function drawsTheSameImage(recorded, layouts, colorId) {
 // it. Every release before layers-v3 also moved the block of lines itself, which shifts a line of any length, so only
 // layers-v3 keeps a recipe whose text this change cannot reach.
 function drawsTheSameText(recorded, drawn) {
-  if (recorded === MOCKUP_COMPOSITOR) return true;
+  if (recorded === MOCKUP_COMPOSITOR || recorded === 'layers-v5') return true;
   const text = drawn.filter(layer => layer.type === 'text');
   if (!text.length) return true;
   if (recorded === PRE_TRACKING_COMPOSITOR) return text.every(layer => !layer.tracking);
@@ -371,13 +381,14 @@ function shapesTheSameLine(layer) {
   return String(layer.text ?? '').split('\n').every(line => [...line].length <= 1);
 }
 
-// A recipe draws one surface, the one resolvePrintSurface picks for its view, so the layers of the other surfaces
-// reach their own mockups and never this image: reading them would retire a recipe whose pixels never changed.
-export function mockupCompositor(product, compositor, view) {
+// Calendar recipes draw one page; other recipes draw every panel visible in their photo view.
+export function mockupCompositor(product, compositor, view, surfaceId) {
   const layouts = product?.catalog?.layouts || [];
-  const surface = resolvePrintSurface(product?.catalog, view);
+  const calendar=product?.catalog?.typeSnapshot?.kind==='calendar';
+  const surface = resolvePrintSurface(product?.catalog, view, calendar?surfaceId:undefined);
+  const visibleIds=new Set((calendar?(surface?[surface]:[]):resolvePrintSurfaces(product?.catalog,view)).map(item=>item.id));
   // Without a surface the view names nothing the recipe could have rendered, so every layout stays in scope.
-  const scoped = surface ? layouts.filter(layout => layout.surfaceId === surface.id) : layouts;
+  const scoped = surface ? layouts.filter(layout => visibleIds.has(layout.surfaceId)) : layouts;
   // The compositor only draws layers, and only the ones that put ink on the product: it leaves the canvas untouched
   // for a hidden layer, for a blank text and for an image without a source. A recipe whose surface carries no drawing
   // layer was rendered from the flat artwork of the layout, so it holds the same pixels under every compositor and the
@@ -387,6 +398,16 @@ export function mockupCompositor(product, compositor, view) {
   // A recipe saved before the compositor field carries none, and the layers it drew came from the release before
   // the shared compositor.
   const recorded = compositor || FLAT_COMPOSITOR;
+  // Before layers-v6 only the first panel reached this view. Preserve old files by
+  // retiring those recipes when the extra panels contain ink; single-panel pixels
+  // and blank extra panels remain compatible with their earlier compositor.
+  if (!calendar && recorded !== MOCKUP_COMPOSITOR) {
+    const additional = resolvePrintSurfaces(product?.catalog, view).slice(1);
+    if (additional.some(panel => {
+      const layout=layouts.find(item=>item.surfaceId===panel.id);
+      return layoutDrawsInk(layout,panel,colorId);
+    })) return recorded;
+  }
   // renderProductMockup draws a catalog product as its template kind, so that is the renderer the recipe went through.
   const kind = product?.catalog?.typeSnapshot?.templateKind || product?.kind;
   if (recorded === FLAT_COMPOSITOR) return drawsTheSameFlatArtwork(scoped, surface, colorId, kind) ? MOCKUP_COMPOSITOR : FLAT_COMPOSITOR;
@@ -395,6 +416,11 @@ export function mockupCompositor(product, compositor, view) {
   // this one does, so the version it recorded says nothing about the image and must not retire it.
   if (drawsTheSameImage(recorded, scoped, colorId) && drawsTheSameText(recorded, drawn)) return MOCKUP_COMPOSITOR;
   return recorded;
+}
+
+function upcomingCalendarYear(now) {
+  // New calendars target the next UTC year; saved and explicitly selected years stay unchanged.
+  return new Date(now).getUTCFullYear() + 1;
 }
 
 export function createProductType(kind, id, title) {
@@ -416,7 +442,8 @@ export function createProductType(kind, id, title) {
     colors, sizes,
     combinations: colors.flatMap(color => sizes.map(size => ({ colorId: color.id, sizeId: size.id, enabled: true }))),
     surfaces: defaultSurfaces(kind, defaults), templateKind: kind,
-    templateRevision: 'native-alpha-v4', defaultBackground: '#e8e6e2',
+    templateRevision: 'native-alpha-v4', ...(kind === 'pet-bowl' ? {templateAssetRevision: 'pet-bowl-r2'} : {}), defaultBackground: '#e8e6e2',
+    ...(kind==='calendar'?{calendarYear:upcomingCalendarYear(now)}:{}),
   };
 }
 
@@ -453,8 +480,29 @@ function invalidSurfaceResolution(surface) {
   return null;
 }
 
+function printPanelBudgetError(type, requestedViews) {
+  if (requestedViews && requestedViews.some(view => !['front', 'back'].includes(view))) return 'Print panel budget: unsupported view';
+  if (!Array.isArray(type?.surfaces)) return 'Print panel budget: invalid surface array';
+  if (type.surfaces.some(surface => !Array.isArray(surface?.views) || !surface.views.length
+    || surface.views.some(view => !['front', 'back'].includes(view)))) return 'Print panel budget: invalid surface views';
+  const calendar = type.kind === 'calendar' && type.templateKind === 'calendar';
+  if (calendar) return type.surfaces.length > PRINT_PANEL_LIMITS.calendarPages ? 'Print panel budget: calendar has more than thirteen alternative pages' : null;
+  if (!requestedViews && type.surfaces.length > PRINT_PANEL_LIMITS.total) return 'Print panel budget: at most four print surfaces are supported';
+  for (const view of requestedViews || ['front', 'back']) {
+    if (type.surfaces.filter(surface => surface.views.includes(view)).length > PRINT_PANEL_LIMITS.perView) return `Print panel budget: at most two surfaces may share the ${view} view`;
+  }
+  return null;
+}
+
+export function assertPrintPanelBudget(type, requestedViews) {
+  const error = printPanelBudgetError(type, requestedViews);
+  if (error) throw Object.assign(new Error(error), {status: 400});
+}
+
 function invalidTypeRenderingContract(type) {
   if (PRODUCT_KIND_SET.has(type.kind) && PRODUCT_KIND_SET.has(type.templateKind) && type.kind !== type.templateKind) return 'Product kind must match its template kind';
+  const panelError = printPanelBudgetError(type);
+  if (panelError) return panelError;
   for (const [field, max] of [['description', 50000], ['material', 1000]]) {
     if (type[field] !== undefined && (typeof type[field] !== 'string' || type[field].length > max)) return `Invalid type ${field}: use a string of at most ${max} characters`;
   }
@@ -511,9 +559,11 @@ function validateProductTypeRecord(type, skipRenderingContract = false) {
   const optionLimit = type.status === 'ready' ? SHOPIFY_OPTION_LABEL_LIMIT : Infinity;
   assertText(type.title, 'type title', titleLimit);
   if (!PRODUCT_KIND_SET.has(type.kind) || !PRODUCT_KIND_SET.has(type.templateKind)) fail('Invalid product kind');
+  if ((type.kind === 'calendar') !== (type.templateKind === 'calendar')) fail('Calendar type and template kind must both select calendar');
   const renderingError = invalidTypeRenderingContract(type);
   if (renderingError && !skipRenderingContract) fail(renderingError);
   if (type.templateRevision !== 'native-alpha-v4' && !(type.kind === 'poster' && type.templateRevision === 'canvas-v1')) fail('Unsupported template revision');
+  if (type.templateAssetRevision !== undefined && !(type.templateKind === 'pet-bowl' && type.templateAssetRevision === 'pet-bowl-r2')) fail('Unsupported template asset revision');
   if (!STATUS_VALUES.has(type.status)) fail('Invalid type status');
   if (!Number.isInteger(type.revision) || type.revision < 1) fail('Invalid type revision');
   assertText(type.createdAt, 'createdAt');
@@ -552,7 +602,7 @@ function validateProductTypeRecord(type, skipRenderingContract = false) {
   }
   const surfaceIds = new Set();
   const surfaceById = new Map();
-  const assignedViews = new Set();
+  const posterViews = new Set();
   for (const surface of type.surfaces) {
     assertId(surface?.id, 'surface id');
     if (surfaceIds.has(surface.id)) fail('Surface ids must be unique');
@@ -568,9 +618,15 @@ function validateProductTypeRecord(type, skipRenderingContract = false) {
     }
     if (!Array.isArray(surface.views) || !surface.views.length || surface.views.some(view => !['front', 'back'].includes(view))) fail('Invalid surface views');
     if (surface.views.includes('back') && (NONPRINTABLE_BACK_KINDS.has(type.kind) || NONPRINTABLE_BACK_KINDS.has(type.templateKind))) fail('Back print surfaces are unsupported for mousepad, doormat, and canvas templates');
-    for (const view of surface.views) {
-      if (assignedViews.has(view)) fail('Each view must belong to exactly one print surface');
-      assignedViews.add(view);
+    // The editor has an explicit surface selector and the compositor renders all visible panels.
+    // Multiple surfaces may share a view, while a single surface must not repeat its view entries.
+    if (new Set(surface.views).size !== surface.views.length) fail('Surface views must be unique');
+    // Poster export renders one canvas per view; it has no photo panel compositor.
+    if (type.kind === 'poster' || type.templateKind === 'poster') {
+      for (const view of surface.views) {
+        if (posterViews.has(view)) fail('Poster views must belong to one print surface');
+        posterViews.add(view);
+      }
     }
     const horizontalInset = surface.safeInsetMm + (surface.kind === 'wrap' ? surface.handleGapMm / 2 : 0);
     if (horizontalInset * 2 >= surface.widthMm || surface.safeInsetMm * 2 >= surface.heightMm) fail('Surface safe area must have positive dimensions');
@@ -602,6 +658,12 @@ function validateProductTypeRecord(type, skipRenderingContract = false) {
       if (Number((combination.price ?? size.price).toFixed(2)) <= 0) fail('Ready type requires a positive sale price for every enabled combination');
     }
   }
+  if(type.kind==='calendar') {
+    if(!Number.isInteger(type.calendarYear)||type.calendarYear<1900||type.calendarYear>9999)fail('Invalid calendar year');
+    const covers=type.surfaces.filter(surface=>surface.pageRole==='cover');
+    const months=type.surfaces.filter(surface=>surface.pageRole==='month');
+    if(type.surfaces.length!==13||covers.length!==1||months.length!==12||new Set(months.map(surface=>surface.month)).size!==12||months.some(surface=>!Number.isInteger(surface.month)||surface.month<1||surface.month>12)||type.surfaces.some(surface=>surface.kind!=='flat'||surface.views.length!==1||surface.views[0]!=='front')||covers[0]?.month!=null)fail('Calendar requires one cover and twelve unique months');
+  } else if(type.calendarYear!=null||type.surfaces.some(surface=>surface.pageRole!=null||surface.month!=null))fail('Calendar metadata requires a calendar type');
   return type;
 }
 
@@ -659,6 +721,7 @@ function createCatalogProductSnapshot(type, design, options, allowDraft = false)
       surfaceId: surface.id, artworkUrl: isInitialSurface ? design.imageUrl : '', designId: design.id,
       placement,
       ...(surface.kind === 'wrap' ? { mode: 'single' } : {}),
+      ...(type.kind==='calendar'?{layers:createCalendarLayers(surface,type.calendarYear,design.imageUrl,design.id).map(layer=>fitLayerToSurfaces(layer,type.sizes.filter(size=>selectedSizeIds.has(size.id)).map(size=>({...surface,...size.surfaceOverrides?.[surface.id]}))))}:{}),
     };
   });
   const first = variants[0];
@@ -672,6 +735,7 @@ function createCatalogProductSnapshot(type, design, options, allowDraft = false)
       version: 1, typeId: type.id, typeRevision: type.revision, typeSnapshot,
       designVersion: Number.isInteger(design.version) && design.version > 0 ? design.version : 1,
       variants, layouts, selectedColorId: first.colorId, selectedSizeId: first.sizeId,
+      ...(['calendar','backpack'].includes(type.kind)?{selectedSurfaceId:type.surfaces[0].id}:{}),
       ...(options.batchId ? { batchId: options.batchId } : {}),
     },
   };
@@ -739,8 +803,11 @@ export function productHasInk(product) {
     return surface && layoutDrawsInk(layout, surface, selectedColorId);
   });
   if (authoredInk) return true;
+  if ((typeSnapshot.kind === 'calendar' || typeSnapshot.templateKind === 'calendar') && product.catalog.selectedSurfaceId != null
+    && !typeSnapshot.surfaces.some(surface => surface.id === product.catalog.selectedSurfaceId && surface.views.includes('front'))) return false;
   return ['front', 'back'].some(view => {
-    const surface = resolvePrintSurface(product.catalog, view);
+    const selectedId = typeSnapshot.surfaces.find(surface => surface.id === product.catalog.selectedSurfaceId && surface.views.includes(view))?.id;
+    const surface = resolvePrintSurface(product.catalog, view, selectedId);
     if (!surface || layouts.some(layout => layout.surfaceId === surface.id)) return false;
     // Only an absent authoritative layout uses the renderer's per-view flat fallback.
     return Boolean(view === 'back' ? product.backArtworkUrl : product.artworkUrl);
@@ -823,6 +890,8 @@ export function validateCatalogProduct(product) {
     for (const artworkUrl of Object.values(layout.colorArtworks || {})) assertLayerSource(artworkUrl, 'color artwork source');
     return layout.mode != null && !['single', 'opposed', 'continuous'].includes(layout.mode);
   })) fail('Invalid catalog layouts');
+  if(catalog.selectedSurfaceId!=null&&!surfaces.has(catalog.selectedSurfaceId))fail('Invalid selected print surface');
+  if(catalog.typeSnapshot.kind==='calendar'&&layoutSurfaces.size!==13)fail('Calendar requires a layout for every page');
   validateStoreOverrides(product);
   assertCatalogTextRasterBudget(product);
   return product;
@@ -969,6 +1038,9 @@ function implicitLegacyDesignId(productId, designs) {
 
 function createLegacyType(product) {
   const type = createProductType(product.kind, legacyTypeId(product.id), `${shortenGeneratedLabel(product.title, PRODUCT_TITLE_LIMIT - ' (legacy)'.length)} (legacy)`);
+  // Migration preserves the asset identity of the saved legacy product.
+  if (product.templateAssetRevision === undefined) delete type.templateAssetRevision;
+  else type.templateAssetRevision = product.templateAssetRevision;
   const sizeNames = Array.isArray(product.sizes) && product.sizes.length ? product.sizes : ['Default'];
   const colorHex = typeof product.color === 'string' && HEX_COLOR.test(product.color) ? product.color : '#ffffff';
   type.legacyProductId = product.id;
@@ -978,17 +1050,24 @@ function createLegacyType(product) {
   const widthMm = (product.exportWidth || 1800) * 25.4 / 300;
   const heightMm = (product.exportHeight || 2400) * 25.4 / 300;
   const views = product.kind === 'poster' || NONPRINTABLE_BACK_KINDS.has(type.kind) || NONPRINTABLE_BACK_KINDS.has(type.templateKind) ? ['front'] : ['front', 'back'];
-  type.surfaces = views.map(view => ({
-    id: view,
-    name: view === 'front' ? 'Mặt trước legacy' : 'Mặt sau legacy',
-    kind: 'flat',
-    widthMm,
-    heightMm,
-    dpi: 300,
-    safeInsetMm: 0,
-    handleGapMm: 0,
-    views: [view],
-  }));
+  // Calendars retain the factory's semantic pages; front/back cannot represent their month identity.
+  // Legacy export geometry applies to every page without changing saved artwork or placement.
+  type.surfaces = product.kind === 'calendar'
+    ? type.surfaces.map(surface => ({...surface, widthMm, heightMm, dpi: 300, safeInsetMm: 0, handleGapMm: 0}))
+    : views.map(view => ({
+      id: view,
+      name: view === 'front' ? 'Mặt trước legacy' : 'Mặt sau legacy',
+      kind: 'flat',
+      widthMm,
+      heightMm,
+      dpi: 300,
+      safeInsetMm: 0,
+      handleGapMm: 0,
+      views: [view],
+    }));
+  if (product.kind === 'calendar' && Number.isInteger(product.calendarYear) && product.calendarYear >= 1900 && product.calendarYear <= 9999) {
+    type.calendarYear = product.calendarYear;
+  }
   type.createdAt = product.createdAt || type.createdAt;
   type.updatedAt = type.createdAt;
   if (legacyTypeNeedsDraft(type)) type.status = 'draft';
@@ -1151,10 +1230,16 @@ export async function migrateCatalog(store) {
     }, true);
     migrated.catalog.layouts = migrated.catalog.layouts.map(layout => {
       const isBack = layout.surfaceId === 'back';
+      const placement = clone(isBack ? (product.backPlacement || product.placement) : product.placement);
+      // Generated calendar photos render their own rectangle, so migrate the saved image geometry into that layer.
+      const photoPlacement = product.kind === 'calendar'
+        ? Object.fromEntries(['x', 'y', 'width', 'height', 'rotation'].map(field => [field, placement[field]])) : undefined;
       return {
         ...layout,
         artworkUrl: isBack ? (product.backArtworkUrl || '') : (product.artworkUrl || ''),
-        placement: clone(isBack ? (product.backPlacement || product.placement) : product.placement),
+        placement,
+        ...(photoPlacement ? {layers: layout.layers.map(layer => layer.type === 'image' && layer.id === 'calendar-photo'
+          ? {...layer, ...photoPlacement} : layer)} : {}),
       };
     });
     const status = type.status === 'draft' || Number(product.price.toFixed(2)) <= 0 ? 'draft' : (product.status ?? migrated.status);

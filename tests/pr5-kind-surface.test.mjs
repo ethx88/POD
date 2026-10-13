@@ -4,22 +4,24 @@ import test from 'node:test';
 import ts from 'typescript';
 import {createCatalogProduct, createProductType, validateProductType} from '../shared/catalog.mjs';
 import {PRODUCT_LABELS} from '../shared/types.ts';
-import {defaultPrintZone, resolveSurfaceZone} from '../shared/print-layout.mjs';
+import {defaultPrintZone, fitLayerToSurfaces, resolveSurfaceZone} from '../shared/print-layout.mjs';
+import {createCalendarLayers} from '../shared/calendar.mjs';
 import {PRODUCT_SURFACES} from '../src/lib/product-surfaces.mjs';
 
 const text = readFileSync(new URL('../src/pages/ProductTypes.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('ProductTypes.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const SAMPLE_PLACEMENT = Function(`return (${ast.statements.filter(ts.isVariableStatement).flatMap(statement => [...statement.declarationList.declarations]).find(node => node.name.getText(ast) === 'SAMPLE_PLACEMENT').initializer.getText(ast)});`)();
 function renderers() {
-  const names = ['metadataText', 'surfaceView', 'surfaceZone', 'InfoTab', 'SurfacesTab'], declarations = [], components = new Set();
+  const names = ['typePreviewCatalog', 'metadataText', 'surfaceView', 'surfaceZone', 'InfoTab', 'SurfacesTab'], declarations = [], components = new Set();
   function visit(node) {
     if (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) declarations.push(node.getText(ast));
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {const name = node.tagName.getText(ast); if (/^[A-Z]\w*$/.test(name)) components.add(name);}
     ts.forEachChild(node, visit);
   }
   visit(ast); assert.equal(declarations.length, names.length);
-  const bindings = {
+  const bindings = {SAMPLE_PLACEMENT,
     ...Object.fromEntries([...components].map(name => [name, name])),
-    PRODUCT_SURFACES, PRODUCT_LABELS, KINDS: Object.keys(PRODUCT_LABELS), clone: structuredClone, createProductType, defaultPrintZone, resolveSurfaceZone,
+    PRODUCT_SURFACES, PRODUCT_LABELS, KINDS: Object.keys(PRODUCT_LABELS), clone: structuredClone, createProductType, createCalendarLayers, defaultPrintZone, fitLayerToSurfaces, resolveSurfaceZone,
     React: {createElement(type, props, ...children) {return {type: typeof type === 'function' ? type.name : type, props: {...props, children}};}},
     useState: initial => [initial, () => {}], useMemo: recipe => recipe(), useCallback: callback => callback,
     uid: () => 'new-surface',
@@ -128,4 +130,32 @@ test('empty front-only drafts can recover a front surface and unsupported existi
   const back = elements(controls, 'button').find(button => button.props.key === 'back');
   assert.equal(back.props.disabled, false, 'removing an unsupported saved back remains possible');
   back.props.onClick(); assert.deepEqual(cleanup.draft.surfaces[0].views, ['front']); validateProductType(cleanup.draft);
+});
+
+
+test('calendar kind reset preserves the year and exactly thirteen protected pages through a roundtrip', () => {
+  const state = harness(createProductType('tshirt'));
+  state.kind('calendar');
+  const defaults = createProductType('calendar');
+  assert.equal(state.draft.calendarYear, defaults.calendarYear);
+  assert.deepEqual(state.draft.surfaces, defaults.surfaces);
+  assert.equal(state.draft.surfaces.length, 13);
+  validateProductType(JSON.parse(JSON.stringify(state.draft)));
+  const controls = state.surfaces();
+  assert.equal(elements(controls, 'button').some(button => button.props.className === 'pt-add-surface'), false);
+  assert.equal(elements(controls, 'button').some(button => button.props.key === 'back'), false);
+  assert.equal(elements(controls, 'button').some(button => button.props.className === 'button danger-outline small'), false);
+  const mode = elements(controls, 'select').find(control => control.props.value === state.draft.surfaces[0].kind);
+  assert.equal(mode.props.disabled, true);
+  const names = ['addSurface', 'removeSurface', 'toggleView'], declarations = [];
+  function visit(node) {if (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) declarations.push(node.getText(ast)); ts.forEachChild(node, visit);}
+  visit(ast); assert.equal(declarations.length, 3);
+  const bindings = {draft: state.draft, surface: state.draft.surfaces[0], notify() {}, update() {throw new Error('Calendar pages cannot be added, removed or reassigned');}};
+  const compiled = ts.transpileModule(`${declarations.join('\n')}\nreturn {${names.join(',')}};`, {compilerOptions: {target: ts.ScriptTarget.ES2022}}).outputText;
+  const callbacks = Function(...Object.keys(bindings), compiled)(...Object.values(bindings));
+  callbacks.addSurface(); callbacks.removeSurface(); callbacks.toggleView('back');
+  assert.equal(state.draft.surfaces.length, 13);
+  state.kind('mug'); assert.equal(state.draft.calendarYear, undefined);
+  assert.deepEqual(state.draft.surfaces, createProductType('mug').surfaces);
+  validateProductType(JSON.parse(JSON.stringify(state.draft)));
 });

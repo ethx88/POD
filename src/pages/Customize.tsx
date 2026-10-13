@@ -39,7 +39,12 @@ export function CustomizePage() {
   const selectedProduct = draft ?? state.products.find((item) => item.id === selected) ?? null;
   const needsCatalogRepair = Boolean(selectedProduct?.catalog) && !hasCatalogSnapshot(selectedProduct ?? undefined);
   const product = needsCatalogRepair ? null : selectedProduct;
-  const preview = useMemo(() => product ? customizationArtwork(product) : null, [product?.catalog, product?.color, product?.artworkUrl, product?.placement, product?.exportWidth, product?.exportHeight]);
+  const previewState = useMemo(() => {
+    try {return {preview: product ? customizationArtwork(product) : null, error: ''};}
+    catch (cause) {return {preview: null, error: (cause as Error).message};}
+  }, [product?.catalog, product?.color, product?.artworkUrl, product?.placement, product?.exportWidth, product?.exportHeight]);
+  const preview = previewState.preview;
+  const previewError = previewState.error;
   const [artwork, setArtwork] = useState<{source: typeof preview; url: string} | null>(null);
   useEffect(() => {
     if (!preview) return;
@@ -105,7 +110,7 @@ export function CustomizePage() {
   }
 
   async function save(openPreview = false) {
-    if (busyRef.current || !product) return;
+    if (busyRef.current || !product || (openPreview && !preview)) return;
     busyRef.current = true;
     setBusy(true);
     try {
@@ -139,7 +144,7 @@ export function CustomizePage() {
   }
 
   async function attachToShopify() {
-    if (busyRef.current || !product || !storeId || !slots.length || product.status !== 'synced') return;
+    if (busyRef.current || !product || !preview || !storeId || !slots.length || product.status !== 'synced') return;
     busyRef.current = true;
     setBusy(true);
     try {
@@ -178,7 +183,7 @@ export function CustomizePage() {
         actions={product && (
           <>
             <button type="button" className="button" disabled={busy} onClick={() => save()}><Save size={16} />Lưu template</button>
-            <button type="button" className="button primary" disabled={busy || !slots.length} onClick={() => save(true)}>
+            <button type="button" className="button primary" disabled={busy || !slots.length || !preview} onClick={() => save(true)}>
               <ExternalLink size={16} />Preview khách hàng
             </button>
           </>
@@ -210,7 +215,7 @@ export function CustomizePage() {
             <button
               type="button"
               className="button primary"
-              disabled={busy || !slots.length || !storeId || product?.status !== 'synced'}
+              disabled={busy || !preview || !slots.length || !storeId || product?.status !== 'synced'}
               onClick={attachToShopify}
             ><ExternalLink size={15} />Gắn lên Shopify</button>
             <span className="lock"><Lock size={13} />Khách chỉ thay nội dung, bố cục được khóa</span>
@@ -246,10 +251,11 @@ export function CustomizePage() {
 
               <div className="canvas-stage">
                 <div className="canvas-caption">
-                  <span>{preview?.view === 'back' ? 'Mặt sau' : 'Mặt trước'}</span>
-                  <span>{preview?.width ?? 1800} × {preview?.height ?? 2400} px</span>
+                  <span>{preview ? (preview.view === 'back' ? 'Mặt sau' : 'Mặt trước') : 'Chưa có vùng in hợp lệ'}</span>
+                  {preview && <span>{preview.width} × {preview.height} px</span>}
                 </div>
-                <div className="customize-canvas checker" style={{aspectRatio: `${preview?.width ?? 1800} / ${preview?.height ?? 2400}`}}>
+                {previewError && <p className="message error" role="alert">{previewError} Chỉnh trang lịch trong editor sản phẩm rồi mở lại Cá nhân hóa.</p>}
+                {preview && <div className="customize-canvas checker" style={{aspectRatio: `${preview?.width ?? 1800} / ${preview?.height ?? 2400}`}}>
                   {artwork?.source === preview && <img className="base-artwork" src={artwork.url} alt="Toàn bộ lớp thiết kế" style={{left: 0, top: 0, width: '100%', height: '100%'}} />}
                   {slots.map((item, index) => (
                     <button disabled={busy}
@@ -269,7 +275,7 @@ export function CustomizePage() {
                       <i>{index + 1}</i>
                     </button>
                   ))}
-                </div>
+                </div>}
                 <p className="canvas-hint">Các khung đánh dấu chỉ hiển thị trong editor.</p>
               </div>
 
@@ -352,14 +358,24 @@ export function CustomizePage() {
 // Slots share the customer's front print surface, or the sole back surface when no front exists.
 function customizationArtwork(product: Product) {
   const catalog = product.catalog;
-  const frontSurface = resolvePrintSurface(catalog, 'front');
+  const frontSurfaces = catalog?.typeSnapshot.surfaces.filter((item) => item.views.includes('front'));
+  const selectedFront = frontSurfaces?.find((item) => item.id === catalog?.selectedSurfaceId);
+  const calendar = catalog?.typeSnapshot.kind === 'calendar' || catalog?.typeSnapshot.templateKind === 'calendar';
+  // An omitted page uses the same first-front fallback as the print renderer.
+  // Explicit stale or back-only selections must still fail closed.
+  if (calendar && (!frontSurfaces?.length || (catalog?.selectedSurfaceId !== undefined && !selectedFront))) throw new Error('Chọn trang lịch hợp lệ trước khi cá nhân hóa.');
+  const slotSurface = selectedFront ?? frontSurfaces?.[0];
+  const frontSurface = slotSurface ? resolvePrintSurface(catalog, 'front', slotSurface.id) : undefined;
   const surface = frontSurface ?? resolvePrintSurface(catalog, 'back');
   const view = frontSurface || !surface ? 'front' : 'back';
   const layout = surface ? catalog?.layouts.find((item) => item.surfaceId === surface.id) : undefined;
   const width = surface ? Math.max(1, Math.round(surface.widthMm * surface.dpi / 25.4)) : product.exportWidth ?? 1800;
   const height = surface ? Math.max(1, Math.round(surface.heightMm * surface.dpi / 25.4)) : product.exportHeight ?? 2400;
-  const fallback: Layer[] = product.artworkUrl ? [{id: 'legacy-front', type: 'image', name: 'Thiết kế', visible: true, locked: false, src: product.artworkUrl, ...product.placement}] : [];
-  const primary = layout ? (layout.layers?.length ? layersForColor(layout, catalog!.selectedColorId) : layersFromLayout({...layout, artworkUrl: resolveLayoutArtwork(layout, catalog!.selectedColorId)})) : catalog ? [] : fallback;
+  const fallbackArtwork = view === 'back' ? product.backArtworkUrl : product.artworkUrl;
+  const fallbackPlacement = view === 'back' ? product.backPlacement ?? product.placement : product.placement;
+  const ownsFallback = !catalog || catalog.selectedSurfaceId === undefined || catalog.selectedSurfaceId === surface?.id;
+  const fallback: Layer[] = ownsFallback && fallbackArtwork ? [{id: 'legacy-front', type: 'image', name: 'Thiết kế', visible: true, locked: false, src: fallbackArtwork, ...fallbackPlacement}] : [];
+  const primary = layout ? (layout.layers?.length ? layersForColor(layout, catalog!.selectedColorId, catalog!.variants.find((variant) => variant.colorId === catalog!.selectedColorId && variant.sizeId === catalog!.selectedSizeId)?.colorHex || product.color) : layersFromLayout({...layout, artworkUrl: resolveLayoutArtwork(layout, catalog!.selectedColorId)})) : fallback;
   let layers = primary;
   const flat = !layout?.layers?.length;
   let imageFit: CompositeOptions['imageFit'] = flat ? 'contain' : 'fill';

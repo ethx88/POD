@@ -28,16 +28,16 @@ export function catalogSyncFingerprint(product, storeId) {
   const {revision, status, createdAt, updatedAt, slots, storeOverrides, ...content} = product;
   if (hasCatalogSnapshot(product)) {
     // Catalog listings read the complete variant/layout set, not the editor's preview selection.
-    const {selectedColorId, selectedSizeId, ...catalog} = product.catalog;
+    const {selectedColorId, selectedSizeId, selectedSurfaceId, ...catalog} = product.catalog;
     content.catalog = catalog;
     for (const key of ['color', 'price', 'sizes']) delete content[key];
     const surfaces = catalog.typeSnapshot?.surfaces || [];
-    const front = surfaces.find(surface => surface.views.includes('front')) || surfaces[0];
-    const back = surfaces.find(surface => surface.views.includes('back'));
+    const front = surfaces.filter(surface => surface.views.includes('front'));
+    const back = surfaces.filter(surface => surface.views.includes('back'));
     const covered = surface => surface && catalog.layouts?.some(layout => layout.surfaceId === surface.id);
-    // Missing catalog layouts still render flat product fields; keep those fallback inputs in scope.
-    if (covered(front)) for (const key of ['artworkUrl', 'designId', 'placement']) delete content[key];
-    if (covered(back)) for (const key of ['backArtworkUrl', 'backPlacement']) delete content[key];
+    // Any eligible panel can be selected and consume flat fallback. Keep this independent of preview selection.
+    if ((front.length ? front.every(covered) : covered(surfaces[0]))) for (const key of ['artworkUrl', 'designId', 'placement']) delete content[key];
+    if (back.length && back.every(covered)) for (const key of ['backArtworkUrl', 'backPlacement']) delete content[key];
     if (surfaces.length && surfaces.every(covered)) for (const key of ['exportWidth', 'exportHeight']) delete content[key];
     const override = storeId === undefined ? undefined : storeOverrides?.[storeId];
     if (override) {
@@ -281,6 +281,7 @@ function validateMockupRecipes(record, existing) {
     } else {
       if (recipe.version !== 1 || recipe.projection !== 'lifestyle-quad-v1') throw new HttpError(400, 'Invalid lifestyle recipe version');
       assertString(recipe.compositor, 'lifestyleRecipe.compositor', {max: 240});
+      if (recipe.fallbackRasterization !== undefined && recipe.fallbackRasterization !== 'physical-panel-v1' && JSON.stringify(recipe) !== JSON.stringify(existing?.[field])) throw new HttpError(400, 'Invalid lifestyle fallback rasterization');
       validateMockupComposition(recipe, field, JSON.stringify(recipe) === JSON.stringify(existing?.[field]));
     }
     if (recipe.surfaceId !== undefined) assertId(recipe.surfaceId);
@@ -348,6 +349,7 @@ function validateRecord(collection, record, existing) {
     validateProductDescription(record);
     if (record.mockupBackgroundColor !== undefined && (typeof record.mockupBackgroundColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(record.mockupBackgroundColor))) throw new HttpError(400, 'Invalid mockup background: use a 6-digit hex color');
     if (!PRODUCT_KIND_SET.has(record.kind)) throw new HttpError(400, 'Invalid product kind');
+    if (record.templateAssetRevision !== undefined && !(record.kind === 'pet-bowl' && record.templateAssetRevision === 'pet-bowl-r2')) throw new HttpError(400, 'Unsupported template asset revision');
     assertFinite(record.price, 'price');
     if (record.price < 0) throw new HttpError(400, 'Invalid price');
     const exportWidth = record.exportWidth ?? 1800;
@@ -763,10 +765,19 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           return sendJson(res, 200, await orderWriter.commitOrderRecord({...existing, reviewStatus: body.reviewStatus}, existing), origin);
         }
         let record = { ...existing, ...body, id };
+        // An explicit catalog edit replaces the legacy-only revision with its captured snapshot revision.
+        if (collection === 'products' && existing?.kind === 'pet-bowl' && existing.templateAssetRevision === 'pet-bowl-r2'
+          && Object.hasOwn(body, 'catalog') && body.catalog && !Object.hasOwn(body, 'templateAssetRevision')) delete record.templateAssetRevision;
         if (collection === 'products' && hasCatalogSnapshot(existing) && !record.catalog) {
           throw new HttpError(400, 'A valid catalog snapshot cannot be cleared; edit its catalog fields explicitly');
         }
         if (collection === 'productTypes') {
+          // Omitted old-kind metadata is cleared only when the type actually changes kind.
+          if (existing && record.kind !== existing.kind) {
+            if (existing.kind === 'calendar' && record.kind !== 'calendar' && !Object.hasOwn(body, 'calendarYear')) delete record.calendarYear;
+            if (existing.kind === 'pet-bowl' && record.kind !== 'pet-bowl' && !Object.hasOwn(body, 'templateAssetRevision')) delete record.templateAssetRevision;
+          }
+          if (Object.hasOwn(body, 'calendarYear') && body.calendarYear === null) throw new HttpError(400, 'Invalid calendar year');
           if (existing) {
             if (!Number.isInteger(body.revision) || body.revision !== existing.revision) throw new HttpError(409, 'Product type revision conflict');
             record = { ...record, revision: existing.revision + 1, createdAt: existing.createdAt, updatedAt: new Date().toISOString() };

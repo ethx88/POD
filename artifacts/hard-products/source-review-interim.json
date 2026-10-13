@@ -1,0 +1,752 @@
+{
+  "version": 1,
+  "reviewedAt": "2026-10-02T04:06:56.646Z",
+  "status": "interim-source-and-compiler-review",
+  "reviewer": "independent-review-agent",
+  "scope": {
+    "kinds": [
+      "backpack",
+      "socks",
+      "calendar",
+      "bucket-hat"
+    ],
+    "sourceCount": 8,
+    "sourceOrder": "provenance.sources order filtered to four reviewed kinds",
+    "sourceFilesInspected": 8,
+    "pairSheetsInspected": 4,
+    "sourceEdgeSheetsInspected": 4,
+    "compilerFullSizePreviewsInspected": 32,
+    "compilerEdgeSheets4xInspected": 32,
+    "docsRead": [
+      "docs/PRODUCT-TEMPLATE-WORKFLOW.md",
+      "docs/PHOTO-ASSETS.md current native-alpha-v4 section"
+    ],
+    "excluded": [
+      "pet-bowl",
+      "runtime app acceptance",
+      "final publication approval"
+    ],
+    "sourceDarkWarmFullSizeCompositesInspected": 16
+  },
+  "summary": {
+    "passCount": 8,
+    "failCount": 0,
+    "warningCount": 22,
+    "findingCount": 0,
+    "finalPublishApproval": false,
+    "runtimeAcceptance": "pending",
+    "fourBackgroundAcceptance": "source-only-pass-runtime-pending",
+    "sourceFourBackgroundAcceptance": "pass",
+    "compilerFourBackgroundMatrixAcceptance": "pending",
+    "sourceApproval": "approved-for-four-reviewed-kinds"
+  },
+  "provenancePath": "assets/product-sources/hard-products/provenance.json",
+  "qaPath": "artifacts/hard-products/source-qa/report.json",
+  "sources": [
+    {
+      "order": 0,
+      "name": "backpack-front",
+      "revision": "v1",
+      "path": "assets/product-sources/hard-products/backpack-front-v1.png",
+      "sha256": "a64ce632ca40ca2eaf0bdb63ea0afd47c909786fa22d647ce9d8df108397ac18",
+      "hashMatchesProvenance": true,
+      "hashMatchesCompiler": true,
+      "status": "pass",
+      "scope": "source-and-compiler-visual-interim",
+      "visualObservation": "Cặp balo cùng cấu trúc, scale và camera. Khoảng trống quai mở đúng alpha. Panel chính và túi ngoài có vị trí vật lý tách biệt; mapping artwork thực tế còn cần WebP app.",
+      "checks": {
+        "nativeRgba": true,
+        "fullSizeSourceInspected": true,
+        "pairInspected": true,
+        "sourceEdges3xInspected": true,
+        "compilerFourColorsFullSizeInspected": true,
+        "compilerFourColorsEdges4xInspected": true,
+        "truncation": false,
+        "broadHalo": false,
+        "visibleLooseParticles": false,
+        "openingGeometryDefect": false,
+        "bakedBackgroundObserved": false,
+        "printQuadWithinPhysicalRegion": true,
+        "sourceDarkFullSizeInspected": true,
+        "sourceWarmFullSizeInspected": true,
+        "sourceBackgroundReviewPassed": true
+      },
+      "warningsAdjudication": [
+        {
+          "severity": "warning",
+          "code": "sub-threshold-alpha-dust-on-border",
+          "pixels": 13,
+          "maximumAlpha": 1,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Border chỉ alpha=1, không thấy hạt trên pair xanh hoặc preview; không cho phép threshold/morphology source. Crop compiler chỉ bỏ alpha=1 ngoài cửa sổ và ghi discardedAlpha."
+        },
+        {
+          "severity": "warning",
+          "code": "source-margin-below-review-target",
+          "minimumMargin": 95,
+          "minimumMarginRatio": 0.06914119359534207,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Margin thấp hơn target khuyến nghị 12%, nhưng full-size cho thấy sản phẩm nguyên vẹn, không cắt biên; compiler stage có khoảng trống bố cục."
+        },
+        {
+          "severity": "warning",
+          "code": "small-disconnected-alpha-components",
+          "componentCount": 30,
+          "disconnectedPixels": 82,
+          "obviousCount": 0,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Các component gần contour có alpha thấp, không thấy hạt rời trên ảnh full-size, source edges 3x hoặc compiler edges 4x. Giữ pixel source nguyên bản."
+        }
+      ],
+      "evidencePaths": [
+        "assets/product-sources/hard-products/backpack-front-v1.png",
+        "artifacts/hard-products/source-qa/pairs/backpack-pair.png",
+        "artifacts/hard-products/source-qa/edges/backpack-edges-3x.png",
+        "artifacts/product-templates/backpack/front/preview-white.png",
+        "artifacts/product-templates/backpack/front/edges/white-edges-4x.png",
+        "artifacts/product-templates/backpack/front/preview-red.png",
+        "artifacts/product-templates/backpack/front/edges/red-edges-4x.png",
+        "artifacts/product-templates/backpack/front/preview-navy.png",
+        "artifacts/product-templates/backpack/front/edges/navy-edges-4x.png",
+        "artifacts/product-templates/backpack/front/preview-black.png",
+        "artifacts/product-templates/backpack/front/edges/black-edges-4x.png",
+        "artifacts/product-templates/backpack/manifest.json",
+        "artifacts/hard-products/source-backgrounds/backpack-front-dark.png",
+        "artifacts/hard-products/source-backgrounds/backpack-front-warm.png"
+      ],
+      "compilerSourceCrop": {
+        "left": 150,
+        "top": 64,
+        "width": 849,
+        "height": 1212,
+        "mode": "native-alpha-content-window",
+        "framingAlphaThreshold": 2,
+        "margin": 29,
+        "discardedAlpha": {
+          "nonZeroPixels": 176,
+          "alphaSum": 176,
+          "maxAlpha": 1
+        }
+      },
+      "limits": [
+        "Compiler đã xem đủ bốn màu sản phẩm trên nền trung tính; chưa xem toàn bộ ma trận compiler/runtime bốn màu nhân bốn nền.",
+        "Không chứng minh save/reload hoặc export WebP thật từ app."
+      ],
+      "backgroundObservation": "Ảnh native trên nền tối và nền ấm giữ contour sạch; không thấy broad halo, hạt rời hay lỗ bị bít. Nguồn đã xem thêm trên nền xanh ở pair và nền sáng qua compiler."
+    },
+    {
+      "order": 1,
+      "name": "backpack-back",
+      "revision": "v1",
+      "path": "assets/product-sources/hard-products/backpack-back-v1.png",
+      "sha256": "c3d2bfc3291c76024ebcd448e95b7506b2542521a9988f168496db2b4c6f3cfb",
+      "hashMatchesProvenance": true,
+      "hashMatchesCompiler": true,
+      "status": "pass",
+      "scope": "source-and-compiler-visual-interim",
+      "visualObservation": "Cặp balo cùng cấu trúc, scale và camera. Khoảng trống quai mở đúng alpha. Panel chính và túi ngoài có vị trí vật lý tách biệt; mapping artwork thực tế còn cần WebP app.",
+      "checks": {
+        "nativeRgba": true,
+        "fullSizeSourceInspected": true,
+        "pairInspected": true,
+        "sourceEdges3xInspected": true,
+        "compilerFourColorsFullSizeInspected": true,
+        "compilerFourColorsEdges4xInspected": true,
+        "truncation": false,
+        "broadHalo": false,
+        "visibleLooseParticles": false,
+        "openingGeometryDefect": false,
+        "bakedBackgroundObserved": false,
+        "printQuadWithinPhysicalRegion": true,
+        "sourceDarkFullSizeInspected": true,
+        "sourceWarmFullSizeInspected": true,
+        "sourceBackgroundReviewPassed": true
+      },
+      "warningsAdjudication": [
+        {
+          "severity": "warning",
+          "code": "source-margin-below-review-target",
+          "minimumMargin": 90,
+          "minimumMarginRatio": 0.06550218340611354,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Margin thấp hơn target khuyến nghị 12%, nhưng full-size cho thấy sản phẩm nguyên vẹn, không cắt biên; compiler stage có khoảng trống bố cục."
+        },
+        {
+          "severity": "warning",
+          "code": "small-disconnected-alpha-components",
+          "componentCount": 32,
+          "disconnectedPixels": 63,
+          "obviousCount": 0,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Các component gần contour có alpha thấp, không thấy hạt rời trên ảnh full-size, source edges 3x hoặc compiler edges 4x. Giữ pixel source nguyên bản."
+        }
+      ],
+      "evidencePaths": [
+        "assets/product-sources/hard-products/backpack-back-v1.png",
+        "artifacts/hard-products/source-qa/pairs/backpack-pair.png",
+        "artifacts/hard-products/source-qa/edges/backpack-edges-3x.png",
+        "artifacts/product-templates/backpack/back/preview-white.png",
+        "artifacts/product-templates/backpack/back/edges/white-edges-4x.png",
+        "artifacts/product-templates/backpack/back/preview-red.png",
+        "artifacts/product-templates/backpack/back/edges/red-edges-4x.png",
+        "artifacts/product-templates/backpack/back/preview-navy.png",
+        "artifacts/product-templates/backpack/back/edges/navy-edges-4x.png",
+        "artifacts/product-templates/backpack/back/preview-black.png",
+        "artifacts/product-templates/backpack/back/edges/black-edges-4x.png",
+        "artifacts/product-templates/backpack/manifest.json",
+        "artifacts/hard-products/source-backgrounds/backpack-back-dark.png",
+        "artifacts/hard-products/source-backgrounds/backpack-back-warm.png"
+      ],
+      "compilerSourceCrop": {
+        "left": 0,
+        "top": 0,
+        "width": 1145,
+        "height": 1374,
+        "mode": "full-source"
+      },
+      "limits": [
+        "Compiler đã xem đủ bốn màu sản phẩm trên nền trung tính; chưa xem toàn bộ ma trận compiler/runtime bốn màu nhân bốn nền.",
+        "Không chứng minh save/reload hoặc export WebP thật từ app."
+      ],
+      "backgroundObservation": "Ảnh native trên nền tối và nền ấm giữ contour sạch; không thấy broad halo, hạt rời hay lỗ bị bít. Nguồn đã xem thêm trên nền xanh ở pair và nền sáng qua compiler."
+    },
+    {
+      "order": 2,
+      "name": "socks-front",
+      "revision": "v1",
+      "path": "assets/product-sources/hard-products/socks-front-v1.png",
+      "sha256": "c73d097c16de33a4b15ca1f545624c1d26df4e92362b6485fd0b04da662038b8",
+      "hashMatchesProvenance": true,
+      "hashMatchesCompiler": true,
+      "status": "pass",
+      "scope": "source-and-compiler-visual-interim",
+      "visualObservation": "Hai mặt bên trái/phải cùng loại tất cổ cao, chiều cao cổ và đường gót/mũi tương thích. Vùng in khai báo nằm trên ống tất dưới bo cổ, trước vùng gót.",
+      "checks": {
+        "nativeRgba": true,
+        "fullSizeSourceInspected": true,
+        "pairInspected": true,
+        "sourceEdges3xInspected": true,
+        "compilerFourColorsFullSizeInspected": true,
+        "compilerFourColorsEdges4xInspected": true,
+        "truncation": false,
+        "broadHalo": false,
+        "visibleLooseParticles": false,
+        "openingGeometryDefect": false,
+        "bakedBackgroundObserved": false,
+        "printQuadWithinPhysicalRegion": true,
+        "sourceDarkFullSizeInspected": true,
+        "sourceWarmFullSizeInspected": true,
+        "sourceBackgroundReviewPassed": true
+      },
+      "warningsAdjudication": [
+        {
+          "severity": "warning",
+          "code": "sub-threshold-alpha-dust-on-border",
+          "pixels": 77,
+          "maximumAlpha": 1,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Border chỉ alpha=1, không thấy hạt trên pair xanh hoặc preview; không cho phép threshold/morphology source. Crop compiler chỉ bỏ alpha=1 ngoài cửa sổ và ghi discardedAlpha."
+        },
+        {
+          "severity": "warning",
+          "code": "source-margin-below-review-target",
+          "minimumMargin": 91,
+          "minimumMarginRatio": 0.07120500782472614,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Margin thấp hơn target khuyến nghị 12%, nhưng full-size cho thấy sản phẩm nguyên vẹn, không cắt biên; compiler stage có khoảng trống bố cục."
+        },
+        {
+          "severity": "warning",
+          "code": "small-disconnected-alpha-components",
+          "componentCount": 22,
+          "disconnectedPixels": 33,
+          "obviousCount": 0,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Các component gần contour có alpha thấp, không thấy hạt rời trên ảnh full-size, source edges 3x hoặc compiler edges 4x. Giữ pixel source nguyên bản."
+        }
+      ],
+      "evidencePaths": [
+        "assets/product-sources/hard-products/socks-front-v1.png",
+        "artifacts/hard-products/source-qa/pairs/socks-pair.png",
+        "artifacts/hard-products/source-qa/edges/socks-edges-3x.png",
+        "artifacts/product-templates/socks/front/preview-white.png",
+        "artifacts/product-templates/socks/front/edges/white-edges-4x.png",
+        "artifacts/product-templates/socks/front/preview-red.png",
+        "artifacts/product-templates/socks/front/edges/red-edges-4x.png",
+        "artifacts/product-templates/socks/front/preview-navy.png",
+        "artifacts/product-templates/socks/front/edges/navy-edges-4x.png",
+        "artifacts/product-templates/socks/front/preview-black.png",
+        "artifacts/product-templates/socks/front/edges/black-edges-4x.png",
+        "artifacts/product-templates/socks/manifest.json",
+        "artifacts/hard-products/source-backgrounds/socks-front-dark.png",
+        "artifacts/hard-products/source-backgrounds/socks-front-warm.png"
+      ],
+      "compilerSourceCrop": {
+        "left": 181,
+        "top": 86,
+        "width": 948,
+        "height": 1137,
+        "mode": "native-alpha-content-window",
+        "framingAlphaThreshold": 2,
+        "margin": 28,
+        "discardedAlpha": {
+          "nonZeroPixels": 425,
+          "alphaSum": 425,
+          "maxAlpha": 1
+        }
+      },
+      "limits": [
+        "Compiler đã xem đủ bốn màu sản phẩm trên nền trung tính; chưa xem toàn bộ ma trận compiler/runtime bốn màu nhân bốn nền.",
+        "Không chứng minh save/reload hoặc export WebP thật từ app."
+      ],
+      "backgroundObservation": "Ảnh native trên nền tối và nền ấm giữ contour sạch; không thấy broad halo, hạt rời hay lỗ bị bít. Nguồn đã xem thêm trên nền xanh ở pair và nền sáng qua compiler."
+    },
+    {
+      "order": 3,
+      "name": "socks-back",
+      "revision": "v1",
+      "path": "assets/product-sources/hard-products/socks-back-v1.png",
+      "sha256": "7a231afd278c65ad193db532195e7986a95419db95eb7b77040b19ab49209859",
+      "hashMatchesProvenance": true,
+      "hashMatchesCompiler": true,
+      "status": "pass",
+      "scope": "source-and-compiler-visual-interim",
+      "visualObservation": "Hai mặt bên trái/phải cùng loại tất cổ cao, chiều cao cổ và đường gót/mũi tương thích. Vùng in khai báo nằm trên ống tất dưới bo cổ, trước vùng gót.",
+      "checks": {
+        "nativeRgba": true,
+        "fullSizeSourceInspected": true,
+        "pairInspected": true,
+        "sourceEdges3xInspected": true,
+        "compilerFourColorsFullSizeInspected": true,
+        "compilerFourColorsEdges4xInspected": true,
+        "truncation": false,
+        "broadHalo": false,
+        "visibleLooseParticles": false,
+        "openingGeometryDefect": false,
+        "bakedBackgroundObserved": false,
+        "printQuadWithinPhysicalRegion": true,
+        "sourceDarkFullSizeInspected": true,
+        "sourceWarmFullSizeInspected": true,
+        "sourceBackgroundReviewPassed": true
+      },
+      "warningsAdjudication": [
+        {
+          "severity": "warning",
+          "code": "sub-threshold-alpha-dust-on-border",
+          "pixels": 25,
+          "maximumAlpha": 1,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Border chỉ alpha=1, không thấy hạt trên pair xanh hoặc preview; không cho phép threshold/morphology source. Crop compiler chỉ bỏ alpha=1 ngoài cửa sổ và ghi discardedAlpha."
+        },
+        {
+          "severity": "warning",
+          "code": "source-margin-below-review-target",
+          "minimumMargin": 99,
+          "minimumMarginRatio": 0.07746478873239436,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Margin thấp hơn target khuyến nghị 12%, nhưng full-size cho thấy sản phẩm nguyên vẹn, không cắt biên; compiler stage có khoảng trống bố cục."
+        },
+        {
+          "severity": "warning",
+          "code": "small-disconnected-alpha-components",
+          "componentCount": 23,
+          "disconnectedPixels": 44,
+          "obviousCount": 0,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Các component gần contour có alpha thấp, không thấy hạt rời trên ảnh full-size, source edges 3x hoặc compiler edges 4x. Giữ pixel source nguyên bản."
+        }
+      ],
+      "evidencePaths": [
+        "assets/product-sources/hard-products/socks-back-v1.png",
+        "artifacts/hard-products/source-qa/pairs/socks-pair.png",
+        "artifacts/hard-products/source-qa/edges/socks-edges-3x.png",
+        "artifacts/product-templates/socks/back/preview-white.png",
+        "artifacts/product-templates/socks/back/edges/white-edges-4x.png",
+        "artifacts/product-templates/socks/back/preview-red.png",
+        "artifacts/product-templates/socks/back/edges/red-edges-4x.png",
+        "artifacts/product-templates/socks/back/preview-navy.png",
+        "artifacts/product-templates/socks/back/edges/navy-edges-4x.png",
+        "artifacts/product-templates/socks/back/preview-black.png",
+        "artifacts/product-templates/socks/back/edges/black-edges-4x.png",
+        "artifacts/product-templates/socks/manifest.json",
+        "artifacts/hard-products/source-backgrounds/socks-back-dark.png",
+        "artifacts/hard-products/source-backgrounds/socks-back-warm.png"
+      ],
+      "compilerSourceCrop": {
+        "left": 0,
+        "top": 0,
+        "width": 1230,
+        "height": 1278,
+        "mode": "full-source"
+      },
+      "limits": [
+        "Compiler đã xem đủ bốn màu sản phẩm trên nền trung tính; chưa xem toàn bộ ma trận compiler/runtime bốn màu nhân bốn nền.",
+        "Không chứng minh save/reload hoặc export WebP thật từ app."
+      ],
+      "backgroundObservation": "Ảnh native trên nền tối và nền ấm giữ contour sạch; không thấy broad halo, hạt rời hay lỗ bị bít. Nguồn đã xem thêm trên nền xanh ở pair và nền sáng qua compiler."
+    },
+    {
+      "order": 4,
+      "name": "bucket-hat-front",
+      "revision": "v3",
+      "path": "assets/product-sources/hard-products/bucket-hat-front-v3.png",
+      "sha256": "6075edf163159bdb3e7bdfe579877ff43d9dca19b5c40641c8ca06703a9f0757",
+      "hashMatchesProvenance": true,
+      "hashMatchesCompiler": true,
+      "status": "pass",
+      "scope": "source-and-compiler-visual-interim",
+      "visualObservation": "Front có panel liền, back có seam giữa hợp lý. Bề rộng vành/crown giữa hai view tương thích. Quad nằm trên crown và phía trên seam vành.",
+      "checks": {
+        "nativeRgba": true,
+        "fullSizeSourceInspected": true,
+        "pairInspected": true,
+        "sourceEdges3xInspected": true,
+        "compilerFourColorsFullSizeInspected": true,
+        "compilerFourColorsEdges4xInspected": true,
+        "truncation": false,
+        "broadHalo": false,
+        "visibleLooseParticles": false,
+        "openingGeometryDefect": false,
+        "bakedBackgroundObserved": false,
+        "printQuadWithinPhysicalRegion": true,
+        "sourceDarkFullSizeInspected": true,
+        "sourceWarmFullSizeInspected": true,
+        "sourceBackgroundReviewPassed": true
+      },
+      "warningsAdjudication": [
+        {
+          "severity": "warning",
+          "code": "sub-threshold-alpha-dust-on-border",
+          "pixels": 19,
+          "maximumAlpha": 1,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Border chỉ alpha=1, không thấy hạt trên pair xanh hoặc preview; không cho phép threshold/morphology source. Crop compiler chỉ bỏ alpha=1 ngoài cửa sổ và ghi discardedAlpha."
+        },
+        {
+          "severity": "warning",
+          "code": "source-margin-below-review-target",
+          "minimumMargin": 89,
+          "minimumMarginRatio": 0.06146408839779006,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Margin thấp hơn target khuyến nghị 12%, nhưng full-size cho thấy sản phẩm nguyên vẹn, không cắt biên; compiler stage có khoảng trống bố cục."
+        },
+        {
+          "severity": "warning",
+          "code": "small-disconnected-alpha-components",
+          "componentCount": 11,
+          "disconnectedPixels": 18,
+          "obviousCount": 0,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Các component gần contour có alpha thấp, không thấy hạt rời trên ảnh full-size, source edges 3x hoặc compiler edges 4x. Giữ pixel source nguyên bản."
+        }
+      ],
+      "evidencePaths": [
+        "assets/product-sources/hard-products/bucket-hat-front-v3.png",
+        "artifacts/hard-products/source-qa/pairs/bucket-hat-pair.png",
+        "artifacts/hard-products/source-qa/edges/bucket-hat-edges-3x.png",
+        "artifacts/product-templates/bucket-hat/front/preview-white.png",
+        "artifacts/product-templates/bucket-hat/front/edges/white-edges-4x.png",
+        "artifacts/product-templates/bucket-hat/front/preview-red.png",
+        "artifacts/product-templates/bucket-hat/front/edges/red-edges-4x.png",
+        "artifacts/product-templates/bucket-hat/front/preview-navy.png",
+        "artifacts/product-templates/bucket-hat/front/edges/navy-edges-4x.png",
+        "artifacts/product-templates/bucket-hat/front/preview-black.png",
+        "artifacts/product-templates/bucket-hat/front/edges/black-edges-4x.png",
+        "artifacts/product-templates/bucket-hat/manifest.json",
+        "artifacts/hard-products/source-backgrounds/bucket-hat-front-dark.png",
+        "artifacts/hard-products/source-backgrounds/bucket-hat-front-warm.png"
+      ],
+      "compilerSourceCrop": {
+        "left": 0,
+        "top": 0,
+        "width": 1448,
+        "height": 1086,
+        "mode": "full-source"
+      },
+      "limits": [
+        "Compiler đã xem đủ bốn màu sản phẩm trên nền trung tính; chưa xem toàn bộ ma trận compiler/runtime bốn màu nhân bốn nền.",
+        "Không chứng minh save/reload hoặc export WebP thật từ app."
+      ],
+      "backgroundObservation": "Ảnh native trên nền tối và nền ấm giữ contour sạch; không thấy broad halo, hạt rời hay lỗ bị bít. Nguồn đã xem thêm trên nền xanh ở pair và nền sáng qua compiler."
+    },
+    {
+      "order": 5,
+      "name": "calendar-front",
+      "revision": "v3",
+      "path": "assets/product-sources/hard-products/calendar-front-v3.png",
+      "sha256": "7ff92b37d7a91bd0133170304d88a8ccfe56dbb09407f9363ac309aaf346579b",
+      "hashMatchesProvenance": true,
+      "hashMatchesCompiler": true,
+      "status": "pass",
+      "scope": "source-and-compiler-visual-interim",
+      "visualObservation": "Hai view cùng tỷ lệ trang và lò xo treo. Khoảng trống trên dây treo giữ trong suốt, cạnh giấy thẳng. Quad nằm dưới lò xo và trong giấy; layout 13 trang còn cần nghiệm thu app.",
+      "checks": {
+        "nativeRgba": true,
+        "fullSizeSourceInspected": true,
+        "pairInspected": true,
+        "sourceEdges3xInspected": true,
+        "compilerFourColorsFullSizeInspected": true,
+        "compilerFourColorsEdges4xInspected": true,
+        "truncation": false,
+        "broadHalo": false,
+        "visibleLooseParticles": false,
+        "openingGeometryDefect": false,
+        "bakedBackgroundObserved": false,
+        "printQuadWithinPhysicalRegion": true,
+        "sourceDarkFullSizeInspected": true,
+        "sourceWarmFullSizeInspected": true,
+        "sourceBackgroundReviewPassed": true
+      },
+      "warningsAdjudication": [
+        {
+          "severity": "warning",
+          "code": "source-margin-below-review-target",
+          "minimumMargin": 82,
+          "minimumMarginRatio": 0.07640750670241286,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Margin thấp hơn target khuyến nghị 12%, nhưng full-size cho thấy sản phẩm nguyên vẹn, không cắt biên; compiler stage có khoảng trống bố cục."
+        },
+        {
+          "severity": "warning",
+          "code": "small-disconnected-alpha-components",
+          "componentCount": 88,
+          "disconnectedPixels": 151,
+          "obviousCount": 0,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Các component gần contour có alpha thấp, không thấy hạt rời trên ảnh full-size, source edges 3x hoặc compiler edges 4x. Giữ pixel source nguyên bản."
+        }
+      ],
+      "evidencePaths": [
+        "assets/product-sources/hard-products/calendar-front-v3.png",
+        "artifacts/hard-products/source-qa/pairs/calendar-pair.png",
+        "artifacts/hard-products/source-qa/edges/calendar-edges-3x.png",
+        "artifacts/product-templates/calendar/front/preview-white.png",
+        "artifacts/product-templates/calendar/front/edges/white-edges-4x.png",
+        "artifacts/product-templates/calendar/front/preview-red.png",
+        "artifacts/product-templates/calendar/front/edges/red-edges-4x.png",
+        "artifacts/product-templates/calendar/front/preview-navy.png",
+        "artifacts/product-templates/calendar/front/edges/navy-edges-4x.png",
+        "artifacts/product-templates/calendar/front/preview-black.png",
+        "artifacts/product-templates/calendar/front/edges/black-edges-4x.png",
+        "artifacts/product-templates/calendar/manifest.json",
+        "artifacts/hard-products/source-backgrounds/calendar-front-dark.png",
+        "artifacts/hard-products/source-backgrounds/calendar-front-warm.png"
+      ],
+      "compilerSourceCrop": {
+        "left": 49,
+        "top": 80,
+        "width": 958,
+        "height": 1312,
+        "mode": "native-alpha-content-window",
+        "framingAlphaThreshold": 2,
+        "margin": 32,
+        "discardedAlpha": {
+          "nonZeroPixels": 24,
+          "alphaSum": 24,
+          "maxAlpha": 1
+        }
+      },
+      "limits": [
+        "Compiler đã xem đủ bốn màu sản phẩm trên nền trung tính; chưa xem toàn bộ ma trận compiler/runtime bốn màu nhân bốn nền.",
+        "Không chứng minh save/reload hoặc export WebP thật từ app."
+      ],
+      "backgroundObservation": "Ảnh native trên nền tối và nền ấm giữ contour sạch; không thấy broad halo, hạt rời hay lỗ bị bít. Nguồn đã xem thêm trên nền xanh ở pair và nền sáng qua compiler."
+    },
+    {
+      "order": 6,
+      "name": "bucket-hat-back",
+      "revision": "v1",
+      "path": "assets/product-sources/hard-products/bucket-hat-back-v1.png",
+      "sha256": "e50739313be3e3987cc32095b5427725c7b703ff2431528dc4828dec57ea358f",
+      "hashMatchesProvenance": true,
+      "hashMatchesCompiler": true,
+      "status": "pass",
+      "scope": "source-and-compiler-visual-interim",
+      "visualObservation": "Front có panel liền, back có seam giữa hợp lý. Bề rộng vành/crown giữa hai view tương thích. Quad nằm trên crown và phía trên seam vành.",
+      "checks": {
+        "nativeRgba": true,
+        "fullSizeSourceInspected": true,
+        "pairInspected": true,
+        "sourceEdges3xInspected": true,
+        "compilerFourColorsFullSizeInspected": true,
+        "compilerFourColorsEdges4xInspected": true,
+        "truncation": false,
+        "broadHalo": false,
+        "visibleLooseParticles": false,
+        "openingGeometryDefect": false,
+        "bakedBackgroundObserved": false,
+        "printQuadWithinPhysicalRegion": true,
+        "sourceDarkFullSizeInspected": true,
+        "sourceWarmFullSizeInspected": true,
+        "sourceBackgroundReviewPassed": true
+      },
+      "warningsAdjudication": [
+        {
+          "severity": "warning",
+          "code": "sub-threshold-alpha-dust-on-border",
+          "pixels": 35,
+          "maximumAlpha": 1,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Border chỉ alpha=1, không thấy hạt trên pair xanh hoặc preview; không cho phép threshold/morphology source. Crop compiler chỉ bỏ alpha=1 ngoài cửa sổ và ghi discardedAlpha."
+        },
+        {
+          "severity": "warning",
+          "code": "source-margin-below-review-target",
+          "minimumMargin": 85,
+          "minimumMarginRatio": 0.05870165745856354,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Margin thấp hơn target khuyến nghị 12%, nhưng full-size cho thấy sản phẩm nguyên vẹn, không cắt biên; compiler stage có khoảng trống bố cục."
+        },
+        {
+          "severity": "warning",
+          "code": "small-disconnected-alpha-components",
+          "componentCount": 43,
+          "disconnectedPixels": 129,
+          "obviousCount": 0,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Các component gần contour có alpha thấp, không thấy hạt rời trên ảnh full-size, source edges 3x hoặc compiler edges 4x. Giữ pixel source nguyên bản."
+        }
+      ],
+      "evidencePaths": [
+        "assets/product-sources/hard-products/bucket-hat-back-v1.png",
+        "artifacts/hard-products/source-qa/pairs/bucket-hat-pair.png",
+        "artifacts/hard-products/source-qa/edges/bucket-hat-edges-3x.png",
+        "artifacts/product-templates/bucket-hat/back/preview-white.png",
+        "artifacts/product-templates/bucket-hat/back/edges/white-edges-4x.png",
+        "artifacts/product-templates/bucket-hat/back/preview-red.png",
+        "artifacts/product-templates/bucket-hat/back/edges/red-edges-4x.png",
+        "artifacts/product-templates/bucket-hat/back/preview-navy.png",
+        "artifacts/product-templates/bucket-hat/back/edges/navy-edges-4x.png",
+        "artifacts/product-templates/bucket-hat/back/preview-black.png",
+        "artifacts/product-templates/bucket-hat/back/edges/black-edges-4x.png",
+        "artifacts/product-templates/bucket-hat/manifest.json",
+        "artifacts/hard-products/source-backgrounds/bucket-hat-back-dark.png",
+        "artifacts/hard-products/source-backgrounds/bucket-hat-back-warm.png"
+      ],
+      "compilerSourceCrop": {
+        "left": 0,
+        "top": 0,
+        "width": 1448,
+        "height": 1086,
+        "mode": "full-source"
+      },
+      "limits": [
+        "Compiler đã xem đủ bốn màu sản phẩm trên nền trung tính; chưa xem toàn bộ ma trận compiler/runtime bốn màu nhân bốn nền.",
+        "Không chứng minh save/reload hoặc export WebP thật từ app."
+      ],
+      "backgroundObservation": "Ảnh native trên nền tối và nền ấm giữ contour sạch; không thấy broad halo, hạt rời hay lỗ bị bít. Nguồn đã xem thêm trên nền xanh ở pair và nền sáng qua compiler."
+    },
+    {
+      "order": 7,
+      "name": "calendar-back",
+      "revision": "v1",
+      "path": "assets/product-sources/hard-products/calendar-back-v1.png",
+      "sha256": "740986472cf7198205da4a2e8f7b42a25c3a4c0dd94a97f12091241a35ec8d70",
+      "hashMatchesProvenance": true,
+      "hashMatchesCompiler": true,
+      "status": "pass",
+      "scope": "source-and-compiler-visual-interim",
+      "visualObservation": "Hai view cùng tỷ lệ trang và lò xo treo. Khoảng trống trên dây treo giữ trong suốt, cạnh giấy thẳng. Quad nằm dưới lò xo và trong giấy; layout 13 trang còn cần nghiệm thu app.",
+      "checks": {
+        "nativeRgba": true,
+        "fullSizeSourceInspected": true,
+        "pairInspected": true,
+        "sourceEdges3xInspected": true,
+        "compilerFourColorsFullSizeInspected": true,
+        "compilerFourColorsEdges4xInspected": true,
+        "truncation": false,
+        "broadHalo": false,
+        "visibleLooseParticles": false,
+        "openingGeometryDefect": false,
+        "bakedBackgroundObserved": false,
+        "printQuadWithinPhysicalRegion": true,
+        "sourceDarkFullSizeInspected": true,
+        "sourceWarmFullSizeInspected": true,
+        "sourceBackgroundReviewPassed": true
+      },
+      "warningsAdjudication": [
+        {
+          "severity": "warning",
+          "code": "sub-threshold-alpha-dust-on-border",
+          "pixels": 14,
+          "maximumAlpha": 1,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Border chỉ alpha=1, không thấy hạt trên pair xanh hoặc preview; không cho phép threshold/morphology source. Crop compiler chỉ bỏ alpha=1 ngoài cửa sổ và ghi discardedAlpha."
+        },
+        {
+          "severity": "warning",
+          "code": "source-margin-below-review-target",
+          "minimumMargin": 79,
+          "minimumMarginRatio": 0.07495256166982922,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Margin thấp hơn target khuyến nghị 12%, nhưng full-size cho thấy sản phẩm nguyên vẹn, không cắt biên; compiler stage có khoảng trống bố cục."
+        },
+        {
+          "severity": "warning",
+          "code": "small-disconnected-alpha-components",
+          "componentCount": 32,
+          "disconnectedPixels": 42,
+          "obviousCount": 0,
+          "decision": "accepted-for-interim-source-review",
+          "reason": "Các component gần contour có alpha thấp, không thấy hạt rời trên ảnh full-size, source edges 3x hoặc compiler edges 4x. Giữ pixel source nguyên bản."
+        }
+      ],
+      "evidencePaths": [
+        "assets/product-sources/hard-products/calendar-back-v1.png",
+        "artifacts/hard-products/source-qa/pairs/calendar-pair.png",
+        "artifacts/hard-products/source-qa/edges/calendar-edges-3x.png",
+        "artifacts/product-templates/calendar/back/preview-white.png",
+        "artifacts/product-templates/calendar/back/edges/white-edges-4x.png",
+        "artifacts/product-templates/calendar/back/preview-red.png",
+        "artifacts/product-templates/calendar/back/edges/red-edges-4x.png",
+        "artifacts/product-templates/calendar/back/preview-navy.png",
+        "artifacts/product-templates/calendar/back/edges/navy-edges-4x.png",
+        "artifacts/product-templates/calendar/back/preview-black.png",
+        "artifacts/product-templates/calendar/back/edges/black-edges-4x.png",
+        "artifacts/product-templates/calendar/manifest.json",
+        "artifacts/hard-products/source-backgrounds/calendar-back-dark.png",
+        "artifacts/hard-products/source-backgrounds/calendar-back-warm.png"
+      ],
+      "compilerSourceCrop": {
+        "left": 47,
+        "top": 78,
+        "width": 962,
+        "height": 1311,
+        "mode": "native-alpha-content-window",
+        "framingAlphaThreshold": 2,
+        "margin": 32,
+        "discardedAlpha": {
+          "nonZeroPixels": 107,
+          "alphaSum": 107,
+          "maxAlpha": 1
+        }
+      },
+      "limits": [
+        "Compiler đã xem đủ bốn màu sản phẩm trên nền trung tính; chưa xem toàn bộ ma trận compiler/runtime bốn màu nhân bốn nền.",
+        "Không chứng minh save/reload hoặc export WebP thật từ app."
+      ],
+      "backgroundObservation": "Ảnh native trên nền tối và nền ấm giữ contour sạch; không thấy broad halo, hạt rời hay lỗ bị bít. Nguồn đã xem thêm trên nền xanh ở pair và nền sáng qua compiler."
+    }
+  ],
+  "pending": [
+    "Xuất và mở WebP thật từ app cho các view hỗ trợ, kiểm artwork placement, save/reload và approved recipe.",
+    "Nghiệm thu ma trận màu/nền runtime còn thuộc root.",
+    "Pet-bowl cần review độc lập sau regeneration."
+  ],
+  "sourceMutation": false,
+  "assetMutation": false,
+  "codeMutation": false,
+  "backgroundEvidence": {
+    "lightNeutral": "artifacts/product-templates/{kind}/{view}/preview-{white,red,navy,black}.png",
+    "coolGreen": "artifacts/hard-products/source-qa/pairs/{kind}-pair.png",
+    "darkNeutral": {
+      "color": "#172231",
+      "path": "artifacts/hard-products/source-backgrounds/{name}-dark.png"
+    },
+    "warm": {
+      "color": "#ead0aa",
+      "path": "artifacts/hard-products/source-backgrounds/{name}-warm.png"
+    },
+    "scope": "Native source/background coverage plus four product colors on compiler neutral background; not a runtime export matrix."
+  }
+}

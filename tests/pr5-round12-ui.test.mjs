@@ -3,6 +3,7 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {createProductType, createCatalogProduct} from '../shared/catalog.mjs';
+import {constrainSurfacePlacement, layersForColor, layersFromLayout, resolveLayoutArtwork, resolvePrintSurface} from '../shared/print-layout.mjs';
 
 function source(file) {return ts.createSourceFile(file, readFileSync(new URL(file, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);}
 function find(root, predicate) {let found; function visit(node) {if (!found && predicate(node)) found = node; if (!found) ts.forEachChild(node, visit);} visit(root); assert.ok(found, 'actual component operation exists'); return found;}
@@ -21,7 +22,9 @@ for (const changes of [{zone: [.1,.2,.8,.9]}, {widthMm: 310}, {heightMm: 410}, {
     const surface = original.surfaces[0]; let current = original;
     callback(typeAst, 'patch', {surface, update: change => {current = change(current);}})(changes);
     assert.equal(current.status, 'draft'); assert.equal(original.status, 'ready');
-    assert.deepEqual(current.surfaces[0], {...surface, ...changes});
+    const expected = {...surface, ...changes};
+    if (changes.zone) {delete expected.quad; assert.equal(Object.hasOwn(current.surfaces[0], 'quad'), false);}
+    assert.deepEqual(current.surfaces[0], expected);
   });
 }
 test('unchanged geometry and a surface name edit keep ready, and edits never promote draft/archived', () => {
@@ -49,12 +52,15 @@ test('actual surface addition and deletion demote ready only for successful geom
     assert.equal(initial.status,status); assert.equal(initial.surfaces.length,2);
     current.status = status;
     const withoutBack = current;
-    const add = execute(named(typeAst,'addSurface'),typeAst,{draft:withoutBack,addView:'back',addNotice:'Occupied',notify(){},uid:()=> 'added-back',defaultPrintZone:()=>[.1,.1,.9,.9],update,setSelectedId(){}});
+    const add = execute(named(typeAst,'addSurface'),typeAst,{draft:withoutBack,backSupported:true,backNotice:'Unsupported',notify(){},uid:()=> 'added-back',defaultPrintZone:()=>[.1,.1,.9,.9],update,setSelectedId(){}});
     add(); assert.equal(current.status,status === 'ready' ? 'draft' : status); assert.equal(current.surfaces.length,2);
     assert.deepEqual(current.surfaces[1].views,['back']);
     current.status = status; const complete = current;
-    add(); assert.equal(current,complete,'an already owned view is a no-op');
-    execute(named(typeAst,'addSurface'),typeAst,{addView:undefined,addNotice:'Occupied',notify(){}})();
+    execute(named(typeAst,'addSurface'),typeAst,{draft:complete,backSupported:true,backNotice:'Unsupported',notify(){},uid:()=> 'added-front',defaultPrintZone:()=>[.1,.1,.9,.9],update,setSelectedId(){}})();
+    assert.equal(current.surfaces.length,3,'multi-panel catalog can add another front panel');
+    assert.equal(current.status,status === 'ready' ? 'draft' : status);
+    current = complete;
+    execute(named(typeAst,'addSurface'),typeAst,{draft:createProductType('calendar'),notify(){}})();
     execute(named(typeAst,'removeSurface'),typeAst,{draft:complete,surface:{id:'missing'},update,setSelectedId(){}})();
     assert.equal(current,complete,'a missing surface is a no-op'); assert.equal(current.status,status);
     current = withoutBack;
@@ -68,7 +74,8 @@ for (const operation of ['save', 'attachToShopify']) {
     const slot = {id:'slot',type:'text',label:'Original',required:true,x:.2,y:.3,width:.5,height:.1};
     const product = {id:'p',revision:1,status:'synced',slots:[slot]}; let current = product, published = null;
     const busyRef = {current:false}, saved = deferred(), attached = deferred(), calls = [], busy = [];
-    const bindings = {product, slots:product.slots, slot, busyRef, storeId:'store', newId:()=> 'new-slot', setSlotId() {},
+    const preview = execute(named(customizeAst,'customizationArtwork'),customizeAst,{constrainSurfacePlacement,layersForColor,layersFromLayout,resolveLayoutArtwork,resolvePrintSurface})(product);
+    const bindings = {product, preview, slots:product.slots, slot, busyRef, storeId:'store', newId:()=> 'new-slot', setSlotId() {},
       setDraft: change => {current = typeof change === 'function' ? change(current) : change;}, setPublished: value => {published = value;}, setBusy: value => busy.push(value),
       saveRecord: async (collection, payload) => {calls.push(['save', structuredClone(payload)]); return saved.promise;},
       api: async (...args) => {calls.push(['publish', ...args]); return attached.promise;}, studio:{refresh:async()=>{},notify() {}},

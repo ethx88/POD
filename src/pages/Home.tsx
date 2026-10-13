@@ -1,4 +1,4 @@
-import {duplicateCatalogProduct, hasCatalogSnapshot} from '../../shared/catalog.mjs';
+import {createCatalogProduct, duplicateCatalogProduct, hasCatalogSnapshot} from '../../shared/catalog.mjs';
 import {useState} from 'react';
 import {ArrowRight, Plus, RefreshCw, Sparkles, Store as StoreIcon} from 'lucide-react';
 import type {Product, Store} from '../../shared/types';
@@ -31,6 +31,14 @@ export function HomePage() {
   const unseenOrders = state.orders.filter((order) => order.reviewStatus !== 'reviewed').length;
   const runningJobs = state.jobs.filter((job) => job.status === 'running' || job.status === 'queued').length;
   const recent = byNewest(state.products).slice(0, 3);
+  function tilePreview(kind: Product['kind']): Product | undefined {
+    // Match App.createProduct's first ready type; never opt legacy records into a new asset revision.
+    const type = state.productTypes.find(type => type.kind === kind && type.status === 'ready');
+    if (!type) return {id: 'preview', title: 'Preview', kind, color: blankColor(kind), artworkUrl: '',
+      placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, price: 0, createdAt: '', status: 'draft'};
+    try {return createCatalogProduct(type, {id: 'preview-design', title: 'Preview', imageUrl: '', createdAt: '', tags: []}, {id: 'preview'});}
+    catch {return undefined;}
+  }
 
   async function duplicate(product: Product) {
     try {
@@ -107,14 +115,21 @@ export function HomePage() {
 
       <div className="section-head"><h2>Tạo sản phẩm mới</h2></div>
       <div className="auto-grid tight" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))'}}>
-        {KINDS.map((kind) => (
+        {KINDS.map((kind) => {
+          const preview = tilePreview(kind);
+          const surface = preview?.catalog?.typeSnapshot.surfaces.find(surface => surface.id === preview.catalog?.selectedSurfaceId)
+            ?? preview?.catalog?.typeSnapshot.surfaces[0];
+          return (
           <button type="button" key={kind} className="tile-card" onClick={() => void studio.createProduct(kind)}>
             <span className="tile-image">
-              <ProductPreview kind={kind} color={blankColor(kind)} artworkUrl="" placement={{x: .2, y: .2, width: .6, height: .6, rotation: 0}} />
+              {preview ? <ProductPreview catalog={preview.catalog} surfaceId={surface?.id} templateAssetRevision={preview.templateAssetRevision}
+                kind={preview.kind} color={preview.color} mockupBackgroundColor={preview.mockupBackgroundColor} artworkUrl={preview.artworkUrl}
+                placement={preview.placement} view={surface && !surface.views.includes('front') ? 'back' : 'front'} />
+                : <span>Chưa dựng được mẫu. Kiểm tra cấu hình loại sản phẩm.</span>}
             </span>
             <span className="tile-label">{PRODUCT_LABELS[kind]}<Plus size={15} /></span>
           </button>
-        ))}
+        );})}
       </div>
 
       <div className="auto-grid wide" style={{marginTop: 20}}>

@@ -1,0 +1,142 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "assets/product-sources/hard-products/pet-bowl-front-v5.png",
+  "sourceSha256": "2c31e8d2975177228a32a4431a6c5045d44dcf02d8df56ed447a8502aa7770e1",
+  "source": {
+    "width": 1254,
+    "height": 1254,
+    "transparentPixels": 1148388,
+    "solidPixels": 412997,
+    "partialPixels": 11131,
+    "borderNonZeroPixels": 0,
+    "borderMaxAlpha": 0
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.8004575786463298,
+    "sourceCrop": {
+      "left": 71,
+      "top": 411,
+      "width": 1113,
+      "height": 471,
+      "mode": "native-alpha-content-window",
+      "framingAlphaThreshold": 2,
+      "margin": 27,
+      "discardedAlpha": {
+        "nonZeroPixels": 361,
+        "alphaSum": 361,
+        "maxAlpha": 1
+      }
+    },
+    "placement": {
+      "left": 67,
+      "top": 323,
+      "width": 891,
+      "height": 377
+    },
+    "productBounds": {
+      "left": 92,
+      "top": 347,
+      "right": 931,
+      "bottom": 676,
+      "width": 840,
+      "height": 330
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "ceramic",
+    "shadowType": "foot",
+    "alphaWeightedBlurSigma": 22.528,
+    "whiteReference": 127,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.72,
+    "detailStrength": 0.28,
+    "maximumHighlight": 0.075,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 366422,
+      "sha256": "03b91c97019b4874a952766d9698b858cfc2ff89bd91b8f643367987c124b302"
+    },
+    "backdrop": {
+      "bytes": 30117,
+      "sha256": "8e21f06b503ecb6de4abf5152e4e8c3751f6ee168e1652bd2e1f497c599ba611"
+    },
+    "shadow": {
+      "bytes": 6571,
+      "sha256": "b27a2a1deecedf0019c957f09420711683e57c8d2b36e76a154b294d18161b24"
+    },
+    "optical": {
+      "bytes": 216627,
+      "sha256": "b26d216e301d9ea3b981dfea7cc6b667dd7701599a2a6f688826d20298a94725"
+    },
+    "masterSource": {
+      "bytes": 356001,
+      "sha256": "748eda8e59374daa2a74f4f54d072f50cb033afa6a0e199ca8590d8e80da7f98"
+    },
+    "material": {
+      "bytes": 341129,
+      "sha256": "5d273b783692ed4d2130bcc2f86ce66e8f8134b366a5bb128025d6b41aaa4a13"
+    },
+    "masterWhite": {
+      "bytes": 138739,
+      "sha256": "d152319785986bde60e20f35c4ce8c581aaecc9a01f214a9ac1e08e3b86db51c"
+    },
+    "preview-red": {
+      "bytes": 178968,
+      "sha256": "860dcbe5c9c91bf6e0656c511eec22700c99e3a722f5330af5e7a2bb1e906450"
+    },
+    "preview-black": {
+      "bytes": 131706,
+      "sha256": "6dea7e8448d2375dc821ebe4c264057045408d32cfa38ab8285b84201d3cf53a"
+    },
+    "preview-white": {
+      "bytes": 138739,
+      "sha256": "d152319785986bde60e20f35c4ce8c581aaecc9a01f214a9ac1e08e3b86db51c"
+    },
+    "preview-navy": {
+      "bytes": 151452,
+      "sha256": "a4f8a24bdf51bd4ea99462286db0044b08b78cf7dd0e0a785294d32b8f5d4dc3"
+    },
+    "edges-red-4x": {
+      "bytes": 50759,
+      "sha256": "ef6035740262eba88c7a44f505ca1a5c5a88025ab2ec95415d86d4a00ab6eeca"
+    },
+    "edges-black-4x": {
+      "bytes": 40884,
+      "sha256": "37afbaf3f41440839075af305212463ca87b081129574ec06f9a2a108c7b02e9"
+    },
+    "edges-white-4x": {
+      "bytes": 41946,
+      "sha256": "78f3ffc076b88e95532ba35d6d8eb230250871cde470fe230518a089929bda1b"
+    },
+    "edges-navy-4x": {
+      "bytes": 45964,
+      "sha256": "cc1d9a68a9a6b3201666730afe21fb1ebf7f0ca420f61af402fb9afeaa834d13"
+    }
+  }
+}

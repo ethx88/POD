@@ -22,5 +22,14 @@ export const NEW_PRINT_CALIBRATION = {
   canvas: pair([.22,.13,.78,.87], {displacement:.25}),
   ornament: pair([.265,.29,.735,.76], {displacement:.04}),
   'cosmetic-pouch': pair([.20,.34,.80,.70], {displacement:1,cylindricalArc:.45,cylindricalSag:.008,verticalArc:.45}),
+  backpack: {
+    front:{quad:quad(.33,.31,.67,.58),displacement:1.1,cylindricalArc:.7,cylindricalSag:.01,verticalArc:.3,
+      occlusions:[quad(.25,.224,.75,.286),quad(.247,.620,.75,.657),quad(.244,.643,.280,.717)]},
+    back:{quad:quad(.33,.31,.67,.58),displacement:1.1},
+  },
+  socks: {front:{quad:quad(.218,.20,.409,.63),displacement:1.4,cylindricalArc:1.4,cylindricalSag:.008},back:{quad:quad(.578,.20,.773,.63),displacement:1.4,cylindricalArc:1.4,cylindricalSag:.008}},
+  calendar: pair([.22,.18,.78,.87],{displacement:0}),
+  'bucket-hat': pair([.31,.34,.69,.54],{displacement:.9,cylindricalArc:1.65,cylindricalSag:-.025,verticalArc:.65}),
+  'pet-bowl': pair([.18,.40,.82,.63],{displacement:.05,cylindricalArc:2.1,cylindricalSag:.012}),
 };
 export const newPrintZones = () => Object.fromEntries(Object.entries(NEW_PRINT_CALIBRATION).map(([kind,views])=>[kind,Object.fromEntries(Object.entries(views).map(([view,{quad:q}])=>[view,[Math.min(...q.map(p=>p.x)),Math.min(...q.map(p=>p.y)),Math.max(...q.map(p=>p.x)),Math.max(...q.map(p=>p.y))]]))]));

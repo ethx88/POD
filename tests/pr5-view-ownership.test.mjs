@@ -6,17 +6,24 @@ import {createProductType, validateProductType} from '../shared/catalog.mjs';
 import {defaultPrintZone, resolveSurfaceZone} from '../shared/print-layout.mjs';
 import {PRODUCT_SURFACES} from '../src/lib/product-surfaces.mjs';
 
+// The stacked feature branch supports multiple independent panels per view.
+const probe = createProductType('tshirt');
+probe.surfaces[0].views.push('back');
+let multiplePanels = true;
+try { validateProductType(probe); } catch { multiplePanels = false; }
+
 const text = readFileSync(new URL('../src/pages/ProductTypes.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('ProductTypes.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const SAMPLE_PLACEMENT = Function(`return (${ast.statements.filter(ts.isVariableStatement).flatMap(statement => [...statement.declarationList.declarations]).find(node => node.name.getText(ast) === 'SAMPLE_PLACEMENT').initializer.getText(ast)});`)();
 function harness(source) {
-  const names = ['surfaceView', 'surfaceZone', 'SurfacesTab'], declarations = [], components = new Set();
+  const names = ['typePreviewCatalog', 'surfaceView', 'surfaceZone', 'SurfacesTab'], declarations = [], components = new Set();
   function visit(node) {
     if (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) declarations.push(node.getText(ast));
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {const name = node.tagName.getText(ast); if (/^[A-Z]\w*$/.test(name)) components.add(name);}
     ts.forEachChild(node, visit);
   }
   visit(ast); assert.equal(declarations.length, names.length);
-  const bindings = {
+  const bindings = {SAMPLE_PLACEMENT,
     ...Object.fromEntries([...components].map(name => [name, name])), PRODUCT_SURFACES, defaultPrintZone, resolveSurfaceZone,
     React: {createElement(type, props, ...children) {return {type: typeof type === 'function' ? type.name : type, props: {...props, children}};}},
     useState: initial => [initial, () => {}], useMemo: recipe => recipe(), useCallback: callback => callback, uid: () => 'new-surface',
@@ -40,7 +47,7 @@ function elements(tree, type) {
   return [...(tree.type === type ? [tree] : []), ...elements(tree.props?.children, type)];
 }
 
-test('toggling the back view onto an existing front owner is disabled and callback guarded', () => {
+test('toggling the back view onto an existing front owner is disabled and callback guarded', {skip: multiplePanels ? 'Single-owner contract applies to the base branch' : false}, () => {
   const source = createProductType('tshirt'), before = structuredClone(source), state = harness(source);
   const back = state.controls().back;
   assert.equal(back.props.disabled, true); assert.match(back.props.title, /đã thuộc vùng in khác/);
@@ -49,7 +56,7 @@ test('toggling the back view onto an existing front owner is disabled and callba
   assert.equal(state.notices[0][1].error, true); validateProductType(state.draft);
 });
 
-test('adding a third surface or another wrap owner cannot create duplicate front/back views', () => {
+test('adding a third surface or another wrap owner cannot create duplicate front/back views', {skip: multiplePanels ? 'Single-owner contract applies to the base branch' : false}, () => {
   for (const kind of ['tshirt', 'mug']) {
     const source = createProductType(kind), state = harness(source), add = state.controls().add;
     assert.equal(add.props.disabled, true, kind); assert.match(add.props.title, /mỗi góc xem chỉ dùng cho một vùng in/);
@@ -58,7 +65,7 @@ test('adding a third surface or another wrap owner cannot create duplicate front
   }
 });
 
-test('a free back view can be assigned to a new surface, then adding further surfaces is disabled', () => {
+test('a free back view can be assigned to a new surface, then adding further surfaces is disabled', {skip: multiplePanels ? 'Single-owner contract applies to the base branch' : false}, () => {
   const source = createProductType('tshirt'); source.surfaces = [source.surfaces[0]];
   const state = harness(source), add = state.controls().add;
   assert.equal(add.props.disabled, false); add.props.onClick();
@@ -70,7 +77,7 @@ test('a free back view can be assigned to a new surface, then adding further sur
   assert.equal(state.mutations, 1); validateProductType(state.draft);
 });
 
-test('a free view can join the current surface and prevents a duplicate add', () => {
+test('a free view can join the current surface and prevents a duplicate add', {skip: multiplePanels ? 'Single-owner contract applies to the base branch' : false}, () => {
   const source = createProductType('tshirt'); source.surfaces = [source.surfaces[0]];
   const state = harness(source), back = state.controls().back;
   assert.equal(back.props.disabled, false); back.props.onClick();
@@ -78,7 +85,7 @@ test('a free view can join the current surface and prevents a duplicate add', ()
   assert.equal(state.controls().add.props.disabled, true);
 });
 
-test('an existing duplicated view can be removed to repair a saved type', () => {
+test('an existing duplicated view can be removed to repair a saved type', {skip: multiplePanels ? 'Single-owner contract applies to the base branch' : false}, () => {
   const source = createProductType('tshirt'); source.surfaces[0].views.push('back');
   assert.throws(() => validateProductType(source), /Each view must belong/);
   const state = harness(source), back = state.controls().back;
@@ -93,4 +100,19 @@ test('unsupported runtime back restrictions keep priority and callbacks leave th
   assert.match(controls.add.props.title, /không hỗ trợ in mặt sau/); assert.match(controls.back.props.title, /không hỗ trợ in mặt sau/);
   controls.add.props.onClick(); controls.back.props.onClick();
   assert.equal(state.mutations, 0); assert.deepEqual(state.draft, source); validateProductType(state.draft);
+});
+
+test('multi-panel catalog editor retains additional same-view surfaces', {skip: !multiplePanels}, () => {
+  const source = createProductType('backpack'), before = structuredClone(source), state = harness(source);
+  validateProductType(source);
+  assert.equal(source.surfaces.filter(surface => surface.views.includes('front')).length, 2);
+  assert.equal(state.controls().add.props.disabled, false);
+  state.controls().add.props.onClick();
+  assert.equal(state.draft.surfaces.length, source.surfaces.length + 1);
+  const front = state.controls().front;
+  assert.equal(front.props.disabled, false); front.props.onClick();
+  assert.throws(() => validateProductType(state.draft), /Print panel budget: at most two surfaces may share the front view/);
+  assert.equal(state.draft.surfaces.filter(surface => surface.views.includes('front')).length, 3);
+  assert.deepEqual(source, before);
+  assert.deepEqual(source.surfaces, state.draft.surfaces.slice(0, source.surfaces.length));
 });

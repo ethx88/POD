@@ -12,7 +12,8 @@ import ts from 'typescript';
 import {normalizeQuad, validateQuad, isRecipeOutdated} from '../src/lib/mockup-renderer.ts';
 import {createServer} from 'vite';
 import {createProductType, createCatalogProduct, migrateCatalog, MOCKUP_COMPOSITOR, hasCatalogSnapshot} from '../shared/catalog.mjs';
-import {catalogLifestyleVisualState, catalogMockupVariants, isCurrentApprovedMockup, LIFESTYLE_PROJECTION} from '../shared/mockup-readiness.mjs';
+import {catalogLifestyleVisualState, catalogMockupVariants, isCurrentApprovedMockup, hasValidCalendarMockupPage, LIFESTYLE_PROJECTION} from '../shared/mockup-readiness.mjs';
+import {resolvePrintSurface} from '../shared/print-layout.mjs';
 import {createStorage} from '../server/storage.mjs';
 import {deriveMockupApprovals, syncShopifyProduct} from '../server/shopify.mjs';
 
@@ -71,9 +72,9 @@ test('actual Lifestyle reopen restores immutable catalog recipe and leaves old r
   visit(ast);assert.ok(method);
   const captured = {};
   const bindings = {products:[], studio:{notify(message) {throw new Error(message);}}, window:{scrollTo(){}},
-    MOCKUP_COMPOSITOR,LIFESTYLE_PROJECTION,normalizeQuad,validateQuad,catalogLifestyleVisualState,isRecipeOutdated,hasCatalogSnapshot,
+    MOCKUP_COMPOSITOR,LIFESTYLE_PROJECTION,hasValidCalendarMockupPage,resolvePrintSurface,normalizeQuad,validateQuad,catalogLifestyleVisualState,isRecipeOutdated,hasCatalogSnapshot,
     assetIdFromUrl(url){return url.split('/').at(-1);}};
-  for(const name of ['ProductId','Background','MaskUrl','Quad','Texture','Shadow','Opacity','Displacement','Snapshot','LifestyleSnapshot','LifestyleView','EditingMockupId','ShowComposite','Tab','RecipeWarning','RecipeVersion']) {
+  for(const name of ['ProductId','Background','MaskUrl','Quad','Texture','Shadow','Opacity','Displacement','Snapshot','LifestyleSnapshot','LifestyleView','LifestyleSurfaceId','EditingMockupId','ShowComposite','Tab','RecipeWarning','RecipeVersion']) {
     bindings['set'+name]=value=>{captured[name]=value;};
   }
   const {product,mockup}=fixture();bindings.products=[product];
@@ -108,11 +109,12 @@ test('real lifestyle PNG compositor retains full stack and immutable recipe thro
   vite=await createServer({configFile:false,cacheDir:path.join(tmp,'vite-cache'),logLevel:'silent',
     optimizeDeps:{noDiscovery:true,include:[]},
     server:{host:'127.0.0.1',port:fixturePort,strictPort:false,watch:null,hmr:false,preTransformRequests:false}});
+
   vite.middlewares.use((request,response,next)=>{if(request.url==='/__lifestyle_fixture'){response.setHeader('content-type','text/html');response.end('<!doctype html><title>Lifestyle fixture</title>');}else next();});
   await vite.listen();
   const port=vite.httpServer.address().port;
   const env={...process.env,POD_LIFESTYLE_QA_URL:`http://127.0.0.1:${port}/__lifestyle_fixture`,POD_LIFESTYLE_QA_RESULT:path.join(tmp,'result.json')};delete env.ELECTRON_RUN_AS_NODE;
-  await promisify(execFile)(require('electron'),['scripts/qa/lifestyle-catalog.cjs'],{env,timeout:45000,maxBuffer:1024*1024});
+  await promisify(execFile)(require('electron'),['scripts/qa/lifestyle-catalog.cjs'],{env,timeout:45000,killSignal:'SIGKILL',maxBuffer:1024*1024});
   const result=JSON.parse(await fs.readFile(env.POD_LIFESTYLE_QA_RESULT,'utf8'));
   const front=await pixels(result.images.front),back=await pixels(result.images.back);
   assert.deepEqual(at(front,.2,.2),[255,255,0],'selected color overrides only the first image');
@@ -126,6 +128,17 @@ test('real lifestyle PNG compositor retains full stack and immutable recipe thro
   const wrapFront=await pixels(result.images.wrapFront),wrapBack=await pixels(result.images.wrapBack);
   assert.deepEqual(at(wrapFront,.3,.5),[0,255,0]);assert.deepEqual(at(wrapBack,.3,.5),[0,255,0],'opposed repeat reaches the back half');
   assert.equal(result.missingLayerRejected,true);
+  assert.equal(result.panelRecipe.surfaceId,'front-pocket');assert.equal(result.calendarRecipe.surfaceId,'month-02');
+  const pocket=await pixels(result.images.pocket),main=await pixels(result.images.main);
+  assert.deepEqual(at(pocket,.5,.5),[0,0,255]);assert.deepEqual(at(main,.5,.5),[255,0,0]);
+  assert.deepEqual(bytes(result.images.pocket),bytes(result.images.pocketReopened));
+  const automatic=await pixels(result.images.autoContrast);
+  let white=0,manualRed=0;for(let i=0;i<automatic.data.length;i+=4){if(automatic.data[i]>245&&automatic.data[i+1]>245&&automatic.data[i+2]>245)white++;if(automatic.data[i]>245&&automatic.data[i+1]<20&&automatic.data[i+2]<20)manualRed++;}
+  assert.ok(white>100,'automatic text uses the black variant despite stale white product.color');assert.ok(manualRed>100,'manual text retains its original red');
+  assert.notDeepEqual(bytes(result.images.month02),bytes(result.images.cover));
+  assert.deepEqual(bytes(result.images.month02),bytes(result.images.month02Reopened));assert.equal(result.calendarRecipe.product.catalog.typeSnapshot.calendarYear,2028);
+  assert.equal(result.invalidCalendarRejected,true);
+  assert.equal(result.calendarRecipe.product.catalog.layouts.find(l=>l.surfaceId==='month-02').layers.find(l=>l.id==='manual-overlay').text,'CUSTOM');
   storage=await createStorage({dataDir:path.join(tmp,'data')});
   const original=await storage.saveAsset({name:'source.png',dataUrl:result.source});
   const image=await storage.saveAsset({name:'lifestyle.png',dataUrl:result.images.front});
@@ -136,6 +149,13 @@ test('real lifestyle PNG compositor retains full stack and immutable recipe thro
   assert.deepEqual(await storage.get('mockups',mockup.id),mockup);
   assert.deepEqual(await fs.readFile(original.path),bytes(result.source));
   assert.deepEqual(await fs.readFile(image.path),bytes(result.images.front));
+  for(const [name,recipe,png] of [['pocket',result.panelRecipe,result.images.pocket],['month02',result.calendarRecipe,result.images.month02]]) {
+    const media=await storage.saveAsset({name:name+'.png',dataUrl:png});
+    const record={id:name,productId:recipe.product.id,imageUrl:media.url,status:'approved',lifestyleRecipe:recipe};
+    await storage.upsert('mockups',record);
+    assert.deepEqual(await storage.get('mockups',name),record);assert.deepEqual(await fs.readFile(media.path),bytes(png));
+    assert.deepEqual((await deriveMockupApprovals(recipe.product,[record],storage)).mockupIds,[name]);
+  }
   assert.deepEqual((await deriveMockupApprovals(product,[mockup],storage)).mockupIds,[mockup.id]);
   const store={id:'store',domain:'fixture.myshopify.com',authMode:'token'};await storage.upsert('stores',store);await storage.setSecret('store',store.id,'fake-token');
   product.status='ready';product.mockupIds=[mockup.id];

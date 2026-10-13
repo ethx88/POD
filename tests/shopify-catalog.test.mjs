@@ -1682,3 +1682,69 @@ for (const change of ['color', 'size', 'artwork', 'image', 'recipe', 'missing-ba
     await assert.rejects(syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage), error => error.status === 400);
   });
 }
+
+async function approvedCalendarPageFixture(t) {
+  const media = await mediaFixture(t);
+  const type = createProductType('calendar', 'calendar-page-type');
+  const product = createCatalogProduct(type, {id: 'calendar-design', title: 'Calendar design', imageUrl: '/assets/a11'}, {
+    id: 'catalog-product', colorIds: [type.colors[0].id], sizeIds: [type.sizes[0].id],
+  });
+  const page = product.catalog.typeSnapshot.surfaces.find(surface => surface.pageRole === 'month' && surface.month === 1);
+  product.status = 'ready';
+  product.mockupIds = ['mockup-red'];
+  product.catalog.selectedSurfaceId = page.id;
+  media['mockups:mockup-red'].templateRecipe = {
+    version: 2, templateRevision: 'native-alpha-v4', view: 'front', surfaceId: page.id,
+    compositor: MOCKUP_COMPOSITOR, projection: MOCKUP_PROJECTION, product: structuredClone(product),
+  };
+  return {media, product, page};
+}
+
+test('approved calendar page remains usable while its current surface ID is unchanged', async t => {
+  const {media, product} = await approvedCalendarPageFixture(t);
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  const operations = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    operations.push(body.query);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'CAD'}}});
+    throw new Error('Unexpected mutation');
+  };
+  await assert.rejects(syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage), error => error.status === 400 && /USD/.test(error.message) && /CAD/.test(error.message));
+  assert.equal(operations.length, 1, 'current approved calendar page reaches currency preflight');
+});
+
+test('semantic calendar page rename retains proof while changed physical geometry rejects before transport', async t => {
+  const {media, product, page} = await approvedCalendarPageFixture(t);
+  const mockup = media['mockups:mockup-red'];
+  const approvedMockup = structuredClone(mockup);
+  const approvedImage = await fs.readFile(media['asset:a55'].path);
+  const oldId = page.id;
+  const newId = 'renamed-january-page';
+  page.id = newId;
+  product.catalog.selectedSurfaceId = newId;
+  product.catalog.layouts.find(layout => layout.surfaceId === oldId).surfaceId = newId;
+  product.catalog.typeSnapshot.revision += 1;
+  product.catalog.typeRevision = product.catalog.typeSnapshot.revision;
+  assert.equal(page.month, 1, 'semantic month is unchanged');
+  assert.ok(mockup.templateRecipe.product.catalog.typeSnapshot.surfaces.some(surface => surface.id === oldId), 'approved recipe has a valid old page in its original snapshot');
+  const storage = fakeStorage({'secret:store:store-1': 'token', ...media});
+  let transportCalls = 0;
+  globalThis.fetch = async (_url, options) => {
+    transportCalls += 1;
+    const body = JSON.parse(options.body);
+    if (body.query.includes('PodStudioShopCurrency')) return Response.json({data: {shop: {currencyCode: 'CAD'}}});
+    throw new Error('Unexpected mutation');
+  };
+  await assert.rejects(syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage), error => error.status === 400 && /USD/.test(error.message) && /CAD/.test(error.message));
+  assert.equal(transportCalls, 1, 'same semantic page rename reaches currency preflight');
+  assert.deepEqual(await storage.get('mockups', mockup.id), approvedMockup);
+  assert.deepEqual(await fs.readFile(media['asset:a55'].path), approvedImage);
+  page.widthMm += 5;
+  transportCalls = 0;
+  globalThis.fetch = async () => {transportCalls += 1; throw new Error('Transport must not run');};
+  await assert.rejects(syncShopifyProduct({id: 'store-1', domain: 'fixture.myshopify.com'}, product, storage), error => error.status === 400 && /older visual layout/.test(error.message) && /Render and approve/.test(error.message));
+  assert.equal(transportCalls, 0);
+  assert.deepEqual(await storage.get('mockups', mockup.id), approvedMockup);
+  assert.deepEqual(await fs.readFile(media['asset:a55'].path), approvedImage);
+});

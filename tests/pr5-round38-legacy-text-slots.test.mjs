@@ -7,6 +7,7 @@ import sharp from 'sharp';
 import ts from 'typescript';
 import {startServer} from '../server/index.mjs';
 import {createStorage} from '../server/storage.mjs';
+import {constrainSurfacePlacement,layersForColor,layersFromLayout,resolveLayoutArtwork,resolvePrintSurface} from '../shared/print-layout.mjs';
 
 const baseSlot={id:'name',type:'text',label:'Name',required:true,x:.2,y:.2,width:.5,height:.2};
 async function fixture(t,rules) {
@@ -22,7 +23,8 @@ async function fixture(t,rules) {
 async function evidence(f,backup){assert.deepEqual(await f.app.store.get('catalogBackups','catalog-v1'),backup);assert.deepEqual(await f.app.store.get('mockups','history'),f.history);assert.deepEqual(await fs.readFile(f.asset.path),f.bytes);}
 const source=await fs.readFile(new URL('../src/pages/Customize.tsx',import.meta.url),'utf8');const ast=ts.createSourceFile('Customize.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 function action(name,bindings){let found;function visit(node){if(ts.isFunctionDeclaration(node)&&node.name?.text===name)found=node;ts.forEachChild(node,visit);}visit(ast);assert.ok(found);const code=ts.transpileModule(`const action=${found.getText(ast)};`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;return Function(...Object.keys(bindings),code+'return action;')(...Object.values(bindings));}
-async function customize(f,product,operation='save',openPreview=false){let draft=product;const notices=[],requests=[],publications=[];const binding={product,slots:product.slots,busyRef:{current:false},storeId:'store',setBusy(){},setDraft(change){draft=typeof change==='function'?change(draft):change;},setPublished(){},studio:{refresh:async()=>{},notify:(message,options)=>notices.push({message,...options})},saveRecord:async(collection,payload)=>{requests.push(payload);const response=await f.post(`/api/records/${collection}`,payload);if(!response.ok)throw Error(await response.text());return response.json();},api:async(route,body)=>{const response=await f.post(route,body);if(!response.ok)throw Error(await response.text());const result=await response.json();publications.push(result);return result;}};await action(operation,binding)(openPreview);return {draft,notices,requests,publications};}
+function previewFor(product){return action('customizationArtwork',{constrainSurfacePlacement,layersForColor,layersFromLayout,resolveLayoutArtwork,resolvePrintSurface})(product);}
+async function customize(f,product,operation='save',openPreview=false){let draft=product;const notices=[],requests=[],publications=[];const binding={product,preview:previewFor(product),previewError:'',slots:product.slots,busyRef:{current:false},storeId:'store',setBusy(){},setDraft(change){draft=typeof change==='function'?change(draft):change;},setPublished(){},studio:{refresh:async()=>{},notify:(message,options)=>notices.push({message,...options})},saveRecord:async(collection,payload)=>{requests.push(payload);const response=await f.post(`/api/records/${collection}`,payload);if(!response.ok)throw Error(await response.text());return response.json();},api:async(route,body)=>{const response=await f.post(route,body);if(!response.ok)throw Error(await response.text());const result=await response.json();publications.push(result);return result;}};await action(operation,binding)(openPreview);return {draft,notices,requests,publications};}
 
 test('actual SQLite migration and unchanged metadata saves preserve historical optional text rules, backup, recipe and PNG',async t=>{
   for(const rules of [{},{fontSize:1000,maxLength:10000},{fontSize:null,maxLength:null},{fontSize:.5,maxLength:10000}]) {
@@ -52,7 +54,7 @@ test('compatibility does not grandfather edited, copied, malformed or new text s
 
 test('actual Attach action adopts only missing displayed defaults and retains the busy guard through dispatch',async()=>{
   const product={id:'synced',status:'synced',slots:[{...baseSlot}]};const busyRef={current:false},requests=[],events=[];let draft=product;
-  const run=action('attachToShopify',{product,slots:product.slots,storeId:'store',busyRef,setBusy:()=>{},setPublished:()=>{},setDraft:update=>{draft=update(draft);},studio:{refresh:async()=>{},notify:()=>{}},
+  const run=action('attachToShopify',{product,preview:previewFor(product),previewError:'',slots:product.slots,storeId:'store',busyRef,setBusy:()=>{},setPublished:()=>{},setDraft:update=>{draft=update(draft);},studio:{refresh:async()=>{},notify:()=>{}},
     saveRecord:async(collection,payload)=>{assert.equal(busyRef.current,true);requests.push(payload);return {...payload,revision:2};},
     api:async(route,body)=>{assert.equal(busyRef.current,true);events.push([route,body]);return {ok:true,url:'https://example.test/customizer',mode:'remote'};},
   });await run();assert.equal(busyRef.current,false);assert.deepEqual(requests[0].slots,[{...baseSlot,fontSize:64,maxLength:24}]);assert.deepEqual(draft.slots,requests[0].slots);assert.deepEqual(product.slots,[baseSlot]);assert.deepEqual(events,[['/api/stores/store/customize',{productId:'synced'}]]);

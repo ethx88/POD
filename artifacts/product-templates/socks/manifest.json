@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "kind": "socks",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/socks.json",
+    "sha256": "f591a509ff986a5ad34c89fb023a28aacd7186a86e8cefacb0de41d60f05023f"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/hard-products/socks-front-v1.png",
+        "sha256": "c73d097c16de33a4b15ca1f545624c1d26df4e92362b6485fd0b04da662038b8",
+        "width": 1230,
+        "height": 1278
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/hard-products/socks-front-v1.png",
+        "sha256": "c73d097c16de33a4b15ca1f545624c1d26df4e92362b6485fd0b04da662038b8"
+      },
+      "outputDir": "artifacts/product-templates/socks/front",
+      "printQuad": {
+        "left": 0.218,
+        "top": 0.2,
+        "right": 0.409,
+        "bottom": 0.63
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7869540768509841,
+        "sourceCrop": {
+          "left": 181,
+          "top": 86,
+          "width": 948,
+          "height": 1137,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 28,
+          "discardedAlpha": {
+            "nonZeroPixels": 425,
+            "alphaSum": 425,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 139,
+          "top": 66,
+          "width": 746,
+          "height": 895
+        },
+        "productBounds": {
+          "left": 164,
+          "top": 92,
+          "right": 860,
+          "bottom": 931,
+          "width": 697,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 767138,
+          "sha256": "467ac03d851ec0c6b93642ac44f5920d9ff8b444a803ee716799a05c69b1c91f"
+        },
+        "shadow": {
+          "bytes": 36175,
+          "sha256": "29c9a0b21ce150ad8a128db3735e22025f79f4eb7f65ea080485ea7779f58795"
+        },
+        "optical": {
+          "bytes": 510289,
+          "sha256": "6a18daa9b36d387a97e07186cd9d7ad66ff766c555ceea4522b32d552771bc6b"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/hard-products/socks-back-v1.png",
+        "sha256": "7a231afd278c65ad193db532195e7986a95419db95eb7b77040b19ab49209859",
+        "width": 1230,
+        "height": 1278
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/hard-products/socks-back-v1.png",
+        "sha256": "7a231afd278c65ad193db532195e7986a95419db95eb7b77040b19ab49209859"
+      },
+      "outputDir": "artifacts/product-templates/socks/back",
+      "printQuad": {
+        "left": 0.578,
+        "top": 0.2,
+        "right": 0.773,
+        "bottom": 0.63
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7899153339604892,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1230,
+          "height": 1278,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 42,
+          "top": 1,
+          "width": 972,
+          "height": 1010
+        },
+        "productBounds": {
+          "left": 160,
+          "top": 92,
+          "right": 864,
+          "bottom": 931,
+          "width": 705,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 759983,
+          "sha256": "bcc2815e663dfde44f5f9923cbf3d08aec6970ef0a1634c386b4441e314d8a06"
+        },
+        "shadow": {
+          "bytes": 36359,
+          "sha256": "bc3d76923a365498a2b63bac6009e14fc32318678182663c1d3de1fda2f09eab"
+        },
+        "optical": {
+          "bytes": 513862,
+          "sha256": "9aeb339f4eba931f5c69d25024b7184d7486bd257f9c70d94a554e56090c0bdf"
+        }
+      }
+    }
+  }
+}

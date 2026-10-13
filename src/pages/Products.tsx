@@ -3,8 +3,9 @@ import {AlertTriangle, Check, CheckCircle2, Copy, ExternalLink, Layers3, Plus, R
 import type {CatalogVariant, ProductType} from '../../shared/catalog-types';
 import type {Product} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
-import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, hasCatalogSnapshot, duplicateCatalogProduct, variantSku, productHasInk, validateCatalogProduct, validateStoreOverrides} from '../../shared/catalog.mjs';
-import {constrainSurfacePlacement, fitLayerToSurfaces} from '../../shared/print-layout.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, hasCatalogSnapshot, createCatalogProduct, duplicateCatalogProduct, variantSku, productHasInk, validateCatalogProduct, validateStoreOverrides} from '../../shared/catalog.mjs';
+import {constrainSurfacePlacement, fitLayerToSurfaces, resolvePrintSurface} from '../../shared/print-layout.mjs';
+import {createCalendarLayers, normalizeCalendarYear} from '../../shared/calendar.mjs';
 import {CURRENT_MOCKUP_RECIPE_REVISION, catalogVisualState, countCurrentApprovedMockups} from '../../shared/mockup-readiness.mjs';
 import {copyName, dateLabel, deleteRecord, newId, saveRecord} from '../lib/api';
 import {Chips, Empty, IconButton, Modal, PageHeader, StatusPill, TableWrap, ViewToggle} from '../components/ui';
@@ -54,8 +55,8 @@ function typeUpdateVisualSignature(product: Product) {
   return catalog.variants.filter(variant => variant.enabled).map(variant => ({
     pair: `${variant.colorId}:${variant.sizeId}`,
     surfaces: catalog.typeSnapshot.surfaces.flatMap(surface => surface.views.map(view => {
-      const candidate = {...product, catalog: {...catalog, selectedColorId: variant.colorId, selectedSizeId: variant.sizeId, selectedSurfaceId: surface.id, typeSnapshot: {...catalog.typeSnapshot, surfaces: [surface]}}};
-      return {surfaceId: surface.id, view, visual: catalogVisualState(candidate, CURRENT_MOCKUP_RECIPE_REVISION, view, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION)};
+      const candidate = {...product, catalog: {...catalog, selectedColorId: variant.colorId, selectedSizeId: variant.sizeId, selectedSurfaceId: surface.id}};
+      return {surfaceId: surface.id, view, visual: catalogVisualState(candidate, CURRENT_MOCKUP_RECIPE_REVISION, view, MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, surface.id)};
     })).sort((left, right) => `${left.surfaceId}:${left.view}`.localeCompare(`${right.surfaceId}:${right.view}`)),
   })).sort((left, right) => left.pair.localeCompare(right.pair));
 }
@@ -216,7 +217,16 @@ export function ProductsPage() {
 
 export function CreateProductModal({onClose}: {onClose: () => void}) {
   const studio = useStudio(); const types = studio.state.productTypes.filter((type) => type.status === 'ready');
-  return <Modal title="Chọn mẫu sản phẩm" width={820} onClose={onClose}><p className="subtle">Mỗi mẫu có bảng màu, kích cỡ và vùng in riêng. Chọn design ở bước tiếp theo.</p><div className="pc-create-grid">{types.map((type) => <button type="button" className="pc-create-card" key={type.id} onClick={() => {onClose(); studio.applyDesign(undefined, type.id);}}><span><ProductPreview kind={type.templateKind} color={type.colors[0]?.hex ?? '#ddd'} artworkUrl="" placement={{x: .2, y: .2, width: .6, height: .6, rotation: 0}} /></span><div><small>{PRODUCT_LABELS[type.kind]}</small><strong>{type.title}</strong><p>{type.colors.length} màu · {type.sizes.length} {type.sizeLabel.toLowerCase()}</p></div><Plus size={16} /></button>)}</div>{!types.length && <div className="pc-create-empty"><p>Chưa có Product Type sẵn sàng.</p><button type="button" className="button primary" onClick={() => {onClose(); studio.goto('product-types');}}>Cấu hình mẫu sản phẩm</button></div>}</Modal>;
+  return <Modal title="Chọn mẫu sản phẩm" width={820} onClose={onClose}><p className="subtle">Mỗi mẫu có bảng màu, kích cỡ và vùng in riêng. Chọn design ở bước tiếp theo.</p><div className="pc-create-grid">{types.map((type) => {
+    try {
+      const first = type.combinations.find(combination => combination.enabled);
+      if (!first) throw new Error('No enabled combination');
+      const preview = createCatalogProduct(type, {id: 'preview-design', title: 'Preview', imageUrl: '', createdAt: '', tags: []}, {id: 'preview', colorIds: [first.colorId], sizeIds: [first.sizeId]});
+      return <button type="button" className="pc-create-card" key={type.id} onClick={() => {onClose(); studio.applyDesign(undefined, type.id);}}><span><ProductPreview catalog={preview.catalog} surfaceId={preview.catalog?.selectedSurfaceId} kind={preview.kind} color={preview.color} mockupBackgroundColor={preview.mockupBackgroundColor} artworkUrl={preview.artworkUrl} placement={preview.placement} /></span><div><small>{PRODUCT_LABELS[type.kind]}</small><strong>{type.title}</strong><p>{type.colors.length} màu · {type.sizes.length} {type.sizeLabel.toLowerCase()}</p></div><Plus size={16} /></button>;
+    } catch {
+      return <button type="button" className="pc-create-card" key={type.id} disabled title="Mẫu cần cập nhật trước khi dùng."><span aria-hidden="true"><AlertTriangle size={20} /></span><div><small>Chưa thể sử dụng</small><strong>{type.title}</strong><p>Mở Loại sản phẩm để cập nhật mẫu.</p></div></button>;
+    }
+  })}</div>{!types.length && <div className="pc-create-empty"><p>Chưa có Product Type sẵn sàng.</p><button type="button" className="button primary" onClick={() => {onClose(); studio.goto('product-types');}}>Cấu hình mẫu sản phẩm</button></div>}</Modal>;
 }
 
 type ListingSummary = NonNullable<ReturnType<typeof useStudio>['state']['listingSummaries']>[number];
@@ -227,7 +237,7 @@ export function ProductCard({product, approved, designName, listings = [], selec
     <div className="pc-card-image">
       <button type="button" className="pc-select" aria-label={`Chọn ${product.title}`} aria-pressed={selected} onClick={onSelect}>{selected ? <Check size={14} /> : null}</button>
       <span className="pc-card-status"><StatusPill tone={STATUS_TONE[product.status]}>{STATUS_LABEL[product.status]}</StatusPill></span>
-      <button type="button" className="pc-preview-button" disabled={needsCatalogRepair(product)} onClick={onOpen} aria-label={`Mở ${product.title}`}><ProductPreview catalog={readableCatalog(product)} kind={product.kind} color={product.color} mockupBackgroundColor={product.mockupBackgroundColor} artworkUrl={product.artworkUrl} placement={product.placement} exportWidth={product.exportWidth} exportHeight={product.exportHeight} /></button>
+      <button type="button" className="pc-preview-button" disabled={needsCatalogRepair(product)} onClick={onOpen} aria-label={`Mở ${product.title}`}><ProductPreview catalog={readableCatalog(product)} surfaceId={readableCatalog(product)?.selectedSurfaceId} templateAssetRevision={product.templateAssetRevision} kind={product.kind} color={product.color} mockupBackgroundColor={product.mockupBackgroundColor} artworkUrl={product.artworkUrl} placement={product.placement} exportWidth={product.exportWidth} exportHeight={product.exportHeight} /></button>
       {outdated && <button type="button" className="pc-update-badge" aria-label={`Cập nhật ${product.title} từ Product Type revision mới`} title="Cập nhật từ mẫu" onClick={onUpdateType}><RefreshCw size={12} />Mẫu có revision mới</button>}
     </div>
     <div className="pc-card-body"><div className="pc-card-title"><div><small>{readableCatalog(product)?.typeSnapshot.title ?? PRODUCT_LABELS[product.kind]}</small><h3 title={product.title}>{product.title}</h3><p>{designName ?? 'Design chưa liên kết'}</p></div><button type="button" className="pc-open" disabled={needsCatalogRepair(product)} aria-label={`Mở editor ${product.title}`} title="Mở editor" onClick={onOpen}><ExternalLink size={15} /></button></div><div className="pc-facts"><span><b>{facts.colors}</b>Màu</span><span><b>{facts.variants}</b>Biến thể</span><span className="price"><b>{priceLabel(facts)}</b>Giá bán</span></div><Readiness blockers={facts.blockers} /><ListingStatus listings={listings} stores={studio.state.stores} compact /><div className="pc-card-actions"><select className="table-select" aria-label="Trạng thái" disabled={needsCatalogRepair(product)} value={product.status} onChange={(event) => onStatus(event.target.value as Product['status'])}><option value="draft">Nháp</option><option value="ready" disabled={facts.blockers.length > 0}>Sẵn sàng</option><option value="synced" disabled>Đã đồng bộ</option></select><span className="spacer" /><IconButton label="Nhân bản" disabled={needsCatalogRepair(product)} onClick={onDuplicate}><Copy size={15} /></IconButton><IconButton label="Xóa" danger onClick={onDelete}><Trash2 size={15} /></IconButton></div></div>
@@ -304,15 +314,32 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
       if (palette) {variants = variantsForTypeUpdate(product, snapshot, prices); if (!variants.length) throw new Error('Palette mới không có tổ hợp nào được bật.'); const colorIds = new Set(snapshot.colors.map(color => color.id)); layouts = layouts.map(layout => layout.colorArtworks ? {...layout, colorArtworks: Object.fromEntries(Object.entries(layout.colorArtworks).filter(([colorId]) => colorIds.has(colorId)))} : layout);}
       if (prices) {variants = variants.map((variant) => {const size = target.sizes.find((item) => item.id === variant.sizeId); if (!size) return variant; const combination = target.combinations.find((item) => item.colorId === variant.colorId && item.sizeId === variant.sizeId); return {...variant, cost: combination && Object.hasOwn(combination, 'cost') ? combination.cost ?? null : size.cost, ...(variant.priceOverride ? {} : {price: combination?.price ?? size.price})};});}
       if (surfaces) {
-        snapshot = {...snapshot, kind: target.kind, surfaces: structuredClone(target.surfaces), templateKind: target.templateKind, templateRevision: target.templateRevision, defaultBackground: target.defaultBackground};
+        if (current.kind === 'calendar' && target.kind !== 'calendar') layouts = layouts.map(layout => ({...layout, ...(layout.layers ? {layers: layout.layers.filter(layer => layer.type !== 'text' || !/^calendar-(?:date-(?:[1-9]|[12]\d|3[01])|weekday-[0-6]|month-title|cover-title)$/.test(layer.id))} : {})}));
+        const calendarYear=target.kind==='calendar'?normalizeCalendarYear(current.kind==='calendar'?current.calendarYear:target.calendarYear):undefined;
+        snapshot = {...snapshot, kind:target.kind, calendarYear, surfaces: structuredClone(target.surfaces), templateKind: target.templateKind, templateRevision: target.templateRevision, templateAssetRevision: target.templateAssetRevision, defaultBackground: target.defaultBackground};
         const initialSurface = current.surfaces.find(surface => surface.kind === 'wrap' || surface.views.includes('front')) ?? current.surfaces[0];
         const initialLayout = layouts.find(layout => layout.surfaceId === initialSurface?.id);
-        layouts = target.surfaces.map(surface => {
-          const retained = layouts.find(layout => layout.surfaceId === surface.id);
-          if (retained) return retained;
-          const isInitialSurface = surface.kind === 'wrap' || surface.views.includes('front') || target.surfaces.length === 1;
-          if (isInitialSurface && initialLayout) return {...structuredClone(initialLayout), surfaceId: surface.id, ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {})};
-          return {surfaceId: surface.id, artworkUrl: isInitialSurface ? product.artworkUrl : '', designId: product.designId, placement: {x: .2, y: .2, width: .6, height: .6, rotation: 0}, ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {})};
+        const targetInitialSurface = target.surfaces.find(surface => surface.kind === 'wrap' || surface.views.includes('front')) ?? (target.surfaces.length === 1 ? target.surfaces[0] : undefined);
+        const selectedFlatSurface = current.kind !== 'calendar' && !calendarYear ? current.surfaces.find(surface => surface.id === product.catalog!.selectedSurfaceId && surface.views.includes('front') && !layouts.some(layout => layout.surfaceId === surface.id) && target.surfaces.some(next => next.id === surface.id && next.views.includes('front'))) : undefined;
+        layouts = target.surfaces.map((surface) => {
+          const previousSurface=calendarYear&&current.kind==='calendar'?current.surfaces.find(item=>item.pageRole===surface.pageRole&&(surface.pageRole==='cover'||item.month===surface.month)):current.surfaces.find(item=>item.id===surface.id);
+          const retained=layouts.find(layout=>layout.surfaceId===previousSurface?.id) ?? (calendarYear && current.kind !== 'calendar' && surface.pageRole === 'cover' ? initialLayout : undefined);
+          if (retained && (!calendarYear || current.kind === 'calendar')) return {...retained, surfaceId: surface.id};
+          if (retained && calendarYear) {
+            const personalLayers = retained.layers ?? [];
+            // layoutWithLayers binds the flat artwork to the first image, not to every image overlay.
+            const firstImage = personalLayers.find(layer => layer.type === 'image');
+            const basePhoto = firstImage?.type === 'image' && firstImage.src === retained.artworkUrl && firstImage.designId === retained.designId ? firstImage : undefined;
+            const generated = createCalendarLayers(surface, calendarYear, retained.artworkUrl, retained.designId)
+              .filter(layer => layer.type !== 'image' || !(basePhoto || personalLayers.some(personal => personal.type === 'image' && personal.id === 'calendar-photo')))
+              .map(layer => layer.type === 'image' && layer.id === 'calendar-photo' ? {...layer, ...Object.fromEntries(['x', 'y', 'width', 'height', 'rotation'].map(key => [key, retained.placement[key as keyof typeof retained.placement]]))} : layer);
+            const overlays = personalLayers.filter(layer => layer !== basePhoto);
+            return {...retained, surfaceId: surface.id, layers: [...(basePhoto ? [basePhoto] : []), ...generated, ...overlays]};
+          }
+          if (surface.id === selectedFlatSurface?.id) return {surfaceId: surface.id, artworkUrl: product.artworkUrl, designId: product.designId, placement: structuredClone(product.placement), ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {})};
+          const isInitialSurface = surface.id === targetInitialSurface?.id;
+          if (!calendarYear && isInitialSurface && initialLayout) return {...structuredClone(initialLayout), surfaceId: surface.id, ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {})};
+          return {surfaceId: surface.id, artworkUrl: calendarYear || (isInitialSurface && !selectedFlatSurface) ? product.artworkUrl : '', designId: product.designId, placement: constrainSurfacePlacement({x: .2, y: .2, width: .6, height: .6, rotation: 0},surface), ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {}), ...(calendarYear?{layers:createCalendarLayers(surface,calendarYear,product.artworkUrl,product.designId)}:{})};
         });
       }
       if (surfaces) {
@@ -350,8 +377,29 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
           throw new Error(`Bổ sung giá ${missingStore[1].currency} cho mọi biến thể của ${storeName} trong Nội dung & cửa hàng trước khi cập nhật mẫu.`);
         }
       }
-      const next: Product = {...product, kind: snapshot.kind, storeOverrides, color: selected.colorHex, price: enabledPrices.length ? Math.min(...enabledPrices) : product.price, sizes: [...new Set(variants.map((variant) => variant.sizeName))], catalog: {...product.catalog!, typeRevision: appliedRevision, typeSnapshot: snapshot, variants, layouts, selectedColorId: selected.colorId, selectedSizeId: selected.sizeId}};
+      const previousSelectedSurface = current.surfaces.find(surface => surface.id === product.catalog!.selectedSurfaceId);
+      const selectedSurfaceId = snapshot.surfaces.find(surface => surface.id === product.catalog!.selectedSurfaceId)?.id
+        ?? (surfaces && current.kind === 'calendar' && target.kind === 'calendar' && previousSelectedSurface
+          ? snapshot.surfaces.find(surface => surface.pageRole === previousSelectedSurface.pageRole && (surface.pageRole === 'cover' || surface.month === previousSelectedSurface.month))?.id
+          : undefined)
+        ?? snapshot.surfaces[0]?.id;
+      const catalog={...product.catalog!, typeRevision: appliedRevision, typeSnapshot: snapshot, variants, layouts, selectedSurfaceId, selectedColorId: selected.colorId, selectedSizeId: selected.sizeId};
+      const selectedFrontSurfaceId=snapshot.surfaces.find(surface=>surface.id===selectedSurfaceId&&surface.views.includes('front'))?.id;
+      const frontSurface=resolvePrintSurface(catalog,'front',selectedFrontSurfaceId)??snapshot.surfaces[0];
+      const backSurface=resolvePrintSurface(catalog,'back');
+      const frontLayout=layouts.find(layout=>layout.surfaceId===frontSurface?.id);
+      const backLayout=backSurface&&backSurface.id!==frontSurface?.id?layouts.find(layout=>layout.surfaceId===backSurface.id):undefined;
+      const next: Product = {...product, kind:snapshot.kind, storeOverrides, color: selected.colorHex, price: enabledPrices.length ? Math.min(...enabledPrices) : product.price, sizes: [...new Set(variants.map((variant) => variant.sizeName))], catalog,
+        artworkUrl:frontLayout?.artworkUrl??product.artworkUrl,designId:frontLayout?.designId??product.designId,placement:frontLayout?.placement??product.placement,
+        backArtworkUrl:backLayout?.artworkUrl,backPlacement:backLayout?.placement,
+        ...(frontSurface?{exportWidth:Math.round(frontSurface.widthMm*frontSurface.dpi/25.4),exportHeight:Math.round(frontSurface.heightMm*frontSurface.dpi/25.4)}:{}),
+      };
+
+      // Catalog snapshots own the asset revision; legacy-only top-level fields must not survive type transitions.
+      delete next.templateAssetRevision;
+
       if (product.status === 'ready' && countCurrentApprovedMockups(next, studio.state.mockups ?? []) === 0 && typeUpdateChangesVisualState(product, next)) next.status = 'draft';
+
       validateCatalogProduct(next);
       validateStoreOverrides(next, studio.state.stores.map((store) => store.id));
       await saveRecord('products', next); studio.notify(`Đã áp dụng các nhóm đã chọn từ revision ${target.revision} cho “${product.title}”${appliedRevision < target.revision ? '; các nhóm bỏ qua vẫn chờ cập nhật' : ''}${adjustedLayouts ? ` và căn lại ${adjustedLayouts} layout theo vùng an toàn` : ''}.`); onSaved();

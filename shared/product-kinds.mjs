@@ -16,6 +16,11 @@ export const NEW_PRODUCT_PROFILES = Object.freeze({
   canvas: {title:'Tranh canvas căng khung',material:'Vải canvas',profile:'canvas',price:39,sizes:['30 × 40 cm'],surface:[260,360],views:['front']},
   ornament: {title:'Ornament treo',material:'Gốm men mờ',profile:'ceramic',price:12,sizes:['Tròn 8 cm'],surface:[48,48],views:['front','back']},
   'cosmetic-pouch': {title:'Túi đựng mỹ phẩm',material:'Vải cotton canvas',profile:'cloth',price:16,sizes:['22 × 15 cm'],surface:[170,95],views:['front','back']},
+  backpack: {title:'Balo',material:'Vải canvas',profile:'cloth',price:49,sizes:['One size'],surface:[200,220],views:['front']},
+  socks: {title:'Tất cổ cao',material:'Vải dệt kim',profile:'cloth',price:19,sizes:['M','L'],surface:[90,200],views:['front','back']},
+  calendar: {title:'Lịch ảnh 13 trang',material:'Giấy matte',profile:'paper',price:29,sizes:['A4'],surface:[210,297],views:['front']},
+  'bucket-hat': {title:'Mũ bucket',material:'Vải cotton twill',profile:'cloth',price:25,sizes:['S/M','L/XL'],surface:[120,65],views:['front','back']},
+  'pet-bowl': {title:'Bát ăn thú cưng',material:'Gốm men mờ',profile:'ceramic',price:29,sizes:['18 oz'],sizeLabel:'Dung tích',surface:[400,70],wrap:true,views:['front','back']},
 });
 export const EXISTING_PRODUCT_KINDS = Object.freeze(['tshirt','sweatshirt','hoodie','mug','tote','poster']);
 export const NEW_PRODUCT_KINDS = Object.freeze(Object.keys(NEW_PRODUCT_PROFILES));

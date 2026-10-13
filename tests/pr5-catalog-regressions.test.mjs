@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {createProductType, createCatalogProduct, validateProductType, validateCatalogProduct, validateStoreOverrides} from '../shared/catalog.mjs';
-import {fitLayerToSurfaces, constrainSurfacePlacement} from '../shared/print-layout.mjs';
+import {fitLayerToSurfaces, constrainSurfacePlacement, resolvePrintSurface} from '../shared/print-layout.mjs';
 import {startServer} from '../server/index.mjs';
 
 test('ready types require positive effective prices only for enabled combinations', () => {
@@ -74,7 +74,7 @@ test('partial type update keeps skipped groups reachable and full update advance
       latest.surfaces[0].safeInsetMm = 8;
     }
     let index=0, saved;
-    const context = vm.createContext({structuredClone, validateCatalogProduct, validateStoreOverrides, fitLayerToSurfaces, constrainSurfacePlacement,
+    const context = vm.createContext({structuredClone, resolvePrintSurface, validateCatalogProduct, validateStoreOverrides, fitLayerToSurfaces, constrainSurfacePlacement,
       useStudio:() => ({state:{stores:[]},notify:() => {}}),
       useState:initial => [index < 3 ? selected[index++] : initial, () => {}],
       variantsForTypeUpdate:() => structuredClone(input.catalog.variants), priceRangeForType:() => '', surfaceSummary:() => '',
@@ -97,15 +97,20 @@ test('partial type update keeps skipped groups reachable and full update advance
 });
 
 
-test('types reject multiple surfaces owning the same view before their layouts become unreachable', () => {
+test('explicit surface selection keeps same-view panels reachable', () => {
   const type=createProductType('tshirt');
   assert.doesNotThrow(() => validateProductType(type));
   type.surfaces.push({...structuredClone(type.surfaces[0]), id:'extra-front'});
-  assert.throws(() => validateProductType(type), /Each view must belong/);
+  assert.doesNotThrow(() => validateProductType(type));
+  const product=createCatalogProduct(type,{id:'design',title:'Design',imageUrl:'/assets/a11'},{id:'multi-panel'});
+  product.catalog.selectedSurfaceId='extra-front';
+  assert.equal(resolvePrintSurface(product.catalog,'front',product.catalog.selectedSurfaceId).id,'extra-front');
+  assert.equal(resolvePrintSurface(product.catalog,'front','front').id,'front');
+  assert.doesNotThrow(() => validateCatalogProduct(product));
   const wrap=createProductType('mug');
   assert.doesNotThrow(() => validateProductType(wrap));
   wrap.surfaces[0].views.push('front');
-  assert.throws(() => validateProductType(wrap), /Each view must belong/);
+  assert.throws(() => validateProductType(wrap), /Surface views must be unique/);
 });
 
 test('archive does not mask a failed save with a success notification', async () => {

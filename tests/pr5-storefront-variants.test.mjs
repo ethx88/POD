@@ -141,6 +141,27 @@ test('bound remote snapshots select mapped color and size and reject other listi
   const backPrint = await sharp(await renderPrintArtworkView(remote.store, twoSideSnapshot.template, twoSideSnapshot.values, 'back')).metadata();
   assert.equal(backPrint.width, backWidth, 'back artwork retains its own physical aspect');
   assert.equal(twoSidePixels.height, 600);
+  const extraSurface = {...product.catalog.typeSnapshot.surfaces[0], id: 'second-front', name: 'Extra front'};
+  product.catalog.typeSnapshot.surfaces.push(extraSurface);
+  product.catalog.layouts.push({surfaceId: extraSurface.id, artworkUrl: assets.extra.url, placement: {x: .2, y: .25, width: .4, height: .2, rotation: 0}});
+  product.catalog.typeSnapshot.sizes.find(item => item.id === selected.sizeId).surfaceOverrides[extraSurface.id] = {widthMm: 100, heightMm: 500};
+  await local.store.upsert('products', product);
+  const panelPublish = await post(local.base, '/api/customize/publish', {productId: product.id, storeId: 'store-a'});
+  assert.equal(panelPublish.status, 201);
+  const panel = await panelPublish.json();
+  assert.equal((await post(remote.base, '/api/customize/admin/activate-publication', {token: panel.token, shopifyBinding: panel.shopifyBinding})).status, 200);
+  const panelSnapshot = await post(remote.base, '/api/customize/snapshots', {token: panel.token, values, variantId: '102'});
+  assert.equal(panelSnapshot.status, 201);
+  const panelResult = await panelSnapshot.json();
+  const panelPixels = await fetch(panelResult.previewUrl).then(response => response.arrayBuffer()).then(bytes => sharp(Buffer.from(bytes)).ensureAlpha().raw().toBuffer({resolveWithObject: true}));
+  assert.equal(panelPixels.info.width, 1200, 'additional front panel shares the native front view, followed by back');
+  const panelRecord = await remote.store.get('customizations', await remote.store.getSecret('storefront-snapshot', createHash('sha256').update(panelResult.customizationToken).digest('hex')));
+  const extraPrint = await sharp(await renderPrintArtworkView(remote.store, panelRecord.template, panelRecord.values, 'front', extraSurface.id)).ensureAlpha().raw().toBuffer({resolveWithObject: true});
+  assert.equal(extraPrint.info.width, 120, 'extra panel retains selected-size physical width');
+  assert.equal(extraPrint.info.height, 600);
+  assert.ok(countColor(extraPrint, [0,255,255]) > 100, 'additional artwork reaches the independent physical panel');
+  assert.equal(panelPixels.info.height, 600);
+  assert.ok(countColor(panelPixels, [0, 255, 255], [0, 0, 600, 600]) > 10, 'additional front artwork reaches its calibrated native quad');
 });
 
 test('unbound standalone templates preserve omission while refusing arbitrary Shopify identity', async t => {

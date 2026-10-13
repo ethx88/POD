@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "kind": "backpack",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/backpack.json",
+    "sha256": "b0ee49a615ee3dbb644685fae0630cf3b272f82063c23af9a3ad63f7ed02ca05"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/hard-products/backpack-front-v1.png",
+        "sha256": "a64ce632ca40ca2eaf0bdb63ea0afd47c909786fa22d647ce9d8df108397ac18",
+        "width": 1145,
+        "height": 1374
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/hard-products/backpack-front-v1.png",
+        "sha256": "a64ce632ca40ca2eaf0bdb63ea0afd47c909786fa22d647ce9d8df108397ac18"
+      },
+      "outputDir": "artifacts/product-templates/backpack/front",
+      "printQuad": {
+        "left": 0.33,
+        "top": 0.31,
+        "right": 0.67,
+        "bottom": 0.58
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7314285714285714,
+        "sourceCrop": {
+          "left": 150,
+          "top": 64,
+          "width": 849,
+          "height": 1212,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 29,
+          "discardedAlpha": {
+            "nonZeroPixels": 176,
+            "alphaSum": 176,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 201,
+          "top": 69,
+          "width": 621,
+          "height": 886
+        },
+        "productBounds": {
+          "left": 226,
+          "top": 92,
+          "right": 797,
+          "bottom": 931,
+          "width": 572,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 928549,
+          "sha256": "7512e47656623741c89124c7d62b3ad753d0ecd256a1f609855e63a6912629b2"
+        },
+        "shadow": {
+          "bytes": 40355,
+          "sha256": "28b588b1efaf0d00a93ce9859e127f3eb69dd4a29ad6c49c7ec728bd8559ae5b"
+        },
+        "optical": {
+          "bytes": 682424,
+          "sha256": "3c671d914b3e00b03bb0830c8fae5f31eaab521a1aa0bc033513b6fe2f382497"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/hard-products/backpack-back-v1.png",
+        "sha256": "c3d2bfc3291c76024ebcd448e95b7506b2542521a9988f168496db2b4c6f3cfb",
+        "width": 1145,
+        "height": 1374
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/hard-products/backpack-back-v1.png",
+        "sha256": "c3d2bfc3291c76024ebcd448e95b7506b2542521a9988f168496db2b4c6f3cfb"
+      },
+      "outputDir": "artifacts/product-templates/backpack/back",
+      "printQuad": {
+        "left": 0.33,
+        "top": 0.31,
+        "right": 0.67,
+        "bottom": 0.58
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7251122625215889,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1145,
+          "height": 1374,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 94,
+          "top": 26,
+          "width": 830,
+          "height": 996
+        },
+        "productBounds": {
+          "left": 225,
+          "top": 92,
+          "right": 799,
+          "bottom": 930,
+          "width": 575,
+          "height": 839
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 902971,
+          "sha256": "86f2be3813d242d0c0990006082ac77539c7816329802db0dc77657fdf245f72"
+        },
+        "shadow": {
+          "bytes": 42721,
+          "sha256": "31724bc3de6bb12a2ae068430409ab58b92393feae2c59e218bb29629337c12d"
+        },
+        "optical": {
+          "bytes": 693656,
+          "sha256": "b3dd70eea348a9dac46a1fa9de48ef768d5f42ca17e4a1b0989107b7e411b762"
+        }
+      }
+    }
+  }
+}

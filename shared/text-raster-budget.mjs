@@ -62,6 +62,7 @@ export function assertCatalogTextRasterBudget(product) {
   const catalog=product?.catalog;if(!catalog)return;
   const enabled=[...new Set((catalog.variants??[]).filter(variant=>variant.enabled).map(variant=>variant.sizeId))];
   if(!enabled.length)enabled.push(catalog.selectedSizeId);
+  const calendar=catalog.typeSnapshot.kind==='calendar'||catalog.typeSnapshot.templateKind==='calendar';
   let total=0;
   for(const layout of catalog.layouts??[]) {
     const base=catalog.typeSnapshot.surfaces.find(surface=>surface.id===layout.surfaceId);if(!base)reject('unknown surface');
@@ -73,6 +74,8 @@ export function assertCatalogTextRasterBudget(product) {
       for(const layer of layout.layers??[])if(layer.type==='text')cost+=planTextRaster(layer,dimensions.width,dimensions.height,surface).estimatedPixels;
       assertTextRasterTotal(cost);worst=Math.max(worst,cost);
     }
-    total+=worst*Math.max(1,new Set(base.views??[]).size);assertTextRasterTotal(total);
+    // Calendar pages are alternatives; a snapshot renders one selected page.
+    total=calendar?Math.max(total,worst):total+worst*Math.max(1,new Set(base.views??[]).size);
+    assertTextRasterTotal(total);
   }
 }

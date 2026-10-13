@@ -1,0 +1,47 @@
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {createServer} from 'vite';
+
+test('calendar type previews render generated year and selected month in actual React Electron Canvas', {timeout:60000},async t=>{
+ const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'type-preview-catalog-'));let vite;
+ t.after(async()=>{try{await vite?.close();}finally{await fs.rm(tmp,{recursive:true,force:true});}});
+ vite=await createServer({configFile:false,logLevel:'silent',cacheDir:path.join(tmp,'vite-cache'),esbuild:{jsx:'automatic'},plugins:[{name:'preview-test-exports',enforce:'pre',resolveId(id){if(id.endsWith('/__type-react-fixture.ts'))return id;},load(id){if(id.endsWith('/__type-react-fixture.ts'))return "export {default as React} from 'react';export {createRoot} from 'react-dom/client';";},transform(code,id){if(id.split('?')[0].endsWith('/src/pages/ProductTypes.tsx'))return code+'\nexport {ProductTypeCard,ProductTypeRow,MockupsTab,ZoneStage,typePreviewCatalog,SAMPLE_ARTWORK,SAMPLE_PLACEMENT};';}}],optimizeDeps:{include:['react','react-dom/client','react-dom','react/jsx-runtime','lucide-react']},server:{host:'127.0.0.1',port:0,strictPort:false,hmr:false,watch:null}});
+ vite.middlewares.use((req,res,next)=>{if(req.url==='/__type_fixture'){res.setHeader('content-type','text/html');res.end('<!doctype html><div id="root"></div>');}else next();});await vite.listen();
+ const browser=`(async()=>{
+ const {React,createRoot}=await import('/src/__type-react-fixture.ts');
+ const {ProductTypeCard,ProductTypeRow,MockupsTab,ZoneStage,typePreviewCatalog,SAMPLE_ARTWORK,SAMPLE_PLACEMENT}=await import('/src/pages/ProductTypes.tsx');
+ const {createProductType,createCatalogProduct}=await import('/shared/catalog.mjs');
+ const {createCalendarLayers}=await import('/shared/calendar.mjs');
+ const {renderProductMockup}=await import('/src/lib/product-mockup.ts');
+ Object.defineProperty(window,'devicePixelRatio',{value:1});const root=createRoot(document.getElementById('root'));
+ const actions={usage:0,onOpen:()=>{},duplicate:async()=>{},toggleArchive:async()=>{},remove:()=>{}};
+ const wait=()=>new Promise(resolve=>setTimeout(resolve,70));
+ const capture=async element=>{root.render(element);await wait();for(let i=0;i<150;i++){if(document.querySelector('.pod-preview-error'))throw Error(document.querySelector('.pod-preview-error').textContent);const canvas=document.querySelector('.pod-product-preview');if(canvas&&!document.querySelector('.pod-preview-state'))return canvas.toDataURL('image/png');await wait();}throw Error('preview timeout');};
+ const type=createProductType('calendar','calendar-preview');type.calendarYear=2028;type.sizes[0].surfaceOverrides={'month-02':{widthMm:120,heightMm:180}};type.surfaces[2].safeInsetMm=12;type.surfaces[2].quad=[{x:.2,y:.2},{x:.7,y:.25},{x:.75,y:.8},{x:.25,y:.75}];const before=JSON.stringify(type);
+ const expected=async(surfaceIndex,artwork,size,colorIndex=0,year=2028)=>{const copy=structuredClone(type);copy.calendarYear=year;const product=createCatalogProduct(copy,{id:'sample',title:'Sample',imageUrl:artwork},{id:'expected',colorIds:[copy.colors[colorIndex].id],sizeIds:[copy.sizes[0].id]});const selected=copy.surfaces[surfaceIndex];product.catalog.selectedSurfaceId=selected.id;product.catalog.layouts.forEach(layout=>{const panel=copy.surfaces.find(p=>p.id===layout.surfaceId);layout.artworkUrl=panel.id===selected.id?artwork:'';layout.placement=SAMPLE_PLACEMENT;if(panel.id!==selected.id)layout.layers=layout.layers.filter(layer=>layer.type!=='image');});return(await renderProductMockup(product,{view:'front',surfaceId:selected.id,maxDimension:size})).toDataURL('image/png');};
+ const card=await capture(React.createElement(ProductTypeCard,{...actions,type})),cardExpected=await expected(0,'',620);
+ const row=await capture(React.createElement('table',null,React.createElement('tbody',null,React.createElement(ProductTypeRow,{...actions,type})))),rowExpected=await expected(0,'',320);
+ const element=React.createElement(MockupsTab,{draft:type,key:'calendar'});await capture(element);document.querySelectorAll('.pt-surface-chips button')[2].click();const month=await capture(element),monthExpected=await expected(2,SAMPLE_ARTWORK,620);
+ const color=document.querySelectorAll('.pod-product-preview')[1].toDataURL('image/png'),colorExpected=await expected(2,SAMPLE_ARTWORK,620,1);
+ const selected=type.surfaces[2];const zone=await capture(React.createElement(ZoneStage,{catalog:typePreviewCatalog(type,selected,type.colors[0].hex),surfaceId:selected.id,kind:type.templateKind,view:'front',color:type.colors[0].hex,background:type.defaultBackground,name:'February',widthMm:selected.widthMm,heightMm:selected.heightMm,zone:[.2,.2,.75,.8],onChange:()=>{}})),zoneExpected=await expected(2,'',620);
+ const priorYear=await expected(2,SAMPLE_ARTWORK,620,0,2027);
+ const generated=typePreviewCatalog(type,selected).layouts[2].layers;const semantics={title:generated.find(l=>l.id==='calendar-month-title').text,dates:generated.filter(l=>l.id.startsWith('calendar-date-')).length,weekday:generated.find(l=>l.id==='calendar-weekday-0').text};
+ root.unmount();return{card,cardExpected,row,rowExpected,month,monthExpected,color,colorExpected,zone,zoneExpected,priorYear,semantics,unchanged:JSON.stringify(type)===before,revision:type.templateAssetRevision};
+ })()`;
+ const script=path.join(tmp,'fixture.cjs'),result=path.join(tmp,'result.json');
+ await fs.writeFile(script,`const {app,BrowserWindow}=require('electron');const fs=require('node:fs/promises');app.whenReady().then(async()=>{try{const w=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true}});await w.loadURL(process.env.POD_TYPE_PREVIEW_URL);const value=await w.webContents.executeJavaScript(${JSON.stringify(browser)});await fs.writeFile(process.env.POD_TYPE_PREVIEW_RESULT,JSON.stringify(value));w.destroy();app.exit(0);}catch(e){console.error(e);app.exit(1);}});`);
+ const require=createRequire(import.meta.url),env={...process.env,NODE_PATH:path.resolve('node_modules'),POD_TYPE_PREVIEW_URL:`http://127.0.0.1:${vite.httpServer.address().port}/__type_fixture`,POD_TYPE_PREVIEW_RESULT:result};delete env.ELECTRON_RUN_AS_NODE;
+ await promisify(execFile)(require('electron'),[script],{env,timeout:50000,killSignal:'SIGKILL',maxBuffer:1024*1024});
+ const captured=JSON.parse(await fs.readFile(result,'utf8'));
+ const images=Object.fromEntries(Object.entries(captured).map(([key,value])=>[key,typeof value==='string'?createHash('sha256').update(value).digest('hex'):value]));
+ await t.test('card and row render the generated cover year',()=>{assert.equal(images.card,images.cardExpected);assert.equal(images.row,images.rowExpected);});
+ await t.test('selected February, per-color and calibration keep the original physical quad',()=>{assert.equal(images.month,images.monthExpected);assert.equal(images.color,images.colorExpected);assert.equal(images.zone,images.zoneExpected);assert.notEqual(images.month,images.priorYear);});
+ await t.test('genuine leap-year dates and captured template draft remain immutable',()=>{assert.deepEqual(captured.semantics,{title:'THÁNG 2 · 2028',dates:29,weekday:'T2'});assert.equal(captured.unchanged,true);assert.equal(captured.revision,undefined);});
+});

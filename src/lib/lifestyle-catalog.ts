@@ -1,25 +1,35 @@
 import type {CatalogLifestyleRecipe, Product} from '../../shared/types';
-import {MOCKUP_COMPOSITOR} from '../../shared/catalog.mjs';
-import {LIFESTYLE_PROJECTION} from '../../shared/mockup-readiness.mjs';
+import {MOCKUP_COMPOSITOR, hasCatalogSnapshot} from '../../shared/catalog.mjs';
+import {hasValidCalendarMockupPage, LIFESTYLE_PROJECTION} from '../../shared/mockup-readiness.mjs';
 import {layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface} from '../../shared/print-layout.mjs';
 import {renderCatalogArtwork} from './product-mockup';
 import {loadMockupImage} from './mockup-renderer';
 
-export function lifestyleSurface(product: Product, view: 'front'|'back') {
-  const surface = resolvePrintSurface(product.catalog, view);
+export function lifestyleSurface(product: Product, view: 'front'|'back', surfaceId?: string) {
+  if (!hasCatalogSnapshot(product)) throw new Error('Catalog đã lưu cần sửa dữ liệu rõ ràng.');
+  const savedId = product.catalog!.selectedSurfaceId;
+  const selected = product.catalog!.typeSnapshot.surfaces.find(item => item.id === savedId);
+  if (savedId != null && !selected) throw new Error('Vùng in đã chọn không tồn tại.');
+  const owner = resolvePrintSurface(product.catalog, view, selected?.views.includes(view) ? selected.id : undefined);
+  const surface = resolvePrintSurface(product.catalog, view, surfaceId ?? owner?.id);
+  if (!hasValidCalendarMockupPage({view, surfaceId: surface?.id, product})) throw new Error('Lịch cần chọn một trang hợp lệ ở mặt trước.');
   const layout = product.catalog?.layouts.find(item => item.surfaceId === surface?.id);
-  return {surface, layout, hasInk: layoutDrawsInk(layout, surface, product.catalog?.selectedColorId ?? '')};
+  const fallback = !layout && surface != null && surface.id === owner?.id;
+  const fallbackUrl = view === 'back' ? product.backArtworkUrl : product.artworkUrl;
+  return {surface, layout, fallback, hasInk: layout ? layoutDrawsInk(layout, surface, product.catalog?.selectedColorId ?? '') : fallback && !!fallbackUrl};
 }
 
 // Reuse the exact catalog print stack, then project only the selected view of a wrap.
 // This intentionally excludes template photographs, optical maps and native coverage.
-export async function prepareCatalogLifestyleArtwork(product: Product, view: 'front'|'back') {
-  const {surface, layout, hasInk} = lifestyleSurface(product, view);
-  if (!product.catalog || !surface || !layout || !hasInk) throw new Error('Bề mặt đã chọn chưa có lớp thiết kế để ghép lifestyle.');
-  const url = resolveLayoutArtwork(layout, product.catalog.selectedColorId);
-  const image = !layout.layers?.length && url ? await loadMockupImage(url) : undefined;
-  const pixels = await renderCatalogArtwork(image, layout, surface, product.catalog.selectedColorId, true);
+export async function prepareCatalogLifestyleArtwork(product: Product, view: 'front'|'back', surfaceId?: string) {
+  const {surface, layout, hasInk} = lifestyleSurface(product, view, surfaceId);
+  if (!product.catalog || !surface || !hasInk) throw new Error('Bề mặt đã chọn chưa có lớp thiết kế để ghép lifestyle.');
+  const url = layout ? resolveLayoutArtwork(layout, product.catalog.selectedColorId) : (view === 'back' ? product.backArtworkUrl ?? '' : product.artworkUrl);
+  const image = !layout?.layers?.length && url ? await loadMockupImage(url) : undefined;
+  const variant = product.catalog.variants.find(item => item.colorId === product.catalog!.selectedColorId && item.sizeId === product.catalog!.selectedSizeId);
   const full = document.createElement('canvas');
+  const fallbackLayout = {surfaceId: surface.id, artworkUrl: url, placement: view === 'back' ? product.backPlacement ?? product.placement : product.placement};
+  const pixels = await renderCatalogArtwork(image, layout ?? fallbackLayout, surface, product.catalog.selectedColorId, true, false, variant?.colorHex ?? product.color);
   full.width = pixels.width; full.height = pixels.height;
   const context = full.getContext('2d');
   if (!context) throw new Error('Không thể chuẩn bị vùng in.');
@@ -33,6 +43,8 @@ export async function prepareCatalogLifestyleArtwork(product: Product, view: 'fr
   return {image: canvas, width: canvas.width, height: canvas.height};
 }
 
-export function createCatalogLifestyleRecipe(product: Product, view: 'front'|'back', composition: Omit<CatalogLifestyleRecipe, 'version'|'compositor'|'projection'|'view'|'product'>): CatalogLifestyleRecipe {
-  return structuredClone({...composition, version: 1, compositor: MOCKUP_COMPOSITOR, projection: LIFESTYLE_PROJECTION, view, product});
+export function createCatalogLifestyleRecipe(product: Product, view: 'front'|'back', composition: Omit<CatalogLifestyleRecipe, 'version'|'compositor'|'projection'|'view'|'product'|'surfaceId'>, surfaceId?: string): CatalogLifestyleRecipe {
+  const {surface, fallback} = lifestyleSurface(product, view, surfaceId);
+  if (!surface) throw new Error('Vùng in đã chọn không tồn tại.');
+  return structuredClone({...composition, version: 1, compositor: MOCKUP_COMPOSITOR, projection: LIFESTYLE_PROJECTION, surfaceId: surface.id, view, product, ...(fallback ? {fallbackRasterization: 'physical-panel-v1' as const} : {})});
 }

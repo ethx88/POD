@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "kind": "pet-bowl",
+  "assetRevision": "pet-bowl-r2",
+  "generator": "built-in image_gen",
+  "generatedPath": "/Users/ethan/.codex/generated_images/01a0fa42-e0d0-78b2-9077-0292fae6e69e/exec-27254638-301b-4fdc-a329-a2daa8d575cd.png",
+  "sourcePath": "assets/product-sources/hard-products/pet-bowl-back-v3.png",
+  "sha256": "74d6458fc4bf79f0f3d7f8b433854e599b3ac24dac8946002af473c735f7bcc4",
+  "referencePath": "assets/product-sources/hard-products/pet-bowl-front-v5.png",
+  "referenceSha256": "2c31e8d2975177228a32a4431a6c5045d44dcf02d8df56ed447a8502aa7770e1",
+  "intent": "Regenerate back with matching front camera, scale, rim and body geometry; retain old sources and assets.",
+  "nativeBoundsAlpha8": {
+    "left": 101,
+    "top": 440,
+    "right": 1153,
+    "bottom": 853,
+    "width": 1053,
+    "height": 414
+  },
+  "acceptance": "independently accepted native source/compiler and local app renderer/WebP; no installed/live/physical claim",
+  "runtimeEvidence": "artifacts/hard-products/round19-bowl/evidence.json",
+  "legacyPublicAssets": "six original pet-bowl public rasters unchanged byte-for-byte"
+}

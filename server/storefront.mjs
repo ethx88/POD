@@ -11,8 +11,8 @@ import { readShopifyMapping } from './shopify-mapping.mjs';
 import { renderNativeSnapshotView } from './native-snapshot.mjs';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
 import { TEXT_RASTER_LIMITS, planTextRaster, assertTextRasterTotal, assertRenderedTextRaster, assertCatalogTextRasterBudget } from '../shared/text-raster-budget.mjs';
-import { validateCatalogProduct } from '../shared/catalog.mjs';
-import { constrainSurfacePlacement, getPrintableRect, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface } from '../shared/print-layout.mjs';
+import { validateCatalogProduct, assertPrintPanelBudget } from '../shared/catalog.mjs';
+import { constrainSurfacePlacement, getPrintableRect, layerDrawsInk, layersForColor, layoutDrawsInk, resolveLayoutArtwork, resolvePrintSurface, resolvePrintSurfaces } from '../shared/print-layout.mjs';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/storefront/', import.meta.url));
 const PUBLIC_ROOT = path.dirname(PUBLIC_DIR);
@@ -153,6 +153,9 @@ function assertSlotPrintable(slot, surface) {
 }
 
 function validateTemplateProduct(product) {
+  if (product?.templateAssetRevision !== undefined && !(product.kind === 'pet-bowl' && product.templateAssetRevision === 'pet-bowl-r2')) {
+    throw Object.assign(new Error('Unsupported template asset revision'), {status: 400});
+  }
   const background = product?.mockupBackgroundColor;
   if (background !== undefined && (typeof background !== 'string' || !/^#[0-9a-f]{6}$/i.test(background))) {
     throw Object.assign(new Error('Mockup background phải là màu hex 6 ký tự.'), {status: 400});
@@ -166,11 +169,12 @@ function validateTemplateProduct(product) {
   }
   assertCatalogTextRasterBudget(product);
   const catalog = product.catalog;
-  const slotView = catalog && !resolvePrintSurface(catalog, 'front') ? 'back' : 'front';
+  const slotTarget = customizationSlotTarget(catalog);
+  const slotView = slotTarget.view;
   const enabledSizeIds = catalog ? [...new Set(catalog.variants.filter(variant => variant.enabled).map(variant => variant.sizeId))] : [];
   const legacyDimensions = catalog ? null : printArtworkDimensions(product, slotView);
   const slotSurfaces = catalog ? (enabledSizeIds.length ? enabledSizeIds : [catalog.selectedSizeId])
-    .map(sizeId => resolvePrintSurface({...catalog, selectedSizeId: sizeId}, slotView))
+    .map(sizeId => resolvePrintSurface({...catalog, selectedSizeId: sizeId}, slotView, slotTarget.surface?.id))
     : [{kind: 'flat', widthMm: legacyDimensions.width, heightMm: legacyDimensions.height, safeInsetMm: 0}];
   if (slotSurfaces.some(surface => !surface)) throw Object.assign(new Error('Slot chưa có vùng in hợp lệ.'), {status: 400});
   const ids = new Set();
@@ -403,8 +407,8 @@ async function catalogTextLayer(layer, width, height, surface, budget = {actualP
   return sharp({ create: { width: boxWidth, height: boxHeight, channels: 4, background: '#00000000' } }).composite(composites).png().toBuffer();
 }
 
-function printArtworkDimensions(product, view = 'front') {
-  const surface = resolvePrintSurface(product.catalog, view);
+function printArtworkDimensions(product, view = 'front', surfaceId) {
+  const surface = resolvePrintSurface(product.catalog, view, surfaceId);
   let width = Math.max(320, Math.min(2400, Number(product.exportWidth) || 1200));
   let height = Math.max(320, Math.min(2400, Number(product.exportHeight) || 1200));
   if (surface) {
@@ -418,13 +422,17 @@ function printArtworkDimensions(product, view = 'front') {
   return {surface, width, height};
 }
 
-export async function renderPrintArtworkView(store, template, values, view = 'front', textBudget = {actualPixels: 0}) {
+export async function renderPrintArtworkView(store, template, values, view = 'front', surfaceId, textBudget = {actualPixels: 0}) {
   const product = template.product;
   const catalog = product.catalog;
-  const {surface, width, height} = printArtworkDimensions(product, view);
+  if (!['front', 'back'].includes(view)) throw Object.assign(new Error('Print panel budget: unsupported view'), {status: 400});
+  if (catalog) assertPrintPanelBudget(catalog.typeSnapshot, [view]);
+  const {surface, width, height} = printArtworkDimensions(product, view, surfaceId);
   const layout = catalog?.layouts.find(item => item.surfaceId === surface?.id);
+  const selectedColor = catalog?.variants.find(item => item.colorId === catalog.selectedColorId && item.sizeId === catalog.selectedSizeId)?.colorHex || product.color;
+  const color = /^#[0-9a-f]{6}$/i.test(selectedColor || '') ? selectedColor : '#e8e4db';
   const composites = [];
-  const stack = layout?.layers?.length ? layersForColor(layout, catalog.selectedColorId) : null;
+  const stack = layout?.layers?.length ? layersForColor(layout, catalog.selectedColorId, color) : null;
   let estimatedTextPixels = 0;
   for (const layer of stack || []) if (layer.type === 'text' && layerDrawsInk(layer)) {
     estimatedTextPixels += planTextRaster(layer, width, height, surface).estimatedPixels;
@@ -474,8 +482,10 @@ export async function renderPrintArtworkView(store, template, values, view = 'fr
       } else if (layout.secondaryArtworkUrl) throw Object.assign(new Error('Không đọc được ảnh thứ hai của wrap.'), { status: 400 });
     }
   }
-  // A wrap is one physical print canvas shared by the two native projections.
-  const carriesSlots = surface?.kind === 'wrap' || view === (catalog && !resolvePrintSurface(catalog, 'front') ? 'back' : 'front');
+  const slotTarget = customizationSlotTarget(catalog);
+  // A selected wrap is one physical print canvas shared by both native projections.
+  const carriesSlots = (!catalog || surface?.id === slotTarget.surface?.id)
+    && (surface?.kind === 'wrap' || view === slotTarget.view);
   for (const slot of carriesSlots ? template.slots : []) {
     const current = values[slot.id];
     if (!current) continue;
@@ -498,23 +508,60 @@ export async function renderPrintArtworkView(store, template, values, view = 'fr
   return sharp({ create: { width, height, channels: 4, background: '#00000000' } }).composite(composites).png().toBuffer();
 }
 
+function customizationSlotTarget(catalog) {
+  const front = resolvePrintSurfaces(catalog, 'front');
+  const view = catalog && !front.length ? 'back' : 'front';
+  const surfaces = view === 'front' ? front : resolvePrintSurfaces(catalog, 'back');
+  return { view, surface: surfaces.find(surface => surface.id === catalog?.selectedSurfaceId) || surfaces[0] };
+}
+
 export async function renderArtwork(store, template, values) {
   const product = template.product;
+  if (product.catalog) assertPrintPanelBudget(product.catalog.typeSnapshot);
   assertCatalogTextRasterBudget(product);
   const textBudget = {actualPixels: 0};
   const catalog = product.catalog;
-  const frontSurface = resolvePrintSurface(catalog, 'front');
-  const backSurface = resolvePrintSurface(catalog, 'back');
-  const firstView = catalog && !frontSurface && backSurface ? 'back' : 'front';
-  const first = await renderNativeSnapshotView(product, firstView, await renderPrintArtworkView(store, template, values, firstView, textBudget));
-  const backLayout = catalog?.layouts.find(layout => layout.surfaceId === backSurface?.id);
-  const showBack = firstView !== 'back' && (backSurface && (backSurface.kind === 'wrap' || (backLayout ? layoutDrawsInk(backLayout, backSurface, catalog.selectedColorId) : !!product.backArtworkUrl)) || !catalog && product.backArtworkUrl);
-  if (!showBack) return first;
-  const back = await renderNativeSnapshotView(product, 'back', await renderPrintArtworkView(store, template, values, 'back', textBudget));
-  const firstSize = await sharp(first).metadata();
-  const backSize = await sharp(back).metadata();
-  return sharp({ create: { width: firstSize.width + backSize.width, height: Math.max(firstSize.height, backSize.height), channels: 4, background: '#e8e6e2' } })
-    .composite([{ input: first, left: 0, top: 0 }, { input: back, left: firstSize.width, top: 0 }]).png().toBuffer();
+  if (!catalog) {
+    const front = await renderNativeSnapshotView(product, 'front', await renderPrintArtworkView(store, template, values, 'front', undefined, textBudget));
+    if (!product.backArtworkUrl) return front;
+    const back = await renderNativeSnapshotView(product, 'back', await renderPrintArtworkView(store, template, {}, 'back', undefined, textBudget));
+    return concatenateNativeViews([front, back]);
+  }
+  const target = customizationSlotTarget(catalog);
+  const calendar = catalog.typeSnapshot.kind === 'calendar' || catalog.typeSnapshot.templateKind === 'calendar';
+  const rendered = [];
+  const flatBySurface = new Map();
+  for (const view of [target.view, ...(target.view === 'front' ? ['back'] : [])]) {
+    const visible = calendar ? (target.surface && view === target.view ? [target.surface] : []) : resolvePrintSurfaces(catalog, view);
+    const panels = [];
+    const fallbackSurface = view === target.view ? target.surface : resolvePrintSurface(catalog, view);
+    for (const surface of visible) {
+      const layout = catalog.layouts.find(item => item.surfaceId === surface.id);
+      const selected = surface.id === target.surface?.id;
+      if (!selected && !(layout ? layoutDrawsInk(layout, surface, catalog.selectedColorId)
+        : surface.id === fallbackSurface?.id && !!(view === 'back' ? product.backArtworkUrl : product.artworkUrl))) continue;
+      // Only authored wraps share one print canvas; flat surfaces and layoutless fallbacks remain view-specific.
+      const cacheKey = JSON.stringify([surface.id, layout && surface.kind === 'wrap' ? null : view]);
+      if (!flatBySurface.has(cacheKey)) flatBySurface.set(cacheKey, await renderPrintArtworkView(store, template, selected ? values : {}, view, surface.id, textBudget));
+      panels.push({surface, artwork: flatBySurface.get(cacheKey)});
+    }
+    if (!panels.length && view !== target.view) continue;
+    rendered.push(await renderNativeSnapshotView(product, view, panels));
+  }
+  return concatenateNativeViews(rendered);
+}
+
+async function concatenateNativeViews(views) {
+  if (views.length === 1) return views[0];
+  const sizes = await Promise.all(views.map(input => sharp(input).metadata()));
+  let width = 0;
+  const composites = views.map((input, index) => {
+    const left = width;
+    width += sizes[index].width;
+    return {input, left, top: 0};
+  });
+  return sharp({ create: { width, height: Math.max(...sizes.map(size => size.height)), channels: 4, background: '#e8e6e2' } }).composite(composites).png().toBuffer();
+
 }
 
 // Activation and snapshot commits share a binding lock in the single storefront process.
@@ -609,7 +656,7 @@ function resolveStoreTemplateProduct(product, storeId) {
 
 function bridgeProduct(product) {
   assertProductContent(product);
-  const keys = ['id', 'title', 'kind', 'color', 'mockupBackgroundColor', 'price', 'placement', 'createdAt', 'status', 'description', 'descriptionHtml', 'tags', 'sizes', 'slots', 'exportWidth', 'exportHeight', 'backPlacement', 'revision', 'catalog'];
+  const keys = ['id', 'title', 'kind', 'templateAssetRevision', 'color', 'mockupBackgroundColor', 'price', 'placement', 'createdAt', 'status', 'description', 'descriptionHtml', 'tags', 'sizes', 'slots', 'exportWidth', 'exportHeight', 'backPlacement', 'revision', 'catalog'];
   return Object.fromEntries(keys.filter(key => product[key] !== undefined).map(key => [key, key === 'slots' ? sanitizedSlots(product.slots) : clone(product[key])]));
 }
 
@@ -1067,8 +1114,8 @@ function assertSnapshotValueShape(template, submitted) {
 }
 
 async function validateValues(store, template, submitted) {
-  const slotView = template.product.catalog && !resolvePrintSurface(template.product.catalog, 'front') ? 'back' : 'front';
-  const {width, height} = printArtworkDimensions(template.product, slotView);
+  const slotTarget = customizationSlotTarget(template.product.catalog);
+  const {width, height} = printArtworkDimensions(template.product, slotTarget.view, slotTarget.surface?.id);
   if (!Array.isArray(submitted)) throw Object.assign(new Error('Dữ liệu slot không hợp lệ.'), { status: 400 });
   const byId = new Map();
   for (const item of submitted) {

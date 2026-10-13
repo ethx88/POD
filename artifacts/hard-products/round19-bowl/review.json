@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "kind": "pet-bowl",
+  "assetRevision": "pet-bowl-r2",
+  "nativeBoundsAlpha8": {
+    "front": [
+      101,
+      440,
+      1153,
+      853
+    ],
+    "back": [
+      101,
+      440,
+      1153,
+      853
+    ]
+  },
+  "legacyAssets": {
+    "pet-bowl.png": "f4ea3dee840074c4808ba91c83d179ebf0b308e9645927870ac451a18f45cf70",
+    "layers/pet-bowl-material.png": "2a7f0cc17f6697bccb62e18b77b330da608ddb82790f0e55ee26922c57369e49",
+    "layers/pet-bowl-optical.png": "5bbe8016ba89fcc30e1b6d21fd5c3f6c821b0609cfe20b6c3c9283bc0bf83d9d",
+    "layers/pet-bowl-shadow.png": "0c416eef87d303353fdec5d85162f42e4e7da42db318cb70d38572b71e14def0",
+    "layers/pet-bowl-source.png": "ff291332049da1d5d336edecd04e53e980aaa0648a5b1f30ef43377020f9d8fe",
+    "layers/pet-bowl-backdrop.png": "b3681781a800890942fd95acf4cf74e33c8df50441bc1c2cb3b69896a4ed7677"
+  },
+  "source": "assets/product-sources/hard-products/pet-bowl-r2-provenance.json",
+  "compiled": "artifacts/product-templates/pet-bowl-r2-review/manifest.json",
+  "renderer": "artifacts/hard-products/round19-bowl/evidence.json",
+  "reviewed": [
+    "native full-size front/back",
+    "compiled red/black/white and edges4x",
+    "32 actual app renderer PNG/WebP rows:2views x4colors x4backgrounds",
+    "6 renderer full-size images and4 edgeROIs3x",
+    "16front/backpairs all different hashes",
+    "6legacypublicassetSHAunchanged"
+  ],
+  "limitations": [
+    "half-wrap artwork fixture, no full-wrap seam acceptance",
+    "no installed app/live Shopify/physical supplier acceptance"
+  ],
+  "harnessCorrections": [
+    "initial flat product.color ignored catalog variant color, fixed fixture to captured colorHex",
+    "initial view passed positionally and both rows rendered front, corrected options.view and asserted pair hashes differ"
+  ]
+}

@@ -21,7 +21,7 @@ function expectedMaterial(kind, view) {
 }
 
 test('each photo surface keeps its calibrated print quad inside one square view', () => {
-  assert.equal(photoKinds.length, 20);
+  assert.equal(photoKinds.length, 25);
   for (const kind of photoKinds) {
     for (const view of views) {
       const surface = getSurfaceConfig(kind, view);

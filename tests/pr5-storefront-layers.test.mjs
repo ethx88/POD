@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import sharp from 'sharp';
 import { createCatalogProduct, createProductType } from '../shared/catalog.mjs';
-import { resolvePrintSurface } from '../shared/print-layout.mjs';
+import { resolvePrintSurface, resolvePrintSurfaces, layoutDrawsInk } from '../shared/print-layout.mjs';
 import { createStorefrontHandler, renderPrintArtworkView } from '../server/storefront.mjs';
 import { createStorage } from '../server/storage.mjs';
 
@@ -72,16 +72,33 @@ async function publishAndSnapshot(remote, local, product) {
   assert.equal(preview.status, 200);
   const nativePixels = await sharp(Buffer.from(await preview.arrayBuffer())).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const record = await remote.store.get('customizations', await remote.store.getSecret('storefront-snapshot', createHash('sha256').update(snapshot.customizationToken).digest('hex')));
-  const front = await renderPrintArtworkView(remote.store, record.template, record.values);
-  const frontSurface = resolvePrintSurface(record.template.product.catalog, 'front');
-  const backSurface = resolvePrintSurface(record.template.product.catalog, 'back');
-  let flat = front;
-  if (backSurface && backSurface.id !== frontSurface?.id) {
-    const back = await renderPrintArtworkView(remote.store, record.template, record.values, 'back');
-    const f = await sharp(front).metadata(), b = await sharp(back).metadata();
-    flat = await sharp({ create: {width: f.width + b.width, height: Math.max(f.height, b.height), channels: 4, background: '#00000000'} }).composite([{input: front, left: 0, top: 0}, {input: back, left: f.width, top: 0}]).png().toBuffer();
+  const catalog = record.template.product.catalog;
+  const frontSurfaces = resolvePrintSurfaces(catalog, 'front');
+  const firstView = frontSurfaces.length ? 'front' : 'back';
+  const candidates = firstView === 'front' ? frontSurfaces : resolvePrintSurfaces(catalog, 'back');
+  const target = candidates.find(surface => surface.id === catalog.selectedSurfaceId) || candidates[0];
+  const calendar = catalog.typeSnapshot.kind === 'calendar';
+  const flatPanels = [];
+  const renderedIds = new Set();
+  let viewCount = 0;
+  for (const view of [firstView, ...(firstView === 'front' ? ['back'] : [])]) {
+    let drew = false;
+    for (const surface of calendar ? (view === firstView ? [target] : []) : resolvePrintSurfaces(catalog, view)) {
+      const layout = catalog.layouts.find(item => item.surfaceId === surface.id);
+      const selected = target.id === surface.id;
+      if (!selected && !layoutDrawsInk(layout, surface, catalog.selectedColorId)) continue;
+      drew = true;
+      if (renderedIds.has(surface.id)) continue;
+      flatPanels.push(await renderPrintArtworkView(remote.store, record.template, selected ? record.values : {}, view, surface.id));
+      renderedIds.add(surface.id);
+    }
+    if (drew) viewCount++;
   }
-  assert.equal(nativePixels.info.width, 1200, 'snapshot contains calibrated native front/back panels');
+  const sizes = await Promise.all(flatPanels.map(panel => sharp(panel).metadata()));
+  let width = 0;
+  const composites = flatPanels.map((input, index) => { const left = width; width += sizes[index].width; return {input, left, top: 0}; });
+  const flat = await sharp({create:{width, height:Math.max(...sizes.map(size => size.height)),channels:4,background:'#00000000'}}).composite(composites).png().toBuffer();
+  assert.equal(nativePixels.info.width, Math.max(1, viewCount) * 600, 'visible physical panels share calibrated native view canvases');
   assert.equal(nativePixels.info.height, 600);
   return { published, snapshot, nativePixels, pixels: await sharp(flat).ensureAlpha().raw().toBuffer({ resolveWithObject: true }) };
 }
@@ -95,11 +112,22 @@ function countColor(pixels, color, region = [0, 0, pixels.info.width, pixels.inf
   return count;
 }
 
-function surfacePixels(product, view) {
-  const surface = resolvePrintSurface(product.catalog, view);
+function surfacePixels(product, view, surfaceId) {
+  const surface = resolvePrintSurface(product.catalog, view, surfaceId);
   const preferred = Math.max(product.exportWidth, product.exportHeight);
   const scale = Math.min(1, preferred / Math.max(surface.widthMm * surface.dpi / 25.4, surface.heightMm * surface.dpi / 25.4));
   return { width: Math.round(surface.widthMm * surface.dpi / 25.4 * scale), height: Math.round(surface.heightMm * surface.dpi / 25.4 * scale) };
+}
+
+function colorBounds(pixels, color, region) {
+  const points = [];
+  for (let y = region[1]; y < region[3]; y++) for (let x = region[0]; x < region[2]; x++) {
+    const offset = (y * pixels.info.width + x) * 4;
+    if (color.every((channel, index) => Math.abs(pixels.data[offset + index] - channel) < 12)) points.push([x, y]);
+  }
+  assert.ok(points.length > 1000, 'colored artwork has meaningful visible coverage');
+  const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
+  return {width: Math.max(...xs) - Math.min(...xs) + 1, height: Math.max(...ys) - Math.min(...ys) + 1};
 }
 
 test('remote publish preserves every layer and remaps images, with selected-color and back pixels in customer/order previews', async t => {
@@ -227,7 +255,7 @@ test('prepared Cloudflare container carries the complete storefront module depen
   const module = await import(path.join(container, 'server/storefront.mjs'));
   assert.equal(typeof module.createStorefrontHandler, 'function');
   assert.deepEqual(await readFile(path.join(container, 'server/shopify-mapping.mjs')), await readFile(path.join(repo, 'server/shopify-mapping.mjs')));
-  for (const name of ['catalog.mjs', 'fonts.mjs', 'print-layout.mjs', 'product-kinds.mjs', 'product-print-calibration.mjs']) {
+  for (const name of ['catalog.mjs', 'fonts.mjs', 'print-layout.mjs', 'product-kinds.mjs', 'product-print-calibration.mjs', 'calendar.mjs']) {
     assert.deepEqual(await readFile(path.join(container, 'shared', name)), await readFile(path.join(repo, 'shared', name)));
   }
   assert.match(await readFile(path.join(repo, 'deploy/cloudflare/Dockerfile'), 'utf8'), /^COPY container\/shared \.\/shared$/m);
@@ -235,4 +263,133 @@ test('prepared Cloudflare container carries the complete storefront module depen
   for (const name of ['manifest.json', '99-pod-storefront.conf', ...fontManifest.fonts.flatMap(font => [font.license, ...font.files.map(file => file.file)])]) {
     assert.deepEqual(await readFile(path.join(container, 'fonts', name)), await readFile(path.join(repo, 'assets/storefront-fonts', name)));
   }
+});
+
+
+test('remote previews preserve additional same-view panels introduced by the explicit surface selector', async t => {
+  const remote=await fixture(t);
+  const local=await fixture(t,{remoteUrl:remote.base,remoteToken:ADMIN_TOKEN});
+  const {product,assets}=await layeredProduct(local.store);
+  const extra={...clone(product.catalog.typeSnapshot.surfaces[0]),id:'second-front',name:'Second front panel'};
+  product.catalog.typeSnapshot.surfaces.splice(1,0,extra);
+  product.catalog.layouts.splice(1,0,{surfaceId:extra.id,artworkUrl:assets.back.url,placement:{x:.2,y:.2,width:.2,height:.2,rotation:0}});
+  const result=await publishAndSnapshot(remote,local,product);
+  assert.equal(result.pixels.info.width, surfacePixels(product, 'front').width + surfacePixels(product, 'front', extra.id).width + surfacePixels(product, 'back').width);
+  assert.ok(countColor(result.pixels,[255,0,255],[540,120,630,240])>1000,'second front panel design remains visible in its preview');
+  assert.ok(countColor(result.pixels,[255,0,255],[990,150,1080,270])>1000,'back panel remains visible after adding a front panel');
+});
+
+test('remote text honors opted-in contrast on the selected product color and preserves manual text color', async t => {
+  const remote=await fixture(t);
+  const local=await fixture(t,{remoteUrl:remote.base,remoteToken:ADMIN_TOKEN});
+  const {product}=await layeredProduct(local.store);
+  const colorId=product.catalog.selectedColorId;
+  product.color='#172231';
+  product.catalog.typeSnapshot.colors.find(item=>item.id===colorId).hex=product.color;
+  for (const variant of product.catalog.variants.filter(item=>item.colorId===colorId)) variant.colorHex=product.color;
+  const text=product.catalog.layouts[0].layers.find(item=>item.type==='text');
+  text.autoContrast=true;
+  const contrasted=await publishAndSnapshot(remote,local,product);
+  assert.ok(countColor(contrasted.pixels,[255,255,255],[112,345,337,470])>50);
+  assert.equal(text.color,'#0011ff','contrast must not replace the authored manual color');
+  text.autoContrast=false;
+  const manual=await publishAndSnapshot(remote,local,product);
+  assert.ok(countColor(manual.pixels,[0,17,255],[112,345,337,470])>50);
+  assert.equal(countColor(manual.pixels,[255,255,255],[112,345,337,470]),0);
+});
+
+test('remote calendar preview renders the selected month without overlaying or tiling other pages', async t => {
+  const remote=await fixture(t);
+  const local=await fixture(t,{remoteUrl:remote.base,remoteToken:ADMIN_TOKEN});
+  const green=await local.store.saveAsset({name:'cover.png',dataUrl:await dataUrl('#00ff00')});
+  const magenta=await local.store.saveAsset({name:'march.png',dataUrl:await dataUrl('#ff00ff')});
+  const type=createProductType('calendar','calendar-type','Calendar');type.status='ready';
+  const product=createCatalogProduct(type,{id:'calendar-design',title:'Calendar design',imageUrl:green.url},{id:'calendar-product'});
+  product.exportWidth=600;product.exportHeight=600;
+  product.slots=[{id:'name',label:'Name',type:'text',required:false,x:.1,y:.1,width:.5,height:.1,fontSize:24,color:'#111111',maxLength:20}];
+  product.catalog.selectedSurfaceId='month-03';
+  const march=product.catalog.layouts.find(layout=>layout.surfaceId==='month-03');
+  march.artworkUrl=magenta.url;
+  march.layers=[{id:'march-photo',type:'image',src:magenta.url,x:.2,y:.25,width:.2,height:.2,rotation:0}];
+  let result=await publishAndSnapshot(remote,local,product);
+  assert.equal(result.pixels.info.width,surfacePixels(product, 'front').width,'calendar preview is one selected page');
+  assert.equal(result.pixels.info.height,surfacePixels(product, 'front').height);
+  assert.ok(countColor(result.pixels,[255,0,255],[85,150,170,270])>1000,'March image is present');
+  assert.equal(countColor(result.pixels,[0,255,0],[85,150,170,270]),0,'cover and other months do not overlay March');
+  product.catalog.selectedSurfaceId='cover';
+  result=await publishAndSnapshot(remote,local,product);
+  assert.ok(countColor(result.pixels,[0,255,0],[85,150,170,270])>1000,'switching to cover changes the preview');
+});
+
+
+test('unbound backpack preview preserves physical main and pocket geometry without stretching artwork', async t => {
+  const remote = await fixture(t);
+  const local = await fixture(t, {remoteUrl: remote.base, remoteToken: ADMIN_TOKEN});
+  const type = createProductType('backpack', 'backpack-type', 'Backpack');
+  type.status = 'ready';
+  const circleAsset = async (name, color) => local.store.saveAsset({name, dataUrl: `data:image/png;base64,${(await sharp(Buffer.from(`<svg width="200" height="200" xmlns="http://www.w3.org/2000/svg"><circle cx="100" cy="100" r="80" fill="${color}"/></svg>`)).png().toBuffer()).toString('base64')}`});
+  const mainArt = await circleAsset('main-circle.png', '#00ffff');
+  const pocketArt = await circleAsset('pocket-circle.png', '#ff00ff');
+  const product = createCatalogProduct(type, {id: 'backpack-design', title: 'Backpack', imageUrl: mainArt.url}, {id: 'backpack-product'});
+  product.exportWidth = 600;
+  product.exportHeight = 600;
+  product.slots = [{id: 'name', label: 'Name', type: 'text', required: false, x: .05, y: .05, width: .5, height: .1, fontSize: 24, color: '#111111', maxLength: 20}];
+  const main = product.catalog.layouts.find(layout => layout.surfaceId === 'main-panel');
+  const pocket = product.catalog.layouts.find(layout => layout.surfaceId === 'front-pocket');
+  main.layers = [{id: 'main-circle', type: 'image', src: mainArt.url, x: .2, y: .3, width: .22, height: .2, rotation: 25}];
+  pocket.artworkUrl = pocketArt.url;
+  pocket.layers = [{id: 'pocket-circle', type: 'image', src: pocketArt.url, x: .2, y: .3, width: .22, height: .4, rotation: 25}];
+  product.catalog.selectedSurfaceId = 'front-pocket';
+  const result = await publishAndSnapshot(remote, local, product);
+  const mainSize = surfacePixels(product, 'front', 'main-panel');
+  const pocketSize = surfacePixels(product, 'front', 'front-pocket');
+  assert.deepEqual(mainSize, {width: 545, height: 600}, 'main uses its 200 x 220 mm aspect');
+  assert.deepEqual(pocketSize, {width: 600, height: 330}, 'pocket uses its 200 x 110 mm aspect');
+  assert.equal(result.pixels.info.width, mainSize.width + pocketSize.width, 'selecting pocket keeps both ink-bearing panels in the preview');
+  assert.equal(result.pixels.info.height, mainSize.height);
+  const mainCircle = colorBounds(result.pixels, [0, 255, 255], [0, 0, mainSize.width, mainSize.height]);
+  const pocketCircle = colorBounds(result.pixels, [255, 0, 255], [mainSize.width, 0, result.pixels.info.width, pocketSize.height]);
+  assert.ok(Math.abs(mainCircle.width - mainCircle.height) <= 2, 'rotated physical circle stays circular on main');
+  assert.ok(Math.abs(pocketCircle.width - pocketCircle.height) <= 2, 'rotated physical circle stays circular on pocket');
+  assert.ok(pocketCircle.width > mainCircle.width, 'different panel pixel scales are preserved');
+  assert.equal(countColor(result.pixels, [255, 0, 255], [mainSize.width, pocketSize.height, result.pixels.info.width, result.pixels.info.height]), 0, 'pocket is not stretched to the main panel height');
+});
+
+test('backpack customer text belongs only to the selected front panel, including a blank pocket', async t => {
+  const remote = await fixture(t);
+  const local = await fixture(t, {remoteUrl: remote.base, remoteToken: ADMIN_TOKEN});
+  const art = await local.store.saveAsset({name: 'main.png', dataUrl: await dataUrl('#00ffff')});
+  const type = createProductType('backpack', 'slot-backpack-type', 'Slot backpack');
+  type.status = 'ready';
+  const product = createCatalogProduct(type, {id: 'slot-design', title: 'Slot design', imageUrl: art.url}, {id: 'slot-backpack'});
+  product.exportWidth = 600;
+  product.exportHeight = 600;
+  product.slots = [{id: 'name', label: 'Name', type: 'text', required: true, x: .2, y: .35, width: .6, height: .25, fontSize: 24, color: '#0011ff', maxLength: 20}];
+  const pocket = product.catalog.layouts.find(layout => layout.surfaceId === 'front-pocket');
+  pocket.artworkUrl = '';
+  pocket.layers = [];
+  product.catalog.selectedSurfaceId = 'front-pocket';
+  let result = await publishAndSnapshot(remote, local, product);
+  assert.equal(result.pixels.info.width, 1145, 'blank selected pocket renders beside the ink-bearing main');
+  assert.equal(result.pixels.info.height, 600);
+  assert.equal(countColor(result.pixels, [0, 17, 255], [0, 0, 545, 600]), 0, 'main must not duplicate the customer text');
+  assert.ok(countColor(result.pixels, [0, 17, 255], [665, 115, 1025, 198]) > 100, 'text uses pocket-local normalized slot geometry on the 600 x 330 panel');
+  assert.equal(countColor(result.pixels, [0, 17, 255], [545, 330, 1145, 600]), 0, 'pocket slot is not projected with main height');
+  product.catalog.selectedSurfaceId = 'main-panel';
+  result = await publishAndSnapshot(remote, local, product);
+  assert.equal(result.pixels.info.width, 545, 'unselected blank pocket is skipped');
+  assert.ok(countColor(result.pixels, [0, 17, 255], [109, 210, 436, 360]) > 100, 'switching to main moves the customer text into main geometry');
+  const backOnly = {...clone(type.surfaces[0]), id: 'back-only', views: ['back']};
+  product.catalog.typeSnapshot.surfaces.push(backOnly);
+  product.catalog.layouts.push({...clone(pocket), surfaceId: backOnly.id});
+  product.catalog.selectedSurfaceId = backOnly.id;
+  result = await publishAndSnapshot(remote, local, product);
+  assert.equal(result.pixels.info.width, 545, 'a back-only selection safely falls back to the first front slot panel');
+  assert.ok(countColor(result.pixels, [0, 17, 255], [109, 210, 436, 360]) > 100);
+  for (const layout of product.catalog.layouts) {layout.artworkUrl = ''; layout.layers = [];}
+  product.catalog.selectedSurfaceId = 'front-pocket';
+  result = await publishAndSnapshot(remote, local, product);
+  assert.equal(result.pixels.info.width, 600, 'unselected blank main is skipped');
+  assert.equal(result.pixels.info.height, 330, 'selected blank pocket alone keeps its physical aspect');
+  assert.ok(countColor(result.pixels, [0, 17, 255], [120, 115, 480, 198]) > 100);
 });

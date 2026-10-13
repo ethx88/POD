@@ -26,11 +26,18 @@ export function constrainSurfacePlacement(placement,surface) {
 }
 export function resolveLayoutArtwork(layout,colorId) {return layout?.colorArtworks?.[colorId]??layout?.artworkUrl??'';}
 
-export function resolvePrintSurface(catalog,view) {
- const surface=catalog?.typeSnapshot?.surfaces?.find(s=>s.views.includes(view));
+export function resolvePrintSurface(catalog,view,surfaceId) {
+ const calendar=catalog?.typeSnapshot?.kind==='calendar'||catalog?.typeSnapshot?.templateKind==='calendar';
+ const selectedId=surfaceId??(calendar&&view==='front'?catalog.selectedSurfaceId:undefined);
+ const surface=catalog?.typeSnapshot?.surfaces?.find(s=>s.views.includes(view)&&(selectedId==null||s.id===selectedId));
+ if(selectedId!=null&&!surface)throw new Error('Unknown print surface for this view');
  if(!surface)return undefined;
  const override=catalog.typeSnapshot.sizes?.find(s=>s.id===catalog.selectedSizeId)?.surfaceOverrides?.[surface.id];
  return override?{...surface,...override}:surface;
+}
+
+export function resolvePrintSurfaces(catalog,view) {
+ return (catalog?.typeSnapshot?.surfaces??[]).filter(surface=>surface.views.includes(view)).map(surface=>resolvePrintSurface(catalog,view,surface.id));
 }
 
 // Default print zones (x0,y0,x1,y1 normalized on the template photo).
@@ -316,12 +323,27 @@ export function colorChangesInk(layout,colorId) {
 
 // A layout can hold one artwork per product color. That override replaces the source of the base image layer,
 // the same layer layoutWithLayers keeps in sync with layout.artworkUrl.
-export function layersForColor(layout,colorId) {
+// Automatic ink is an explicit stored opt-in; legacy and manually colored text keep their color.
+export function resolveLayerTextColor(layer,productColor) {
+ if(layer.type!=='text'||layer.autoContrast!==true||!/^#[0-9a-f]{6}$/i.test(productColor??''))return layer.color;
+ const luminance=hex=> {
+  const channels=[1,3,5].map(offset=>parseInt(hex.slice(offset,offset+2),16)/255).map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4);
+  return .2126*channels[0]+.7152*channels[1]+.0722*channels[2];
+ };
+ const paper=luminance(productColor),dark=luminance('#292d27');
+ const darkContrast=(Math.max(paper,dark)+.05)/(Math.min(paper,dark)+.05);
+ const whiteContrast=1.05/(paper+.05);
+ return whiteContrast>darkContrast?'#ffffff':'#292d27';
+}
+export function layersForColor(layout,colorId,productColor) {
  const layers=layout?.layers??[];
  const base=colorOverrideIndex(layout,colorId);
- if(base<0)return layers;
  const override=layout?.colorArtworks?.[colorId];
- return layers.map((layer,index)=>index===base?{...layer,src:override}:layer);
+ return layers.map((layer,index)=> {
+  if(index===base)return {...layer,src:override};
+  if(layer.type==='text'&&layer.autoContrast===true&&productColor)return {...layer,color:resolveLayerTextColor(layer,productColor)};
+  return layer;
+ });
 }
 
 // Only what composeLayers reads changes the pixels a layer draws: ids, names, lock flags and the design

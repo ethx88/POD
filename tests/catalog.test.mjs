@@ -206,7 +206,7 @@ test('catalog API persists seeded types, enforces revisions, and retries batches
   t.after(async () => { await app.close().catch(() => {}); await fs.rm(dataDir, { recursive: true, force: true }); });
 
   let state = await (await api(app, '/api/state')).json();
-  assert.equal(state.productTypes.length, 21);
+  assert.equal(state.productTypes.length, 26);
   const seed = state.productTypes.find(type => type.kind === 'tshirt');
   assert.equal(seed.status, 'ready');
 

@@ -1,4 +1,5 @@
-import {constrainSurfacePlacement, layersForColor, layoutDrawsInk, normalizeZone, resolveLayoutArtwork, resolvePrintSurface, zoneToQuad} from '../../shared/print-layout.mjs';
+import {constrainSurfacePlacement, layersForColor, layoutDrawsInk, normalizeZone, resolveLayoutArtwork, resolvePrintSurface, resolvePrintSurfaces, zoneToQuad} from '../../shared/print-layout.mjs';
+import {assertPrintPanelBudget} from '../../shared/catalog.mjs';
 import type { Layer, Placement, PrintZone, Product, PrintSurface, SurfaceLayout } from '../../shared/types';
 import { constrainPlacement, drawFlatArtwork } from '../editor/geometry.mjs';
 import { composeLayers, ensureFontsReady } from '../editor/layer-composite';
@@ -14,10 +15,11 @@ import {
 
 export type ProductMockupOptions = {
   view?: 'front' | 'back';
+  surfaceId?: string;
   maxDimension?: number;
   zone?: PrintZone;
   quad?: PrintSurface['quad'];
-  // The caller already flattened every layer into product.artworkUrl, so the stored layout artwork must not win.
+  // The caller flattened the selected surface into product.artworkUrl; other panels retain their catalog layers.
   compositedArtwork?: boolean;
   // An export fails loudly when a layer source will not decode, so a saved file never quietly misses content.
   strict?: boolean;
@@ -29,7 +31,14 @@ const imageCache = new Map<string, Promise<HTMLImageElement>>();
 export async function renderProductMockup(product: Product, options: ProductMockupOptions = {}): Promise<HTMLCanvasElement> {
   const view = normalizeView(options.view);
   const catalog = product.catalog;
-  const printSurface = resolvePrintSurface(catalog,view);
+  if (catalog) {
+    try { assertPrintPanelBudget(catalog.typeSnapshot, [view]); }
+    catch (error) { throw new Error('Catalog cần sửa cấu hình vùng in trước khi tạo mockup.', {cause: error}); }
+  }
+  const printSurface = resolvePrintSurface(catalog, view, options.surfaceId);
+  if (options.surfaceId && !printSurface) throw new Error('Vùng in đã chọn không tồn tại trên mặt này.');
+  const printSurfaces = catalog?.typeSnapshot.templateKind === 'calendar'
+    ? (printSurface ? [printSurface] : []) : resolvePrintSurfaces(catalog, view);
   const layout = catalog?.layouts.find(l=>l.surfaceId===printSurface?.id);
   if(catalog) {
     const variant=catalog.variants.find(v=>v.colorId===catalog.selectedColorId&&v.sizeId===catalog.selectedSizeId);
@@ -47,15 +56,11 @@ export async function renderProductMockup(product: Product, options: ProductMock
   // A layout with layers carries text as well as images, so the shared compositor draws it instead of the flat placement.
   // The stack is read as a list, not as anything carrying a count: a record that reached storage before the validator
   // read the stack field by field would otherwise throw in the middle of a draw instead of rendering the flat artwork.
-  const layerArtwork = Array.isArray(layout?.layers) && layout.layers.length && printSurface && !options.compositedArtwork ? layersForColor(layout, catalog!.selectedColorId) : undefined;
+  const layerArtwork = Array.isArray(layout?.layers) && layout.layers.length && printSurface && !options.compositedArtwork ? layersForColor(layout, catalog!.selectedColorId, product.color) : undefined;
   if (product.kind === 'poster') return renderPoster(product, view, maxDimension, layerArtwork ? await composeSurfaceLayers(layerArtwork, printSurface!, options.strict) : undefined);
 
-  const baseSurface = getSurfaceConfig(product.kind, view);
-  const overrideQuad = options.quad ?? (printSurface?.quad?.length===4 ? printSurface.quad
-    : options.zone ? zoneToQuad(normalizeZone(options.zone, product.kind, view))
-    : printSurface?.zone ? zoneToQuad(normalizeZone(printSurface.zone, product.kind, view))
-    : undefined);
-  const surface = overrideQuad ? {...baseSurface,quad:overrideQuad} : baseSurface;
+  const baseSurface = getSurfaceConfig(product.kind, view, catalog ? catalog.typeSnapshot.templateAssetRevision : product.templateAssetRevision);
+  const surface = baseSurface;
   const [template, materialImage, coverageImage, shadowImage] = await Promise.all([
     loadImage(surface.templateUrl),
     loadImage(surface.materialLayerUrl),
@@ -95,24 +100,32 @@ export async function renderProductMockup(product: Product, options: ProductMock
   blankProductContext.drawImage(productCanvas, 0, 0);
   blankProductContext.drawImage(materialCanvas, 0, 0);
 
-  const artworkUrl = view === 'front' ? product.artworkUrl : (product.backArtworkUrl ?? '');
-  // A text only layout has no artwork URL, yet its layers still have to reach the surface. Only a layer the
-  // compositor actually draws counts as ink: a blank text and an image without a source leave the product plain.
-  // The second artwork of an opposed wrap draws on its own, so it counts even when no layer does.
-  const fromLayout = !!layout && !!printSurface && !options.compositedArtwork
-    && layoutDrawsInk(layout, printSurface, catalog!.selectedColorId);
-  const hasInk = !!artworkUrl || fromLayout;
-  if (hasInk) {
-    const placement = view === 'front' ? product.placement : (product.backPlacement ?? product.placement);
-    // The layered path composes the sources of its own layers, so the artwork URL the layout still carries never
-    // reaches the canvas. Loading it anyway let a stale or broken URL throw and blank the whole preview.
-    const layered = !!layout && !!printSurface && !options.compositedArtwork && !!layout.layers?.length;
+  let hasInk = false;
+  // Every physical panel draws independently before optical material and native coverage.
+  const panels: (PrintSurface | undefined)[] = catalog ? printSurfaces : [undefined];
+  for (const panel of panels) {
+    const panelLayout = catalog?.layouts.find((candidate) => candidate.surfaceId === panel?.id);
+    const selected = !catalog || panel?.id === printSurface?.id;
+    const preComposited = !!options.compositedArtwork && selected;
+    const artworkUrl = panelLayout && !preComposited
+      ? resolveLayoutArtwork(panelLayout, catalog!.selectedColorId)
+      : catalog && !selected ? '' : view === 'front' ? product.artworkUrl : (product.backArtworkUrl ?? '');
+    const fromLayout = !!panelLayout && !!panel && !preComposited
+      && layoutDrawsInk(panelLayout, panel, catalog!.selectedColorId);
+    if (!artworkUrl && !fromLayout) continue;
+    hasInk = true;
+    const layered = !!panelLayout?.layers?.length && !preComposited;
     const artwork = artworkUrl && !layered ? await loadImage(artworkUrl) : undefined;
-    // A caller that already flattened the layers still goes through the catalog path, so the wrap of a mug and
-    // the opposed side reach the preview exactly as they reach the saved file.
-    const flat = layout && printSurface ? await renderCatalogArtwork(artwork,layout,printSurface,catalog!.selectedColorId,options.strict,options.compositedArtwork)
+    const placement = view === 'front' ? product.placement : (product.backPlacement ?? product.placement);
+    const flat = panel
+      ? await renderCatalogArtwork(artwork, panelLayout ?? {surfaceId: panel.id, artworkUrl, placement}, panel, catalog!.selectedColorId, options.strict, preComposited, product.color)
       : renderFlatArtwork(artwork!, placement, product.exportWidth ?? 1800, product.exportHeight ?? 2400);
-    compositeWarpedArtwork(productContext, originalPixels, flat, surface, printSurface?.kind==='wrap' ? (view==='front'?[0,.5]:[.5,1]) : undefined);
+    const overrideQuad = selected && options.quad ? options.quad
+      : panel?.quad?.length === 4 ? panel.quad
+      : selected && options.zone ? zoneToQuad(normalizeZone(options.zone, product.kind, view))
+      : panel?.zone ? zoneToQuad(normalizeZone(panel.zone, product.kind, view)) : undefined;
+    const panelConfig = overrideQuad ? {...baseSurface, quad: overrideQuad} : baseSurface;
+    compositeWarpedArtwork(productContext, originalPixels, flat, panelConfig, panel?.kind === 'wrap' ? (view === 'front' ? [0, .5] : [.5, 1]) : undefined);
   }
   productContext.drawImage(materialCanvas, 0, 0);
   if (hasInk) restoreOcclusions(productContext, blankProductCanvas, surface.occlusions, width, height);
@@ -128,13 +141,13 @@ export async function renderProductMockup(product: Product, options: ProductMock
   return canvas;
 }
 
-export async function renderCatalogArtwork(image:HTMLImageElement|undefined,layout:SurfaceLayout,surface:PrintSurface,colorId:string,strict?:boolean,preComposited?:boolean) {
+export async function renderCatalogArtwork(image:HTMLImageElement|undefined,layout:SurfaceLayout,surface:PrintSurface,colorId:string,strict?:boolean,preComposited?:boolean,productColor?:string) {
  const scale=Math.min(1,1200/Math.max(surface.widthMm*surface.dpi/25.4,surface.heightMm*surface.dpi/25.4));
  const width=Math.max(1,Math.round(surface.widthMm*surface.dpi/25.4*scale));
  const height=Math.max(1,Math.round(surface.heightMm*surface.dpi/25.4*scale));
  const canvas=createCanvas(width,height); const context=getContext(canvas);
  // A pre composited image already carries every layer of the zone, so it covers the zone whole.
- const composited=preComposited?image:layout.layers?.length?await composeSurfaceLayers(layersForColor(layout,colorId),surface,strict):undefined;
+ const composited=preComposited?image:layout.layers?.length?await composeSurfaceLayers(layersForColor(layout,colorId,productColor),surface,strict):undefined;
  if(composited)context.drawImage(composited,0,0,width,height);
  else if(image)drawFlatArtwork(context,image,constrainSurfacePlacement(layout.placement,surface),width,height);
  if(surface.kind==='wrap'&&layout.mode==='opposed') {

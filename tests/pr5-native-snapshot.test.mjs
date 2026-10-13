@@ -22,6 +22,7 @@ async function layer(url, view, size) {
 }
 
 test('native PNGs preserve every calibrated contour, material, and exactly one alpha across colors and backgrounds', async () => {
+  assert.equal(Object.keys(PRODUCT_SURFACES).length,25,'native registry includes all five complex kinds');
   const transparent = await png('#00000000');
   for (const kind of Object.keys(PRODUCT_SURFACES)) for (const view of ['front','back']) {
     const surface = PRODUCT_SURFACES[kind][view];
@@ -91,7 +92,7 @@ test('disposable prepared container packages exact registry and every v4 asset w
   const entries=await readdir(path.join(repo,'public/mockup-templates/v4'),{recursive:true});
   let verified=0;
   for(const entry of entries){if(!entry.endsWith('.png')&&!entry.endsWith('.json'))continue;const source=await readFile(path.join(repo,'public/mockup-templates/v4',entry)),packed=await readFile(path.join(container,'public/mockup-templates/v4',entry));assert.equal(crypto.createHash('sha256').update(packed).digest('hex'),crypto.createHash('sha256').update(source).digest('hex'));verified++;}
-  assert.ok(verified>=80,'all photos, alpha, optical, shadow and provenance manifests are packed');
+  assert.ok(verified>=100,'all photos, alpha, optical, shadow and provenance manifests are packed');
   assert.equal(entries.some(entry=>entry.endsWith('.glb')),false);
   const module=await import(path.join(container,'server/native-snapshot.mjs'));
   const output=await module.renderNativeSnapshotView({kind:'mug',color:'#172231',exportWidth:320,exportHeight:320},'front',await png('#ff00ff'));
@@ -111,9 +112,17 @@ test('desktop package files provide registry and native runtime resolves actual 
   await cp(built,path.join(temporary,'dist/mockup-templates/v4'),{recursive:true});
   await symlink(path.join(repo,'node_modules'),path.join(temporary,'node_modules'));
   assert.deepEqual(await readFile(path.join(temporary,'src/lib/product-surfaces.mjs')),await readFile(path.join(repo,'src/lib/product-surfaces.mjs')));
-  for(const url of ['tshirt.png','layers/tshirt-source.png','layers/tshirt-optical.png','layers/tshirt-shadow.png'])assert.deepEqual(await readFile(path.join(temporary,'dist/mockup-templates/v4',url)),await readFile(path.join(repo,'public/mockup-templates/v4',url)));
+  const urls = new Set(Object.values(PRODUCT_SURFACES).flatMap(views => Object.values(views).flatMap(surface => [surface.templateUrl, surface.coverageLayerUrl, surface.materialLayerUrl, surface.shadowLayerUrl])));
+  assert.equal(urls.size,100,'all twenty-five native templates carry photo, coverage, optical and shadow files');
+  for(const url of urls) {
+    const packed = await readFile(path.join(temporary,'dist',url));
+    const source = await readFile(path.join(repo,'public',url));
+    assert.equal(crypto.createHash('sha256').update(packed).digest('hex'),crypto.createHash('sha256').update(source).digest('hex'),`${url}: built desktop assets preserve native bytes`);
+  }
   const module=await import(path.join(temporary,'server/native-snapshot.mjs'));
   const input=await png('#ff00ff');
-  const product={kind:'tshirt',color:'#172231',exportWidth:320,exportHeight:320};
-  assert.deepEqual((await raw(await module.renderNativeSnapshotView(product,'front',input))).data,(await raw(await renderNativeSnapshotView(product,'front',input))).data);
+  for(const kind of ['tshirt','backpack','socks','calendar','bucket-hat','pet-bowl']) {
+    const product={kind,color:'#172231',exportWidth:320,exportHeight:320};
+    assert.deepEqual((await raw(await module.renderNativeSnapshotView(product,'front',input))).data,(await raw(await renderNativeSnapshotView(product,'front',input))).data,`${kind}: actual dist-only packaged runtime matches native source renderer`);
+  }
 });

@@ -370,3 +370,69 @@ test('visual palette change retains ready when a genuine current inked approval 
   assert.equal(countCurrentApprovedMockups(result, [approval]), 1);
   assert.equal(result.status, 'ready');
 });
+
+test('PR6 canonical type signature pins each calendar page and stays independent of current editor page', () => {
+  const type = createProductType('calendar', 'signature-calendar');
+  type.calendarYear = 2028;
+  const product = createCatalogProduct(type, {id: 'calendar-design', title: 'Calendar', imageUrl: '/calendar-photo.png'}, {id: 'calendar-signature-product'});
+  const june = product.catalog.typeSnapshot.surfaces.find(surface => surface.month === 6);
+  const cover = product.catalog.typeSnapshot.surfaces.find(surface => surface.pageRole === 'cover');
+  product.catalog.selectedSurfaceId = june.id;
+  const changedSelection = structuredClone(product);
+  changedSelection.catalog.selectedSurfaceId = cover.id;
+  assert.deepEqual(typeUpdateVisualSignature(product), typeUpdateVisualSignature(changedSelection));
+  const changedJune = structuredClone(changedSelection);
+  changedJune.catalog.layouts.find(layout => layout.surfaceId === june.id).layers.find(layer => layer.type === 'text').text = 'Edited June';
+  assert.equal(typeUpdateChangesVisualState(changedSelection, changedJune), true, 'an edit on June remains visible to the signature while the cover is selected');
+  assert.equal(product.catalog.selectedSurfaceId, june.id);
+});
+
+test('explicit bowl type refresh pins r2 and demotes existing native approval to draft', async () => {
+  const type=createProductType('pet-bowl','bowl-refresh');delete type.templateAssetRevision;
+  const product=createCatalogProduct(type,{id:'bowl-design',title:'Bowl',imageUrl:'/samples/bloom.svg'},{id:'bowl-refresh-product'});
+  product.status='ready';
+  const approval={id:'bowl-old-approval',productId:product.id,imageUrl:'/saved-approved.webp',status:'approved',templateRecipe:{version:2,templateRevision:'native-alpha-v4',compositor:MOCKUP_COMPOSITOR,projection:MOCKUP_PROJECTION,view:'front',product:structuredClone(product)}};
+  const target={...structuredClone(type),revision:type.revision+1,templateAssetRevision:'pet-bowl-r2'};
+  const original=structuredClone(product);
+  const unchanged=await update(product,target,{palette:false,prices:false,surfaces:false,mockups:[approval]});
+  assert.equal(unchanged.catalog.typeSnapshot.templateAssetRevision,undefined);
+  assert.equal(unchanged.status,'ready');
+  const result=await update(product,target,{palette:false,prices:false,surfaces:true,mockups:[approval]});
+  assert.equal(result.catalog.typeSnapshot.templateAssetRevision,'pet-bowl-r2');
+  assert.equal(result.status,'draft');
+  assert.equal(countCurrentApprovedMockups(result,[approval]),0);
+  assert.deepEqual(product,original);
+  assert.equal(approval.templateRecipe.product.catalog.typeSnapshot.templateAssetRevision,undefined);
+  assert.deepEqual(result.catalog.layouts,product.catalog.layouts);
+});
+
+test('migrated legacy native bowl approval cannot authorize r2 type refresh', async t => {
+  const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),'bowl-legacy-proof-'));
+  const storage=await createStorage({dataDir});
+  t.after(async()=>{await storage.close();await fs.rm(dataDir,{recursive:true,force:true});});
+  const sourceType=createProductType('pet-bowl','legacy-bowl-source');delete sourceType.templateAssetRevision;
+  const legacy=createCatalogProduct(sourceType,{id:'legacy-bowl-design',title:'Bowl',imageUrl:'/samples/bloom.svg'},{id:'legacy-native-bowl'});
+  delete legacy.catalog;
+  Object.assign(legacy,{status:'ready',revision:1,sizes:['18 oz'],exportWidth:1800,exportHeight:315,backArtworkUrl:legacy.artworkUrl,backPlacement:structuredClone(legacy.placement)});
+  const bytes=await sharp({create:{width:8,height:8,channels:4,background:'#123456'}}).png().toBuffer();
+  const asset=await storage.saveAsset({name:'legacy-bowl-approved.png',dataUrl:`data:image/png;base64,${bytes.toString('base64')}`});
+  const approval={id:'legacy-bowl-proof',productId:legacy.id,imageUrl:asset.url,status:'approved',templateRecipe:{version:2,templateRevision:'native-alpha-v4',compositor:MOCKUP_COMPOSITOR,projection:MOCKUP_PROJECTION,view:'front',product:structuredClone(legacy)}};
+  const historical=structuredClone(approval);
+  await storage.upsert('products',legacy);await storage.upsert('mockups',approval);
+  assert.deepEqual((await deriveMockupApprovals(legacy,[approval],storage)).mockupIds,[approval.id]);
+  await migrateCatalog(storage);
+  const product=await storage.get('products',legacy.id);
+  assert.equal(countCurrentApprovedMockups(product,[approval]),1);
+  assert.deepEqual((await deriveMockupApprovals(product,[approval],storage)).mockupIds,[approval.id]);
+  const revised=structuredClone(product);revised.catalog.typeSnapshot.templateAssetRevision='pet-bowl-r2';
+  assert.equal(countCurrentApprovedMockups(revised,[approval]),0,'migration bridge reads the renderer asset revision from its catalog snapshot');
+  assert.deepEqual((await deriveMockupApprovals(revised,[approval],storage)).mockupIds,[]);
+  const target={...structuredClone(product.catalog.typeSnapshot),revision:product.catalog.typeRevision+1,templateAssetRevision:'pet-bowl-r2'};
+  const refreshed=await update(product,target,{palette:false,prices:false,surfaces:true,mockups:[approval]});
+  assert.equal(refreshed.status,'draft');
+  assert.equal(countCurrentApprovedMockups(refreshed,[approval]),0);
+  assert.deepEqual((await deriveMockupApprovals(refreshed,[approval],storage)).mockupIds,[]);
+  assert.deepEqual(await storage.get('mockups',approval.id),historical);
+  assert.deepEqual(await fs.readFile(asset.path),bytes);
+  assert.equal(historical.templateRecipe.product.templateAssetRevision,undefined);
+});

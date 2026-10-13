@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "bucket-hat",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/bucket-hat.json",
+    "sha256": "2ad5986de20d5b34d766278606b76761df3a63a927d1de8aa51b89b2988f5c6b"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/hard-products/bucket-hat-front-v3.png",
+        "sha256": "6075edf163159bdb3e7bdfe579877ff43d9dca19b5c40641c8ca06703a9f0757",
+        "width": 1448,
+        "height": 1086
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/hard-products/bucket-hat-front-v3.png",
+        "sha256": "6075edf163159bdb3e7bdfe579877ff43d9dca19b5c40641c8ca06703a9f0757"
+      },
+      "outputDir": "artifacts/product-templates/bucket-hat/front",
+      "printQuad": {
+        "left": 0.31,
+        "top": 0.34,
+        "right": 0.69,
+        "bottom": 0.54
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6643037974683544,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1448,
+          "height": 1086,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 30,
+          "top": 149,
+          "width": 962,
+          "height": 721
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 278,
+          "right": 931,
+          "bottom": 744,
+          "width": 840,
+          "height": 467
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 667640,
+          "sha256": "e37b52db4fd77832d89fe4a6578c4c8c5a82edd2cd99b2276f13a8013008d021"
+        },
+        "shadow": {
+          "bytes": 27936,
+          "sha256": "c68288055627ac924f258ab0e1f74c2b8fdca077220ce736591876bb0ccebb77"
+        },
+        "optical": {
+          "bytes": 494409,
+          "sha256": "b1837b8ac72a434f369183b674951f6d4e8cb05cbed2cb5c66e63f02efcd7204"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/hard-products/bucket-hat-back-v1.png",
+        "sha256": "e50739313be3e3987cc32095b5427725c7b703ff2431528dc4828dec57ea358f",
+        "width": 1448,
+        "height": 1086
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/hard-products/bucket-hat-back-v1.png",
+        "sha256": "e50739313be3e3987cc32095b5427725c7b703ff2431528dc4828dec57ea358f"
+      },
+      "outputDir": "artifacts/product-templates/bucket-hat/back",
+      "printQuad": {
+        "left": 0.31,
+        "top": 0.34,
+        "right": 0.69,
+        "bottom": 0.54
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.660125786163522,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1448,
+          "height": 1086,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 34,
+          "top": 153,
+          "width": 956,
+          "height": 717
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 278,
+          "right": 931,
+          "bottom": 746,
+          "width": 840,
+          "height": 469
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 637231,
+          "sha256": "e231f8db0a346ecc2e730a3c75a509e0248aa8ce2b0f5227370c35945ebc9c1f"
+        },
+        "shadow": {
+          "bytes": 27884,
+          "sha256": "a293493c2ac68bdd6aa7241e427789c06df18fe53b99284af694b4e251791121"
+        },
+        "optical": {
+          "bytes": 501254,
+          "sha256": "7c664f49feb74f48562c4818d574e97011d5bd265aed166dd356f9e865d70060"
+        }
+      }
+    }
+  }
+}

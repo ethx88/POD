@@ -57,9 +57,18 @@ export function normalizeView(view) {
   return view === 'back' ? 'back' : 'front';
 }
 
-export function getSurfaceConfig(kind, view = 'front') {
+export function getSurfaceConfig(kind, view = 'front', templateAssetRevision) {
   const safeKind = PHOTO_KINDS.has(kind) ? kind : 'tshirt';
-  return PRODUCT_SURFACES[safeKind][normalizeView(view)];
+  const config = PRODUCT_SURFACES[safeKind][normalizeView(view)];
+  if (templateAssetRevision === undefined) return config;
+  if (safeKind !== 'pet-bowl' || templateAssetRevision !== 'pet-bowl-r2') throw new Error('Unsupported template asset revision');
+  const root = '/mockup-templates/v4/revisions/pet-bowl-r2';
+  return Object.freeze({...config,
+    templateUrl: `${root}/pet-bowl.png`,
+    materialLayerUrl: `${root}/layers/pet-bowl-optical.png`,
+    coverageLayerUrl: `${root}/layers/pet-bowl-source.png`,
+    shadowLayerUrl: `${root}/layers/pet-bowl-shadow.png`,
+  });
 }
 
 export function mapArtworkPoint(quad, u, v) {

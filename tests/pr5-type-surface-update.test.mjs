@@ -185,6 +185,26 @@ test('unselected surface revision preserves kind and all layouts', async () => {
   assert.deepEqual(result.catalog.layouts, product.catalog.layouts);
 });
 
+test('only the initial target front panel inherits the authored stack when adding multiple front panels', async () => {
+  const {product, target} = fixture();
+  const geometry = createProductType('backpack');
+  target.kind = geometry.kind;
+  target.templateKind = geometry.templateKind;
+  target.surfaces = structuredClone(geometry.surfaces);
+  const fronts = target.surfaces.filter(surface => surface.views.includes('front'));
+  assert.ok(fronts.length > 1, 'fixture exercises multiple panels on the same view');
+  const result = await update(product, target);
+  const initial = result.catalog.layouts.find(layout => layout.surfaceId === fronts[0].id);
+  assert.deepEqual(initial.layers, product.catalog.layouts[0].layers);
+  assert.deepEqual(initial.colorArtworks, product.catalog.layouts[0].colorArtworks);
+  for (const secondary of fronts.slice(1)) {
+    const layout = result.catalog.layouts.find(item => item.surfaceId === secondary.id);
+    assert.equal(layout.artworkUrl, '');
+    assert.equal(layout.layers, undefined);
+    assert.equal(layout.colorArtworks, undefined);
+  }
+  assertFits(result);
+});
 
 test('same-kind surface revision fits rotated authored layers to every retained enabled size while preserving content', async () => {
   const {product, target} = fixture();
