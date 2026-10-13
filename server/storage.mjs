@@ -72,6 +72,11 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
       asset_ids TEXT NOT NULL,
       last_checked_at INTEGER NOT NULL DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS store_credential_verifiers (
+      store_id TEXT PRIMARY KEY,
+      identity TEXT NOT NULL,
+      credential_hash TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS secrets (
       scope TEXT NOT NULL,
       id TEXT NOT NULL,
@@ -733,7 +738,7 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
       if (collection === 'products') db.run("DELETE FROM records WHERE collection = 'mockups' AND json_type(data, '$.productId') = 'text' AND json_extract(data, '$.productId') = ?", [id]);
       db.run('DELETE FROM records WHERE collection = ? AND id = ?', [collection, id]);
       if (collection === 'stores') db.run("DELETE FROM records WHERE collection = 'orderRefreshes' AND json_extract(data, '$.storeId') = ?", [id]);
-      if (collection === 'stores') deleteStoreMappings(id);
+      if (collection === 'stores') {deleteStoreMappings(id); db.run('DELETE FROM store_credential_verifiers WHERE store_id = ?', [id]);}
       if (collection === 'products') deleteProductMappings(id);
       if (scope) db.run('DELETE FROM secrets WHERE scope = ? AND id = ?', [scope, id]);
       db.run('COMMIT');
@@ -815,7 +820,61 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return true;
   }
 
+  function readStoreRecord(id) {
+    const statement = db.prepare("SELECT data FROM records WHERE collection = 'stores' AND id = ?");
+    try {statement.bind([id]); return statement.step() ? JSON.parse(statement.getAsObject().data) : null;}
+    finally {statement.free();}
+  }
+
+  function credentialVerifier(record, secret) {
+    return crypto.createHash('sha256').update(JSON.stringify([storeCredentialIdentity(record), secret])).digest('hex');
+  }
+
+  function readCredentialVerifier(record) {
+    const statement = db.prepare('SELECT credential_hash FROM store_credential_verifiers WHERE store_id = ? AND identity = ?');
+    try {statement.bind([record.id, storeCredentialIdentity(record)]); return statement.step() ? statement.getAsObject().credential_hash : null;}
+    finally {statement.free();}
+  }
+
+  function writeCredentialVerifier(record, secret) {
+    if (!record) return;
+    db.run(`INSERT INTO store_credential_verifiers(store_id,identity,credential_hash) VALUES(?,?,?)
+      ON CONFLICT(store_id) DO UPDATE SET identity=excluded.identity,credential_hash=excluded.credential_hash`,
+      [record.id, storeCredentialIdentity(record), credentialVerifier(record, secret)]);
+  }
+
+  function commitStoreSecretVerifier(record, secret) {
+    if (!record) return;
+    const statement = db.prepare("SELECT 1 FROM secrets WHERE scope = 'store' AND id = ?");
+    let available;
+    try {statement.bind([record.id]); available = sessionSecrets.has(`store:${record.id}`) || typeof decrypt === 'function' && statement.step();}
+    finally {statement.free();}
+    if (!available || readCredentialVerifier(record) !== credentialVerifier(record, secret)) {
+      markMutation('remoteMaps');
+      storeIdentityEpochs.set(record.id, (storeIdentityEpochs.get(record.id) || 0) + 1);
+    }
+    writeCredentialVerifier(record, secret);
+  }
+
+  async function assertStoreRecoveryCredential(record, {secret, clearSecret = false}) {
+    if (!record || !hasRecoveryOwners({storeId: record.id})) return;
+    const verifier = readCredentialVerifier(record);
+    // A private verifier can restore the original secret even when secure storage is unavailable or unreadable.
+    if (secret && verifier === credentialVerifier(record, secret)) return;
+    let previousSecret;
+    try {previousSecret = await getSecret('store', record.id);}
+    catch {throw Object.assign(new Error('Publication recovery credential cannot be read. Restore it before changing store credentials.'), {code: 'REVISION_CONFLICT', status: 409});}
+    // The mutation owns the lock across decrypt, admission and the credential write.
+    if (secret && secret !== previousSecret || clearSecret && (previousSecret !== null || verifier !== null)) assertRecoveryOwners({storeId: record.id});
+  }
+
   async function clearSecret(scope, id) {
+    if (scope === 'store') {
+      const record = readStoreRecord(id);
+      await assertStoreRecoveryCredential(record, {clearSecret: true});
+      if (record) {markMutation('remoteMaps'); storeIdentityEpochs.set(id, (storeIdentityEpochs.get(id) || 0) + 1);}
+      db.run('DELETE FROM store_credential_verifiers WHERE store_id = ?', [id]);
+    }
     const key = `${scope}:${id}`;
     sessionSecrets.delete(key);
     sessionGrantExpirations.delete(key);
@@ -834,9 +893,16 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     const storefront = scope === 'settings' && id === 'storefront';
     const remoteIdentity = storefront ? (() => {const value = JSON.parse(secret); return storefrontImportIdentity({origin: new URL(value.url).origin, token: value.secret});})() : undefined;
     if (typeof encrypt !== 'function' || typeof decrypt !== 'function') {
-      return durableMutation(() => {
+      return durableMutation(async () => {
         assertWriteActive(writeId);
         if (storefront) {assertRecoveryOwners({remoteIdentity}); markMutation('remoteMaps');}
+        if (scope === 'store') {
+          const record = readStoreRecord(id);
+          await assertStoreRecoveryCredential(record, {secret});
+          commitStoreSecretVerifier(record, secret);
+          db.run("DELETE FROM secrets WHERE scope = 'store' AND id = ?", [id]);
+          await enqueuePersist();
+        }
         sessionSecrets.set(key, secret);
         if (grant) {sessionGrantExpirations.set(key, expiresAt); pushExpiration({key, expiresAt}); pruneSessionGrants();}
         return { persisted: false, warning: 'Secret is available for this session only because secure storage is unavailable.' };
@@ -846,6 +912,7 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return durableMutation(async () => {
       assertWriteActive(writeId);
       if (storefront) {assertRecoveryOwners({remoteIdentity}); markMutation('remoteMaps');}
+      if (scope === 'store') {const record = readStoreRecord(id); await assertStoreRecoveryCredential(record, {secret}); commitStoreSecretVerifier(record, secret);}
       db.run(
         `INSERT INTO secrets(scope,id,encrypted,expires_at) VALUES(?,?,?,?)
          ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted,expires_at=excluded.expires_at`,
@@ -890,17 +957,15 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
       const identityChanged = collection === 'stores' && current !== null &&
         storeCredentialIdentity(JSON.parse(current)) !== storeCredentialIdentity(saved);
       if (identityChanged) assertRecoveryOwners({storeId: saved.id});
-      if (collection === 'stores' && (secret || clearSecret) && hasRecoveryOwners({storeId: saved.id})) {
-        let previousSecret;
-        try {previousSecret = await getSecret(scope, saved.id);}
-        catch {throw Object.assign(new Error('Publication recovery credential cannot be read. Restore it before changing store credentials.'), {code: 'REVISION_CONFLICT', status: 409});}
-        // The mutation owns the lock across decrypt; recovery admission cannot interleave with this guard and write.
-        if (Boolean(secret) && secret !== previousSecret || clearSecret && previousSecret !== null) assertRecoveryOwners({storeId: saved.id});
-      }
+      if (collection === 'stores' && (secret || clearSecret)) await assertStoreRecoveryCredential(saved, {secret, clearSecret});
       db.run('BEGIN TRANSACTION');
       try {
         // Read current mappings only after encryption and credential CAS have succeeded.
         if (identityChanged) deleteStoreMappings(saved.id);
+        if (collection === 'stores') {
+          if (identityChanged || clearSecret) db.run('DELETE FROM store_credential_verifiers WHERE store_id = ?', [saved.id]);
+          if (secret) writeCredentialVerifier(saved, secret);
+        }
         db.run(`INSERT INTO records(collection,id,data,updated_at) VALUES(?,?,?,?)
           ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`,
           [collection, saved.id, JSON.stringify(saved), new Date().toISOString()]);
