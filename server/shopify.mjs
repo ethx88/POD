@@ -1483,18 +1483,20 @@ export async function reconcileShopifyProduct(storeRecord, product, storage, { e
   validateProductDescription(product);
   validateShopifyProductCatalog(product);
   if (!product.catalog) normalizedSizes(product);
+  const legacyCustomizable = !product.catalog && Array.isArray(product.slots) && product.slots.length > 0;
   return await withSyncLock(shopifyMappingKey(storeRecord.id, product.id), async () => {
     const mapping = await readShopifyMapping(storage, storeRecord.id, product.id);
     if (mapping && !mapping.remoteId) {
       assertPendingCreateOwner(mapping, product, {allowChangedProduct: true});
       if (mapping.storeId !== storeRecord.id || mapping.productId !== product.id) throw Object.assign(new Error('Pending Shopify creation ownership does not match this product and store.'), {status: 409});
-      const current = await remoteProductState(storeRecord, storage, {handle: mapping.handle}, signal, {paginateVariants: Boolean(product.catalog) || normalizedSizes(product).length > 100, requireValidLookup: true});
+      const current = await remoteProductState(storeRecord, storage, {handle: mapping.handle}, signal, {paginateVariants: Boolean(product.catalog) || legacyCustomizable || normalizedSizes(product).length > 100, requireValidLookup: true});
       storage.assertStoreIdentity?.();
       if (storage.mutationVersion?.() !== expectedMutationVersion) throw Object.assign(new Error('Product or mapping changed while reviewing pending Shopify creation.'), {status: 409});
       if (current && (current.handle !== mapping.handle || typeof current.id !== 'string' || !/^gid:\/\/shopify\/Product\/[1-9]\d*$/.test(current.id) || typeof current.updatedAt !== 'string' || !current.updatedAt)) throw Object.assign(new Error('Shopify pending handle lookup returned invalid ownership metadata.'), {status: 409});
       if (current) assertCatalogRemoteShape(current, catalogPreflight(product, storeRecord.id));
       const result = {pendingCreate: true, recoverable: true, localTitle: product.title, remoteId: current?.id, remoteTitle: current?.title, remoteUpdatedAt: current?.updatedAt, status: current?.status};
       if (!recoverPendingCreate) return result;
+      if (current && legacyCustomizable) assertLegacyRemoteShape(product, current);
       if (typeof storage.commitProductMapping !== 'function') throw Object.assign(new Error('Reconciliation storage requires atomic product mapping checkpoints.'), {status: 503});
       const attemptId = crypto.randomUUID();
       const next = current ? {...mapping, remoteId: current.id, remoteUpdatedAt: current.updatedAt, remoteFingerprint: remoteProductFingerprint(current, Boolean(product.catalog)), syncInProgress: true, needsReconcile: true, lastError: undefined}
@@ -1505,7 +1507,7 @@ export async function reconcileShopifyProduct(storeRecord, product, storage, { e
     if (!mapping?.remoteId) {
       throw Object.assign(new Error('No Shopify product mapping exists for this product.'), { status: 409 });
     }
-    const current = await remoteProductState(storeRecord, storage, { id: mapping.remoteId }, signal, {paginateVariants: Boolean(product.catalog) || normalizedSizes(product).length > 100});
+    const current = await remoteProductState(storeRecord, storage, { id: mapping.remoteId }, signal, {paginateVariants: Boolean(product.catalog) || legacyCustomizable || normalizedSizes(product).length > 100, requireValidLookup: legacyCustomizable});
     if (!current) {
       throw Object.assign(new Error('The mapped Shopify product no longer exists.'), { status: 409 });
     }
@@ -1522,6 +1524,7 @@ export async function reconcileShopifyProduct(storeRecord, product, storage, { e
     }
     const catalog = catalogPreflight(product, storeRecord.id);
     assertCatalogRemoteShape(current, catalog);
+    if (legacyCustomizable) assertLegacyRemoteShape(product, current);
     const unmappedRemoteVariantIds = unmappedCatalogRemoteVariants(mapping, current, catalog, false);
     const pendingMedia = Object.fromEntries(Object.entries(mapping.pendingMedia || {})
       .filter(([, pending]) => !(pending && typeof pending === 'object' && pending.unresolved)));
@@ -1574,6 +1577,42 @@ export async function assertShopifyCustomizerMapping(storeRecord, product, stora
   }
   if (ids.size !== mappedIds.size || [...ids].some(id => !mappedIds.has(id))) throw Object.assign(new Error('Shopify has variants without an enabled local customizer mapping. Reconcile the listing before attaching.'), {status: 409});
   return remoteProduct;
+}
+
+export async function readShopifyCustomizerAttachment(storeRecord, product, storage, {expectedRemoteProductId, signal} = {}) {
+  const mapping = await readShopifyMapping(storage, storeRecord.id, product.id);
+  if (!/^gid:\/\/shopify\/Product\/[1-9]\d*$/.test(mapping?.remoteId || '') ||
+    expectedRemoteProductId !== undefined && mapping.remoteId !== expectedRemoteProductId) {
+    throw Object.assign(new Error('Shopify listing mapping changed before customizer recovery.'), {status: 409});
+  }
+  const data = await graphql(storeRecord, storage, `
+    query PodStudioCustomizerAttachment($id: ID!) {
+      product(id: $id) {
+        id
+        metafield(namespace: "pod_studio", key: "customizer") { id type value }
+      }
+    }`, {id: mapping.remoteId}, signal);
+  storage.assertStoreIdentity?.();
+  if (!Object.hasOwn(data, 'product') || data.product !== null &&
+    (!data.product || typeof data.product !== 'object' || typeof data.product.id !== 'string' || !Object.hasOwn(data.product, 'metafield'))) {
+    throw Object.assign(new Error('Shopify returned an incomplete customizer attachment lookup.'), {status: 502});
+  }
+  if (!data.product || data.product.id !== mapping.remoteId) throw Object.assign(new Error('The mapped Shopify product changed before customizer recovery.'), {status: 409});
+  const currentMapping = await readShopifyMapping(storage, storeRecord.id, product.id);
+  if (currentMapping?.remoteId !== mapping.remoteId) throw Object.assign(new Error('Shopify listing mapping changed during customizer recovery.'), {status: 409});
+  const field = data.product.metafield;
+  if (field === null) return null;
+  let value, endpoint;
+  try {
+    if (!field || typeof field !== 'object' || typeof field.id !== 'string' || !/^gid:\/\/shopify\/Metafield\/[1-9]\d*$/.test(field.id) || field.type !== 'json' || typeof field.value !== 'string') throw new Error();
+    value = JSON.parse(field.value);
+    if (!value || Array.isArray(value) || typeof value.endpoint !== 'string' || typeof value.token !== 'string' || !value.token.trim() || value.token.length > 4096) throw new Error();
+    endpoint = new URL(value.endpoint);
+    if (endpoint.protocol !== 'https:') throw new Error();
+  } catch {
+    throw Object.assign(new Error('Shopify returned an invalid customizer attachment metafield.'), {status: 502});
+  }
+  return {id: field.id, productId: data.product.id, endpoint: endpoint.toString(), token: value.token};
 }
 
 export async function attachShopifyCustomizer(storeRecord, product, storage, { endpoint, token, expectedRemoteProductId, signal, beforeDispatch } = {}) {

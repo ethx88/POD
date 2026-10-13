@@ -888,13 +888,41 @@ async function abandonImportAttempt(store, attempt) {
   return store.compareImportAttempt({...terminal, cleanupComplete: true}, terminal);
 }
 
+export async function readRemotePublicationCheckpoint(store, productId, remote, published, {storeId} = {}) {
+  const id = `bridge-import-intent-${tokenKey(JSON.stringify([productId, storeId || null]))}`;
+  const intent = await store.get('customizations', id);
+  if (!intent || intent.state !== 'known' || intent.remoteIdentity !== importIdentity(remote) || intent.receipt?.token !== published?.token ||
+    !sameBinding(intent.shopifyBinding, published?.shopifyBinding)) throw importConflict('Publication ownership đã đổi. Giữ checkpoint để reconcile.');
+  if (!/^[A-Za-z0-9_-]{32,}$/.test(intent.receipt.token || '') || !safePublishedUrl(intent.receipt.url, intent.receipt.token) ||
+    intent.receipt.activationRequired !== true || !sameBinding(intent.receipt.shopifyBinding, intent.shopifyBinding) ||
+    JSON.stringify(registeredOrigins(intent.receipt.registeredOrigins)) !== JSON.stringify(intent.storefrontOrigins)) throw importConflict('Publication receipt không còn hợp lệ. Giữ checkpoint để reconcile.');
+  return intent;
+}
+
+export async function recordRemotePublicationPhase(store, productId, remote, published, phase, {storeId, attached} = {}) {
+  const intent = await readRemotePublicationCheckpoint(store, productId, remote, published, {storeId});
+  if (!['attaching', 'attached', 'activating', 'active', 'discarded'].includes(phase)) throw importConflict();
+  return store.compareImportAttempt({...intent, ...(phase === 'discarded' ? {state: 'reconciled'} : {}), attachmentPhase: phase, ...(attached ? {attached: clone(attached)} : {})}, intent);
+}
+
+function remotePublicationResult(published, origins, shopifyBinding) {
+  return {...(shopifyBinding ? {shopifyBinding, activationRequired: true} : {}), registeredOrigins: origins,
+    ...(typeof published.templateId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(published.templateId) ? {templateId: published.templateId} : {}),
+    token: published.token, url: published.url, mode: 'remote', notice: 'Template đã được sao chép tới backend customize luôn bật.'};
+}
+
 export async function reconcileRemoteImportAttempt(store, productId, remote, {storeId, currentProduct, expectedRemoteProductId, beforeDispatch, beforeClear} = {}) {
   const id = `bridge-import-intent-${tokenKey(JSON.stringify([productId, storeId || null]))}`, intent = await store.get('customizations', id);
-  if (!intent || intent.state !== 'pending' || intent.remoteIdentity !== importIdentity(remote)) throw importConflict('Không có pending import thuộc credential hiện tại.');
+  if (!intent || !['pending', 'known'].includes(intent.state) || intent.remoteIdentity !== importIdentity(remote)) throw importConflict('Không có pending import thuộc credential hiện tại.');
   if (currentProduct) {
     if (currentProduct.id !== productId) throw importConflict();
     const currentBody = await remoteImportBody(store, currentProduct, {storeId, storefrontOrigins: intent.storefrontOrigins, expectedRemoteProductId});
     if (importPayloadHash(currentBody) !== intent.payloadHash) throw importConflict('Nội dung hiện tại khác pending import. Giữ ownership để reconcile.');
+  }
+  if (intent.state === 'known') {
+    if (!intent.shopifyBinding || !intent.receipt?.token) throw importConflict('Publication không có attachment ownership.');
+    await readRemotePublicationCheckpoint(store, productId, remote, intent.receipt, {storeId});
+    return {ok: true, attemptId: intent.attemptId, state: 'publication', published: remotePublicationResult(intent.receipt, intent.storefrontOrigins, intent.shopifyBinding)};
   }
   if (!intent.dispatched) {
     const expectedMutationVersion = await beforeClear?.();
@@ -937,7 +965,7 @@ async function remoteImportBody(store, product, {storeId, storefrontOrigins = []
   return body;
 }
 
-export async function publishRemoteTemplate(store, product, remote, { storeId, storefrontOrigins = [], expectedRemoteProductId, beforeDispatch } = {}) {
+export async function publishRemoteTemplate(store, product, remote, { storeId, storefrontOrigins = [], expectedRemoteProductId, beforeDispatch, resumeAttachment = false } = {}) {
   const body = await remoteImportBody(store, product, {storeId, storefrontOrigins, expectedRemoteProductId});
   const {storefrontOrigins: origins, shopifyVariants, shopifyBinding} = body;
   if (!product.catalog && shopifyBinding) {
@@ -954,8 +982,14 @@ export async function publishRemoteTemplate(store, product, remote, { storeId, s
   if (Buffer.byteLength(payload) > JSON_LIMIT) throw Object.assign(new Error('Product snapshot vượt giới hạn bridge 18 MB.'), { status: 413 });
   const localAnchor = `bridge-import-intent-${tokenKey(JSON.stringify([product.id, storeId || null]))}`;
   const pendingIntent = await store.get('customizations', localAnchor);
-  if (pendingIntent?.state === 'pending' && (pendingIntent.remoteIdentity !== importIdentity(remote) || pendingIntent.payloadHash !== importPayloadHash(body))) {
+  if ((pendingIntent?.state === 'pending' || resumeAttachment && pendingIntent?.state === 'known' && pendingIntent.attachmentPhase !== 'active') && (pendingIntent.remoteIdentity !== importIdentity(remote) || pendingIntent.payloadHash !== importPayloadHash(body))) {
     throw importConflict('Publication pending khác credential hoặc nội dung. Hãy reconcile trước khi phát hành lại.');
+  }
+  if (!resumeAttachment && pendingIntent?.state === 'known' && pendingIntent.attachmentPhase && pendingIntent.attachmentPhase !== 'active') throw importConflict('Publication attachment chưa được xác nhận. Hãy reconcile trước khi phát hành lại.');
+  if (resumeAttachment && pendingIntent?.state === 'known' && pendingIntent.attachmentPhase !== 'active') {
+    await readRemotePublicationCheckpoint(store, product.id, remote, pendingIntent.receipt, {storeId});
+    await beforeDispatch?.();
+    return remotePublicationResult(pendingIntent.receipt, origins, shopifyBinding);
   }
   payload = await compatibleBridgePayload(remote, body, modernPayload);
   const protocol = await importAttemptProtocol(remote);
@@ -975,8 +1009,8 @@ export async function publishRemoteTemplate(store, product, remote, { storeId, s
     throw Object.assign(new Error('Backend customize chưa xác nhận origin cửa hàng. Hãy nâng cấp backend rồi gắn cá nhân hóa lại.'), {status: 502});
   }
   if (shopifyBinding && (published.activationRequired !== true || !sameBinding(published.shopifyBinding, shopifyBinding))) throw Object.assign(new Error('Backend customize chưa hỗ trợ activation cho listing. Hãy nâng cấp backend.'), {status: 502});
-  await store.compareImportAttempt({...intent, state: 'known', receipt: clone(published)}, intent);
-  return { ...(shopifyBinding ? {shopifyBinding, activationRequired: true} : {}), registeredOrigins: origins, ...(typeof published.templateId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(published.templateId) ? {templateId: published.templateId} : {}), token: published.token, url: published.url, mode: 'remote', notice: 'Template đã được sao chép tới backend customize luôn bật.' };
+  await store.compareImportAttempt({...intent, state: 'known', receipt: clone(published), ...(resumeAttachment ? {attachmentPhase: 'staged'} : {})}, intent);
+  return remotePublicationResult(published, origins, shopifyBinding);
 }
 
 export async function discardRemoteStagedPublication(remote, published) {

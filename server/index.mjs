@@ -10,7 +10,7 @@ import { createStorage } from './storage.mjs';
 import { createCatalogProduct, validateCatalogProduct, validateProductType, validateStoreOverrides, hasCatalogSnapshot } from '../shared/catalog.mjs';
 import { PRODUCT_KINDS } from '../shared/product-kinds.mjs';
 import { readShopifyMapping, storeCredentialIdentity, normalizeShopDomain, readShopifyOrders, reconcileShopifyProduct, syncShopifyProduct, testShopifyStore, deriveMockupApprovals, deriveApprovedMockupMediaState, validateProductTags, validateProductDescription, validateShopifyProductCatalog } from './shopify.mjs';
-import { createStorefrontHandler, normalizeRemote, remoteJson, publishRemoteTemplate, discardRemoteStagedPublication, reconcileRemoteImportAttempt } from './storefront.mjs';
+import { createStorefrontHandler, normalizeRemote, remoteJson, publishRemoteTemplate, discardRemoteStagedPublication, reconcileRemoteImportAttempt, readRemotePublicationCheckpoint, recordRemotePublicationPhase } from './storefront.mjs';
 
 const PUBLIC_COLLECTIONS = new Set(['productTypes', 'designs', 'products', 'templates', 'stores', 'connections', 'orders', 'jobs', 'mockups']);
 const STATE_COLLECTIONS = [...PUBLIC_COLLECTIONS];
@@ -24,8 +24,7 @@ class HttpError extends Error {
 
 export function catalogSyncFingerprint(product, storeId) {
   // Personalization slots are published through the customizer, never the Shopify listing sync.
-  // Legacy mappings lack per-store fingerprints, so their global readiness includes every override.
-  // Catalog listing proofs pass storeId; shared catalog readiness excludes other stores' overrides.
+  // Listing proofs use effective content for one store. Global legacy readiness includes every override.
   const {revision, status, createdAt, updatedAt, slots, storeOverrides, ...content} = product;
   if (hasCatalogSnapshot(product)) {
     // Catalog listings read the complete variant/layout set, not the editor's preview selection.
@@ -57,6 +56,16 @@ export function catalogSyncFingerprint(product, storeId) {
           ...(foreignCurrency ? {cost: null} : {})})};
     }
   } else if (storeId === undefined) content.storeOverrides = storeOverrides ?? {};
+  else {
+    const override = storeOverrides?.[storeId];
+    content.title = override?.title ?? product.title;
+    if (override && (override.descriptionHtml != null || override.description != null)) {
+      delete content.description;
+      delete content.descriptionHtml;
+      if (override.descriptionHtml) content.descriptionHtml = override.descriptionHtml;
+      else content.description = override.description ?? '';
+    }
+  }
   const canonical = value => Array.isArray(value) ? value.map(canonical)
     : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
   return crypto.createHash('sha256').update(JSON.stringify(canonical(content))).digest('hex');
@@ -75,7 +84,7 @@ export async function completeProductSync(store, submitted, storeId) {
     if (storeId) {
       const mapping = await readShopifyMapping(store, storeId, submitted.id);
       return await store.commitProductSync(next, current, {storeId, expectedMapping: mapping,
-        ...(revisioned ? {fingerprint: catalogSyncFingerprint(submitted, storeId)} : {})});
+        fingerprint: catalogSyncFingerprint(submitted, storeId)});
     }
     return revisioned ? await store.upsertRevision('products', next, current.revision)
       : await store.upsertSnapshot('products', next, current);
@@ -541,6 +550,54 @@ async function activateAttachedPublication(remote, published, assertIdentity, be
   }
 }
 
+async function finishRemotePublicationAttachment(store, storeRecord, product, remote, published, assertCurrent, beforeDispatch) {
+  const {attachShopifyCustomizer, readShopifyCustomizerAttachment, assertShopifyCustomizerMapping} = await import('./shopify.mjs');
+  const options = {storeId: storeRecord.id};
+  const checkpoint = await readRemotePublicationCheckpoint(store, product.id, remote, published, options);
+  let metafieldDispatched = checkpoint.attachmentPhase !== 'staged', attached;
+  try {
+    await assertCurrent();
+    await assertShopifyCustomizerMapping(storeRecord, product, store, {expectedRemoteProductId: published.shopifyBinding.remoteProductId});
+    await assertCurrent();
+    if (metafieldDispatched) {
+      const observed = await readShopifyCustomizerAttachment(storeRecord, product, store, {expectedRemoteProductId: published.shopifyBinding.remoteProductId});
+      await assertCurrent();
+      if (observed) {
+        if (observed.token !== published.token || new URL(observed.endpoint).href !== new URL(remote.origin).href) {
+          throw new HttpError(409, 'Shopify đang tham chiếu publication khác. Giữ checkpoint để reconcile, không ghi đè token.');
+        }
+        attached = {id: observed.id, productId: observed.productId};
+      }
+    }
+    if (!attached) {
+      await recordRemotePublicationPhase(store, product.id, remote, published, 'attaching', options);
+      await assertCurrent();
+      attached = await attachShopifyCustomizer(storeRecord, product, store, {endpoint: remote.origin, token: published.token,
+        expectedRemoteProductId: published.shopifyBinding.remoteProductId, beforeDispatch: () => {beforeDispatch(); metafieldDispatched = true;}});
+      await assertCurrent();
+    }
+    await recordRemotePublicationPhase(store, product.id, remote, published, 'attached', {...options, attached});
+    await assertCurrent();
+    await recordRemotePublicationPhase(store, product.id, remote, published, 'activating', options);
+    try {await activateAttachedPublication(remote, published, assertCurrent, beforeDispatch);}
+    catch {throw new HttpError(409, 'Shopify đã nhận customizer nhưng activation chưa được xác nhận. Hãy reconcile publication trước khi thử lại.');}
+    await assertCurrent();
+    await recordRemotePublicationPhase(store, product.id, remote, published, 'active', options);
+    return {ok: true, ...published, attached};
+  } catch (error) {
+    // Uncertain writes retain ownership; retries must read Shopify before activating.
+    if (!metafieldDispatched || error.customizerDefinitelyRejected === true) {
+      try {
+        await discardRemoteStagedPublication(remote, published);
+        await recordRemotePublicationPhase(store, product.id, remote, published, 'discarded', options);
+      } catch (cleanupError) {
+        throw new HttpError(503, `Không xác nhận được cleanup publication staging. Hãy reconcile trước khi thử lại. ${cleanupError.message}`);
+      }
+    }
+    throw error;
+  }
+}
+
 export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path.resolve('.pod-studio-data'), staticDir, encrypt, decrypt } = {}) {
   if (!LOOPBACK_HOSTS.has(host)) throw new Error('Admin server must bind to a loopback host');
   const store = await createStorage({ dataDir, encrypt, decrypt });
@@ -621,7 +678,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           const mapping = {...record, ...pair};
           const hasError = Boolean(mapping.needsReconcile || mapping.lastError);
           const localProduct = state.products.find(product => product.id === mapping.productId);
-          const outdated = localProduct?.catalog && mapping.remoteId && mapping.localProductFingerprint !== catalogSyncFingerprint(localProduct, mapping.storeId);
+          const outdated = localProduct && mapping.remoteId && mapping.localProductFingerprint !== catalogSyncFingerprint(localProduct, mapping.storeId);
           const status = mapping.syncInProgress
             ? 'syncing'
             : hasError
@@ -1080,6 +1137,16 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           const result = await reconcileRemoteImportAttempt(identityStore, product.id, remote, {storeId, currentProduct: product, expectedRemoteProductId: mapping.remoteId,
             beforeDispatch: async () => {await assertRecoveryCurrent(); identityStore.assertStoreIdentity(); if (dispatchVersion !== identityStore.mutationVersion()) throw new HttpError(409, 'Dữ liệu recovery đã đổi trước dispatch.');},
             beforeClear: assertRecoveryCurrent});
+          if (result.state === 'publication') {
+            const approval = await deriveMockupApprovals(product, await identityStore.list('mockups'), identityStore);
+            if (!approval.mockupIds.length || product.status !== 'synced' || mapping.syncInProgress || mapping.needsReconcile || mapping.lastError || ['failed', 'error'].includes(mapping.status) ||
+              mapping.localProductFingerprint !== catalogSyncFingerprint(product, storeId)) {
+              throw new HttpError(409, 'Cần sản phẩm đồng bộ và mockup duyệt hiện tại để phục hồi publication.');
+            }
+            const recovered = await finishRemotePublicationAttachment(identityStore, initialStore, product, remote, result.published, assertRecoveryCurrent,
+              () => {identityStore.assertStoreIdentity(); if (dispatchVersion !== identityStore.mutationVersion()) throw new HttpError(409, 'Dữ liệu recovery đã đổi trước dispatch.');});
+            return sendJson(res, 200, {...recovered, attemptId: result.attemptId, state: 'active'}, origin);
+          }
           return sendJson(res, 200, result, origin);
         });
       }
@@ -1106,7 +1173,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         if (mapping?.remoteId !== initialMapping.remoteId) throw new HttpError(409, 'Shopify listing đã đổi trong lúc chờ gắn cá nhân hóa. Hãy reconcile trước khi thử lại.');
         if (!/^gid:\/\/shopify\/Product\/\d+$/.test(mapping?.remoteId || '')) throw new HttpError(409, 'Cần đồng bộ sản phẩm tới cửa hàng này trước khi gắn cá nhân hóa.');
         if (product.status !== 'synced' || mapping.syncInProgress || mapping.needsReconcile || mapping.lastError || ['failed', 'error'].includes(mapping.status) ||
-          (product.catalog && mapping.localProductFingerprint !== catalogSyncFingerprint(product, storeRecord.id))) {
+          mapping.localProductFingerprint !== catalogSyncFingerprint(product, storeRecord.id)) {
           throw new HttpError(409, 'Sản phẩm đã thay đổi hoặc chưa có bằng chứng đồng bộ hiện tại cho cửa hàng này. Hãy đồng bộ lại trước khi gắn cá nhân hóa.');
         }
         const approval = await deriveMockupApprovals(product, await store.list('mockups'), store);
@@ -1144,39 +1211,14 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           assertAttachmentDispatch();
           identityStore.assertStoreIdentity();
         }
-        const { attachShopifyCustomizer, shopifyStorefrontOrigins, assertShopifyCustomizerMapping } = await import('./shopify.mjs');
+        const { shopifyStorefrontOrigins, assertShopifyCustomizerMapping } = await import('./shopify.mjs');
         const storefrontOrigins = await shopifyStorefrontOrigins(storeRecord, identityStore);
         await assertCurrentAttachment();
         await assertShopifyCustomizerMapping(storeRecord, product, identityStore, {expectedRemoteProductId: mapping.remoteId});
         await assertCurrentAttachment();
-        const published = await publishRemoteTemplate(identityStore, product, remote, {storeId: storeRecord.id, storefrontOrigins, expectedRemoteProductId: mapping.remoteId, beforeDispatch: assertAttachmentDispatch});
-        let metafieldDispatched = false;
-        try {
-          await assertCurrentAttachment();
-          await assertShopifyCustomizerMapping(storeRecord, product, identityStore, {expectedRemoteProductId: mapping.remoteId});
-          await assertCurrentAttachment();
-          const attached = await attachShopifyCustomizer(storeRecord, product, identityStore, { endpoint: remote.origin, token: published.token, expectedRemoteProductId: published.shopifyBinding.remoteProductId, beforeDispatch: () => {
-            assertAttachmentDispatch();
-            metafieldDispatched = true;
-          } });
-          await assertCurrentAttachment();
-          try {
-            await activateAttachedPublication(remote, published, assertCurrentAttachment, assertAttachmentDispatch);
-          } catch {
-            throw new HttpError(409, 'Shopify đã nhận customizer nhưng activation chưa được xác nhận. Hãy reconcile publication trước khi thử lại.');
-          }
-          await assertCurrentAttachment();
-          return sendJson(res, 200, { ok: true, ...published, attached }, origin);
-        } catch (error) {
-          // A dispatched mutation may already reference this token even if its response was lost.
-          if (!metafieldDispatched || error.customizerDefinitelyRejected === true) {
-            try { await discardRemoteStagedPublication(remote, published); }
-            catch (cleanupError) {
-              throw new HttpError(503, `Không xác nhận được cleanup publication staging. Hãy reconcile trước khi thử lại. ${cleanupError.message}`);
-            }
-          }
-          throw error;
-        }
+        const published = await publishRemoteTemplate(identityStore, product, remote, {storeId: storeRecord.id, storefrontOrigins, expectedRemoteProductId: mapping.remoteId, beforeDispatch: assertAttachmentDispatch, resumeAttachment: true});
+        const result = await finishRemotePublicationAttachment(identityStore, storeRecord, product, remote, published, assertCurrentAttachment, assertAttachmentDispatch);
+        return sendJson(res, 200, result, origin);
         });
       }
 
