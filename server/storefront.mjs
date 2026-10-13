@@ -553,9 +553,13 @@ async function assertActivePublication(store, published) {
   if (!binding) return;
   const active = await activePublication(store, binding);
   if (active?.templateId === published.id) return;
-  // Historical local previews predate the marker and never carried import ownership.
+  // Local publish retained top-level designId; the import bridge has always stripped it.
+  // Missing ownership alone cannot distinguish historical staged imports from previews.
+  const legacyLocalPreview = published.publication && !Object.hasOwn(published.publication, 'standalonePreview') &&
+    !Object.hasOwn(published, 'importOwnership') && typeof published.template.product?.designId === 'string' &&
+    /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(published.template.product.designId);
   const standalone = published.publication?.standalonePreview === true ||
-    published.publication && !Object.hasOwn(published.publication, 'standalonePreview') && !Object.hasOwn(published, 'importOwnership');
+    legacyLocalPreview;
   if (!active && standalone) return;
   throw Object.assign(new Error('Template chưa được kích hoạt hoặc đã được thay thế. Hãy tải lại trang sản phẩm.'), {status: 409});
 }

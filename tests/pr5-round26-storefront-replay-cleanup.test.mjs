@@ -221,9 +221,18 @@ for (const mode of ['sqlite', 'cloud']) test(`remote abandon adapter uses authen
 });
 
 for (const mode of ['sqlite', 'cloud']) test(`markerless historical standalone preview remains public after reopen while staged import stays private (${mode})`, async t => {
-  const f = await fixture(t, mode), old = await f.publish(), staged = await f.publish();
+  const f = await fixture(t, mode), asset = await f.store.saveAsset({name: 'local-artwork.png', dataUrl});
+  await f.store.upsert('products', {...product(), designId: 'local-design', artworkUrl: asset.url});
+  await f.store.upsert('remoteMaps', {id: 'shop:product', storeId: 'shop', productId: 'product', remoteId: binding.remoteProductId,
+    legacyVariantIds: {'legacy-default': 'gid://shopify/ProductVariant/1'}});
+  const local = await f.post('/api/customize/publish', {productId: 'product', storeId: 'shop'});
+  assert.equal(local.status, 201, await local.clone().text());
+  const old = await local.json(), staged = await f.publish();
+  old.templateId = await f.store.getSecret('storefront-publish', tokenKey(old.token));
   const record = await f.store.get('customizations', old.templateId);
-  const {importOwnership, ...historical} = record;
+  assert.equal(record.template.product.designId, 'local-design');
+  assert.equal(Object.hasOwn(record, 'importOwnership'), false);
+  const historical = structuredClone(record);
   delete historical.publication.standalonePreview;
   await f.store.upsert('customizations', historical);
   await f.restart();
@@ -234,7 +243,7 @@ for (const mode of ['sqlite', 'cloud']) test(`markerless historical standalone p
   assert.equal((await f.post('/api/customize/snapshots', {token: old.token, variantId: '1', values: [{slotId: 'name', value: 'Historical preview'}]})).status, 201);
   assert.equal((await f.post('/api/customize/snapshots', {token: staged.token, variantId: '1', values: [{slotId: 'name', value: 'Staged import'}]})).status, 409);
   assert.deepEqual(await f.store.get('customizations', old.templateId), historical, 'read compatibility must preserve the stored template');
-  for (const id of importOwnership.ownedAssetIds) assert.ok(await f.store.assetById(id));
+  assert.ok(await f.store.assetById(asset.id));
   assert.equal((await f.post('/api/customize/admin/activate-publication', {token: staged.token, shopifyBinding: binding})).status, 200);
   assert.equal((await fetch(f.remote.origin + '/api/customize/template/' + old.token)).status, 409, 'historical preview still retires after listing activation');
 });
