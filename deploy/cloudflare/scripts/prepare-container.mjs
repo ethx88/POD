@@ -15,7 +15,7 @@ await fs.mkdir(path.join(target, 'server'), { recursive: true });
 await fs.mkdir(path.join(target, 'public'), { recursive: true });
 await fs.mkdir(path.join(target, 'shared'), { recursive: true });
 
-for (const name of ['native-snapshot.mjs', 'storefront.mjs', 'shopify-mapping.mjs', 'legacy-variants.mjs', 'cloud-storage.mjs', 'cloud-storefront.mjs']) {
+for (const name of ['native-snapshot.mjs', 'storefront.mjs', 'publication-recovery.mjs', 'shopify-mapping.mjs', 'legacy-variants.mjs', 'cloud-storage.mjs', 'cloud-storefront.mjs']) {
   await fs.copyFile(path.join(repoDir, 'server', name), path.join(target, 'server', name));
 }
 for (const name of ['catalog.mjs', 'fonts.mjs', 'print-layout.mjs', 'product-kinds.mjs', 'product-print-calibration.mjs', 'calendar.mjs', 'text-raster-budget.mjs']) {

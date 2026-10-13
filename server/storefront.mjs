@@ -600,8 +600,8 @@ async function assertActivePublication(store, published) {
   if (!binding) return;
   const active = await activePublication(store, binding);
   if (active?.templateId === published.id) return;
-  // Standalone previews remain usable until the listing's first successful attachment.
-  if (!active) return;
+  // Only explicit standalone previews may bypass the first listing activation.
+  if (!active && published.publication?.standalonePreview === true) return;
   throw Object.assign(new Error('Template chưa được kích hoạt hoặc đã được thay thế. Hãy tải lại trang sản phẩm.'), {status: 409});
 }
 
@@ -794,7 +794,8 @@ async function publishTemplate(store, product, origin, shopifyVariants, storefro
   const template = { version: `${product.id}:${now}`, product: clone(product), storefrontOrigins: registeredOrigins(storefrontOrigins), slots: clone(product.slots), ...(shopifyVariants ? { shopifyVariants } : {}), ...(shopifyBinding ? {shopifyBinding: clone(shopifyBinding)} : {}) };
   const persistTemplate = async () => {
     const active = await activePublication(store, shopifyBinding);
-    const publication = shopifyBinding ? {expectedTemplateId: active?.templateId || null, expectedVersion: active?.version || 0} : undefined;
+    const publication = shopifyBinding ? {expectedTemplateId: active?.templateId || null, expectedVersion: active?.version || 0,
+      ...(!ownedWrite.writeId ? {standalonePreview: true} : {})} : undefined;
     await store.upsert('customizations', { id, kind: 'template', productId: product.id, template, ...(publication ? {publication} : {}), ...(ownedWrite.writeId ? {importOwnership: {writeId: ownedWrite.writeId, ownedAssetIds: clone(ownedWrite.ownedAssetIds), ...(ownedWrite.importAttemptId ? {importAttemptId: ownedWrite.importAttemptId} : {})}} : {}), createdAt: now }, {writeId: ownedWrite.writeId});
   };
   if (ownedWrite.lockHeld) await persistTemplate();
@@ -901,7 +902,7 @@ async function verifiedImportReceipt(store, attempt) {
   for (const id of attempt.assetIds) if (!await store.assetById(id)) throw importConflict('Import receipt thiếu asset được sở hữu. Hãy reconcile.');
   return clone(receipt);
 }
-async function prepareLocalImportAttempt(store, product, remote, body, protocol, storeId) {
+async function prepareLocalImportAttempt(store, product, remote, body, protocol, storeId, expectedMutationVersion) {
   const id = `bridge-import-intent-${tokenKey(JSON.stringify([product.id, storeId || null]))}`;
   const previous = await store.get('customizations', id), identity = importIdentity(remote), payloadHash = importPayloadHash(body);
   if (previous?.state === 'pending') {
@@ -911,7 +912,7 @@ async function prepareLocalImportAttempt(store, product, remote, body, protocol,
   }
   const intent = {id, kind: 'bridge-import-intent', state: 'pending', attemptId: crypto.randomUUID(), remoteIdentity: identity,
     payloadHash, protocol, dispatched: false, productId: product.id, storefrontOrigins: clone(body.storefrontOrigins), ...(body.shopifyBinding ? {shopifyBinding: clone(body.shopifyBinding)} : {}), createdAt: new Date().toISOString()};
-  return store.compareImportAttempt(intent, previous);
+  return store.compareImportAttempt(intent, previous, {expectedMutationVersion});
 }
 async function abandonImportAttempt(store, attempt) {
   if (!attempt || !['pending', 'failed', 'committed', 'abandoned'].includes(attempt.state)) throw importConflict();
@@ -1012,7 +1013,7 @@ async function remoteImportBody(store, product, {storeId, storefrontOrigins = []
   return body;
 }
 
-export async function publishRemoteTemplate(store, product, remote, { storeId, storefrontOrigins = [], expectedRemoteProductId, beforeDispatch, resumeAttachment = false } = {}) {
+export async function publishRemoteTemplate(store, product, remote, { storeId, storefrontOrigins = [], expectedRemoteProductId, beforeDispatch, resumeAttachment = false, expectedMutationVersion = store.mutationVersion?.() } = {}) {
   const body = await remoteImportBody(store, product, {storeId, storefrontOrigins, expectedRemoteProductId});
   const {storefrontOrigins: origins, shopifyVariants, shopifyBinding} = body;
   if (!product.catalog && shopifyBinding) {
@@ -1040,12 +1041,12 @@ export async function publishRemoteTemplate(store, product, remote, { storeId, s
   }
   payload = await compatibleBridgePayload(remote, body, modernPayload);
   const protocol = await importAttemptProtocol(remote);
-  let intent = await prepareLocalImportAttempt(store, product, remote, body, protocol, storeId);
+  let intent = await prepareLocalImportAttempt(store, product, remote, body, protocol, storeId, expectedMutationVersion);
   if (protocol === 'attempt') payload = JSON.stringify({...JSON.parse(payload), attemptId: intent.attemptId});
   if (Buffer.byteLength(payload) > JSON_LIMIT) throw Object.assign(new Error('Product snapshot vượt giới hạn bridge 18 MB.'), {status: 413});
-  beforeDispatch?.();
-  if (!intent.dispatched) intent = await store.compareImportAttempt({...intent, dispatched: true}, intent);
-  beforeDispatch?.();
+  await beforeDispatch?.();
+  intent = await store.compareImportAttempt({...intent, dispatched: true}, intent, {expectedMutationVersion});
+  await beforeDispatch?.();
   const published = await remoteJson(remote, '/api/customize/admin/import-publish', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: payload,
   });
@@ -1385,11 +1386,12 @@ export function createStorefrontHandler({
         if (!adminAuthorized(req)) return sendError(res, 403, 'Endpoint phát hành chỉ dành cho quản trị viên.'), true;
         const body = await readJson(req);
         if (!exactKeys(body, ['productId', 'storeId']) || typeof body.productId !== 'string' || (body.storeId !== undefined && typeof body.storeId !== 'string')) return sendError(res, 400, 'productId không hợp lệ.'), true;
+        const entryVersion = store.mutationVersion?.();
         const product = await store.get('products', body.productId);
         if (!product) return sendError(res, 404, 'Không tìm thấy sản phẩm.'), true;
         validateTemplateProduct(product);
         const currentRemote = resolveRemote ? await resolveRemote() : remote;
-        if (currentRemote) return sendJson(res, 201, await publishRemoteTemplate(store, product, currentRemote, { storeId: body.storeId })), true;
+        if (currentRemote) return sendJson(res, 201, await publishRemoteTemplate(store, product, currentRemote, { storeId: body.storeId, expectedMutationVersion: entryVersion })), true;
         const localOrigin = `http://${req.headers.host || '127.0.0.1'}`;
         const origin = baseUrl || localOrigin;
         const {shopifyVariants, shopifyBinding} = await listingMetadata(store, product, body.storeId) || {};

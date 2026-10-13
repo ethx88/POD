@@ -86,7 +86,8 @@ test('bound remote snapshots select mapped color and size and reject other listi
   await local.store.upsert('remoteMaps', { id: `store-b:${product.id}`, remoteId: 'gid://shopify/Product/20', catalogVariantIds: { [selected.id]: 'gid://shopify/ProductVariant/202' } });
   const published = await post(local.base, '/api/customize/publish', { productId: product.id, storeId: 'store-a' });
   assert.equal(published.status, 201, await published.clone().text());
-  const { token } = await published.json();
+  const { token, shopifyBinding } = await published.json();
+  assert.equal((await post(remote.base, '/api/customize/admin/activate-publication', {token, shopifyBinding})).status, 200);
   const values = [{ slotId: 'name', value: 'Customer' }];
   const attemptId = '33333333-3333-4333-8333-333333333333';
   const result = await post(remote.base, '/api/customize/snapshots', { token, values, variantId: '102', attemptId });
@@ -128,6 +129,7 @@ test('bound remote snapshots select mapped color and size and reject other listi
   back.layers = [{id: 'back-image', type: 'image', src: assets.back.url, x: .2, y: .25, width: .2, height: .2, rotation: 0}];
   await local.store.upsert('products', product);
   const twoSideToken = await post(local.base, '/api/customize/publish', {productId: product.id, storeId: 'store-a'}).then(response => response.json());
+  assert.equal((await post(remote.base, '/api/customize/admin/activate-publication', {token: twoSideToken.token, shopifyBinding: twoSideToken.shopifyBinding})).status, 200);
   const twoSide = await post(remote.base, '/api/customize/snapshots', {token: twoSideToken.token, values, variantId: '102'});
   assert.equal(twoSide.status, 201);
   const twoSideResult = await twoSide.json();

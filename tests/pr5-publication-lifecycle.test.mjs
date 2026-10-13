@@ -76,8 +76,8 @@ async function expectJson(response, status) {assert.equal(response.status, statu
 
 test('activation retires old public templates while preserving completed snapshots, asset grants, bindings, and completed attempt recovery', async t => {
   const f = await fixture(t), old = await f.publish();
-  const initial = await expectJson(await f.snapshot(old.token, '00000000-0000-4000-8000-000000000001'), 201);
   await expectJson(await f.activate(old.token), 200);
+  const initial = await expectJson(await f.snapshot(old.token, '00000000-0000-4000-8000-000000000001'), 201);
   const next = await f.publish();
   await expectJson(await f.snapshot(next.token), 409);
   assert.equal((await fetch(`${f.remoteBase}/api/customize/template/${old.token}`)).status, 200);

@@ -7,6 +7,7 @@ import initSqlJs from 'sql.js';
 import sharp from 'sharp';
 import {storeCredentialIdentity, normalizeShopDomain} from './shopify.mjs';
 import {shopifyMappingKey, shopifyMappingOwnsPair} from './shopify-mapping.mjs';
+import {publicationNeedsRecovery, storefrontImportIdentity} from './publication-recovery.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -689,6 +690,18 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     for (const orderId of ownedIds) db.run("DELETE FROM records WHERE collection = 'orders' AND id = ?", [orderId]);
   }
 
+  function assertRecoveryOwners({productId, storeId, remoteIdentity} = {}) {
+    const statement = db.prepare("SELECT data FROM records WHERE collection = 'customizations' AND json_extract(data, '$.kind') = 'bridge-import-intent'");
+    try {
+      while (statement.step()) {
+        const intent = JSON.parse(statement.getAsObject().data);
+        if (publicationNeedsRecovery(intent) && (productId !== undefined && productId === intent.productId || storeId !== undefined && storeId === intent.shopifyBinding?.storeId || remoteIdentity !== undefined && remoteIdentity !== intent.remoteIdentity)) {
+          throw Object.assign(new Error('Publication recovery is pending. Reconcile before changing its credential or deleting its product or store.'), {code: 'REVISION_CONFLICT', status: 409});
+        }
+      }
+    } finally {statement.free();}
+  }
+
   async function remove(collection, id, {requireUnusedStore = false, requireUnusedProductType = false} = {}) {
     assertCollection(collection);
     if (collection === 'productTypes' && requireUnusedProductType) {
@@ -706,6 +719,8 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
       try {statement.bind([id]); used = statement.step();} finally {statement.free();}
       if (used) throw Object.assign(new Error('Store overrides are in use. Disable them before deleting the store.'), {code: 'REVISION_CONFLICT'});
     }
+    if (collection === 'products') assertRecoveryOwners({productId: id});
+    if (collection === 'stores') assertRecoveryOwners({storeId: id});
     const scope = collection === 'connections' ? 'connection' : collection === 'stores' ? 'store' : null;
     db.run('BEGIN TRANSACTION');
     try {
@@ -811,9 +826,12 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     if (grant && expiresAt === undefined) expiresAt = Date.now() + 30 * 60 * 1000;
     if (!secret || typeof secret !== 'string') throw new Error('Secret is required');
     const key = `${scope}:${id}`;
+    const storefront = scope === 'settings' && id === 'storefront';
+    const remoteIdentity = storefront ? (() => {const value = JSON.parse(secret); return storefrontImportIdentity({origin: new URL(value.url).origin, token: value.secret});})() : undefined;
     if (typeof encrypt !== 'function' || typeof decrypt !== 'function') {
       return durableMutation(() => {
         assertWriteActive(writeId);
+        if (storefront) {assertRecoveryOwners({remoteIdentity}); markMutation('remoteMaps');}
         sessionSecrets.set(key, secret);
         if (grant) {sessionGrantExpirations.set(key, expiresAt); pushExpiration({key, expiresAt}); pruneSessionGrants();}
         return { persisted: false, warning: 'Secret is available for this session only because secure storage is unavailable.' };
@@ -822,6 +840,7 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     const encrypted = await encrypt(secret);
     return durableMutation(async () => {
       assertWriteActive(writeId);
+      if (storefront) {assertRecoveryOwners({remoteIdentity}); markMutation('remoteMaps');}
       db.run(
         `INSERT INTO secrets(scope,id,encrypted,expires_at) VALUES(?,?,?,?)
          ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted,expires_at=excluded.expires_at`,

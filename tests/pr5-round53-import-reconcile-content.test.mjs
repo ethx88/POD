@@ -74,6 +74,7 @@ for (const clear of [false, true]) test(`bridge selects only bound store content
  const unchanged = structuredClone(f.product);
  await f.local.upsert('remoteMaps', {id: 'shop:' + f.product.id, remoteId: 'gid://shopify/Product/1', catalogVariantIds: {[f.product.catalog.variants[0].id]: 'gid://shopify/ProductVariant/1'}});
  const published = await publishRemoteTemplate(f.local, f.product, f.remote, {storeId: 'shop'});
+ assert.equal((await f.post({token: published.token, shopifyBinding: published.shopifyBinding}, '/api/customize/admin/activate-publication')).status, 200);
  const record = await f.store.get('customizations', published.templateId);
  assert.equal(record.template.product.title, 'Shop title');
  assert.equal(record.template.product.description, clear ? '' : 'Shop description');

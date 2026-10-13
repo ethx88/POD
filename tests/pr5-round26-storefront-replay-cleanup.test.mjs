@@ -62,6 +62,7 @@ async function fixture(t, mode) {
 for (const mode of ['sqlite', 'cloud']) {
   test(`completed replay consumes client and template limits without mutating immutable snapshot (${mode})`, async t => {
     const f = await fixture(t, mode), published = await f.publish();
+    assert.equal((await f.post('/api/customize/admin/activate-publication', {token: published.token, shopifyBinding: binding})).status, 200);
     const body = {token: published.token, variantId: '1', values: [{slotId: 'name', value: 'Saved text'}], attemptId: '11111111-1111-4111-8111-111111111111'};
     const create = await f.post('/api/customize/snapshots', body); assert.equal(create.status, 201, await create.clone().text()); const first = await create.json();
     const before = (await f.store.list('customizations')).filter(row => row.kind === 'snapshot');
@@ -150,6 +151,9 @@ for (const mode of ['sqlite', 'cloud']) {
 
   test(`snapshot references and unproven legacy ownership prevent abandonment (${mode})`, async t => {
     const f = await fixture(t, mode), published = await f.publish();
+    // Model a historical standalone preview with snapshot references independently of activation markers.
+    const staged = await f.store.get('customizations', published.templateId);
+    await f.store.upsert('customizations', {...staged, publication: {...staged.publication, standalonePreview: true}});
     const snapshot = await f.post('/api/customize/snapshots', {token: published.token, variantId: '1', values: [{slotId: 'name', value: 'Reference'}]}); assert.equal(snapshot.status, 201);
     const before = await f.store.list('customizations');
     const request = {token: published.token, templateId: published.templateId, shopifyBinding: binding};
@@ -177,8 +181,10 @@ for (const mode of ['sqlite', 'cloud']) {
     assert.equal((await f.post('/api/customize/admin/abandon-publication', {token: published.token, templateId: published.templateId, shopifyBinding: binding})).status, 409);
   });
 
-  test(`snapshot render resolved before abandon cannot commit afterward (${mode})`, async t => {
+  test(`snapshot render resolved before listing replacement cannot commit afterward (${mode})`, async t => {
     const f = await fixture(t, mode), published = await f.publish(), record = await f.store.get('customizations', published.templateId);
+    assert.equal((await f.post('/api/customize/admin/activate-publication', {token: published.token, shopifyBinding: binding})).status, 200);
+    const next = await f.publish();
     const assetId = record.importOwnership.ownedAssetIds[0], assetById = f.store.assetById;
     let enter, release; const entered = new Promise(resolve => {enter = resolve;}), gate = new Promise(resolve => {release = resolve;});
     let paused = false;
@@ -194,11 +200,11 @@ for (const mode of ['sqlite', 'cloud']) {
     t.after(() => release());
     const pending = f.post('/api/customize/snapshots', {token: published.token, variantId: '1', values: [{slotId: 'name', value: 'Delayed render'}]});
     await entered;
-    assert.equal((await f.post('/api/customize/admin/abandon-publication', {token: published.token, templateId: published.templateId, shopifyBinding: binding})).status, 200);
+    assert.equal((await f.post('/api/customize/admin/activate-publication', {token: next.token, shopifyBinding: binding})).status, 200);
     release(); const response = await pending; assert.equal(response.status, 409, await response.clone().text());
     assert.equal((await f.store.list('customizations')).some(row => row.kind === 'snapshot'), false);
     assert.equal(await f.countGrants(), 0);
-    assert.equal(await assetById(assetId), null);
+    assert.ok(await assetById(assetId));
   });
 }
 
