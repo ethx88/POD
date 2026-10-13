@@ -148,7 +148,9 @@ test('bound remote snapshots select mapped color and size and reject other listi
   await local.store.upsert('products', product);
   const panelPublish = await post(local.base, '/api/customize/publish', {productId: product.id, storeId: 'store-a'});
   assert.equal(panelPublish.status, 201);
-  const panelSnapshot = await post(remote.base, '/api/customize/snapshots', {token: (await panelPublish.json()).token, values, variantId: '102'});
+  const panel = await panelPublish.json();
+  assert.equal((await post(remote.base, '/api/customize/admin/activate-publication', {token: panel.token, shopifyBinding: panel.shopifyBinding})).status, 200);
+  const panelSnapshot = await post(remote.base, '/api/customize/snapshots', {token: panel.token, values, variantId: '102'});
   assert.equal(panelSnapshot.status, 201);
   const panelResult = await panelSnapshot.json();
   const panelPixels = await fetch(panelResult.previewUrl).then(response => response.arrayBuffer()).then(bytes => sharp(Buffer.from(bytes)).ensureAlpha().raw().toBuffer({resolveWithObject: true}));
