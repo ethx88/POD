@@ -35,7 +35,7 @@ test('Windows runtime wait fails immediately when packaged process exits', async
 });
 
 test('Windows runtime wait requires a loopback POD Studio page', async () => {
-  const expected = { type: 'page', title: 'POD Studio', url: 'http://127.0.0.1:4318/' };
+  const expected = { type: 'page', title: 'POD Studio', url: 'http://127.0.0.1:4318/#/home' };
   const runtime = await waitForRuntime({
     debugPort: 12345,
     child: { exitCode: null },
