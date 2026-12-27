@@ -30,7 +30,11 @@ jobs:
       - name: Package Windows app
         if: runner.os == 'Windows'
         shell: pwsh
-        run: npx electron-builder --win dir zip --x64
+        run: |
+          ./scripts/nsh-windows.ps1
+          npm run native:build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npx electron-builder --win dir zip --x64
       - name: Smoke packaged Windows runtime
         if: runner.os == 'Windows'
         shell: pwsh

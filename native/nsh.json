@@ -1,0 +1,11 @@
+{
+  "name": "POD Studio",
+  "id": "studio.pod.workspace",
+  "version": "0.1.0",
+  "build": 1,
+  "capabilities": {
+    "application": true, "picker": true,
+    "network": {"hosts":["127.0.0.1"]},
+    "process": {"env":["POD_WORKSPACE_ORIGIN","POD_WORKSPACE_SESSION"]}
+  }
+}

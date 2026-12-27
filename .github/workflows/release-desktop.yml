@@ -23,7 +23,11 @@ jobs:
       - run: npm run build
       - name: Package Windows distribution
         shell: pwsh
-        run: npx electron-builder --win dir zip --x64
+        run: |
+          ./scripts/nsh-windows.ps1
+          npm run native:build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npx electron-builder --win dir zip --x64
       - name: Verify packaged Windows runtime and persistence
         shell: pwsh
         run: |

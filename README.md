@@ -4,6 +4,8 @@ Desktop studio dành cho một người, chạy trên macOS và Windows. Quản 
 
 ## Chạy ứng dụng
 
+Trên Windows x64, giao diện chính dùng NSH 0.11.1. Cài Rust stable và Visual Studio Build Tools với C++ nếu máy chưa có trình biên dịch cho các điều khiển native. Chạy `./scripts/nsh-windows.ps1` trong PowerShell để lấy CLI đã kiểm tra SHA-256 vào `release/tools`. Giữ cùng phiên PowerShell cho các lệnh npm. Có thể đặt `NSH_CLI` tới tệp `nsh.exe` 0.11.1 có sẵn. Lần build đầu có thể kéo dài vài phút.
+
 Yêu cầu Node.js 22.12 trở lên và npm. Lần đầu cần Internet để cài Electron và các adapter AI.
 
 ```bash
@@ -11,6 +13,10 @@ npm ci
 npm run build
 npm run desktop
 ```
+
+Trên Windows, dùng **Thiết kế → Nhập ảnh → Chọn thiết kế**, chọn một trong 51 loại sản phẩm rồi tạo bản nháp. Chỉnh vị trí hình in phẳng ở mặt trước, màu nền và tiêu đề trong cửa sổ NSH. **Mở chi tiết** mở trình chỉnh sửa đầy đủ cho layer, wrap, lịch, bề mặt riêng và xuất PNG. Các công cụ AI, kết nối Shopify và duyệt mockup vẫn dùng cửa sổ Electron. Dịch vụ cũ tiếp tục quản lý SQLite, kho thông tin đăng nhập và quá trình dựng Canvas. Đóng cửa sổ NSH không đóng các trình chỉnh sửa còn mở.
+
+Kiểm tra Windows sau khi build bằng `npm run native:build`, `node node_modules/electron/cli.js scripts/qa-workspace.cjs` và `node node_modules/electron/cli.js scripts/qa-render.cjs`. Các bài thử dùng thư mục dữ liệu tạm. Kiểm tra đóng gói Electron chỉ chạy cửa sổ công cụ với `POD_EDITOR_ONLY=1`. Bản zip Windows hoàn chỉnh do `npm run package:win` tạo, cần giữ cả thư mục resources đi kèm.
 
 Phát triển renderer và server với hot reload:
 

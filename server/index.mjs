@@ -609,7 +609,7 @@ async function finishRemotePublicationAttachment(store, storeRecord, product, re
   }
 }
 
-export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path.resolve('.pod-studio-data'), staticDir, encrypt, decrypt } = {}) {
+export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path.resolve('.pod-studio-data'), staticDir, encrypt, decrypt, workspace } = {}) {
   if (!LOOPBACK_HOSTS.has(host)) throw new Error('Admin server must bind to a loopback host');
   const store = await createStorage({ dataDir, encrypt, decrypt });
   async function mutateMockup(id, record, existing, expectedMutationVersion) {
@@ -651,6 +651,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
     resolveRemote: async () => (await storefrontConnection()).remote,
   });
 
+  const previews = new Map();
   const server = http.createServer(async (req, res) => {
     let origin;
     try {
@@ -668,6 +669,44 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           'access-control-allow-headers': 'content-type', 'access-control-max-age': '600'
         });
         return res.end();
+      }
+      if (workspace && req.method === 'GET' && url.pathname.startsWith('/api/workspace/preview/')) {
+        const bytes = previews.get(url.pathname);
+        if (!bytes) throw new HttpError(404, 'Preview expired');
+        res.writeHead(200, {'content-type':'image/webp','cache-control':'no-store'});
+        return res.end(bytes);
+      }
+      if (req.method === 'POST' && url.pathname === '/api/workspace/render') {
+        if (!workspace?.render || origin || req.headers['x-pod-session'] !== workspace.session)
+          throw new HttpError(403, 'Workspace unavailable');
+        const {id, revision, background, view, save, placement} = await readJson(req,4096);
+        assertId(id);
+        const product = await store.get('products',id);
+        if (!product || product.revision !== revision) throw new HttpError(409, 'Tải lại sản phẩm.');
+        if (!['front','back'].includes(view) || typeof background !== 'string' || !/^#[0-9a-f]{6}$/i.test(background))
+          throw new HttpError(400,'Kiểm tra góc nhìn và mã màu.');
+        if (placement != null) {
+          const layout = product.catalog?.layouts?.[0];
+          if (!layout || layout.layers || layout.colorArtworks) throw new HttpError(400, 'Invalid placement');
+          product.placement = placement;
+          layout.placement = placement;
+          try { validateCatalogProduct(product); } catch (error) { throw new HttpError(400,error.message); }
+        }
+        const result = await workspace.render({...product,mockupBackgroundColor:background},view,save===true);
+        if (!result.bytes) return sendJson(res,200,result,origin);
+        const preview = '/api/workspace/preview/' + crypto.randomUUID();
+        if (previews.size >= 4) previews.delete(previews.keys().next().value);
+        previews.set(preview,result.bytes);
+        return sendJson(res,200,{preview},origin);
+      }
+      if (req.method === 'POST' && url.pathname === '/api/workspace/open') {
+        if (!workspace || origin || req.headers['x-pod-session'] !== workspace.session) {
+          throw new HttpError(403, 'Workspace unavailable');
+        }
+        const {route} = await readJson(req, 4096);
+        if (typeof route !== 'string' || !route.startsWith('/')) throw new HttpError(400, 'Invalid route');
+        workspace.open('#' + route);
+        return sendJson(res, 200, {ok:true}, origin);
       }
       if (req.method === 'GET' && url.pathname === '/api/state') {
         const state = {};

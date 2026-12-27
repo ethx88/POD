@@ -105,7 +105,7 @@ async function stopProcess(child) {
 
 async function launch(executable, dataDir, debugPort, downloadDir) {
   const child = spawn(executable, [], {
-    env: { ...process.env, POD_DATA_DIR: dataDir, POD_DEBUG_PORT: String(debugPort), POD_DOWNLOAD_DIR: downloadDir },
+    env: { ...process.env, POD_EDITOR_ONLY: '1', POD_DATA_DIR: dataDir, POD_DEBUG_PORT: String(debugPort), POD_DOWNLOAD_DIR: downloadDir },
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   });
