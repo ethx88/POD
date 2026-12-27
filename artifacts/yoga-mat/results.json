@@ -1,0 +1,42 @@
+[
+  {
+    "kind": "yoga-mat",
+    "view": "front",
+    "color": "#ffffff",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 4046,
+    "exportMeanError": 1.0484107335408528
+  },
+  {
+    "kind": "yoga-mat",
+    "view": "back",
+    "color": "#ffffff",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 0.914337158203125
+  },
+  {
+    "kind": "yoga-mat",
+    "view": "front",
+    "color": "#24314b",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 4058,
+    "exportMeanError": 1.0995588302612305
+  },
+  {
+    "kind": "yoga-mat",
+    "view": "back",
+    "color": "#24314b",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 0.907551129659017
+  }
+]

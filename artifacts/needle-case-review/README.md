@@ -1,0 +1,7 @@
+# Sổ đựng kim khâu · generic-needle-case
+
+The original image_gen diptych in `assets/product-sources/needle-case.png` depicts a closed linen needle book with a fabric snap and felt leaves. This is a generic visualization. Size, print dimensions and editable price are example values. Supplier cost is unset.
+
+SHA-256 of the original RGBA PNG is `7b5f9920b0cc2e1c15008e2394cdc55da6374036fbe71fe70813d5a4fe5fd513`. Both 887 px squares were cropped mechanically using the template spec. Both compiler manifests record full-source placement. No alpha was discarded. At alpha ≥8 the original halves contain 164 and 123 disconnected low-opacity pixels respectively. At alpha ≥16 each has one connected component. Full-size and 4× edge review showed no visible stray particles. The snap begins near x=0.63 on the front and the back tab ends near x=0.27. Each 42 × 80 mm print zone clears its respective closure.
+
+In a temporary local catalog, the home tile selected one template and three variants (selection.png). The Product Types card opened revision 1 with its live preview (configuration.png). The WebPs show an original spool illustration applied as test artwork only. The runtime template stays blank. The Electron check rendered each cover with renderProductMockup and encoded via canvasToBlob at quality 0.92. results.json records mean absolute RGB difference on a 0–255 scale between the preview and decoded WebP. Red is an extra recoloring check outside the three seed colors.

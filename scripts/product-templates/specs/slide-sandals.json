@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "kind": "slide-sandals",
+  "materialType": "polymer",
+  "stage": {"stageSize": 1024, "occupancy": 0.82, "shadowType": "flat"},
+  "views": {
+    "front": {
+      "source": "assets/product-sources/slide-sandals/front.png",
+      "printQuad": {"left": 0.14, "top": 0.29, "right": 0.38, "bottom": 0.43}
+    },
+    "back": {"source": "assets/product-sources/slide-sandals/back.png"}
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "kind": "pet-food-mat",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/pet-food-mat/mat.png",
+      "printQuad": {
+        "left": 0.164,
+        "top": 0.38,
+        "right": 0.836,
+        "bottom": 0.62
+      },
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 1254,
+        "height": 658
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/pet-food-mat/mat.png",
+      "materialType": "rubber",
+      "printQuad": {
+        "left": 0.164,
+        "top": 0.38,
+        "right": 0.836,
+        "bottom": 0.62
+      },
+      "crop": {
+        "left": 0,
+        "top": 658,
+        "width": 1254,
+        "height": 596
+      }
+    }
+  }
+}

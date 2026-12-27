@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "kind": "seat-belt-pad",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/seat-belt-pad.json",
+    "sha256": "6e5936fc2cb6af030760168370539812006dd2f73c51572d916543a1e2c0445f"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/seat-belt-pad/v1.png",
+        "sha256": "d80812a2b46aee75795bbf4291d438bf4e1b53aaccd77cad66beac5079d41932",
+        "width": 1263,
+        "height": 1246
+      },
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 631,
+        "height": 1246
+      },
+      "compileSource": {
+        "path": "artifacts/product-templates/seat-belt-pad/sources/front.png",
+        "sha256": "3ce4be0f2a7fa7913a42d6bddefdbb6a5cf96876f3935e4c0d503ad97da69230"
+      },
+      "outputDir": "artifacts/product-templates/seat-belt-pad/front",
+      "printQuad": {
+        "left": 0.41,
+        "top": 0.156,
+        "right": 0.59,
+        "bottom": 0.844
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7517278424350939,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 631,
+          "height": 1246,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 228,
+          "top": 40,
+          "width": 474,
+          "height": 937
+        },
+        "productBounds": {
+          "left": 381,
+          "top": 93,
+          "right": 642,
+          "bottom": 932,
+          "width": 262,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 547961,
+          "sha256": "f436c3c9754c522d90c91d5ff4e6c279792c4d209db966528a547686a8ba3cd2"
+        },
+        "shadow": {
+          "bytes": 18238,
+          "sha256": "200258819751812868f7686266f87bfa23263423300c01bc14b14d57002c6065"
+        },
+        "optical": {
+          "bytes": 432290,
+          "sha256": "2cb8534c11dce873eeeb3b469cebb0e183d01ed4fb896ec0ec39ad4a0159b65d"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/seat-belt-pad/v1.png",
+        "sha256": "d80812a2b46aee75795bbf4291d438bf4e1b53aaccd77cad66beac5079d41932",
+        "width": 1263,
+        "height": 1246
+      },
+      "crop": {
+        "left": 631,
+        "top": 0,
+        "width": 632,
+        "height": 1246
+      },
+      "compileSource": {
+        "path": "artifacts/product-templates/seat-belt-pad/sources/back.png",
+        "sha256": "698551720b35df6581df9c320f6e5c852a91b2d9bd66a361b3636c318480ee29"
+      },
+      "outputDir": "artifacts/product-templates/seat-belt-pad/back",
+      "printQuad": {
+        "left": 0.404,
+        "top": 0.156,
+        "right": 0.5,
+        "bottom": 0.844
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7517278424350939,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 632,
+          "height": 1246,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 324,
+          "top": 40,
+          "width": 475,
+          "height": 937
+        },
+        "productBounds": {
+          "left": 379,
+          "top": 93,
+          "right": 643,
+          "bottom": 932,
+          "width": 265,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 556619,
+          "sha256": "5a53461a07e8c50bc893191108b4ab05a5b476d6050961de9759576de6a4ad51"
+        },
+        "shadow": {
+          "bytes": 18632,
+          "sha256": "84ab9aac7681c5ba9a220a0ab7383b9f7b9dcc7ff8628ed81abe3be8c76d719b"
+        },
+        "optical": {
+          "bytes": 436705,
+          "sha256": "23116e720b9040b77d13cdd15b89fc71fa1ffeb341ca1a8d4230b10432ba4580"
+        }
+      }
+    }
+  }
+}

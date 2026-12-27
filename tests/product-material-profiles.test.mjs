@@ -34,6 +34,7 @@ test('material registry preserves legacy coefficients and exposes distinct suppo
     'ceramic',
     'coated-metal',
     'polymer',
+    'polymer-dial',
     'paper',
     'canvas',
     'rubber',

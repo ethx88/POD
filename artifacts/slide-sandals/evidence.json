@@ -1,0 +1,334 @@
+[
+  {
+    "kind": "slide-sandals",
+    "view": "front",
+    "surfaceId": "right-strap",
+    "color": "#ffffff",
+    "background": "#202328",
+    "printable": true,
+    "panels": [
+      {
+        "id": "left-strap",
+        "widthMm": 72,
+        "heightMm": 42,
+        "quad": [
+          {
+            "x": 0.14,
+            "y": 0.29
+          },
+          {
+            "x": 0.38,
+            "y": 0.29
+          },
+          {
+            "x": 0.38,
+            "y": 0.43
+          },
+          {
+            "x": 0.14,
+            "y": 0.43
+          }
+        ],
+        "zone": null,
+        "pageRole": null,
+        "month": null
+      },
+      {
+        "id": "right-strap",
+        "widthMm": 72,
+        "heightMm": 42,
+        "quad": [
+          {
+            "x": 0.62,
+            "y": 0.29
+          },
+          {
+            "x": 0.86,
+            "y": 0.29
+          },
+          {
+            "x": 0.86,
+            "y": 0.43
+          },
+          {
+            "x": 0.62,
+            "y": 0.43
+          }
+        ],
+        "zone": null,
+        "pageRole": null,
+        "month": null
+      }
+    ],
+    "artworkChangedPixels": 4929,
+    "strict": true,
+    "width": 1024,
+    "height": 1024,
+    "transparentPixels": 0,
+    "exportMeanError": 0.7652422587076823
+  },
+  {
+    "kind": "slide-sandals",
+    "view": "back",
+    "surfaceId": null,
+    "color": "#ffffff",
+    "background": "#202328",
+    "printable": false,
+    "panels": [],
+    "artworkChangedPixels": 0,
+    "strict": true,
+    "width": 1024,
+    "height": 1024,
+    "transparentPixels": 0,
+    "exportMeanError": 0.9208745956420898
+  },
+  {
+    "kind": "slide-sandals",
+    "view": "front",
+    "surfaceId": "right-strap",
+    "color": "#24314b",
+    "background": "#f48c27",
+    "printable": true,
+    "panels": [
+      {
+        "id": "left-strap",
+        "widthMm": 72,
+        "heightMm": 42,
+        "quad": [
+          {
+            "x": 0.14,
+            "y": 0.29
+          },
+          {
+            "x": 0.38,
+            "y": 0.29
+          },
+          {
+            "x": 0.38,
+            "y": 0.43
+          },
+          {
+            "x": 0.14,
+            "y": 0.43
+          }
+        ],
+        "zone": null,
+        "pageRole": null,
+        "month": null
+      },
+      {
+        "id": "right-strap",
+        "widthMm": 72,
+        "heightMm": 42,
+        "quad": [
+          {
+            "x": 0.62,
+            "y": 0.29
+          },
+          {
+            "x": 0.86,
+            "y": 0.29
+          },
+          {
+            "x": 0.86,
+            "y": 0.43
+          },
+          {
+            "x": 0.62,
+            "y": 0.43
+          }
+        ],
+        "zone": null,
+        "pageRole": null,
+        "month": null
+      }
+    ],
+    "artworkChangedPixels": 4918,
+    "strict": true,
+    "width": 1024,
+    "height": 1024,
+    "transparentPixels": 0,
+    "exportMeanError": 0.8149197896321615
+  },
+  {
+    "kind": "slide-sandals",
+    "view": "back",
+    "surfaceId": null,
+    "color": "#24314b",
+    "background": "#f48c27",
+    "printable": false,
+    "panels": [],
+    "artworkChangedPixels": 0,
+    "strict": true,
+    "width": 1024,
+    "height": 1024,
+    "transparentPixels": 0,
+    "exportMeanError": 0.9032309850056967
+  },
+  {
+    "kind": "slide-sandals",
+    "view": "front",
+    "surfaceId": "right-strap",
+    "color": "#dc332d",
+    "background": "#0282df",
+    "printable": true,
+    "panels": [
+      {
+        "id": "left-strap",
+        "widthMm": 72,
+        "heightMm": 42,
+        "quad": [
+          {
+            "x": 0.14,
+            "y": 0.29
+          },
+          {
+            "x": 0.38,
+            "y": 0.29
+          },
+          {
+            "x": 0.38,
+            "y": 0.43
+          },
+          {
+            "x": 0.14,
+            "y": 0.43
+          }
+        ],
+        "zone": null,
+        "pageRole": null,
+        "month": null
+      },
+      {
+        "id": "right-strap",
+        "widthMm": 72,
+        "heightMm": 42,
+        "quad": [
+          {
+            "x": 0.62,
+            "y": 0.29
+          },
+          {
+            "x": 0.86,
+            "y": 0.29
+          },
+          {
+            "x": 0.86,
+            "y": 0.43
+          },
+          {
+            "x": 0.62,
+            "y": 0.43
+          }
+        ],
+        "zone": null,
+        "pageRole": null,
+        "month": null
+      }
+    ],
+    "artworkChangedPixels": 4928,
+    "strict": true,
+    "width": 1024,
+    "height": 1024,
+    "transparentPixels": 0,
+    "exportMeanError": 1.0812784830729167
+  },
+  {
+    "kind": "slide-sandals",
+    "view": "back",
+    "surfaceId": null,
+    "color": "#dc332d",
+    "background": "#0282df",
+    "printable": false,
+    "panels": [],
+    "artworkChangedPixels": 0,
+    "strict": true,
+    "width": 1024,
+    "height": 1024,
+    "transparentPixels": 0,
+    "exportMeanError": 1.2719828287760417
+  },
+  {
+    "kind": "slide-sandals",
+    "view": "front",
+    "surfaceId": "right-strap",
+    "color": "#191919",
+    "background": "#e8e6e2",
+    "printable": true,
+    "panels": [
+      {
+        "id": "left-strap",
+        "widthMm": 72,
+        "heightMm": 42,
+        "quad": [
+          {
+            "x": 0.14,
+            "y": 0.29
+          },
+          {
+            "x": 0.38,
+            "y": 0.29
+          },
+          {
+            "x": 0.38,
+            "y": 0.43
+          },
+          {
+            "x": 0.14,
+            "y": 0.43
+          }
+        ],
+        "zone": null,
+        "pageRole": null,
+        "month": null
+      },
+      {
+        "id": "right-strap",
+        "widthMm": 72,
+        "heightMm": 42,
+        "quad": [
+          {
+            "x": 0.62,
+            "y": 0.29
+          },
+          {
+            "x": 0.86,
+            "y": 0.29
+          },
+          {
+            "x": 0.86,
+            "y": 0.43
+          },
+          {
+            "x": 0.62,
+            "y": 0.43
+          }
+        ],
+        "zone": null,
+        "pageRole": null,
+        "month": null
+      }
+    ],
+    "artworkChangedPixels": 4905,
+    "strict": true,
+    "width": 1024,
+    "height": 1024,
+    "transparentPixels": 0,
+    "exportMeanError": 0.7510671615600586
+  },
+  {
+    "kind": "slide-sandals",
+    "view": "back",
+    "surfaceId": null,
+    "color": "#191919",
+    "background": "#e8e6e2",
+    "printable": false,
+    "panels": [],
+    "artworkChangedPixels": 0,
+    "strict": true,
+    "width": 1024,
+    "height": 1024,
+    "transparentPixels": 0,
+    "exportMeanError": 0.8358163833618164
+  }
+]

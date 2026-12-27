@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "kind": "guitar-strap",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/guitar-strap/front.png",
+      "printQuad": {
+        "left": 0.32,
+        "top": 0.29,
+        "right": 0.41,
+        "bottom": 0.7
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/guitar-strap/back.png",
+      "printQuad": {
+        "left": 0.59,
+        "top": 0.29,
+        "right": 0.68,
+        "bottom": 0.7
+      }
+    }
+  }
+}

@@ -1,0 +1,4 @@
+/release/
+/render/*.webp
+/render/index.html
+/electron-data/

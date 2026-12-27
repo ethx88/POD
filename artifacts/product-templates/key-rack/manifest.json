@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "kind": "key-rack",
+  "materialType": "coated-metal",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/key-rack.json",
+    "sha256": "825ea5f33b61f8e1207159f89de0746bfa8e1f958f70129582fdf970405ac9ef"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "coated-metal",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/key-rack/front.png",
+        "sha256": "730d2bbe380d9e6678c40f7973b1ef26193263796c04f688b2a943403dff2b9d",
+        "width": 1600,
+        "height": 1600
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/key-rack/front.png",
+        "sha256": "730d2bbe380d9e6678c40f7973b1ef26193263796c04f688b2a943403dff2b9d"
+      },
+      "outputDir": "artifacts/product-templates/key-rack/front",
+      "printQuad": {
+        "left": 0.172,
+        "top": 0.33,
+        "right": 0.828,
+        "bottom": 0.494
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6997333333333333,
+        "sourceCrop": {
+          "left": 170,
+          "top": 470,
+          "width": 1260,
+          "height": 660,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 30,
+          "discardedAlpha": {
+            "nonZeroPixels": 0,
+            "alphaSum": 0,
+            "maxAlpha": 0
+          }
+        },
+        "placement": {
+          "left": 71,
+          "top": 281,
+          "width": 882,
+          "height": 462
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 302,
+          "right": 931,
+          "bottom": 721,
+          "width": 840,
+          "height": 420
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 216637,
+          "sha256": "b872f3de858fe6400ddcc826330fce5c6f395c66547d957c61074600d80c1c8d"
+        },
+        "shadow": {
+          "bytes": 32238,
+          "sha256": "4a49c1aa17414ba6183969caceb84a7a4351f1c1841780dbb9a36d8f55401cac"
+        },
+        "optical": {
+          "bytes": 259258,
+          "sha256": "871620ee5c387feb34ac1154ceb923712f3d5b91d5d868e544c59d920aade893"
+        }
+      }
+    },
+    "back": {
+      "materialType": "coated-metal",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/key-rack/back.png",
+        "sha256": "5828e649a86fee74be1de2ee012408f7667e6dbe1cc79e780e9c64a05914c110",
+        "width": 1600,
+        "height": 1600
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/key-rack/back.png",
+        "sha256": "5828e649a86fee74be1de2ee012408f7667e6dbe1cc79e780e9c64a05914c110"
+      },
+      "outputDir": "artifacts/product-templates/key-rack/back",
+      "printQuad": {
+        "left": 0.172,
+        "top": 0.33,
+        "right": 0.828,
+        "bottom": 0.494
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6997333333333333,
+        "sourceCrop": {
+          "left": 170,
+          "top": 470,
+          "width": 1260,
+          "height": 660,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 30,
+          "discardedAlpha": {
+            "nonZeroPixels": 0,
+            "alphaSum": 0,
+            "maxAlpha": 0
+          }
+        },
+        "placement": {
+          "left": 71,
+          "top": 281,
+          "width": 882,
+          "height": 462
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 302,
+          "right": 931,
+          "bottom": 721,
+          "width": 840,
+          "height": 420
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 206036,
+          "sha256": "d34e0a89dc9b2ff87fdab07d9ecb75509bcbbc24b1b43d254d4c6e3dfef1ec63"
+        },
+        "shadow": {
+          "bytes": 32038,
+          "sha256": "f6df0c4380dfdd7cbbac5a50a04fca07108c9c0653cd7b25632bcfb9795e3847"
+        },
+        "optical": {
+          "bytes": 235390,
+          "sha256": "5ab2f0af13f7fdd21035240eab1084b3a01acab893b76c88a43fffe7c30a6a5a"
+        }
+      }
+    }
+  }
+}

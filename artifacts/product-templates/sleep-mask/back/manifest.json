@@ -1,0 +1,142 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "assets/product-sources/sleep-mask/back-v1.png",
+  "sourceSha256": "cc2ccd37a1e18cb74c74ddd24276e69ac6062545579f6b217c10bcb0485707bd",
+  "source": {
+    "width": 1882,
+    "height": 836,
+    "transparentPixels": 767663,
+    "solidPixels": 791729,
+    "partialPixels": 13960,
+    "borderNonZeroPixels": 9,
+    "borderMaxAlpha": 1
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.5403346203346203,
+    "sourceCrop": {
+      "left": 106,
+      "top": 72,
+      "width": 1637,
+      "height": 703,
+      "mode": "native-alpha-content-window",
+      "framingAlphaThreshold": 2,
+      "margin": 39,
+      "discardedAlpha": {
+        "nonZeroPixels": 111,
+        "alphaSum": 111,
+        "maxAlpha": 1
+      }
+    },
+    "placement": {
+      "left": 69,
+      "top": 322,
+      "width": 885,
+      "height": 380
+    },
+    "productBounds": {
+      "left": 92,
+      "top": 345,
+      "right": 931,
+      "bottom": 678,
+      "width": 840,
+      "height": 334
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "cloth",
+    "shadowType": "flat",
+    "alphaWeightedBlurSigma": 9.216,
+    "whiteReference": 149,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.32,
+    "detailStrength": 0.7,
+    "maximumHighlight": 0.09,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 493932,
+      "sha256": "a8834418e09c99a55457ac93e517ed521d3fb83f12698708d177c7f7be1c1725"
+    },
+    "backdrop": {
+      "bytes": 55185,
+      "sha256": "fe9883b14599db218def8aa06331642ede3c98cef5f19e694c402fbfe9191fff"
+    },
+    "shadow": {
+      "bytes": 26350,
+      "sha256": "36e95a16d48bb1fa46ce16797acc9a5875c688d6195f07eb3df98ad2a3c95081"
+    },
+    "optical": {
+      "bytes": 353057,
+      "sha256": "d6ea7f381a6a0304a453630513168258fb9e569ca6a3702ac91a82e5673aef1a"
+    },
+    "masterSource": {
+      "bytes": 496373,
+      "sha256": "57a47036623dd83d081226593804ec09e5f00ad61eaa1ef4f28bb7d3407f5008"
+    },
+    "material": {
+      "bytes": 474840,
+      "sha256": "3aadb41e3669232b3a23be5f50ec9aea5945b970e14f535b28e99e697e3b5f32"
+    },
+    "masterWhite": {
+      "bytes": 247961,
+      "sha256": "be73d5f6292816f52308eba36c2369e2dea10cec76d12d023d5b9d5344bcd13a"
+    },
+    "preview-red": {
+      "bytes": 333158,
+      "sha256": "d24ba1b68c348d5d32bd639847db7d17e817f0c1c773d42c3ebb9fce535fdf67"
+    },
+    "preview-black": {
+      "bytes": 270045,
+      "sha256": "f48311412bf9d22ffa23b7d738e841a9e454f6ef13a9114a3c4971801bcd821b"
+    },
+    "preview-white": {
+      "bytes": 247961,
+      "sha256": "be73d5f6292816f52308eba36c2369e2dea10cec76d12d023d5b9d5344bcd13a"
+    },
+    "preview-navy": {
+      "bytes": 307194,
+      "sha256": "f55cdf4ae868b4be49f902403fc70e5621102ff51e961fbfa05e692dea9f0998"
+    },
+    "edges-red-4x": {
+      "bytes": 96339,
+      "sha256": "07b0eedee7135a3e3e66496ab3e4a1546f770df9ccd2b10c210b31e83d5e6725"
+    },
+    "edges-black-4x": {
+      "bytes": 81159,
+      "sha256": "f1c25f138efa2202eeac34a692ecac7f2582c612959849d10fb746ffa89db93f"
+    },
+    "edges-white-4x": {
+      "bytes": 78691,
+      "sha256": "0156b8d27918432918fc8c829a5824119685476822762c3da8a2a16562a2e342"
+    },
+    "edges-navy-4x": {
+      "bytes": 90011,
+      "sha256": "229c1c6423817f09667085d75f79401236171151c577c1bc19ac44e0115cbaba"
+    }
+  }
+}

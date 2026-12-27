@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "kind": "oven-mitt",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/oven-mitt.json",
+    "sha256": "1655c74179d94cd8e5b1c6ca3d5aec8d34f70ebbf3f6b5e10d4ef51e1b412214"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/oven-mitt/diptych-v1.png",
+        "sha256": "6a4060495f2fea525d118bf55ce6b42cb4632f2d46fefac440bed7c48675a166",
+        "width": 1536,
+        "height": 1024
+      },
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 768,
+        "height": 1024
+      },
+      "compileSource": {
+        "path": "artifacts/product-templates/oven-mitt/sources/front.png",
+        "sha256": "19266ae7499bfa8174b4c9a162fe2046f6fa2f8cd5fa037f5e0f88b0c2dbc91f"
+      },
+      "outputDir": "artifacts/product-templates/oven-mitt/front",
+      "printQuad": {
+        "left": 0.46,
+        "top": 0.24,
+        "right": 0.71,
+        "bottom": 0.79
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.9309090909090909,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 768,
+          "height": 1024,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 157,
+          "top": 32,
+          "width": 715,
+          "height": 953
+        },
+        "productBounds": {
+          "left": 230,
+          "top": 93,
+          "right": 793,
+          "bottom": 931,
+          "width": 564,
+          "height": 839
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 925343,
+          "sha256": "f4415988ce19312fe8ff0825fa8ecc7ccbc3c3359d188bc4a7d735be7f676128"
+        },
+        "shadow": {
+          "bytes": 36058,
+          "sha256": "511d659f902c3de130302282403f4cbb0fd2704ba077a4b8215ee5790e0634cd"
+        },
+        "optical": {
+          "bytes": 656239,
+          "sha256": "b8f74b090e1f7a18238e87be04eef6269773764a78c5c8df347c7c481f236c48"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/oven-mitt/diptych-v1.png",
+        "sha256": "6a4060495f2fea525d118bf55ce6b42cb4632f2d46fefac440bed7c48675a166",
+        "width": 1536,
+        "height": 1024
+      },
+      "crop": {
+        "left": 768,
+        "top": 0,
+        "width": 768,
+        "height": 1024
+      },
+      "compileSource": {
+        "path": "artifacts/product-templates/oven-mitt/sources/back.png",
+        "sha256": "b86bb9b5f6935a78e1e0b8dd9ce875a7343c3dc26d9b4fd1f22b481997218d16"
+      },
+      "outputDir": "artifacts/product-templates/oven-mitt/back",
+      "printQuad": {
+        "left": 0.29,
+        "top": 0.24,
+        "right": 0.54,
+        "bottom": 0.79
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.9309090909090909,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 768,
+          "height": 1024,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 153,
+          "top": 32,
+          "width": 715,
+          "height": 953
+        },
+        "productBounds": {
+          "left": 230,
+          "top": 93,
+          "right": 794,
+          "bottom": 931,
+          "width": 565,
+          "height": 839
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 917230,
+          "sha256": "f3ccdba4cb5780d2596261f7e9733ffe0c400ad3c7409725f4c97f684e4bfdb7"
+        },
+        "shadow": {
+          "bytes": 36293,
+          "sha256": "6a7216eb11ec7b96f3d947e6a41e8b07f3b5236c0a6c32451f5934ce427661eb"
+        },
+        "optical": {
+          "bytes": 655764,
+          "sha256": "37584c1bd05fa2e25efff34848f89dcc33ae3ce8bb2623b8ea3aa5013a5fc54a"
+        }
+      }
+    }
+  }
+}

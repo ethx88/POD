@@ -1,0 +1,82 @@
+[
+  {
+    "kind": "luggage-strap",
+    "view": "front",
+    "color": "#ffffff",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 22146,
+    "exportMeanError": 0.972497304280599
+  },
+  {
+    "kind": "luggage-strap",
+    "view": "back",
+    "color": "#ffffff",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 22161,
+    "exportMeanError": 0.9664468765258789
+  },
+  {
+    "kind": "luggage-strap",
+    "view": "front",
+    "color": "#101010",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 22146,
+    "exportMeanError": 0.738377571105957
+  },
+  {
+    "kind": "luggage-strap",
+    "view": "back",
+    "color": "#101010",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 22161,
+    "exportMeanError": 0.7202987670898438
+  },
+  {
+    "kind": "luggage-strap",
+    "view": "front",
+    "color": "#d8293a",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 22174,
+    "exportMeanError": 1.5214204788208008
+  },
+  {
+    "kind": "luggage-strap",
+    "view": "back",
+    "color": "#d8293a",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 22177,
+    "exportMeanError": 1.4917844136555989
+  },
+  {
+    "kind": "luggage-strap",
+    "view": "front",
+    "color": "#172d53",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 929447,
+    "exportMeanError": 1.1248127619425456
+  },
+  {
+    "kind": "luggage-strap",
+    "view": "back",
+    "color": "#172d53",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 929973,
+    "exportMeanError": 1.101620038350423
+  }
+]

@@ -1,0 +1,82 @@
+[
+  {
+    "kind": "golf-towel",
+    "view": "front",
+    "color": "#ffffff",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 36686,
+    "exportMeanError": 0.7996924718221029
+  },
+  {
+    "kind": "golf-towel",
+    "view": "back",
+    "color": "#ffffff",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 0.6703004837036133
+  },
+  {
+    "kind": "golf-towel",
+    "view": "front",
+    "color": "#172231",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 687167,
+    "exportMeanError": 1.282086690266927
+  },
+  {
+    "kind": "golf-towel",
+    "view": "back",
+    "color": "#172231",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 648383,
+    "exportMeanError": 1.1758378346761067
+  },
+  {
+    "kind": "golf-towel",
+    "view": "front",
+    "color": "#cd1628",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 36721,
+    "exportMeanError": 1.7196048100789387
+  },
+  {
+    "kind": "golf-towel",
+    "view": "back",
+    "color": "#cd1628",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 1.6937713623046875
+  },
+  {
+    "kind": "golf-towel",
+    "view": "front",
+    "color": "#000000",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 36776,
+    "exportMeanError": 1.259167989095052
+  },
+  {
+    "kind": "golf-towel",
+    "view": "back",
+    "color": "#000000",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 1.1758899688720703
+  }
+]

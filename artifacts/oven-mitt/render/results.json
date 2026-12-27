@@ -1,0 +1,82 @@
+[
+  {
+    "kind": "oven-mitt",
+    "view": "front",
+    "color": "#ffffff",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 5291,
+    "exportMeanError": 1.0922482808430989
+  },
+  {
+    "kind": "oven-mitt",
+    "view": "back",
+    "color": "#ffffff",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 5258,
+    "exportMeanError": 1.0943069458007812
+  },
+  {
+    "kind": "oven-mitt",
+    "view": "front",
+    "color": "#1d1d1f",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 5291,
+    "exportMeanError": 1.0371796290079753
+  },
+  {
+    "kind": "oven-mitt",
+    "view": "back",
+    "color": "#1d1d1f",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 5258,
+    "exportMeanError": 1.0391721725463867
+  },
+  {
+    "kind": "oven-mitt",
+    "view": "front",
+    "color": "#24314b",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 695943,
+    "exportMeanError": 1.1730817159016926
+  },
+  {
+    "kind": "oven-mitt",
+    "view": "back",
+    "color": "#24314b",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 695259,
+    "exportMeanError": 1.1697139739990234
+  },
+  {
+    "kind": "oven-mitt",
+    "view": "front",
+    "color": "#c32338",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 5291,
+    "exportMeanError": 1.4209893544514973
+  },
+  {
+    "kind": "oven-mitt",
+    "view": "back",
+    "color": "#c32338",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 5258,
+    "exportMeanError": 1.4081166585286458
+  }
+]

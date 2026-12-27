@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "luggage-strap",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/luggage-strap/front.png",
+      "printQuad": {
+        "left": 0.35,
+        "top": 0.45,
+        "right": 0.87,
+        "bottom": 0.541
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/luggage-strap/back.png",
+      "printQuad": {
+        "left": 0.24,
+        "top": 0.45,
+        "right": 0.76,
+        "bottom": 0.541
+      }
+    }
+  }
+}

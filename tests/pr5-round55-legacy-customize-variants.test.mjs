@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import {execFileSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import test from 'node:test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -202,9 +202,9 @@ test('prepared compiled handler includes legacy helper and serves authenticated 
  const f=await customizable(t),repo=fileURLToPath(new URL('..',import.meta.url)),sandbox=await fs.mkdtemp(path.join(os.tmpdir(),'legacy-container-'));
  t.after(()=>fs.rm(sandbox,{recursive:true,force:true}));
  for(const directory of ['server','shared','src/lib','public/storefront','public/samples','public/mockup-templates/v4','assets/storefront-fonts'])await fs.cp(path.join(repo,directory),path.join(sandbox,directory),{recursive:true});
- await fs.mkdir(path.join(sandbox,'deploy/cloudflare/scripts'),{recursive:true});const script=path.join(sandbox,'deploy/cloudflare/scripts/prepare-container.mjs');await fs.copyFile(path.join(repo,'deploy/cloudflare/scripts/prepare-container.mjs'),script);execFileSync(process.execPath,[script]);await fs.symlink(path.join(repo,'node_modules'),path.join(sandbox,'node_modules'));
+ await fs.mkdir(path.join(sandbox,'deploy/cloudflare/scripts'),{recursive:true});const script=path.join(sandbox,'deploy/cloudflare/scripts/prepare-container.mjs');await fs.copyFile(path.join(repo,'deploy/cloudflare/scripts/prepare-container.mjs'),script);execFileSync(process.execPath,[script]);await fs.symlink(path.join(repo,'node_modules'),path.join(sandbox,'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
  const container=path.join(sandbox,'deploy/cloudflare/container');assert.deepEqual(await fs.readFile(path.join(container,'server/legacy-variants.mjs')),await fs.readFile(path.join(repo,'server/legacy-variants.mjs')));
- const {createStorefrontHandler}=await import(path.join(container,'server/storefront.mjs'));
+ const {createStorefrontHandler}=await import(pathToFileURL(path.join(container,'server/storefront.mjs')).href);
  const admin='compiled-legacy-admin-disposable-token',handler=createStorefrontHandler({store:f.app.store,adminToken:admin,publicBaseUrl:'https://compiled.example'});
  const server=http.createServer(async(req,res)=>{if(!await handler(req,res,new URL(req.url,'http://localhost'))){res.statusCode=404;res.end();}});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
  const request=(route,body,authenticated=true)=>nativeFetch(`http://127.0.0.1:${server.address().port}${route}`,{method:body===undefined?'GET':'POST',headers:{host:'compiled.example','content-type':'application/json',...(authenticated?{authorization:`Bearer ${admin}`}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});

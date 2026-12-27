@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "camera-neck-strap",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/camera-neck-strap/front.png",
+      "printQuad": {
+        "left": 0.23,
+        "top": 0.185,
+        "right": 0.77,
+        "bottom": 0.265
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/camera-neck-strap/back.png",
+      "printQuad": {
+        "left": 0.23,
+        "top": 0.185,
+        "right": 0.77,
+        "bottom": 0.265
+      }
+    }
+  }
+}

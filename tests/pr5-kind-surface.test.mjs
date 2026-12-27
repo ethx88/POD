@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
 import {createCatalogProduct, createProductType, validateProductType} from '../shared/catalog.mjs';
+import {PRODUCT_KINDS} from '../shared/product-kinds.mjs';
 import {PRODUCT_LABELS} from '../shared/types.ts';
 import {defaultPrintZone, fitLayerToSurfaces, resolveSurfaceZone} from '../shared/print-layout.mjs';
 import {createCalendarLayers} from '../shared/calendar.mjs';
@@ -19,7 +20,10 @@ function renderers() {
     ts.forEachChild(node, visit);
   }
   visit(ast); assert.equal(declarations.length, names.length);
+  const samples = ast.statements.filter(ts.isVariableStatement).flatMap(statement => [...statement.declarationList.declarations])
+    .filter(node => ['SAMPLE_ARTWORK', 'STRAP_SAMPLE'].includes(node.name.getText(ast)));
   const bindings = {SAMPLE_PLACEMENT,
+    ...Object.fromEntries(samples.map(node => [node.name.getText(ast), Function(`return (${node.initializer.getText(ast)});`)()])),
     ...Object.fromEntries([...components].map(name => [name, name])),
     PRODUCT_SURFACES, PRODUCT_LABELS, KINDS: Object.keys(PRODUCT_LABELS), clone: structuredClone, createProductType, createCalendarLayers, defaultPrintZone, fitLayerToSurfaces, resolveSurfaceZone,
     React: {createElement(type, props, ...children) {return {type: typeof type === 'function' ? type.name : type, props: {...props, children}};}},
@@ -43,7 +47,7 @@ function harness(initial) {
     kind(kind) {
       const tree = render.InfoTab({draft, issues: [], update, notify});
       const control = elements(tree, 'select').find(element => element.props.value === draft.kind);
-      assert.ok(control); control.props.onChange({target: {value: kind}});
+      assert.ok(control); assert.ok(elements(control, 'option').some(option => option.props.value === kind)); control.props.onChange({target: {value: kind}});
     },
     surfaces() {return render.SurfacesTab({draft, update, notify, selectedId, setSelectedId: value => {selectedId = value;}, previewColor: '#123456'});},
   };
@@ -87,10 +91,10 @@ test('mug to tshirt and back restores target defaults without stale wrap overrid
   assert.equal(source.surfaces[0].handleGapMm, 50); assert.ok(source.sizes[0].surfaceOverrides.wrap);
 });
 
-test('back controls are disabled exactly for source-preserving runtime backs and guarded callbacks do not dirty the draft', () => {
+test('back controls are disabled for nonprintable backs and guarded callbacks do not dirty the draft', () => {
   const blocked = Object.entries(PRODUCT_SURFACES).filter(([, views]) => views.back?.preserveSourceColor).map(([kind]) => kind).sort();
-  assert.deepEqual(blocked, ['canvas', 'doormat', 'mousepad']);
-  for (const kind of blocked) {
+  assert.deepEqual(blocked, ['bath-mat', 'canvas', 'doormat', 'garden-kneeling-pad', 'mousepad', 'pet-food-mat', 'picnic-blanket', 'wall-clock', 'yoga-mat']);
+  for (const kind of [...blocked, 'sleep-mask', 'saddle-cover', 'slide-sandals']) {
     const source = createProductType(kind), before = structuredClone(source), state = harness(source);
     const tree = state.surfaces();
     const add = elements(tree, 'button').find(button => button.props.className === 'pt-add-surface');
@@ -158,4 +162,40 @@ test('calendar kind reset preserves the year and exactly thirteen protected page
   state.kind('mug'); assert.equal(state.draft.calendarYear, undefined);
   assert.deepEqual(state.draft.surfaces, createProductType('mug').surfaces);
   validateProductType(JSON.parse(JSON.stringify(state.draft)));
+});
+
+test('selecting the key rack loads its front plaque without stale shirt surfaces', () => {
+  const state = harness(createProductType('tshirt', 'entryway'));
+  state.kind('key-rack');
+  const type = validateProductType(JSON.parse(JSON.stringify(state.draft)));
+  assert.equal(type.templateKind, 'key-rack');
+  assert.deepEqual(type.surfaces.map(s => [s.views, s.widthMm, s.heightMm, s.safeInsetMm]), [[['front'], 240, 60, 5]]);
+  const stage = elements(state.surfaces(), 'ZoneStage')[0];
+  assert.equal(stage.props.kind, 'key-rack');
+  assert.equal(stage.props.view, 'front');
+});
+
+test('selecting the satin sleep mask replaces wrap geometry with one front panel above the nose', () => {
+  const state = harness(createProductType('mug'));
+  state.kind('sleep-mask');
+  validateProductType(state.draft);
+  const stage = elements(state.surfaces(), 'ZoneStage')[0];
+  assert.equal(stage.props.kind, 'sleep-mask');
+  assert.equal(stage.props.view, 'front');
+  assert.deepEqual([stage.props.widthMm, stage.props.heightMm], [144, 36]);
+  assert.equal(state.draft.surfaces.length, 1);
+  assert.equal(PRODUCT_SURFACES['sleep-mask'].back.preserveSourceColor, false);
+});
+
+test('every registered kind can be selected and opens its own calibrated surface editor', () => {
+  assert.equal(PRODUCT_KINDS.length, 51);
+  assert.deepEqual(Object.keys(PRODUCT_LABELS).sort(), [...PRODUCT_KINDS].sort());
+  for (const kind of PRODUCT_KINDS) {
+    const state = harness(createProductType(kind === 'tshirt' ? 'mug' : 'tshirt'));
+    state.kind(kind);
+    assert.equal(state.draft.templateKind, kind);
+    assert.deepEqual(state.draft.surfaces, createProductType(kind).surfaces, kind);
+    validateProductType(state.draft);
+    assert.equal(elements(state.surfaces(), 'ZoneStage')[0].props.kind, kind);
+  }
 });

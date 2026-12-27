@@ -1,0 +1,878 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-27T06:28:02.892Z",
+  "status": "complete-inventory",
+  "contract": {
+    "provenance": "assets/product-sources/bath-mat/provenance.json",
+    "expectedSourceCount": 2,
+    "componentAlphaThreshold": 8,
+    "solidAlphaThreshold": 240,
+    "sourceMutation": false,
+    "visualApprovalRequired": true,
+    "note": "Numerical checks flag likely defects but do not approve source quality. Review every pair and 3x edge sheet."
+  },
+  "summary": {
+    "sourceCount": 2,
+    "expectedSourceCount": 2,
+    "productCount": 1,
+    "completePairs": 1,
+    "incompletePairs": 0,
+    "errorCount": 0,
+    "warningCount": 6,
+    "numericalPass": true,
+    "visualApproval": "pending"
+  },
+  "errors": [],
+  "warnings": [
+    {
+      "source": "bath-mat-front",
+      "severity": "warning",
+      "code": "sub-threshold-alpha-dust-on-border",
+      "pixels": 26,
+      "maximumAlpha": 1
+    },
+    {
+      "source": "bath-mat-front",
+      "severity": "warning",
+      "code": "source-margin-below-review-target",
+      "minimumMargin": 73,
+      "minimumMarginRatio": 0.04918032786885246
+    },
+    {
+      "source": "bath-mat-front",
+      "severity": "warning",
+      "code": "small-disconnected-alpha-components",
+      "componentCount": 8,
+      "disconnectedPixels": 8,
+      "obviousCount": 0
+    },
+    {
+      "source": "bath-mat-back",
+      "severity": "warning",
+      "code": "source-margin-below-review-target",
+      "minimumMargin": 75,
+      "minimumMarginRatio": 0.04592774035517452
+    },
+    {
+      "source": "bath-mat-back",
+      "severity": "warning",
+      "code": "small-disconnected-alpha-components",
+      "componentCount": 42,
+      "disconnectedPixels": 48,
+      "obviousCount": 0
+    },
+    {
+      "source": "bath-mat",
+      "code": "paired-canvas-dimensions-differ",
+      "severity": "warning"
+    }
+  ],
+  "flaggedComponentEvidence": [],
+  "pairs": [
+    {
+      "kind": "bath-mat",
+      "complete": true,
+      "views": {
+        "front": "bath-mat-front",
+        "back": "bath-mat-back"
+      },
+      "dimensionsMatch": false,
+      "contactSheet": "artifacts/bath-mat/source-qa/pairs/bath-mat-pair.png",
+      "edgeSheet": "artifacts/bath-mat/source-qa/edges/bath-mat-edges-3x.png"
+    }
+  ],
+  "sources": [
+    {
+      "name": "bath-mat-front",
+      "path": "assets/product-sources/bath-mat/front.png",
+      "expected": {
+        "sha256": "8093fb44f86dd0be757c386cccedbb4c79b47f5f7c216f6df65f3c276f8fe9c5",
+        "width": 1586,
+        "height": 992,
+        "channels": 4,
+        "hasAlpha": true
+      },
+      "actual": {
+        "sha256": "8093fb44f86dd0be757c386cccedbb4c79b47f5f7c216f6df65f3c276f8fe9c5",
+        "format": "png",
+        "width": 1586,
+        "height": 992,
+        "channels": 4,
+        "hasAlpha": true,
+        "bytes": 3760763
+      },
+      "alpha": {
+        "transparentPixels": 378459,
+        "solidPixels": 1161094,
+        "partialPixels": 33759,
+        "pixelsAtOrAbove8": 1170455,
+        "coverageAt8Ratio": 0.7439433500793231,
+        "opaqueRatio": 0.7379934812675426,
+        "fringePixels": 5114,
+        "fringeRatioOfVisible": 0.004369241021653972,
+        "border": {
+          "nonZeroPixels": 26,
+          "pixelsAtOrAbove8": 0,
+          "maximumAlpha": 1
+        },
+        "boundsAt8": {
+          "left": 78,
+          "top": 83,
+          "right": 1504,
+          "bottom": 918,
+          "width": 1427,
+          "height": 836,
+          "marginPixels": {
+            "left": 78,
+            "top": 83,
+            "right": 81,
+            "bottom": 73
+          },
+          "marginRatios": {
+            "left": 0.04918032786885246,
+            "top": 0.08366935483870967,
+            "right": 0.0510718789407314,
+            "bottom": 0.07358870967741936
+          }
+        },
+        "coreBounds": {
+          "left": 80,
+          "top": 85,
+          "right": 1503,
+          "bottom": 917,
+          "width": 1424,
+          "height": 833,
+          "marginPixels": {
+            "left": 80,
+            "top": 85,
+            "right": 82,
+            "bottom": 74
+          },
+          "marginRatios": {
+            "left": 0.05044136191677175,
+            "top": 0.08568548387096774,
+            "right": 0.05170239596469105,
+            "bottom": 0.07459677419354839
+          }
+        },
+        "fringe": {
+          "maximumExpansionPixels": 2,
+          "expansionPixels": {
+            "left": 2,
+            "top": 2,
+            "right": 1,
+            "bottom": 1
+          }
+        },
+        "components": {
+          "count": 9,
+          "main": {
+            "pixels": 1170447,
+            "alphaSum": 294785469,
+            "maximumAlpha": 255,
+            "bounds": {
+              "left": 78,
+              "top": 83,
+              "right": 1504,
+              "bottom": 918
+            }
+          },
+          "disconnectedCount": 8,
+          "disconnectedPixels": 8,
+          "disconnected": [
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 894,
+                "top": 85,
+                "right": 894,
+                "bottom": 85
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 1494,
+                "top": 173,
+                "right": 1494,
+                "bottom": 173
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 9,
+              "maximumAlpha": 9,
+              "bounds": {
+                "left": 1500,
+                "top": 207,
+                "right": 1500,
+                "bottom": 207
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 78,
+                "top": 269,
+                "right": 78,
+                "bottom": 269
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 78,
+                "top": 271,
+                "right": 78,
+                "bottom": 271
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 1504,
+                "top": 398,
+                "right": 1504,
+                "bottom": 398
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 78,
+                "top": 729,
+                "right": 78,
+                "bottom": 729
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 85,
+                "top": 833,
+                "right": 85,
+                "bottom": 833
+              }
+            }
+          ],
+          "omittedDisconnectedComponents": 0
+        }
+      },
+      "findings": [
+        {
+          "severity": "warning",
+          "code": "sub-threshold-alpha-dust-on-border",
+          "pixels": 26,
+          "maximumAlpha": 1
+        },
+        {
+          "severity": "warning",
+          "code": "source-margin-below-review-target",
+          "minimumMargin": 73,
+          "minimumMarginRatio": 0.04918032786885246
+        },
+        {
+          "severity": "warning",
+          "code": "small-disconnected-alpha-components",
+          "componentCount": 8,
+          "disconnectedPixels": 8,
+          "obviousCount": 0
+        }
+      ]
+    },
+    {
+      "name": "bath-mat-back",
+      "path": "assets/product-sources/bath-mat/back.png",
+      "expected": {
+        "sha256": "b9e1bb879470cadfa872c13f56b590db70103581da65ea1850b5e48e1ab47029",
+        "width": 1633,
+        "height": 963,
+        "channels": 4,
+        "hasAlpha": true
+      },
+      "actual": {
+        "sha256": "b9e1bb879470cadfa872c13f56b590db70103581da65ea1850b5e48e1ab47029",
+        "format": "png",
+        "width": 1633,
+        "height": 963,
+        "channels": 4,
+        "hasAlpha": true,
+        "bytes": 2321682
+      },
+      "alpha": {
+        "transparentPixels": 380311,
+        "solidPixels": 1174587,
+        "partialPixels": 17681,
+        "pixelsAtOrAbove8": 1182839,
+        "coverageAt8Ratio": 0.7521650740598723,
+        "opaqueRatio": 0.7469176429292265,
+        "fringePixels": 4087,
+        "fringeRatioOfVisible": 0.003455246233849239,
+        "border": {
+          "nonZeroPixels": 0,
+          "pixelsAtOrAbove8": 0,
+          "maximumAlpha": 0
+        },
+        "boundsAt8": {
+          "left": 75,
+          "top": 75,
+          "right": 1555,
+          "bottom": 887,
+          "width": 1481,
+          "height": 813,
+          "marginPixels": {
+            "left": 75,
+            "top": 75,
+            "right": 77,
+            "bottom": 75
+          },
+          "marginRatios": {
+            "left": 0.04592774035517452,
+            "top": 0.0778816199376947,
+            "right": 0.04715248009797918,
+            "bottom": 0.0778816199376947
+          }
+        },
+        "coreBounds": {
+          "left": 77,
+          "top": 77,
+          "right": 1554,
+          "bottom": 884,
+          "width": 1478,
+          "height": 808,
+          "marginPixels": {
+            "left": 77,
+            "top": 77,
+            "right": 78,
+            "bottom": 78
+          },
+          "marginRatios": {
+            "left": 0.04715248009797918,
+            "top": 0.07995846313603323,
+            "right": 0.047764849969381504,
+            "bottom": 0.08099688473520249
+          }
+        },
+        "fringe": {
+          "maximumExpansionPixels": 3,
+          "expansionPixels": {
+            "left": 2,
+            "top": 2,
+            "right": 1,
+            "bottom": 3
+          }
+        },
+        "components": {
+          "count": 43,
+          "main": {
+            "pixels": 1182791,
+            "alphaSum": 298603281,
+            "maximumAlpha": 255,
+            "bounds": {
+              "left": 76,
+              "top": 77,
+              "right": 1555,
+              "bottom": 885
+            }
+          },
+          "disconnectedCount": 42,
+          "disconnectedPixels": 48,
+          "disconnected": [
+            {
+              "pixels": 3,
+              "alphaSum": 24,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 717,
+                "top": 887,
+                "right": 719,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 2,
+              "alphaSum": 16,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 714,
+                "top": 75,
+                "right": 715,
+                "bottom": 75
+              }
+            },
+            {
+              "pixels": 2,
+              "alphaSum": 16,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 865,
+                "top": 75,
+                "right": 866,
+                "bottom": 75
+              }
+            },
+            {
+              "pixels": 2,
+              "alphaSum": 16,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 788,
+                "top": 887,
+                "right": 789,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 2,
+              "alphaSum": 16,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 933,
+                "top": 887,
+                "right": 934,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 711,
+                "top": 75,
+                "right": 711,
+                "bottom": 75
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 755,
+                "top": 75,
+                "right": 755,
+                "bottom": 75
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 850,
+                "top": 75,
+                "right": 850,
+                "bottom": 75
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 858,
+                "top": 75,
+                "right": 858,
+                "bottom": 75
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 1174,
+                "top": 75,
+                "right": 1174,
+                "bottom": 75
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 1266,
+                "top": 75,
+                "right": 1266,
+                "bottom": 75
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 1268,
+                "top": 75,
+                "right": 1268,
+                "bottom": 75
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 1280,
+                "top": 75,
+                "right": 1280,
+                "bottom": 75
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 1282,
+                "top": 75,
+                "right": 1282,
+                "bottom": 75
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 1360,
+                "top": 75,
+                "right": 1360,
+                "bottom": 75
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 1362,
+                "top": 75,
+                "right": 1362,
+                "bottom": 75
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 75,
+                "top": 509,
+                "right": 75,
+                "bottom": 509
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 75,
+                "top": 567,
+                "right": 75,
+                "bottom": 567
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 75,
+                "top": 569,
+                "right": 75,
+                "bottom": 569
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 75,
+                "top": 571,
+                "right": 75,
+                "bottom": 571
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 9,
+              "maximumAlpha": 9,
+              "bounds": {
+                "left": 155,
+                "top": 878,
+                "right": 155,
+                "bottom": 878
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 1477,
+                "top": 878,
+                "right": 1477,
+                "bottom": 878
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 9,
+              "maximumAlpha": 9,
+              "bounds": {
+                "left": 161,
+                "top": 880,
+                "right": 161,
+                "bottom": 880
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 9,
+              "maximumAlpha": 9,
+              "bounds": {
+                "left": 165,
+                "top": 881,
+                "right": 165,
+                "bottom": 881
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 177,
+                "top": 884,
+                "right": 177,
+                "bottom": 884
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 185,
+                "top": 885,
+                "right": 185,
+                "bottom": 885
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 397,
+                "top": 887,
+                "right": 397,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 399,
+                "top": 887,
+                "right": 399,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 437,
+                "top": 887,
+                "right": 437,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 665,
+                "top": 887,
+                "right": 665,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 667,
+                "top": 887,
+                "right": 667,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 669,
+                "top": 887,
+                "right": 669,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 707,
+                "top": 887,
+                "right": 707,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 709,
+                "top": 887,
+                "right": 709,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 931,
+                "top": 887,
+                "right": 931,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 962,
+                "top": 887,
+                "right": 962,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 1096,
+                "top": 887,
+                "right": 1096,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 1128,
+                "top": 887,
+                "right": 1128,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 1162,
+                "top": 887,
+                "right": 1162,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 1322,
+                "top": 887,
+                "right": 1322,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 1326,
+                "top": 887,
+                "right": 1326,
+                "bottom": 887
+              }
+            },
+            {
+              "pixels": 1,
+              "alphaSum": 8,
+              "maximumAlpha": 8,
+              "bounds": {
+                "left": 1328,
+                "top": 887,
+                "right": 1328,
+                "bottom": 887
+              }
+            }
+          ],
+          "omittedDisconnectedComponents": 0
+        }
+      },
+      "findings": [
+        {
+          "severity": "warning",
+          "code": "source-margin-below-review-target",
+          "minimumMargin": 75,
+          "minimumMarginRatio": 0.04592774035517452
+        },
+        {
+          "severity": "warning",
+          "code": "small-disconnected-alpha-components",
+          "componentCount": 42,
+          "disconnectedPixels": 48,
+          "obviousCount": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "kind": "saddle-cover",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/saddle-cover.json",
+    "sha256": "f5dc30e75d8ecbaea45b25a6dd89f9a6b9b5fac5ef1c52e8651aaf2b8e96bebd"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/saddle-cover/front.png",
+        "sha256": "623fa7c51337a3f82b43c738a1cc61e895ef19d4da4e4367479bec6261e6cd91",
+        "width": 1024,
+        "height": 1536
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/saddle-cover/front.png",
+        "sha256": "623fa7c51337a3f82b43c738a1cc61e895ef19d4da4e4367479bec6261e6cd91"
+      },
+      "outputDir": "artifacts/product-templates/saddle-cover/front",
+      "printQuad": {
+        "left": 0.34,
+        "top": 0.6,
+        "right": 0.66,
+        "bottom": 0.8
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6637786561264821,
+        "sourceCrop": {
+          "left": 37,
+          "top": 110,
+          "width": 945,
+          "height": 1334,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 32,
+          "discardedAlpha": {
+            "nonZeroPixels": 596,
+            "alphaSum": 596,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 198,
+          "top": 70,
+          "width": 627,
+          "height": 885
+        },
+        "productBounds": {
+          "left": 222,
+          "top": 93,
+          "right": 801,
+          "bottom": 931,
+          "width": 580,
+          "height": 839
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 702884,
+          "sha256": "6e18cf449c81c2dcf179bc3fd0770648cccf4f37b63b0e6eb89acd9f36b0eb50"
+        },
+        "shadow": {
+          "bytes": 37724,
+          "sha256": "0181c73f82e4b9ee060395fca6e77dc2fe6bb7bb1e44c52d0c0ece9c02b14e5c"
+        },
+        "optical": {
+          "bytes": 505801,
+          "sha256": "bacd0a43b25c0a8897ebc24a3f5fbce3de7fc2d4a28e11d61be9df77b30e60fd"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/saddle-cover/back.png",
+        "sha256": "441ea5cf6ea396231fecedd224eb8b576fd0dfe1ed743599ac93360e0508b7d6",
+        "width": 1024,
+        "height": 1536
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/saddle-cover/back.png",
+        "sha256": "441ea5cf6ea396231fecedd224eb8b576fd0dfe1ed743599ac93360e0508b7d6"
+      },
+      "outputDir": "artifacts/product-templates/saddle-cover/back",
+      "printQuad": {
+        "left": 0.34,
+        "top": 0.6,
+        "right": 0.66,
+        "bottom": 0.8
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6565129007036747,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1024,
+          "height": 1536,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 176,
+          "top": 0,
+          "width": 672,
+          "height": 1008
+        },
+        "productBounds": {
+          "left": 219,
+          "top": 92,
+          "right": 803,
+          "bottom": 931,
+          "width": 585,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 689996,
+          "sha256": "824ce330eb8bafef5853b1e34178fea842e84521012d683013f7ef7747dcf86a"
+        },
+        "shadow": {
+          "bytes": 37310,
+          "sha256": "70d63f457ded7b7a4de3183d6db9e32bb86f9bb70cf3b8dc7c4cf07d0af33f59"
+        },
+        "optical": {
+          "bytes": 476792,
+          "sha256": "19708417d820876f7df7570e658676882200f86761eea6ef6d0007c77994a5c8"
+        }
+      }
+    }
+  }
+}

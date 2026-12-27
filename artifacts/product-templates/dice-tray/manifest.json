@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "kind": "dice-tray",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/dice-tray.json",
+    "sha256": "c91209c675463778ed63154aeb74a617b63ada275c0a18d3e51b5677433930f7"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/dice-tray-v1.png",
+        "sha256": "9424b265d3907872c0fa8143573209f5c3db481eef460eaff631ce152ca05701",
+        "width": 1774,
+        "height": 887
+      },
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 887,
+        "height": 887
+      },
+      "compileSource": {
+        "path": "artifacts/product-templates/dice-tray/sources/front.png",
+        "sha256": "a670debb9f97f1729225e50754653d709346ace0e402151f34111815c152deac"
+      },
+      "outputDir": "artifacts/product-templates/dice-tray/front",
+      "printQuad": {
+        "left": 0.31,
+        "top": 0.31,
+        "right": 0.69,
+        "bottom": 0.69
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.9948815165876777,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 887,
+          "height": 887,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 71,
+          "top": 75,
+          "width": 882,
+          "height": 882
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 139,
+          "right": 930,
+          "bottom": 884,
+          "width": 839,
+          "height": 746
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1111214,
+          "sha256": "ceb20aec675a48687427fdc88630013f5e368b524428eeac7d05cce1cf9704c5"
+        },
+        "shadow": {
+          "bytes": 26731,
+          "sha256": "417b6b42c51d7cca439976a2730d45f2e589cd18e93d1b246179ddf323323844"
+        },
+        "optical": {
+          "bytes": 801265,
+          "sha256": "1365f78e9d836039bbeabe73d3ab8d9a6d52f0232f952a7f77f2c7f4bf75f263"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/dice-tray-v1.png",
+        "sha256": "9424b265d3907872c0fa8143573209f5c3db481eef460eaff631ce152ca05701",
+        "width": 1774,
+        "height": 887
+      },
+      "crop": {
+        "left": 887,
+        "top": 0,
+        "width": 887,
+        "height": 887
+      },
+      "compileSource": {
+        "path": "artifacts/product-templates/dice-tray/sources/back.png",
+        "sha256": "8f8b7072a852d9f33de6c2eefc9d2489f74e4458e9054d60bf35d0b5b49ba83b"
+      },
+      "outputDir": "artifacts/product-templates/dice-tray/back",
+      "printQuad": {
+        "left": 0.31,
+        "top": 0.31,
+        "right": 0.69,
+        "bottom": 0.69
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.9937041420118342,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 887,
+          "height": 887,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 71,
+          "top": 76,
+          "width": 881,
+          "height": 881
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 139,
+          "right": 930,
+          "bottom": 884,
+          "width": 839,
+          "height": 746
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1109011,
+          "sha256": "d261c7dc2bd073667989c23866e01783f222ef3b48805fa18bfc086de18492df"
+        },
+        "shadow": {
+          "bytes": 26609,
+          "sha256": "9aac5049a4cb7ef437a092cca63a2d56e9bdb770d33717c1fea3aec4b2a1d7ae"
+        },
+        "optical": {
+          "bytes": 767137,
+          "sha256": "af9e5df55af632a23c2a410705e7f461e2c515e6aa3535d070e95735e8167092"
+        }
+      }
+    }
+  }
+}

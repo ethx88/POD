@@ -17,7 +17,7 @@ const manifestPath = path.join(root, 'manifest.json');
 const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 
 function expectedMaterial(kind, view) {
-  if (view === 'back' && (kind === 'mousepad' || kind === 'doormat')) return 'rubber';
+  if (view === 'back' && (kind === 'mousepad' || ['doormat','pet-food-mat','bath-mat','garden-kneeling-pad','yoga-mat'].includes(kind))) return 'rubber';
   return NEW_PRODUCT_PROFILES[kind]?.profile ?? (kind === 'mug' ? 'ceramic' : 'cloth');
 }
 
@@ -273,19 +273,28 @@ test('every calibrated print quad stays on solid native product coverage', async
 
 test('native coverage preserves handle openings without old source-coordinate probes', async () => {
   const manifest = await readManifest();
-  const tote = { ...manifest.products.tote, kind: 'tote' };
-  const [toteOptical, toteCoverage, toteShadow] = await Promise.all(
-    ['optical', 'coverage', 'shadow'].map(name => readPublished(tote, name)),
-  );
-  for (const viewIndex of [0, 1]) {
-    const x = viewIndex * 1024 + 512;
-    const y = Math.floor(1024 * 0.2);
-    const offset = (y * 2048 + x) * 4;
-    assert.equal(toteCoverage[offset + 3], 0, `tote ${views[viewIndex]}: handle opening is not transparent`);
-    assert.equal(toteOptical[offset + 3], 0, `tote ${views[viewIndex]}: handle opening contains optical product data`);
-    const pale = compositeChannel(0, toteShadow[offset + 3], 240);
-    const dark = compositeChannel(0, toteShadow[offset + 3], 35);
-    assert.notEqual(pale, dark, `tote ${views[viewIndex]}: handle opening does not reveal the selected background and shadow`);
+  for (const kind of ['tote', 'wine-tote']) {
+    const tote = { ...manifest.products[kind], kind };
+    const [toteOptical, toteCoverage, toteShadow] = await Promise.all(
+      ['optical', 'coverage', 'shadow'].map(name => readPublished(tote, name)),
+    );
+    for (const viewIndex of [0, 1]) {
+      const x = viewIndex * 1024 + 512;
+      const y = Math.floor(1024 * 0.2);
+      const offset = (y * 2048 + x) * 4;
+      assert.equal(toteCoverage[offset + 3], 0, `${kind} ${views[viewIndex]}: handle opening is not transparent`);
+      assert.equal(toteOptical[offset + 3], 0, `${kind} ${views[viewIndex]}: handle opening contains optical product data`);
+      const pale = compositeChannel(0, toteShadow[offset + 3], 240);
+      const dark = compositeChannel(0, toteShadow[offset + 3], 35);
+      assert.notEqual(pale, dark, `${kind} ${views[viewIndex]}: handle opening does not reveal the selected background and shadow`);
+    }
+  }
+
+  const pad = manifest.products['garden-kneeling-pad'];
+  const padCoverage = await readPublished(pad, 'coverage');
+  for (const [index, view] of views.entries()) {
+    const openings = transparentComponents(padCoverage, 2048, 1024, index * 1024, 1024);
+    assert.equal(openings.filter(area => area > 5000).length, 1, `garden pad ${view}: expected one open hand grip`);
   }
 
   const mug = { ...manifest.products.mug, kind: 'mug' };
@@ -297,7 +306,7 @@ test('native coverage preserves handle openings without old source-coordinate pr
 });
 
 test('active v4 runtime references only separate raster layers', () => {
-  assert.equal(kinds.length, 25);
+  assert.equal(kinds.length, 50);
   for (const kind of kinds) {
     for (const view of views) {
       const surface = getSurfaceConfig(kind, view);
@@ -360,3 +369,113 @@ function transparentComponents(data, width, height, left, viewWidth) {
   }
   return enclosed;
 }
+
+test('guitar strap retains both buttonholes on each side', async () => {
+  const manifest = await readManifest();
+  const coverage = await readPublished(manifest.products['guitar-strap'], 'coverage');
+  for (const [index, centers] of [[366, 644], [378, 653]].entries()) {
+    for (const x of centers) {
+      const alpha = (dx, dy) => coverage[((887 + dy) * 2048 + index * 1024 + x + dx) * 4 + 3];
+      for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) {
+        assert.ok(alpha(dx, dy) < 8, `${views[index]} buttonhole at ${x} is filled`);
+      }
+      assert.ok(alpha(-18, 0) >= 240 && alpha(18, 0) >= 240, 'buttonhole must sit inside its tab');
+    }
+  }
+});
+
+test('picnic blanket retains four open stake loops on each side', async () => {
+  const entry = (await readManifest()).products['picnic-blanket'];
+  const coverage = await readPublished(entry, 'coverage');
+  for (const [index, view] of views.entries()) {
+    for (const top of [0, 512]) {
+      const rows = coverage.subarray(top * 2048 * 4);
+      for (const left of [0, 512]) {
+        const holes = transparentComponents(rows, 2048, 512, index * 1024 + left, 512);
+        assert.ok(holes.some(area => area > 40), `${view} loop at ${left},${top}`);
+      }
+    }
+  }
+});
+
+test('camera neck strap retains both open attachment rings in each view', async () => {
+  const entry = (await readManifest()).products['camera-neck-strap'];
+  const coverage = await readPublished(entry, 'coverage');
+  for (const [index, view] of views.entries()) {
+    const holes = transparentComponents(coverage, 2048, 1024, index * 1024, 1024);
+    assert.equal(holes.filter(area => area > 500).length, 2, view);
+  }
+});
+
+test('golf towel keeps both bag loops open and the front print inside the fabric', async () => {
+  const entry = (await readManifest()).products['golf-towel'];
+  const coverage = await readPublished(entry, 'coverage');
+  for (const [side, x] of [298, 725].entries()) {
+    assert.ok(transparentComponents(coverage, 2048, 1024, side * 1024, 1024).some(area => area > 350));
+    assert.ok(coverage[(126 * 2048 + side * 1024 + x) * 4 + 3] <= 1);
+  }
+  const {quad} = getSurfaceConfig('golf-towel', 'front');
+  for (let y = Math.floor(quad[0].y * 1024); y <= quad[2].y * 1024; y++) {
+    for (let x = Math.floor(quad[0].x * 1024); x <= quad[2].x * 1024; x++) {
+      assert.ok(coverage[(y * 2048 + x) * 4 + 3] >= 240);
+    }
+  }
+});
+
+test('key rack keeps both mounting bores and all five hook openings clear', async () => {
+  const pixels = await readPublished((await readManifest()).products['key-rack'], 'coverage');
+  for (const view of views) {
+    const alpha = (x, y) => {
+      const column = Math.round(512 + x * 2.8);
+      const row = Math.round(512 + y * 2.8);
+      return pixels[(row * 2048 + (view === 'front' ? column : 2047 - column)) * 4 + 3];
+    };
+    for (const x of [-137, 137]) {
+      assert.equal(alpha(x, -45), 0);
+      assert.equal(alpha(x, -39), 255);
+    }
+    for (const x of [-112, -56, 0, 56, 112]) {
+      assert.equal(alpha(x - 10, 50), 255);
+      assert.equal(alpha(x, 50), 0);
+      assert.equal(alpha(x + 10, 50), 255);
+      assert.equal(alpha(x, 71), 255);
+    }
+  }
+});
+
+test('scrunchie keeps the central opening clear and both print surfaces on the stitched cuff', async () => {
+  const {data, info} = await sharp(path.join(root, 'layers/scrunchie-source.png')).raw().toBuffer({resolveWithObject:true});
+  const side = info.height;
+  for (const [index, view] of views.entries()) {
+    const alpha = (x, y) => data[(y * info.width + index * side + x) * 4 + 3];
+    assert.equal(alpha(side / 2, side / 2), 0, view);
+    const {quad} = getSurfaceConfig('scrunchie', view);
+    for (const {x, y} of quad) {
+      assert.ok(x >= .38 && x <= .60 && y >= .73 && y <= .87, view);
+    }
+    for (let y = Math.floor(quad[0].y * side); y <= quad[2].y * side; y++) {
+      for (let x = Math.floor(quad[0].x * side); x <= quad[2].x * side; x++) {
+        assert.ok(alpha(x, y) >= 250, view);
+      }
+    }
+  }
+});
+
+test('both laundry hamper views preserve two handle openings and a solid print panel', async () => {
+  const entry = (await readManifest()).products['laundry-hamper'];
+  const coverage = await readPublished(entry, 'coverage');
+  for (const [index, view] of views.entries()) {
+    const left = index * 1024;
+    const alpha = (x, y) => coverage[(y * 2048 + left + x) * 4 + 3];
+    // Native fabric and handle gaps have small variations in coverage.
+    for (const x of [207, 817]) {
+      for (const y of [345, 355, 365]) assert.ok(alpha(x, y) < 10, view);
+    }
+    const [start, , end] = getSurfaceConfig('laundry-hamper', view).quad;
+    for (let y = Math.floor(start.y * 1024); y <= end.y * 1024; y++) {
+      for (let x = Math.floor(start.x * 1024); x <= end.x * 1024; x++) {
+        assert.ok(alpha(x, y) >= 250, view);
+      }
+    }
+  }
+});

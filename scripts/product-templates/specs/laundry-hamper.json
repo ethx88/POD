@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "laundry-hamper",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "foot"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/laundry-hamper/front.png",
+      "printQuad": {
+        "left": 0.29,
+        "top": 0.27,
+        "right": 0.71,
+        "bottom": 0.83
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/laundry-hamper/back.png",
+      "printQuad": {
+        "left": 0.29,
+        "top": 0.27,
+        "right": 0.71,
+        "bottom": 0.83
+      }
+    }
+  }
+}

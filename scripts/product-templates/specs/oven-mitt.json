@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "kind": "oven-mitt",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/oven-mitt/diptych-v1.png",
+      "printQuad": {
+        "left": 0.46,
+        "top": 0.24,
+        "right": 0.71,
+        "bottom": 0.79
+      },
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 768,
+        "height": 1024
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/oven-mitt/diptych-v1.png",
+      "printQuad": {
+        "left": 0.29,
+        "top": 0.24,
+        "right": 0.54,
+        "bottom": 0.79
+      },
+      "crop": {
+        "left": 768,
+        "top": 0,
+        "width": 768,
+        "height": 1024
+      }
+    }
+  }
+}

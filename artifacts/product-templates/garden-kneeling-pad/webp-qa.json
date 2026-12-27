@@ -1,0 +1,82 @@
+[
+  {
+    "kind": "garden-kneeling-pad",
+    "view": "front",
+    "color": "#ffffff",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 100333,
+    "exportMeanError": 1.0785897572835286
+  },
+  {
+    "kind": "garden-kneeling-pad",
+    "view": "back",
+    "color": "#ffffff",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 0.533991813659668
+  },
+  {
+    "kind": "garden-kneeling-pad",
+    "view": "front",
+    "color": "#1d1d1f",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 100333,
+    "exportMeanError": 1.2756369908650715
+  },
+  {
+    "kind": "garden-kneeling-pad",
+    "view": "back",
+    "color": "#1d1d1f",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 0.7773052851359049
+  },
+  {
+    "kind": "garden-kneeling-pad",
+    "view": "front",
+    "color": "#24314b",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 805452,
+    "exportMeanError": 1.3666737874348958
+  },
+  {
+    "kind": "garden-kneeling-pad",
+    "view": "back",
+    "color": "#24314b",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 705199,
+    "exportMeanError": 0.8301003774007162
+  },
+  {
+    "kind": "garden-kneeling-pad",
+    "view": "front",
+    "color": "#bd3135",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 100333,
+    "exportMeanError": 1.7097543080647786
+  },
+  {
+    "kind": "garden-kneeling-pad",
+    "view": "back",
+    "color": "#bd3135",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 1.03315003712972
+  }
+]

@@ -1,0 +1,90 @@
+[
+  {
+    "kind": "needle-case",
+    "view": "front",
+    "color": "#ffffff",
+    "background": "#272729",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 73808,
+    "exportMeanError": 1.3790178298950195
+  },
+  {
+    "kind": "needle-case",
+    "view": "back",
+    "color": "#ffffff",
+    "background": "#272729",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 73802,
+    "exportMeanError": 1.3740962346394856
+  },
+  {
+    "kind": "needle-case",
+    "view": "front",
+    "color": "#1d1d1f",
+    "background": "#eeeae4",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 73920,
+    "exportMeanError": 1.3521477381388347
+  },
+  {
+    "kind": "needle-case",
+    "view": "back",
+    "color": "#1d1d1f",
+    "background": "#eeeae4",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 73928,
+    "exportMeanError": 1.3472007115681965
+  },
+  {
+    "kind": "needle-case",
+    "view": "front",
+    "color": "#cc233d",
+    "background": "#008ec9",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 73990,
+    "exportMeanError": 1.7909285227457683
+  },
+  {
+    "kind": "needle-case",
+    "view": "back",
+    "color": "#cc233d",
+    "background": "#008ec9",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 73999,
+    "exportMeanError": 1.782689094543457
+  },
+  {
+    "kind": "needle-case",
+    "view": "front",
+    "color": "#24314b",
+    "background": "#ec4263",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 73892,
+    "exportMeanError": 1.3457708358764648
+  },
+  {
+    "kind": "needle-case",
+    "view": "back",
+    "color": "#24314b",
+    "background": "#ec4263",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 73893,
+    "exportMeanError": 1.3462098439534504
+  }
+]

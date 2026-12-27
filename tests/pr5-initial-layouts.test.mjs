@@ -81,7 +81,7 @@ test('a sole printable back surface receives the selected design and has actual 
   assert.equal(productHasInk(product), true);
 });
 
-for (const kind of ['mousepad', 'doormat', 'canvas']) {
+for (const kind of ['mousepad', 'doormat', 'canvas', 'pet-food-mat', 'garden-kneeling-pad', 'saddle-cover', 'bath-mat', 'yoga-mat', 'picnic-blanket', 'sleep-mask', 'slide-sandals', 'wall-clock']) {
   for (const views of [['back'], ['front', 'back']]) {
     test(`${kind} rejects a nonprintable ${views.join('/')} surface without modifying its source`, () => {
       const type = createProductType(kind, `unsupported-${kind}`);
@@ -119,7 +119,7 @@ test('every supported seed still creates valid initial products without rewritin
   }
 });
 
-for (const kind of ['mousepad', 'doormat', 'canvas']) {
+for (const kind of ['mousepad', 'doormat', 'canvas', 'pet-food-mat', 'garden-kneeling-pad', 'saddle-cover', 'bath-mat', 'yoga-mat', 'picnic-blanket', 'sleep-mask', 'slide-sandals', 'wall-clock']) {
   test(`${kind} legacy startup creates only printable front while preserving original source, backup and approved image across restarts`, async t => {
     const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pod-initial-legacy-'));
     let storage = await createStorage({dataDir});
@@ -219,7 +219,7 @@ async function partialLegacyStore(t, kind) {
   return {dataDir, storage, product, type, mockup, backup, image, bytes};
 }
 
-for (const kind of ['mousepad', 'doormat', 'canvas']) {
+for (const kind of ['mousepad', 'doormat', 'canvas', 'pet-food-mat', 'garden-kneeling-pad', 'saddle-cover', 'bath-mat', 'yoga-mat', 'picnic-blanket', 'sleep-mask', 'slide-sandals', 'wall-clock']) {
   test(`${kind} proven partial migration repairs only its synthetic back, retains prior type backup, and restarts idempotently`, async t => {
     const {dataDir, storage, product, type, mockup, backup, image, bytes} = await partialLegacyStore(t, kind);
     await storage.close();

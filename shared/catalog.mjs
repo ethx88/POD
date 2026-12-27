@@ -6,7 +6,7 @@ import {createCalendarSurfaces, createCalendarLayers} from './calendar.mjs';
 
 const PRODUCT_KIND_SET = new Set(PRODUCT_KINDS);
 const WRAP_PRODUCT_KIND_SET = new Set(WRAP_PRODUCT_KINDS);
-const NONPRINTABLE_BACK_KINDS = new Set(['mousepad', 'doormat', 'canvas']);
+const NONPRINTABLE_BACK_KINDS = new Set(['mousepad', 'doormat', 'canvas', 'pet-food-mat', 'garden-kneeling-pad', 'saddle-cover', 'bath-mat', 'yoga-mat', 'picnic-blanket', 'sleep-mask', 'slide-sandals', 'wall-clock']);
 const STATUS_VALUES = new Set(['draft', 'ready', 'archived']);
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const PRODUCT_TITLE_LIMIT = 240;
@@ -224,6 +224,14 @@ function assertLayers(layers, field) {
 function defaultSurfaces(kind, defaults) {
   const dimensions = defaults.surface;
   if(kind==='calendar')return createCalendarSurfaces();
+  if (kind === 'slide-sandals') return ['left', 'right'].map((side, index) => {
+    const [left, right] = index ? [.62, .86] : [.14, .38];
+    return {
+      id: side + '-strap', name: index ? 'Quai phải' : 'Quai trái', kind: 'flat', views: ['front'],
+      widthMm: dimensions[0], heightMm: dimensions[1], dpi: 300, safeInsetMm: 3, handleGapMm: 0,
+      quad: [{x:left,y:.29},{x:right,y:.29},{x:right,y:.43},{x:left,y:.43}],
+    };
+  });
   if(kind==='backpack')return [
     {id:'main-panel',name:'Panel chính',kind:'flat',widthMm:200,heightMm:220,dpi:300,safeInsetMm:5,handleGapMm:0,views:['front'],quad:[{x:.33,y:.31},{x:.67,y:.31},{x:.69,y:.58},{x:.31,y:.58}]},
     {id:'front-pocket',name:'Túi ngoài',kind:'flat',widthMm:200,heightMm:110,dpi:300,safeInsetMm:5,handleGapMm:0,views:['front'],quad:[{x:.30,y:.67},{x:.70,y:.67},{x:.70,y:.84},{x:.30,y:.84}]},
@@ -617,7 +625,7 @@ function validateProductTypeRecord(type, skipRenderingContract = false) {
       if (typeof surface[field] !== 'number' || !Number.isFinite(surface[field]) || surface[field] < 0) fail(`Invalid surface ${field}`);
     }
     if (!Array.isArray(surface.views) || !surface.views.length || surface.views.some(view => !['front', 'back'].includes(view))) fail('Invalid surface views');
-    if (surface.views.includes('back') && (NONPRINTABLE_BACK_KINDS.has(type.kind) || NONPRINTABLE_BACK_KINDS.has(type.templateKind))) fail('Back print surfaces are unsupported for mousepad, doormat, and canvas templates');
+    if (surface.views.includes('back') && (NONPRINTABLE_BACK_KINDS.has(type.kind) || NONPRINTABLE_BACK_KINDS.has(type.templateKind))) fail('Back print surfaces are unsupported for this template');
     // The editor has an explicit surface selector and the compositor renders all visible panels.
     // Multiple surfaces may share a view, while a single surface must not repeat its view entries.
     if (new Set(surface.views).size !== surface.views.length) fail('Surface views must be unique');
@@ -735,7 +743,7 @@ function createCatalogProductSnapshot(type, design, options, allowDraft = false)
       version: 1, typeId: type.id, typeRevision: type.revision, typeSnapshot,
       designVersion: Number.isInteger(design.version) && design.version > 0 ? design.version : 1,
       variants, layouts, selectedColorId: first.colorId, selectedSizeId: first.sizeId,
-      ...(['calendar','backpack'].includes(type.kind)?{selectedSurfaceId:type.surfaces[0].id}:{}),
+      ...(['calendar','backpack','slide-sandals'].includes(type.kind)?{selectedSurfaceId:type.surfaces[0].id}:{}),
       ...(options.batchId ? { batchId: options.batchId } : {}),
     },
   };

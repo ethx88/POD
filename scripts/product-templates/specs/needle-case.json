@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "kind": "needle-case",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/needle-case.png",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 887,
+        "height": 887
+      },
+      "printQuad": {
+        "left": 0.27,
+        "top": 0.18,
+        "right": 0.606,
+        "bottom": 0.82
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/needle-case.png",
+      "crop": {
+        "left": 887,
+        "top": 0,
+        "width": 887,
+        "height": 887
+      },
+      "printQuad": {
+        "left": 0.35,
+        "top": 0.18,
+        "right": 0.686,
+        "bottom": 0.82
+      }
+    }
+  }
+}

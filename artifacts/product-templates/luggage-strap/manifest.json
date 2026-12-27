@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "luggage-strap",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/luggage-strap.json",
+    "sha256": "30c328a36f6c5bb152df10b37b46a6954c1291827903da6d94dcb26b7a05bb36"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/luggage-strap/front.png",
+        "sha256": "e37cf3c7b8c7c0aa9744e0332856c36a22d5a8d75d4503767952a74d35a4ed1d",
+        "width": 2172,
+        "height": 724
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/luggage-strap/front.png",
+        "sha256": "e37cf3c7b8c7c0aa9744e0332856c36a22d5a8d75d4503767952a74d35a4ed1d"
+      },
+      "outputDir": "artifacts/product-templates/luggage-strap/front",
+      "printQuad": {
+        "left": 0.35,
+        "top": 0.45,
+        "right": 0.87,
+        "bottom": 0.541
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.41712866368604073,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 2172,
+          "height": 724,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 58,
+          "top": 362,
+          "width": 906,
+          "height": 302
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 426,
+          "right": 931,
+          "bottom": 597,
+          "width": 840,
+          "height": 172
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 308611,
+          "sha256": "1546770d7bc5b3429ab87688a512553edafcf4939b832f84eb837bc7a9b87d5f"
+        },
+        "shadow": {
+          "bytes": 15368,
+          "sha256": "e5d4cdfc3bba067f63664b8212fd9ac5e87e2315a06bdb8bc584fe0e2b3f46be"
+        },
+        "optical": {
+          "bytes": 219773,
+          "sha256": "be81ff6cd992d81bd46ca062c513156bb44486dd3ba0229c058cea185abf21f9"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/luggage-strap/back.png",
+        "sha256": "c378ef2f122ed12c7233632021cee7e22b22d9189a9f1a2ee0238bfb0125ca54",
+        "width": 2172,
+        "height": 724
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/luggage-strap/back.png",
+        "sha256": "c378ef2f122ed12c7233632021cee7e22b22d9189a9f1a2ee0238bfb0125ca54"
+      },
+      "outputDir": "artifacts/product-templates/luggage-strap/back",
+      "printQuad": {
+        "left": 0.24,
+        "top": 0.45,
+        "right": 0.76,
+        "bottom": 0.541
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.41363546798029555,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 2172,
+          "height": 724,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 58,
+          "top": 358,
+          "width": 898,
+          "height": 299
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 429,
+          "right": 930,
+          "bottom": 594,
+          "width": 839,
+          "height": 166
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 286090,
+          "sha256": "2bfd2c2a344cee071298fe209b642952c110b474e1bdcbb38729f353cc4857f7"
+        },
+        "shadow": {
+          "bytes": 13409,
+          "sha256": "4bdfcf93ee6f58d2ba8f255845fa0091368aa5500448e20a755108a72630fa63"
+        },
+        "optical": {
+          "bytes": 206791,
+          "sha256": "9b23a265a515c019cfa4a159eae8030fb5aec3f11c103eef355bf2c416e1c9fb"
+        }
+      }
+    }
+  }
+}

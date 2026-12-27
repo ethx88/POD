@@ -30,6 +30,11 @@ const expectedKinds = [
   'phone-case', 'cap', 'apron', 'towel', 'doormat', 'coaster', 'canvas',
   'ornament', 'cosmetic-pouch',
   'backpack', 'socks', 'calendar', 'bucket-hat', 'pet-bowl',
+  'pet-food-mat', 'garden-kneeling-pad', 'guitar-strap', 'saddle-cover', 'oven-mitt',
+  'luggage-strap', 'dice-tray', 'burp-cloth', 'seat-belt-pad', 'bath-mat',
+  'book-sleeve', 'yoga-mat', 'picnic-blanket', 'pen-holder', 'camera-neck-strap',
+  'needle-case', 'sleep-mask', 'wine-tote', 'golf-towel', 'key-rack',
+  'tree-skirt', 'slide-sandals', 'scrunchie', 'wall-clock', 'laundry-hamper',
 ];
 
 function design(kind) {
@@ -50,10 +55,10 @@ async function api(app, pathname, options = {}) {
   });
 }
 
-test('all 26 product kinds create valid types and products from registry profiles', () => {
+test('all registered product kinds create valid types and products from registry profiles', () => {
   assert.deepEqual(PRODUCT_KINDS, expectedKinds);
   assert.deepEqual(createSeedProductTypes().map(type => type.id), expectedKinds.map(kind => `generic-${kind}`));
-  assert.equal(NEW_PRODUCT_KINDS.length, 20);
+  assert.equal(NEW_PRODUCT_KINDS.length, expectedKinds.length - 6);
 
   for (const kind of PRODUCT_KINDS) {
     const type = createProductType(kind, `type-${kind}`);
@@ -78,7 +83,7 @@ test('all 26 product kinds create valid types and products from registry profile
       assert.equal(type.surfaces[0].kind, 'wrap');
       assert.deepEqual(type.surfaces[0].views, ['front', 'back']);
     } else {
-      if(kind==='backpack')assert.deepEqual(type.surfaces.map(surface=>surface.views[0]),['front','front']);
+      if(['backpack','slide-sandals'].includes(kind))assert.deepEqual(type.surfaces.map(surface=>surface.views[0]),['front','front']);
       else if(kind==='calendar')assert.deepEqual(type.surfaces.map(surface=>surface.views[0]),Array(13).fill('front'));
       else assert.deepEqual(type.surfaces.map(surface => surface.views[0]), profile.views);
       assert.equal(type.surfaces.every(surface => surface.kind === 'flat'), true);
@@ -166,7 +171,7 @@ test('one-sided types omit a back layout and an optional blank back does not blo
     const product = createCatalogProduct(createProductType(kind, `type-${kind}`), design(kind), {id: `product-${kind}`});
     assert.equal(product.catalog.layouts.length,product.catalog.typeSnapshot.surfaces.length);
     assert.ok(product.catalog.typeSnapshot.surfaces.every(surface=>surface.views.length===1&&surface.views[0]==='front'));
-    assert.equal(product.catalog.layouts.length,kind==='calendar'?13:kind==='backpack'?2:1);
+    assert.equal(product.catalog.layouts.length,kind==='calendar'?13:['backpack','slide-sandals'].includes(kind)?2:1);
   }
 
   const twoSided = createCatalogProduct(createProductType('pillow', 'type-pillow'), design('pillow'), {id: 'product-pillow'});
@@ -211,4 +216,17 @@ test('server saves every new kind through product type and product validation', 
     method: 'POST', body: JSON.stringify({product: bridgeProduct, assets: {}}),
   });
   assert.equal(bridgeResponse.status, 201, await bridgeResponse.text());
+});
+
+test('needle case print areas preserve physical scale and clear the closure on each cover', async () => {
+  const type = createSeedProductTypes().find(item => item.id === 'generic-needle-case');
+  const spec = JSON.parse(await fs.readFile(new URL('../scripts/product-templates/specs/needle-case.json', import.meta.url), 'utf8'));
+  assert.equal(type.combinations.filter(item => item.enabled).length, 3);
+  for (const surface of type.surfaces) {
+    const [view] = surface.views;
+    const {left, top, right, bottom} = spec.views[view].printQuad;
+    assert.deepEqual(PRINT_ZONES[type.kind][view], {x: left, y: top, width: right - left, height: bottom - top});
+    assert.ok(Math.abs((right - left) / (bottom - top) - surface.widthMm / surface.heightMm) < 1e-6);
+    assert.ok(view === 'front' ? right < .62 : left > .28);
+  }
 });

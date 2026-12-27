@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "picnic-blanket",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/picnic-blanket/front.png",
+      "printQuad": {
+        "left": 0.159,
+        "top": 0.258,
+        "right": 0.841,
+        "bottom": 0.742
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/picnic-blanket/back.png",
+      "printQuad": {
+        "left": 0.159,
+        "top": 0.258,
+        "right": 0.841,
+        "bottom": 0.742
+      }
+    }
+  }
+}

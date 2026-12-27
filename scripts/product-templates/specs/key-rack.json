@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "key-rack",
+  "materialType": "coated-metal",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/key-rack/front.png",
+      "printQuad": {
+        "left": 0.172,
+        "top": 0.33,
+        "right": 0.828,
+        "bottom": 0.494
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/key-rack/back.png",
+      "printQuad": {
+        "left": 0.172,
+        "top": 0.33,
+        "right": 0.828,
+        "bottom": 0.494
+      }
+    }
+  }
+}

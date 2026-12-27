@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "scrunchie",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/scrunchie/front.png",
+      "printQuad": {
+        "left": 0.39,
+        "top": 0.74,
+        "right": 0.59,
+        "bottom": 0.86
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/scrunchie/back.png",
+      "printQuad": {
+        "left": 0.39,
+        "top": 0.74,
+        "right": 0.59,
+        "bottom": 0.86
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "oven-mitt",
+  "source": "diptych-v1.png",
+  "sha256": "6a4060495f2fea525d118bf55ce6b42cb4632f2d46fefac440bed7c48675a166",
+  "generator": "OpenAI image_gen",
+  "original": "exec-4fdfadd7-d332-460c-90ce-aeb5bee3b09f.png",
+  "description": "Generic quilted cotton oven mitt, neutral gray, overhead front and reverse views, opposite thumbs, bound wrists, native transparent background. No supplier affiliation or heat protection rating.",
+  "processing": "Original 1536 x 1024 RGBA retained unchanged. The compiler verified both 768 x 1024 mechanical crops against their original pixel data and staged the full crops without alpha cleanup.",
+  "review": "No visible detached particles, clipping or background at the thumb notches or binding. Mirrored horizontal offsets keep each 80 x 176 mm illustrative print area on the main panel. Artwork orientation stays upright on both sides."
+}

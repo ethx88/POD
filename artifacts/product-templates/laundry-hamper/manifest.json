@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "laundry-hamper",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/laundry-hamper.json",
+    "sha256": "d8f634f8c060f1c2f2ed0d4ff659959c1150e69ef8865fb2b8f86393fe246fb2"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "foot"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "foot",
+      "original": {
+        "path": "assets/product-sources/laundry-hamper/front.png",
+        "sha256": "83bb3fc23ab81243a9dc03a25a106a7ce0355fade3614609ba9792b81db1fa0d",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/laundry-hamper/front.png",
+        "sha256": "83bb3fc23ab81243a9dc03a25a106a7ce0355fade3614609ba9792b81db1fa0d"
+      },
+      "outputDir": "artifacts/product-templates/laundry-hamper/front",
+      "printQuad": {
+        "left": 0.29,
+        "top": 0.27,
+        "right": 0.71,
+        "bottom": 0.83
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7128013582342954,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 65,
+          "top": 63,
+          "width": 894,
+          "height": 894
+        },
+        "productBounds": {
+          "left": 171,
+          "top": 92,
+          "right": 852,
+          "bottom": 931,
+          "width": 682,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1182928,
+          "sha256": "88fbb26a3f1def6822de6198d98a82205fa6e9de533dc638caa5011da6ed3360"
+        },
+        "shadow": {
+          "bytes": 7530,
+          "sha256": "ef869c16f17eb7f511b9d2399f4fdd975dbf8dff7a19a648e244c494913a23e6"
+        },
+        "optical": {
+          "bytes": 870247,
+          "sha256": "4f5fb00f28029dd3a6da2d741e77eceeb704b1534aec2af605f722b3825255ef"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "foot",
+      "original": {
+        "path": "assets/product-sources/laundry-hamper/back.png",
+        "sha256": "103f0b2c02c73120c825812495b2981f60524df4ab0a318fb754184b81b2cecd",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/laundry-hamper/back.png",
+        "sha256": "103f0b2c02c73120c825812495b2981f60524df4ab0a318fb754184b81b2cecd"
+      },
+      "outputDir": "artifacts/product-templates/laundry-hamper/back",
+      "printQuad": {
+        "left": 0.29,
+        "top": 0.27,
+        "right": 0.71,
+        "bottom": 0.83
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7109906858594411,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 66,
+          "top": 64,
+          "width": 892,
+          "height": 892
+        },
+        "productBounds": {
+          "left": 171,
+          "top": 92,
+          "right": 853,
+          "bottom": 931,
+          "width": 683,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1034266,
+          "sha256": "d3b25773691f94583dfe79e85e57fb8e0e045c40db1634d6c7e9d70077b5507a"
+        },
+        "shadow": {
+          "bytes": 7418,
+          "sha256": "9530671475eda0039f3f64474aac1d92c15ba40c743b8c55177c3a866f19ec8f"
+        },
+        "optical": {
+          "bytes": 855499,
+          "sha256": "8d73a5c3a99a743794bee6419a27bb7e7fc720014c95b2fb918e9648938f0618"
+        }
+      }
+    }
+  }
+}

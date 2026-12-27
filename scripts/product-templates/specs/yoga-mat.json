@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "kind": "yoga-mat",
+  "materialType": "cloth",
+  "stage": {"stageSize": 1024, "occupancy": 0.82, "shadowType": "flat"},
+  "views": {
+    "front": {
+      "source": "assets/product-sources/yoga-mat/front.png",
+      "printQuad": {"left": 0.375, "top": 0.125, "right": 0.625, "bottom": 0.875}
+    },
+    "back": {
+      "source": "assets/product-sources/yoga-mat/back.png",
+      "materialType": "rubber",
+      "printQuad": {"left": 0.375, "top": 0.125, "right": 0.625, "bottom": 0.875}
+    }
+  }
+}

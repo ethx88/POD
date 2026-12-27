@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "tree-skirt",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/tree-skirt.json",
+    "sha256": "2e8f7dc724bc94c75d1d477d67897de2af6342ea264619ad20855570fd91f991"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/tree-skirt/front.png",
+        "sha256": "4a543e29e6bfdc8beb6c4dc4443c7cd3d0a37c9296699ddfbd99e83c8bf925ae",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/tree-skirt/front.png",
+        "sha256": "4a543e29e6bfdc8beb6c4dc4443c7cd3d0a37c9296699ddfbd99e83c8bf925ae"
+      },
+      "outputDir": "artifacts/product-templates/tree-skirt/front",
+      "printQuad": {
+        "left": 0.295,
+        "top": 0.6,
+        "right": 0.705,
+        "bottom": 0.805
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.759891402714932,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 39,
+          "top": 29,
+          "width": 953,
+          "height": 953
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 93,
+          "right": 931,
+          "bottom": 931,
+          "width": 840,
+          "height": 839
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1166861,
+          "sha256": "fa16f5513268af65e510b0072586d7b158f5dcc6bbfa65356d99f42d27ede4e8"
+        },
+        "shadow": {
+          "bytes": 48605,
+          "sha256": "b4c7cab885ad164bc47347f0156a93a857c292ad09c78f14f02ad8c47cc5e99a"
+        },
+        "optical": {
+          "bytes": 905782,
+          "sha256": "979ea16a96a206a345cb74fadc5b96d160303cd0a82cfecfd16047a173ef17c0"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/tree-skirt/back.png",
+        "sha256": "0bdb635c8904186a5dbc2ad6caf1c2f7c98b12199111ebb04e2b8a3b3dab580a",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/tree-skirt/back.png",
+        "sha256": "0bdb635c8904186a5dbc2ad6caf1c2f7c98b12199111ebb04e2b8a3b3dab580a"
+      },
+      "outputDir": "artifacts/product-templates/tree-skirt/back",
+      "printQuad": {
+        "left": 0.295,
+        "top": 0.6,
+        "right": 0.705,
+        "bottom": 0.805
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7571505861136159,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 40,
+          "top": 31,
+          "width": 949,
+          "height": 949
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 93,
+          "right": 930,
+          "bottom": 930,
+          "width": 839,
+          "height": 838
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1073877,
+          "sha256": "4b71d2cea0512ce9bac59b16be8b7967bcf788194fba0175a74a507b141dcedf"
+        },
+        "shadow": {
+          "bytes": 48238,
+          "sha256": "f0fadfa4aeaaa8982d3a9bf391edc4acc1be73b29f159435c9a876854ef6d7ac"
+        },
+        "optical": {
+          "bytes": 865838,
+          "sha256": "0787961e0dd573bdb0e0673829ed61f6ba2966e9d9614ec9acb7426397797acc"
+        }
+      }
+    }
+  }
+}

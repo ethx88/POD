@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "bath-mat",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/bath-mat.json",
+    "sha256": "860ec0fedb5c42d1b562d2ac9fcacdb3ba26d7deeacdbb7816aaebd09b481481"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/bath-mat/front.png",
+        "sha256": "8093fb44f86dd0be757c386cccedbb4c79b47f5f7c216f6df65f3c276f8fe9c5",
+        "width": 1586,
+        "height": 992
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/bath-mat/front.png",
+        "sha256": "8093fb44f86dd0be757c386cccedbb4c79b47f5f7c216f6df65f3c276f8fe9c5"
+      },
+      "outputDir": "artifacts/product-templates/bath-mat/front",
+      "printQuad": {
+        "left": 0.172,
+        "top": 0.336,
+        "right": 0.828,
+        "bottom": 0.664
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.5896629213483146,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1586,
+          "height": 992,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 45,
+          "top": 216,
+          "width": 935,
+          "height": 585
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 266,
+          "right": 930,
+          "bottom": 756,
+          "width": 839,
+          "height": 491
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 902627,
+          "sha256": "2ef77172b4fdadee56e7cec49a3bdb355ecda0e6caebf726c6d5afc49574a8e3"
+        },
+        "shadow": {
+          "bytes": 18460,
+          "sha256": "12872b2926a8fb0edc06777dff0a42c063cc965e721ded340118333a1b0c6ab3"
+        },
+        "optical": {
+          "bytes": 644743,
+          "sha256": "337d32961855f21a308b0cc705582127244fe63bf414c09800e74dffc58b1871"
+        }
+      }
+    },
+    "back": {
+      "materialType": "rubber",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/bath-mat/back.png",
+        "sha256": "b9e1bb879470cadfa872c13f56b590db70103581da65ea1850b5e48e1ab47029",
+        "width": 1633,
+        "height": 963
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/bath-mat/back.png",
+        "sha256": "b9e1bb879470cadfa872c13f56b590db70103581da65ea1850b5e48e1ab47029"
+      },
+      "outputDir": "artifacts/product-templates/bath-mat/back",
+      "printQuad": {
+        "left": 0.172,
+        "top": 0.336,
+        "right": 0.828,
+        "bottom": 0.664
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.5681190798376183,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1633,
+          "height": 963,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 48,
+          "top": 239,
+          "width": 928,
+          "height": 547
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 283,
+          "right": 931,
+          "bottom": 741,
+          "width": 840,
+          "height": 459
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 643680,
+          "sha256": "794550363fcb8e448594fbefc436c2e3284b12fb04cfea19e9acca7c0d83743f"
+        },
+        "shadow": {
+          "bytes": 16178,
+          "sha256": "d046755deb1f1e328d9eaaac6e35af348454adc9ab2d4ceb9c1050818fe2fbaf"
+        },
+        "optical": {
+          "bytes": 405863,
+          "sha256": "de238e01349743cf19ae40209bf772febe0bc45d13948d0a558bf6077f2abff6"
+        }
+      }
+    }
+  }
+}

@@ -99,8 +99,12 @@ function surfaceZone(type: ProductType, surface?: PrintSurface): PrintZone {
   return resolveSurfaceZone(target, type.templateKind, surfaceView(target));
 }
 
+// Keep the camera strap's disposable sample in the proportions of its horizontal pad.
+const STRAP_SAMPLE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="160" viewBox="0 0 1080 160"><rect width="1080" height="160" rx="18" fill="#ffce48"/><path d="M42 30v100m32-100v100m32-100v100m868-100v100m32-100v100m32-100v100" stroke="#142438" stroke-width="14"/><text x="540" y="112" text-anchor="middle" font-family="sans-serif" font-size="92" font-weight="700" letter-spacing="5" fill="#142438">FIELD / NOTES</text></svg>')}`;
+
 // Preview catalogs are disposable and never validate or persist an unfinished type draft.
 function typePreviewCatalog(type: ProductType, surface = type.surfaces[0], color = type.colors[0]?.hex ?? '#e5e3da', artworkUrl = ''): ProductCatalog {
+  if (type.kind === 'camera-neck-strap' && artworkUrl === SAMPLE_ARTWORK) artworkUrl = STRAP_SAMPLE;
   const colorOption = type.colors.find(item => item.hex === color);
   const size = type.sizes[0];
   const colorId = colorOption?.id ?? 'preview-color';
@@ -624,7 +628,7 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
   const surface = draft.surfaces.find((item) => item.id === selectedId) ?? draft.surfaces[0];
   const view = surfaceView(surface);
   const zone = surfaceZone(draft, surface);
-  const backSupported = ![draft.kind, draft.templateKind].some((kind) => PRODUCT_SURFACES[kind]?.back?.preserveSourceColor);
+  const backSupported = ![draft.kind, draft.templateKind].some((kind) => ['slide-sandals', 'sleep-mask', 'saddle-cover'].includes(kind) || PRODUCT_SURFACES[kind]?.back?.preserveSourceColor);
   const addingBack = draft.surfaces.length > 0 && draft.surfaces.every((item) => item.views.includes('front'));
   const backNotice = 'Template hiện tại không hỗ trợ in mặt sau. Mặt sau chỉ dùng để xem chất liệu và kết cấu sản phẩm.';
   const patch = useCallback((changes: Partial<PrintSurface>) => {

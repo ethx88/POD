@@ -57,6 +57,18 @@ export const MATERIAL_PROFILES = Object.freeze({
     responseHighlightStrength: 0.18,
     detailHighlightStrength: 0.1,
   }),
+  // Raised two-tone hands and indices need bright edges even on dark dials.
+  'polymer-dial': defineProfile({
+    blurScale: 0.016,
+    minimumBlurSigma: 3,
+    broadStructureStrength: 0.61,
+    detailStrength: 0.82,
+    maximumHighlight: 0.64,
+    responseBase: 0.945,
+    highlightThreshold: 0.94,
+    responseHighlightStrength: 0.18,
+    detailHighlightStrength: 0.92,
+  }),
   // Hardcover paper favors fine printed/pressed detail over broad gloss.
   paper: defineProfile({
     blurScale: 0.007,

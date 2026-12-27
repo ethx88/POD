@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "kind": "scrunchie",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/scrunchie.json",
+    "sha256": "04ed7848abaa133dae68d4ff4d0f73ec48f6b70e42edbad7be9482b943418ff1"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/scrunchie/front.png",
+        "sha256": "4d495530aa7d055dab5f5cc80ab4055c54701fe95134a5a4de6ea1a1b12514f8",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/scrunchie/front.png",
+        "sha256": "4d495530aa7d055dab5f5cc80ab4055c54701fe95134a5a4de6ea1a1b12514f8"
+      },
+      "outputDir": "artifacts/product-templates/scrunchie/front",
+      "printQuad": {
+        "left": 0.39,
+        "top": 0.74,
+        "right": 0.59,
+        "bottom": 0.86
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7825535880708294,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 19,
+          "top": 27,
+          "width": 981,
+          "height": 981
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 113,
+          "right": 930,
+          "bottom": 909,
+          "width": 839,
+          "height": 797
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1161812,
+          "sha256": "acd335431b514a91a86588501137e4d665aa79ca8d6b9f9d73f0664fc767cc93"
+        },
+        "shadow": {
+          "bytes": 57080,
+          "sha256": "875a0636a5519291e5d4279627b97d1442128a9fd6597633edc32c6657a24d95"
+        },
+        "optical": {
+          "bytes": 779735,
+          "sha256": "9de3b6ef4b1e3b7a128330924cad4e1cce165931217e0ef54748a5b968e072f1"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/scrunchie/back.png",
+        "sha256": "a8ad796c65023fac9ccf1de379ecf88a7ec009e7b95afcc4245f59e10debb148",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/scrunchie/back.png",
+        "sha256": "a8ad796c65023fac9ccf1de379ecf88a7ec009e7b95afcc4245f59e10debb148"
+      },
+      "outputDir": "artifacts/product-templates/scrunchie/back",
+      "printQuad": {
+        "left": 0.39,
+        "top": 0.74,
+        "right": 0.59,
+        "bottom": 0.86
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.8042911877394635,
+        "sourceCrop": {
+          "left": 75,
+          "top": 75,
+          "width": 1107,
+          "height": 1090,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 27,
+          "discardedAlpha": {
+            "nonZeroPixels": 110,
+            "alphaSum": 110,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 68,
+          "top": 76,
+          "width": 890,
+          "height": 877
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 101,
+          "right": 931,
+          "bottom": 923,
+          "width": 840,
+          "height": 823
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1098628,
+          "sha256": "842e2f756015a9652d26a6fa89f88361617a6885cd36aae3a95ccc0f3fbb1cfd"
+        },
+        "shadow": {
+          "bytes": 59632,
+          "sha256": "c107e219cf943d58a80c9171518fce8832fcaee34ceddbe8ab6198e43b591c35"
+        },
+        "optical": {
+          "bytes": 723121,
+          "sha256": "d5aaaa9c30a5aa7d4d8f4b0a0ccb4803df18b6e1c15ba98abe66076f85f27447"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "kind": "seat-belt-pad",
+  "source": {
+    "path": "assets/product-sources/seat-belt-pad/v1.png",
+    "sha256": "d80812a2b46aee75795bbf4291d438bf4e1b53aaccd77cad66beac5079d41932",
+    "width": 1263,
+    "height": 1246
+  },
+  "generatedBy": "OpenAI image_gen",
+  "date": "2026-12-26",
+  "prompt": "Photorealistic studio product template. Square transparent canvas, two evenly spaced vertically upright views side by side of the exact same single CLOSED car seat belt shoulder pad sleeve, front view centered in left half and reverse view centered in right half. Both same height 74 percent canvas and each 21 percent canvas width, perfectly level and parallel. Orthographic straight down flat lay. Neutral medium gray finely woven polyester, thick soft foam padding, gently rounded corners, tailored narrow matching gray woven binding and meticulous topstitch around perimeter, subtle puffiness and fabric texture. Front left has completely plain uninterrupted broad face. Back right shows functional long overlapping closure flap with narrow bound vertical edge near right side running full height. Broad soft light from upper left. No belt, logos, props, text, labels, patterns, drop shadows, floor, or reflections. True native RGBA, empty transparent pixels around each object.",
+  "notes": "Generic visualization only. Original transparent diptych split at x=631 by the template compiler. No manual alpha edits."
+}

@@ -5,7 +5,12 @@ export type {ProductCatalog, ProductType, CatalogColor, CatalogSize, CatalogComb
 export type ProductKind = 'tshirt' | 'sweatshirt' | 'hoodie' | 'mug' | 'tote' | 'poster' |
   'pillow' | 'blanket' | 'tumbler' | 'water-bottle' | 'mousepad' | 'notebook' |
   'phone-case' | 'cap' | 'apron' | 'towel' | 'doormat' | 'coaster' | 'canvas' |
-  'ornament' | 'cosmetic-pouch' | 'backpack' | 'socks' | 'calendar' | 'bucket-hat' | 'pet-bowl';
+  'ornament' | 'cosmetic-pouch' | 'backpack' | 'socks' | 'calendar' | 'bucket-hat' | 'pet-bowl' |
+  'pet-food-mat' | 'garden-kneeling-pad' | 'guitar-strap' | 'saddle-cover' | 'oven-mitt' |
+  'luggage-strap' | 'dice-tray' | 'burp-cloth' | 'seat-belt-pad' | 'bath-mat' |
+  'book-sleeve' | 'yoga-mat' | 'picnic-blanket' | 'pen-holder' | 'camera-neck-strap' |
+  'needle-case' | 'sleep-mask' | 'wine-tote' | 'golf-towel' | 'key-rack' |
+  'tree-skirt' | 'slide-sandals' | 'scrunchie' | 'wall-clock' | 'laundry-hamper';
 export interface Placement { x:number; y:number; width:number; height:number; rotation:number }
 export interface LayerBase { id:string; name:string; visible:boolean; locked:boolean; x:number; y:number; width:number; height:number; rotation:number }
 export interface ImageLayer extends LayerBase { type:'image'; src:string; designId?:string }

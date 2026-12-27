@@ -1,0 +1,16 @@
+{
+  "generator": "OpenAI image_gen",
+  "description": "Generic original canvas hamper visualization. Back generated with front as reference.",
+  "views": {
+    "front": {
+      "file": "front.png",
+      "sha256": "83bb3fc23ab81243a9dc03a25a106a7ce0355fade3614609ba9792b81db1fa0d",
+      "prompt": "One premium blank canvas laundry hamper, realistic studio product photograph front view centered on square transparent canvas. Freestanding tall rectangular soft-sided laundry bin, width 40 height 55 depth 30 cm, rounded vertical corners, open dark interior visible from slightly above, sturdy reinforced folded top rim, short fabric grab handles hanging down on the narrow left and right sides only. Large perfectly blank broad flat front panel. Fine woven neutral medium gray canvas everywhere including trim, double topstitching, natural subtle soft fabric creases at bottom corners, soft broad light from upper left. Perfectly straight-on, centered, no yaw. Entire product fully visible with 14 percent transparent margins. True isolated RGBA clean antialiased edges. No floor, shadow outside product, text, graphics, pockets, laundry, person, decor or background."
+    },
+    "back": {
+      "file": "back.png",
+      "sha256": "103f0b2c02c73120c825812495b2981f60524df4ab0a318fb754184b81b2cecd",
+      "prompt": "Generate a second matching product photo, showing the opposite BACK of this symmetrical hamper after turning it 180 degrees. Identical blank solid panel, same proportions, same handles, rim, weave, plain seams, lighting and angle. Only subtle natural differences in creasing of gray fabric on rear panel. No markings, text, or background or cast shadow. Fully isolated on native transparent RGBA, entire bag centered inside frame with transparent margins."
+    }
+  }
+}

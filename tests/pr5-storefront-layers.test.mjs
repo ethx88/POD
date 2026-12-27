@@ -6,7 +6,7 @@ import { mkdtemp, mkdir, readFile, writeFile, cp, rm, symlink, readdir } from 'n
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import sharp from 'sharp';
 import { createCatalogProduct, createProductType } from '../shared/catalog.mjs';
@@ -250,9 +250,9 @@ test('prepared Cloudflare container carries the complete storefront module depen
   const script = path.join(sandbox, 'deploy/cloudflare/scripts/prepare-container.mjs');
   await writeFile(script, await readFile(path.join(repo, 'deploy/cloudflare/scripts/prepare-container.mjs')));
   execFileSync(process.execPath, [script]);
-  await symlink(path.join(repo, 'node_modules'), path.join(sandbox, 'node_modules'));
+  await symlink(path.join(repo, 'node_modules'), path.join(sandbox, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
   const container = path.join(sandbox, 'deploy/cloudflare/container');
-  const module = await import(path.join(container, 'server/storefront.mjs'));
+  const module = await import(pathToFileURL(path.join(container, 'server/storefront.mjs')).href);
   assert.equal(typeof module.createStorefrontHandler, 'function');
   assert.deepEqual(await readFile(path.join(container, 'server/shopify-mapping.mjs')), await readFile(path.join(repo, 'server/shopify-mapping.mjs')));
   for (const name of ['catalog.mjs', 'fonts.mjs', 'print-layout.mjs', 'product-kinds.mjs', 'product-print-calibration.mjs', 'calendar.mjs']) {

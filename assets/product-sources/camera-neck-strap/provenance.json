@@ -1,0 +1,16 @@
+{
+  "generator": "OpenAI image_gen",
+  "description": "Generic camera neck strap, overhead flat lay. Front woven print pad and matching reverse knit backing. Native transparent originals, unchanged.",
+  "sources": {
+    "front": {
+      "original": "generated_images/01a2b62a-bd46-7712-ac6b-37c45680b0bd/exec-04e56d99-ae0b-4835-b071-2f593cf39937.png",
+      "source": "assets/product-sources/camera-neck-strap/front.png",
+      "sha256": "6b905ba30279391c527bae32d9a0059995eb37df5dd60ced1f716df6ebe0c4d1"
+    },
+    "back": {
+      "original": "generated_images/01a2b62a-bd46-7712-ac6b-37c45680b0bd/exec-3f6ee627-a560-4ed0-abb0-9e4f1c707b28.png",
+      "source": "assets/product-sources/camera-neck-strap/back.png",
+      "sha256": "5ceabb1b5a859ed87d36fa1b92a449185c05d551141701b1c3f90836ac92d6a9"
+    }
+  }
+}

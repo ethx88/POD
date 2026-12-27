@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "kind": "book-sleeve",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/book-sleeve/pair-v1.png",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 887,
+        "height": 887
+      },
+      "printQuad": {
+        "left": 0.26,
+        "top": 0.25,
+        "right": 0.74,
+        "bottom": 0.85
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/book-sleeve/pair-v1.png",
+      "crop": {
+        "left": 887,
+        "top": 0,
+        "width": 887,
+        "height": 887
+      },
+      "printQuad": {
+        "left": 0.26,
+        "top": 0.25,
+        "right": 0.74,
+        "bottom": 0.85
+      }
+    }
+  }
+}
