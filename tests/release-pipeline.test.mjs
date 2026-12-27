@@ -58,8 +58,11 @@ test('desktop workflows run real package verification without ignored failures',
   const ci = fs.readFileSync(path.join(root, '.github/workflows/desktop-ci.yml'), 'utf8');
   const release = fs.readFileSync(path.join(root, '.github/workflows/release-desktop.yml'), 'utf8');
   for (const workflow of [ci, release]) {
-    assert.match(workflow, /electron-builder --win dir zip --x64/);
-    assert.match(workflow, /windows-packaged-smoke\.mjs/);
+    assert.match(workflow, /npm run package:win/);
+    assert.match(workflow, /node scripts\/qa-native\.mjs/);
+    assert.match(workflow, /POD-Studio-NSH-Windows-x64\.zip/);
+    assert.doesNotMatch(workflow, /electron-builder --win/);
+    assert.match(workflow, /nsh-packaged-smoke\.mjs/);
     assert.match(workflow, /windows-runtime\.png/);
     assert.doesNotMatch(workflow, /continue-on-error/);
   }

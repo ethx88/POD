@@ -6,7 +6,7 @@ Desktop studio dành cho một người, chạy trên macOS và Windows. Quản 
 
 Trên Windows x64, giao diện chính dùng NSH 0.11.1. Cài Rust stable và Visual Studio Build Tools với C++ nếu máy chưa có trình biên dịch cho các điều khiển native. Chạy `./scripts/nsh-windows.ps1` trong PowerShell để lấy CLI đã kiểm tra SHA-256 vào `release/tools`. Giữ cùng phiên PowerShell cho các lệnh npm. Có thể đặt `NSH_CLI` tới tệp `nsh.exe` 0.11.1 có sẵn. Lần build đầu có thể kéo dài vài phút.
 
-Yêu cầu Node.js 22.12 trở lên và npm. Lần đầu cần Internet để cài Electron và các adapter AI.
+Yêu cầu Node.js 22.12 trở lên và npm. Windows cần WebView2 để hiển thị trình dựng Canvas và các công cụ chuyên sâu. Ứng dụng Windows khởi động bằng NSH và chạy dịch vụ Node đi kèm. Electron được dùng cho macOS và một số bài kiểm thử lịch sử.
 
 ```bash
 npm ci
@@ -14,9 +14,11 @@ npm run build
 npm run desktop
 ```
 
-Trên Windows, dùng **Thiết kế → Nhập ảnh → Chọn thiết kế**, chọn một trong 51 loại sản phẩm rồi tạo bản nháp. Chỉnh vị trí hình in phẳng ở mặt trước, màu nền và tiêu đề trong cửa sổ NSH. **Mở chi tiết** mở trình chỉnh sửa đầy đủ cho layer, wrap, lịch, bề mặt riêng và xuất PNG. Các công cụ AI, kết nối Shopify và duyệt mockup vẫn dùng cửa sổ Electron. Dịch vụ cũ tiếp tục quản lý SQLite, kho thông tin đăng nhập và quá trình dựng Canvas. Đóng cửa sổ NSH không đóng các trình chỉnh sửa còn mở.
+Trên Windows, dùng **Thiết kế → Nhập ảnh → Chọn thiết kế**, chọn một trong 51 loại sản phẩm rồi tạo bản nháp. Chỉnh vị trí hình in phẳng ở mặt trước, màu nền và tiêu đề trong cửa sổ NSH. **Xuất WebP** tạo tệp mới trong Downloads. **Mở chi tiết** mở cửa sổ NSH WebView2 cho layer, wrap, lịch, bề mặt riêng và xuất PNG. **Mở công cụ** dẫn tới toàn bộ công cụ của mục đang xem. **Tiếp tục** trở lại công cụ vừa dùng.
 
-Kiểm tra Windows sau khi build bằng `npm run native:build`, `node node_modules/electron/cli.js scripts/qa-workspace.cjs` và `node node_modules/electron/cli.js scripts/qa-render.cjs`. Các bài thử dùng thư mục dữ liệu tạm. Kiểm tra đóng gói Electron chỉ chạy cửa sổ công cụ với `POD_EDITOR_ONLY=1`. Bản zip Windows hoàn chỉnh do `npm run package:win` tạo, cần giữ cả thư mục resources đi kèm.
+Dữ liệu Windows dùng thư mục `%APPDATA%/POD Studio Personal` hoặc `POD_DATA_DIR` nếu đã đặt. Đóng ứng dụng cũ trước khi mở cùng thư mục dữ liệu. Phiên bản NSH giữ nguyên bảng mã hóa Electron và tệp Local State. Khi chọn dịch vụ cần xác thực lại, dùng **Kết nối lại** để nhập thông tin mới hoặc **Để sau** để tiếp tục chỉnh sửa ngoại tuyến. Windows DPAPI bảo vệ thông tin mới theo tài khoản Windows hiện tại và lưu trong bảng `nsh_secrets`. Khi DPAPI không khả dụng, thao tác lưu báo lỗi. Không chuyển khóa cũ sang NSH.
+
+Dùng `npm run package:win` để build gói Windows x64, sau đó chạy `node scripts/qa-native.mjs` và `node scripts/qa/nsh-packaged-smoke.mjs`. Hai bài kiểm tra dùng dữ liệu tạm. Tệp phân phối đầy đủ là `release/POD-Studio-NSH-Windows-x64.zip`. Giải nén toàn bộ và mở `POD Studio.exe`. ZIP do CLI tạo trong thư mục con `release/nsh` chỉ chứa runner trước khi ghép dịch vụ. Sau khi thay đổi các thành phần Rust của NSH, dùng `npm run native:build -- --fresh` để tạo lại runner.
 
 Phát triển renderer và server với hot reload:
 
@@ -24,7 +26,7 @@ Phát triển renderer và server với hot reload:
 npm run dev
 ```
 
-Mở `http://127.0.0.1:5173`. Server dev độc lập chỉ giữ credential trong phiên nếu chưa cấp cơ chế mã hóa. Bản Electron dùng `safeStorage` của hệ điều hành và lưu dữ liệu trong thư mục userData. Tên namespace là `POD Studio Dev` khi chạy từ source và `POD Studio Personal` trong bản đóng gói.
+Mở `http://127.0.0.1:5173`. Server dev độc lập chỉ giữ credential trong phiên nếu chưa cấp cơ chế mã hóa. Bản macOS dùng `safeStorage` của hệ điều hành và lưu dữ liệu trong thư mục userData. Tên namespace là `POD Studio Dev` khi chạy từ source và `POD Studio Personal` trong bản đóng gói.
 
 ## Luồng sử dụng
 

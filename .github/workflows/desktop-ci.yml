@@ -25,24 +25,25 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build
+      - run: npm run build:ui
 
       - name: Package Windows app
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           ./scripts/nsh-windows.ps1
-          npm run native:build
+          npm run package:win
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          npx electron-builder --win dir zip --x64
+          node scripts/qa-native.mjs
       - name: Smoke packaged Windows runtime
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force artifacts/release | Out-Null
-          node scripts/qa/windows-packaged-smoke.mjs "release/win-unpacked/POD Studio.exe" "artifacts/release/windows-runtime.json" "artifacts/release/windows-runtime.png"
-          $zip = Get-ChildItem release -File -Filter '*-win.zip' | Select-Object -First 1
-          if (-not $zip) { throw 'electron-builder Windows ZIP was not found' }
+          node scripts/qa/nsh-packaged-smoke.mjs "artifacts/release/windows-runtime.json" "artifacts/release/windows-runtime.png"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $zip = Get-Item 'release/POD-Studio-NSH-Windows-x64.zip'
+          if (-not $zip) { throw 'NSH Windows ZIP was not found' }
           Copy-Item $zip.FullName artifacts/release/POD-Studio-Windows-x64.zip
       - name: Upload Windows artifacts
         if: runner.os == 'Windows'

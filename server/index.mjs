@@ -611,7 +611,7 @@ async function finishRemotePublicationAttachment(store, storeRecord, product, re
 
 export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path.resolve('.pod-studio-data'), staticDir, encrypt, decrypt, workspace } = {}) {
   if (!LOOPBACK_HOSTS.has(host)) throw new Error('Admin server must bind to a loopback host');
-  const store = await createStorage({ dataDir, encrypt, decrypt });
+  const store = await createStorage({ dataDir, encrypt, decrypt, nativeStorage: Boolean(workspace) });
   async function mutateMockup(id, record, existing, expectedMutationVersion) {
     const previousMockups = await store.list('mockups');
     const mockups = previousMockups.filter(mockup => mockup.id !== id);
@@ -676,37 +676,26 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         res.writeHead(200, {'content-type':'image/webp','cache-control':'no-store'});
         return res.end(bytes);
       }
-      if (req.method === 'POST' && url.pathname === '/api/workspace/render') {
-        if (!workspace?.render || origin || req.headers['x-pod-session'] !== workspace.session)
+      if (req.method === 'POST' && url.pathname === '/api/workspace/route') {
+        if (!workspace?.route || origin || req.headers['x-pod-session'] !== workspace.session)
+          throw new HttpError(403,'Workspace unavailable');
+        const {hash}=await readJson(req,4096);
+        return sendJson(res,200,{hash:await workspace.route(hash)},origin);
+      }
+      if (req.method === 'POST' && url.pathname === '/api/workspace/image') {
+        if (!workspace?.save || origin || req.headers['x-pod-session'] !== workspace.session)
           throw new HttpError(403, 'Workspace unavailable');
-        const {id, revision, background, view, save, placement} = await readJson(req,4096);
-        assertId(id);
-        const product = await store.get('products',id);
-        if (!product || product.revision !== revision) throw new HttpError(409, 'Tải lại sản phẩm.');
-        if (!['front','back'].includes(view) || typeof background !== 'string' || !/^#[0-9a-f]{6}$/i.test(background))
-          throw new HttpError(400,'Kiểm tra góc nhìn và mã màu.');
-        if (placement != null) {
-          const layout = product.catalog?.layouts?.[0];
-          if (!layout || layout.layers || layout.colorArtworks) throw new HttpError(400, 'Invalid placement');
-          product.placement = placement;
-          layout.placement = placement;
-          try { validateCatalogProduct(product); } catch (error) { throw new HttpError(400,error.message); }
-        }
-        const result = await workspace.render({...product,mockupBackgroundColor:background},view,save===true);
-        if (!result.bytes) return sendJson(res,200,result,origin);
+        const {data,save,view}=await readJson(req);
+        if (!['front','back'].includes(view) || typeof data!=='string' || !data.startsWith('data:image/webp;base64,'))
+          throw new HttpError(400,'Invalid WebP export');
+        const bytes=Buffer.from(data.slice(data.indexOf(',')+1),'base64');
+        if (bytes.toString('ascii',0,4)!=='RIFF' || bytes.toString('ascii',8,12)!=='WEBP')
+          throw new HttpError(400,'Invalid WebP export');
+        if (save===true) return sendJson(res,200,{saved:await workspace.save(bytes,view)},origin);
         const preview = '/api/workspace/preview/' + crypto.randomUUID();
         if (previews.size >= 4) previews.delete(previews.keys().next().value);
-        previews.set(preview,result.bytes);
+        previews.set(preview,bytes);
         return sendJson(res,200,{preview},origin);
-      }
-      if (req.method === 'POST' && url.pathname === '/api/workspace/open') {
-        if (!workspace || origin || req.headers['x-pod-session'] !== workspace.session) {
-          throw new HttpError(403, 'Workspace unavailable');
-        }
-        const {route} = await readJson(req, 4096);
-        if (typeof route !== 'string' || !route.startsWith('/')) throw new HttpError(400, 'Invalid route');
-        workspace.open('#' + route);
-        return sendJson(res, 200, {ok:true}, origin);
       }
       if (req.method === 'GET' && url.pathname === '/api/state') {
         const state = {};
@@ -714,8 +703,12 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           const records = await store.list(collection);
           state[collection] = await Promise.all(records.map(async record => {
             if (collection === 'jobs') return sanitizeJob(record);
-            if (collection === 'connections') return { ...sanitizeCredentialOutput(record), hasSecret: await store.hasSecret('connection', record.id) };
-            if (collection === 'stores') return { ...sanitizeCredentialOutput(record), hasSecret: await store.hasSecret('store', record.id) };
+            if (collection==='connections' || collection==='stores') {
+              const scope=collection==='stores'?'store':'connection';
+              const needsReconnect=!record.provider?.endsWith('-acp') && await store.needsReconnect(scope,record.id);
+              return {...sanitizeCredentialOutput(record),hasSecret:await store.hasSecret(scope,record.id),
+                ...(needsReconnect?{needsReconnect:true,connected:false}:{})};
+            }
             return record;
           }));
         }
@@ -840,6 +833,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
           catalogSyncFingerprint(record) !== catalogSyncFingerprint(existing)) record.status = 'draft';
         const secret = record.secret;
         delete record.secret;
+        delete record.needsReconnect;
         for (const field of ['connected', 'error', 'hasSecret', 'lastSync']) {
           if (Object.hasOwn(body, field)) delete record[field];
         }
@@ -858,6 +852,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', dataDir = path
         if (secret != null && !['stores', 'connections'].includes(collection)) throw new HttpError(400, 'Secrets are not accepted for this collection');
         if (secret != null && typeof secret !== 'string') throw new HttpError(400, 'Secret must be a string');
         const replacement = typeof secret === 'string' && secret.trim() ? secret : undefined;
+        if (workspace && replacement && (!encrypt || !decrypt)) throw new HttpError(503,'Windows secure storage unavailable');
         if (collection === 'connections' || collection === 'stores') {
           const providerChanged = collection === 'connections' && existing && existing.provider !== record.provider;
           const identityChanged = collection === 'stores' && existing && storeCredentialIdentity(existing) !== storeCredentialIdentity(record);

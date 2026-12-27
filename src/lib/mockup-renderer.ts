@@ -111,6 +111,13 @@ function renderArtworkMesh(canvas:HTMLCanvasElement,baseData:ImageData,options:R
   if(!ctx)throw new Error('Canvas 2D không sẵn sàng');
   const columns=22,rows=22,width=canvas.width,height=canvas.height;
   const strength=clamp(options.displacement??0,0,100)/100*Math.min(width,height)*0.035;
+  // An axis-aligned print needs no triangle clips. Antialiasing their shared
+  // diagonals otherwise leaks background through completely opaque artwork.
+  const [a,b,c,d]=options.quad;
+  if(!strength && a.x===d.x && b.x===c.x && a.y===b.y && c.y===d.y && b.x>a.x && d.y>a.y){
+    ctx.drawImage(options.artwork,a.x*width,a.y*height,(b.x-a.x)*width,(d.y-a.y)*height);
+    return;
+  }
   const point=(u:number,v:number)=>{
     const mapped=bilinearPoint(options.quad,u,v);
     let x=mapped.x*width,y=mapped.y*height;

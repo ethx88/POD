@@ -1,17 +1,20 @@
 import { Picker, Image, signal, Text, View, List, computed, Scroll } from "nsh";
 import { Input } from "nsh/base";
-import process from "process";
+import { Window } from "nsh/desktop";
+import { WebView } from "nsh";
 
 const sections = [
   ["productTypes", "Danh mục", "product-types"], ["products", "Sản phẩm", "products"],
   ["designs", "Thiết kế", "designs"], ["mockups", "Mockup", "mockups"],
-  ["jobs", "AI Studio", "ai"], ["templates", "Mẫu lệnh", "templates"],
+  ["jobs", "AI Studio", "ai"], ["connections","Kết nối AI","settings"], ["templates", "Mẫu lệnh", "templates"],
   ["stores", "Shopify", "stores"], ["orders", "Đơn hàng", "orders"],
 ] as const;
 type Section = typeof sections[number];
 type Placement={x:number;y:number;width:number;height:number;rotation:number};
 type Layout={surfaceId:string;artworkUrl:string;placement:Placement;layers?:unknown[];colorArtworks?:unknown};
 interface Row {
+  prompt?:string;output?:string;error?:string;assetUrl?:string;
+  needsReconnect?:boolean; connected?:boolean; provider?:string; domain?:string;
   id: string; title?: string; name?: string; kind?: string; status?: string;
   mockupBackgroundColor?:string; catalog?:{layouts:Layout[];typeSnapshot:{surfaces:{id:string;kind:string;views:string[]}[]}}; imageUrl?:string;
   material?: string; description?: string; revision?: number; currency?: string;
@@ -21,11 +24,17 @@ interface Row {
 }
 type State = Partial<Record<Section[0],Row[]>>;
 const label = (row:Row) => row.title || row.name || row.id;
-const origin = process.env.POD_WORKSPACE_ORIGIN;
+let origin = "", session = "", previous = "";
+export function connect(url:string,key:string,resume="#/home") {
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url)) throw Error("Invalid service origin");
+  origin=url;
+  session=key;
+  previous=resume;
+}
 async function request(path:string, body?:unknown) {
   if (!origin || !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw Error("Mở ứng dụng từ POD Studio.");
   const res = await fetch(origin + path, body ? {
-    method:"POST", headers:{"content-type":"application/json","x-pod-session":process.env.POD_WORKSPACE_SESSION},
+    method:"POST", headers:{"content-type":"application/json","x-pod-session":session},
     body:JSON.stringify(body)
   } : {});
   if (!res.ok) throw Error((await res.json() as {error:string}).error || String(res.status));
@@ -45,10 +54,57 @@ export function Workspace(props:{initial?:State}) {
   const selected = signal<Row|null>(null);
   const title = signal("");
   const message = signal("");
+  const lastRoute=signal(previous);
   const background = signal("");
   const side = signal("front");
   const preview = signal("");
   const busy = signal(false);
+  const prompt=signal("");
+  async function chat() {
+    const connection=selected();
+    if(!connection || !prompt().trim() || busy()) return;
+    busy.set(true);
+    try {
+      const job=await request("/api/ai/run",{connectionId:connection.id,kind:"chat",prompt:prompt()}) as Row;
+      prompt.set("");query.set("");tab.set(sections[4]);await refresh(job.id);
+      for(let i=0;i<60 && selected()?.id===job.id && ["queued","running"].includes(selected()?.status||"");i++){
+        await new Promise(resolve=>setTimeout(resolve,1000));
+        if (selected()?.id===job.id) await refresh(job.id);
+      }
+    } catch(e) {message.set(String(e));}
+    finally {busy.set(false);}
+  }
+  async function testStore(){
+    const store=selected();
+    if (!store || busy()) return;
+    busy.set(true);
+    try {
+      await request("/api/stores/test/"+encodeURIComponent(store.id),{});
+      await refresh(store.id);
+    } catch(e) {message.set(String(e));}
+    finally {busy.set(false);}
+  }
+  async function cancelJob(){
+    const job=selected();
+    if(!job) return;
+    try {
+      await request("/api/ai/cancel/"+encodeURIComponent(job.id),{});
+      await refresh(job.id);
+    } catch(e) {message.set(String(e));}
+  }
+  const secret = signal("");
+  const reconnecting=signal(false);
+  function defer() {secret.set("");reconnecting.set(false);}
+  async function reconnect() {
+    const row=selected();
+    const key=tab()[0];
+    if (!row?.needsReconnect || !secret().trim() || !["stores","connections"].includes(key)) return;
+    try {
+      await request("/api/records/"+key,{id:row.id,secret:secret()});
+      await refresh(row.id);
+    } catch(e) {message.set(String(e));}
+    finally {defer();}
+  }
   const design = signal<Row|null>(null);
   const placement = signal<Placement|null>(null);
   const editable = computed(()=>{
@@ -102,12 +158,26 @@ export function Workspace(props:{initial?:State}) {
     const generation=++requestNumber;
     try {
       message.set("Đang dựng ảnh…");
-      const result=await request("/api/workspace/render",{id:row.id,revision:row.revision,
-        background:background(),view:side(),save,placement:placement()}) as {preview:string;saved:boolean};
-      if (row!==selected() || generation!==requestNumber) return;
-      if (result.preview) preview.set(origin+result.preview);
-      message.set(result.saved ? "Đã xuất WebP." : "");
+      const moved=placement();
+      const product={...row,mockupBackgroundColor:background()};
+      if (moved && row.catalog) Object.assign(product,{placement:moved,catalog:{...row.catalog,
+        layouts:row.catalog.layouts.map((layout,i)=>i?layout:{...layout,placement:moved})}});
+      const args=JSON.stringify([product,side()]);
+      renderScript.set("(async()=>{try{const data=await window.renderWorkspace(..."+args+");window.nsh.postMessage(JSON.stringify({generation:"+generation+",save:"+save+",data}))}catch(e){window.nsh.postMessage(JSON.stringify({generation:"+generation+",error:String(e)}))}})()");
     } catch(e) {if (generation===requestNumber) message.set(String(e));}
+  }
+  const renderScript=signal("");
+  async function receive(data:string) {
+    try {
+      const result=JSON.parse(data);
+      if(result.generation!==requestNumber) return;
+      renderScript.set("");
+      if(result.error) throw Error(result.error);
+      const file=await request("/api/workspace/image",{data:result.data,save:result.save,view:side()}) as {saved?:string;preview?:string};
+      if(result.generation!==requestNumber) return;
+      if(file.preview) preview.set(origin+file.preview);
+      message.set(file.saved ? "Đã xuất WebP. "+file.saved : "");
+    } catch(e) {message.set(String(e));}
   }
   async function updateProduct() {
     const row=selected();
@@ -122,7 +192,7 @@ export function Workspace(props:{initial?:State}) {
   }
   const rows = computed(() => (data()[tab()[0]] ?? []).filter(row =>
     [label(row),row.kind,row.material,row.status].join(" ").toLowerCase().includes(query().trim().toLowerCase())));
-  function select(row:Row|null) { requestNumber++; message.set(""); placement.set(null); selected.set(row); background.set(row?.mockupBackgroundColor || "#e8e6e2"); preview.set(""); side.set("front"); title.set(row ? label(row) : ""); }
+  function select(row:Row|null) { prompt.set(""); defer(); requestNumber++; message.set(""); placement.set(null); selected.set(row); background.set(row?.mockupBackgroundColor || "#e8e6e2"); preview.set(""); side.set("front"); title.set(row ? label(row) : ""); }
   async function refresh(id?:string) {
     try {
       message.set("Đang tải…");
@@ -132,7 +202,21 @@ export function Workspace(props:{initial?:State}) {
     } catch(e) {message.set(String(e));}
   }
   async function open(route:string) {
-    try {await request("/api/workspace/open",{route}); message.set("");}
+    try {
+      const failed=signal("");
+      Window.open(()=><View class="flex-1">
+        {failed() ? <Text class="text-red-600">{failed()}</Text> : null}
+        <WebView class="flex-1" allowOrigin={origin} src={origin+"/#"+route}
+          onNavigationStateChange={event=>{
+            if(!event.url.startsWith(origin+"/#/")) return;
+            const hash=event.url.slice(origin.length+1);
+            lastRoute.set(hash);
+            void request("/api/workspace/route",{hash}).catch(()=>{});
+          }}
+          onError={e=>failed.set(e.message)}/>
+      </View>,{id:"tool-"+route,title:"POD Studio",defaultSize:{width:1260,height:840}});
+      message.set("");
+    }
     catch(e) {message.set(String(e));}
   }
   async function save(copy:boolean) {
@@ -149,16 +233,19 @@ export function Workspace(props:{initial?:State}) {
   }
   if (!props.initial) void refresh();
   return <View class="flex-1 flex-row bg-[#f4f5f1]">
-    <View class="w-44 bg-[#143c36] px-3 py-6 gap-2">
+    {renderScript() ? <WebView class="absolute w-1 h-1" allowOrigin={origin} src={origin+"/?render-only=1"}
+      injectedJavaScript={renderScript()} onMessage={e=>void receive(e.data)}
+      onError={e=>{renderScript.set("");message.set(e.message);}}/> : null}
+    <Scroll class="w-44 bg-[#143c36]" contentClass="px-3 py-6 gap-2">
       <Text class="text-xl font-bold text-white px-3 mb-5">POD Studio</Text>
       {sections.map(section=><View role="button" class={tab()[0]===section[0]?"bg-[#296255] rounded-lg p-3":"p-3 rounded-lg hover:bg-[#214f46]"}
         onPress={()=>{tab.set(section);query.set("");select(null);}}>
         <Text class="text-white">{section[1]}</Text>
       </View>)}
-      <View class="flex-1"/>
+      {lastRoute() && lastRoute()!=="#/home" ? <Action text="Tiếp tục" press={()=>open(lastRoute().slice(1))}/> : null}
       <Action text="Cá nhân hóa" press={()=>open("/customize")}/>
       <Action text="Cài đặt" press={()=>open("/settings")}/>
-    </View>
+    </Scroll>
     <View class="flex-1 p-5 gap-4">
       <View class="flex-row items-center gap-3">
         <Text class="flex-1 text-2xl font-bold text-[#143c36]">{tab()[1]} · {rows().length}</Text>
@@ -184,6 +271,27 @@ export function Workspace(props:{initial?:State}) {
             {["designs","mockups"].includes(tab()[0]) && selected()?.imageUrl?.startsWith("/assets/") ?
               <Image class="w-full h-52" src={origin+selected()!.imageUrl} style={{objectFit:"contain"}}/> : null}
             <Text class="text-[#46645c]">{selected()?.material || selected()?.kind || selected()?.status || ""}</Text>
+            {tab()[0]==="jobs" ? <>
+              <Text class="text-[#143c36]">{selected()?.prompt}</Text>
+              <Text class="text-[#143c36]">{selected()?.output || selected()?.error || selected()?.status}</Text>
+              {["running","queued"].includes(selected()?.status||"") ? <Action text="Dừng tác vụ" press={cancelJob}/> : null}
+            </> : null}
+            {tab()[0]==="connections" && !selected()?.needsReconnect ? <>
+              <Input testID="prompt" class="h-20 px-3 rounded-lg bg-[#eff3ef] text-[#143c36]" placeholder="Nội dung yêu cầu" multiline value={prompt()} onChange={e=>prompt.set(e.value)}/>
+              <Action text="Gửi yêu cầu" press={chat}/>
+            </> : null}
+            {tab()[0]==="stores" && !selected()?.needsReconnect ? <Action text="Kiểm tra Shopify" press={testStore}/> : null}
+            {["connections","stores"].includes(tab()[0]) ? <>
+              <Text class="text-[#143c36]">{selected()?.domain || selected()?.provider}</Text>
+              {selected()?.needsReconnect ? <>
+                <Text class="text-[#894619]">Cần kết nối lại trước khi dùng dịch vụ này. Bạn có thể tiếp tục chỉnh sửa ngoại tuyến.</Text>
+                {reconnecting() ? <>
+                  <Input masked class="h-11 rounded-lg bg-[#eff3ef] px-3" placeholder="Thông tin xác thực mới" value={secret()} onChange={e=>secret.set(e.value)}/>
+                  <Action text="Lưu vào Windows" press={reconnect}/>
+                  <Action text="Để sau" press={defer}/>
+                </> : <Action text="Kết nối lại" press={()=>reconnecting.set(true)}/>}
+              </> : <Text class="text-[#143c36]">{selected()?.connected ? "Đã kết nối" : "Chưa kiểm tra kết nối"}</Text>}
+            </> : null}
             {tab()[0]==="designs" && <Action text="Chọn thiết kế" press={()=>{
               design.set(selected()); tab.set(sections[0]); query.set(""); select(null);
             }}/>}

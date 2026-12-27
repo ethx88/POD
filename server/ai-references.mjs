@@ -1,6 +1,10 @@
 import fs from 'node:fs/promises';
 import sharp from 'sharp';
 
+// libvips may keep the source open after metadata() resolves. Windows forbids
+// replacing or deleting such an asset while its cached file handle is held.
+if (process.platform === 'win32') sharp.cache({files:0});
+
 export const AI_REFERENCE_LIMITS = {bytes: 25 * 1024 * 1024, pixels: 40_000_000};
 const FORMATS = {'image/png': 'png', 'image/jpeg': 'jpeg', 'image/webp': 'webp'};
 

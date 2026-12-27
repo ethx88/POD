@@ -13,7 +13,7 @@ async function fixture(t) {
   const source = path.join(sourceHome, 'auth.json'), target = path.join(dataDir, 'agent-runtime', 'codex-acp', 'auth.json');
   const store = {dataDir, async getSecret() {return '';}};
   const spawnLog = path.join(dataDir, 'spawn.log');
-  const connection = {id: 'test', provider: 'codex-acp', command: process.execPath, args: ['--input-type=module', '-e', `process.env.FAKE_ACP_SPAWN_LOG=${JSON.stringify(spawnLog)};await import(${JSON.stringify(path.resolve('tests/fixtures/fake-acp-agent.mjs'))});`]};
+  const connection = {id: 'test', provider: 'codex-acp', command: process.execPath, args: ['--input-type=module', '-e', `process.env.FAKE_ACP_SPAWN_LOG=${JSON.stringify(spawnLog)};await import(${JSON.stringify(new URL('./fixtures/fake-acp-agent.mjs',import.meta.url).href)});`]};
   return {source, target, spawnLog, async run() {return testAIConnection(connection, store);}};
 }
 

@@ -5,7 +5,8 @@
   "build": 1,
   "capabilities": {
     "application": true, "picker": true,
+    "windows": true, "webview":{"runtimeOrigin":true,"hosts":[]},
     "network": {"hosts":["127.0.0.1"]},
-    "process": {"env":["POD_WORKSPACE_ORIGIN","POD_WORKSPACE_SESSION"]}
+    "process": {"env":["POD_DATA_DIR","POD_DOWNLOAD_DIR"]}
   }
 }

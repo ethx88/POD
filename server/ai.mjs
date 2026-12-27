@@ -46,6 +46,20 @@ async function withTimeout(promise, milliseconds, message) {
   }
 }
 
+// A Windows adapter still owns its working directory until process exit.
+async function stopAdapter(child) {
+  if (!child.pid || child.exitCode!==null || child.signalCode!==null) return;
+  await new Promise(resolve=>{
+    const timer=setTimeout(()=>{
+      child.off('exit',finished);
+      resolve();
+    },2000);
+    function finished() {clearTimeout(timer);resolve();}
+    child.once('exit',finished);
+    child.kill('SIGTERM');
+  });
+}
+
 // Observe spawn errors immediately, before stream construction can yield to the child error event.
 function acpSpawnFailure(child) {
   const failed = new Promise((_, reject) => child.once('error', reject));
@@ -316,7 +330,7 @@ async function runACP({ references, connection, job, store, signal, registerCanc
     return { output: output || 'Image generated.', assetUrl };
   } finally {
     signal.removeEventListener('abort', abort);
-    child.kill('SIGTERM');
+    await stopAdapter(child);
   }
 }
 
@@ -356,7 +370,7 @@ async function discoverACPCommands(connection, store, waitMs, signal) {
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort', stop);
-    stop();
+    await stopAdapter(child);
   }
 }
 
@@ -587,7 +601,7 @@ export async function testAIConnection(connection, store) {
   } catch (error) {
     throw new Error(errorMessage(error));
   } finally {
-    child.kill('SIGTERM');
+    await stopAdapter(child);
   }
 }
 
