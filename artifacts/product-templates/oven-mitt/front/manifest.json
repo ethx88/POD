@@ -1,0 +1,135 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "artifacts/product-templates/oven-mitt/sources/front.png",
+  "sourceSha256": "19266ae7499bfa8174b4c9a162fe2046f6fa2f8cd5fa037f5e0f88b0c2dbc91f",
+  "source": {
+    "width": 768,
+    "height": 1024,
+    "transparentPixels": 357643,
+    "solidPixels": 409710,
+    "partialPixels": 19079,
+    "borderNonZeroPixels": 98,
+    "borderMaxAlpha": 1
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.9309090909090909,
+    "sourceCrop": {
+      "left": 0,
+      "top": 0,
+      "width": 768,
+      "height": 1024,
+      "mode": "full-source"
+    },
+    "placement": {
+      "left": 157,
+      "top": 32,
+      "width": 715,
+      "height": 953
+    },
+    "productBounds": {
+      "left": 230,
+      "top": 93,
+      "right": 793,
+      "bottom": 931,
+      "width": 564,
+      "height": 839
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "cloth",
+    "shadowType": "flat",
+    "alphaWeightedBlurSigma": 9.216,
+    "whiteReference": 128,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.32,
+    "detailStrength": 0.7,
+    "maximumHighlight": 0.09,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 925343,
+      "sha256": "f4415988ce19312fe8ff0825fa8ecc7ccbc3c3359d188bc4a7d735be7f676128"
+    },
+    "backdrop": {
+      "bytes": 66027,
+      "sha256": "98bb7519459ebfe4e4cad3b03b6629e1116b2377a6f224fea71c3991e4e2f8bb"
+    },
+    "shadow": {
+      "bytes": 36058,
+      "sha256": "511d659f902c3de130302282403f4cbb0fd2704ba077a4b8215ee5790e0634cd"
+    },
+    "optical": {
+      "bytes": 656239,
+      "sha256": "b8f74b090e1f7a18238e87be04eef6269773764a78c5c8df347c7c481f236c48"
+    },
+    "masterSource": {
+      "bytes": 902271,
+      "sha256": "55c9444cefa01b04083bb266ce210bc329d503dd80dec63a53cd8948e9e2d6d0"
+    },
+    "material": {
+      "bytes": 854499,
+      "sha256": "ca98d206ea6ed1401d240587f29fbad2eedf5068bb65f24172d77fba3dc70cef"
+    },
+    "masterWhite": {
+      "bytes": 474548,
+      "sha256": "6ba418acb14844d4a0933d3dadee9a81dd51215307d951843440874b0034bf51"
+    },
+    "preview-red": {
+      "bytes": 636027,
+      "sha256": "7f3e1b80b0efc291deecb05eb86ddfd030633b1e53c37c7aee9e4073c29189d5"
+    },
+    "preview-black": {
+      "bytes": 530349,
+      "sha256": "02f78a436c813ab356784a10db0c16900c281d55a0f4894f5b07159130e0267c"
+    },
+    "preview-white": {
+      "bytes": 474548,
+      "sha256": "6ba418acb14844d4a0933d3dadee9a81dd51215307d951843440874b0034bf51"
+    },
+    "preview-navy": {
+      "bytes": 597761,
+      "sha256": "0bd02b7c05d38c6137e3b08b114579f7ef6861c7181d589ae03374d49b03b4ec"
+    },
+    "edges-red-4x": {
+      "bytes": 105685,
+      "sha256": "5ce2cdc04d2b799d9b927534907630bfc4da447345876f5b08f508ae5e818377"
+    },
+    "edges-black-4x": {
+      "bytes": 93175,
+      "sha256": "cf42629a8d54f6fb06dafe69c9b622c324aec8e15219d8857f8b306be7079c57"
+    },
+    "edges-white-4x": {
+      "bytes": 84960,
+      "sha256": "aca71049f8c96821d8b1907a9e89b5ce2acbbdf1ba41fdcfa1c93242a68f091d"
+    },
+    "edges-navy-4x": {
+      "bytes": 101344,
+      "sha256": "b88052272a705504dd695d0fe517cfff292ff7b00dc9252fbc34ee059fa6d37d"
+    }
+  }
+}

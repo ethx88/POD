@@ -1,0 +1,135 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "artifacts/product-templates/wine-tote/sources/front.png",
+  "sourceSha256": "4e607a3af4115f72115811de452def59840dbb33bf41af721919947e5f96ccf2",
+  "source": {
+    "width": 627,
+    "height": 1254,
+    "transparentPixels": 406995,
+    "solidPixels": 356325,
+    "partialPixels": 22938,
+    "borderNonZeroPixels": 38,
+    "borderMaxAlpha": 1
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.7551079136690647,
+    "sourceCrop": {
+      "left": 0,
+      "top": 0,
+      "width": 627,
+      "height": 1254,
+      "mode": "full-source"
+    },
+    "placement": {
+      "left": 256,
+      "top": 34,
+      "width": 473,
+      "height": 947
+    },
+    "productBounds": {
+      "left": 357,
+      "top": 92,
+      "right": 665,
+      "bottom": 931,
+      "width": 309,
+      "height": 840
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "cloth",
+    "shadowType": "flat",
+    "alphaWeightedBlurSigma": 9.216,
+    "whiteReference": 116,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.32,
+    "detailStrength": 0.7,
+    "maximumHighlight": 0.09,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 473587,
+      "sha256": "27f2261b60c3337fa6fe5c008fa0a9c7dd2a6a5e948fff5d324b3d7f600179fe"
+    },
+    "backdrop": {
+      "bytes": 55257,
+      "sha256": "80781af47fb9857b533fee527f5fb5b31c08c9ce78c5f944c2ec9ad115b0051d"
+    },
+    "shadow": {
+      "bytes": 27710,
+      "sha256": "0d08fa94b894058024b1aa3819ffd4da14798795dc0f43259ce452f255fd920a"
+    },
+    "optical": {
+      "bytes": 407483,
+      "sha256": "5610019f84e6b5d8a9f5e3a7f735581d4cbec3ce8389a59980b7caa85e988ada"
+    },
+    "masterSource": {
+      "bytes": 468545,
+      "sha256": "44facd54b3ecee56c502d49da1cf0af9c6bb13c3b8c4e74e8e09f713e1a7cd4b"
+    },
+    "material": {
+      "bytes": 533650,
+      "sha256": "c75a2f75502ee1db19f2c4790697d5ce3c4cc7f4a7ced896d5deed9561ab8b11"
+    },
+    "masterWhite": {
+      "bytes": 278023,
+      "sha256": "46a13deb1ffe037be71c4a93e0ea147c343a536d5d72b3915ad1183b92121c56"
+    },
+    "preview-red": {
+      "bytes": 362140,
+      "sha256": "1ef4d3b72d85113f0d55a2947c9e7426a3851fe774de3728964dc45b76403fe7"
+    },
+    "preview-black": {
+      "bytes": 314267,
+      "sha256": "6813bc25a35d5f510def111cc243360d26781f8e3cf09dc8c0fb91bf80de64a2"
+    },
+    "preview-white": {
+      "bytes": 278023,
+      "sha256": "46a13deb1ffe037be71c4a93e0ea147c343a536d5d72b3915ad1183b92121c56"
+    },
+    "preview-navy": {
+      "bytes": 352959,
+      "sha256": "501d569b23cccc7a397154fe1c2fd9bdbedc8a276ea9b773b300965a6bbc1bd5"
+    },
+    "edges-red-4x": {
+      "bytes": 99749,
+      "sha256": "633c5ce8eebbcc663d8465f00dcc5da7b6e6a7c4cd6d2c85a8c1db3b12e6fce9"
+    },
+    "edges-black-4x": {
+      "bytes": 86406,
+      "sha256": "7ad3cf2a2a0d27900451f7c1a7bed0a55cdd8c8b9370120ff985a0aadba6ebe5"
+    },
+    "edges-white-4x": {
+      "bytes": 80177,
+      "sha256": "e5c8e3298dfb02d74c927f35f904cecc82f75d34eaa41500269c13bc4caad1eb"
+    },
+    "edges-navy-4x": {
+      "bytes": 95350,
+      "sha256": "1de74756d9e3257aa174df2b8091d9a4a4b662d5089a7a5735febbfc0d046cc1"
+    }
+  }
+}

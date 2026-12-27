@@ -9,7 +9,7 @@ import { getMaterialProfile, validateShadowType } from '../material-v3/material-
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, '../..');
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
-const relative = value => path.relative(repoRoot, value);
+const relative = value => path.relative(repoRoot, value).split(path.sep).join('/');
 
 export async function buildProductTemplate({ specPath, outputDir } = {}) {
   if (!specPath) throw new Error('--spec is required');

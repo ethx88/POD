@@ -6,6 +6,12 @@ app.whenReady().then(async () => {
     const win = new BrowserWindow({show: false, webPreferences: {sandbox: true, contextIsolation: true}});
     await win.loadURL(process.env.POD_LIFESTYLE_QA_URL);
     const output = await win.webContents.executeJavaScript(`(async () => {
+      // Use the same font files as the desktop entry. Fallback serif metrics
+      // vary by OS and can hide manual or automatic contrast regressions.
+      for(const weight of [400,700]) {
+        const face=new FontFace('Be Vietnam Pro','url(/node_modules/@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-'+weight+'-normal.woff2)',{weight:String(weight)});
+        document.fonts.add(await face.load());
+      }
       const {prepareCatalogLifestyleArtwork,createCatalogLifestyleRecipe}=await import('/src/lib/lifestyle-catalog.ts');
       const {renderMockup}=await import('/src/lib/mockup-renderer.ts');
       const {createProductType,createCatalogProduct}=await import('/shared/catalog.mjs');

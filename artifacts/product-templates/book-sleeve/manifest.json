@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "kind": "book-sleeve",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/book-sleeve.json",
+    "sha256": "c0698468ce702850ddd35ab5cdae4b85fd623736ce70df3db7223491f0d4dd18"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/book-sleeve/pair-v1.png",
+        "sha256": "cfe2d42252c4a7de064d8ffa761cac59996fdde3e25b4d69984a6ac6a78a0ea8",
+        "width": 1774,
+        "height": 887
+      },
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 887,
+        "height": 887
+      },
+      "compileSource": {
+        "path": "artifacts/product-templates/book-sleeve/sources/front.png",
+        "sha256": "7fa8115e6f698a1da002acd6822ddedfb21d16c6c218149ebf3f8ffa48a2df93"
+      },
+      "outputDir": "artifacts/product-templates/book-sleeve/front",
+      "printQuad": {
+        "left": 0.26,
+        "top": 0.25,
+        "right": 0.74,
+        "bottom": 0.85
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 1.1019422572178477,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 887,
+          "height": 887,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 23,
+          "top": 23,
+          "width": 977,
+          "height": 977
+        },
+        "productBounds": {
+          "left": 186,
+          "top": 93,
+          "right": 836,
+          "bottom": 931,
+          "width": 651,
+          "height": 839
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1211292,
+          "sha256": "54d94b150cda27af2c5c9a9846f9e1344b90df4aae8ffa81d1198375237a665c"
+        },
+        "shadow": {
+          "bytes": 18400,
+          "sha256": "8b7c1e3bec6a7f8fc12354402a8586e93cdbd645f814be5c5504d6ca3af236c5"
+        },
+        "optical": {
+          "bytes": 925840,
+          "sha256": "53da94fc24a0a7eeb5fea190c397b43cc2dd59a2d61199c0e1c1ee0b36c42df4"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/book-sleeve/pair-v1.png",
+        "sha256": "cfe2d42252c4a7de064d8ffa761cac59996fdde3e25b4d69984a6ac6a78a0ea8",
+        "width": 1774,
+        "height": 887
+      },
+      "crop": {
+        "left": 887,
+        "top": 0,
+        "width": 887,
+        "height": 887
+      },
+      "compileSource": {
+        "path": "artifacts/product-templates/book-sleeve/sources/back.png",
+        "sha256": "b608a9537b97a74817e13409c9101eb965ee4ca70903d706705a990921fc9750"
+      },
+      "outputDir": "artifacts/product-templates/book-sleeve/back",
+      "printQuad": {
+        "left": 0.26,
+        "top": 0.25,
+        "right": 0.74,
+        "bottom": 0.85
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 1.109220607661823,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 887,
+          "height": 887,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 20,
+          "top": 17,
+          "width": 984,
+          "height": 984
+        },
+        "productBounds": {
+          "left": 184,
+          "top": 93,
+          "right": 840,
+          "bottom": 932,
+          "width": 657,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1203544,
+          "sha256": "06471253ff56b3f339db61a510b6a88083e9dc494a6b98f8cc7496891f1a7077"
+        },
+        "shadow": {
+          "bytes": 18367,
+          "sha256": "652ee1ac006db7c452bd4da6c59453f9bf92cdb2b30ea5bb7e10539d72b0d29e"
+        },
+        "optical": {
+          "bytes": 929040,
+          "sha256": "2d73ac4a261cedafb40b1dd4530a138d1e97fa00e17113606b2e65d2986d2213"
+        }
+      }
+    }
+  }
+}

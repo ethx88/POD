@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "picnic-blanket",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/picnic-blanket.json",
+    "sha256": "e6121c85fe69426383fd38920c62a0232590669ad3bea66d16ea0531ecbc41e0"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/picnic-blanket/front.png",
+        "sha256": "a11b70254ceb9289ed64018f5badad0ade50b28f34a33513ccf0f6cdec8fba00",
+        "width": 1448,
+        "height": 1086
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/picnic-blanket/front.png",
+        "sha256": "a11b70254ceb9289ed64018f5badad0ade50b28f34a33513ccf0f6cdec8fba00"
+      },
+      "outputDir": "artifacts/product-templates/picnic-blanket/front",
+      "printQuad": {
+        "left": 0.159,
+        "top": 0.258,
+        "right": 0.841,
+        "bottom": 0.742
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6804538087520259,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1448,
+          "height": 1086,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 19,
+          "top": 143,
+          "width": 985,
+          "height": 739
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 204,
+          "right": 930,
+          "bottom": 818,
+          "width": 839,
+          "height": 615
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 742453,
+          "sha256": "1733ab523ec6cf8667e2f1e6839ca33a3961c40c5480c94f3934a0acee3cd1f9"
+        },
+        "shadow": {
+          "bytes": 24064,
+          "sha256": "94b57cf43d5aad1af0297520d4594cd2ff6a704b280f5be4d345d38d90118295"
+        },
+        "optical": {
+          "bytes": 674325,
+          "sha256": "8a20dd11a7a59b22b4d4d62af10867a014297666764037755c896c847a7fb3bf"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/picnic-blanket/back.png",
+        "sha256": "fec3b64a765c47fed6829a6759cc286b11e07f9c1d9838fd4862ebbf812f6f07",
+        "width": 1448,
+        "height": 1086
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/picnic-blanket/back.png",
+        "sha256": "fec3b64a765c47fed6829a6759cc286b11e07f9c1d9838fd4862ebbf812f6f07"
+      },
+      "outputDir": "artifacts/product-templates/picnic-blanket/back",
+      "printQuad": {
+        "left": 0.159,
+        "top": 0.258,
+        "right": 0.841,
+        "bottom": 0.742
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6793527508090614,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1448,
+          "height": 1086,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 20,
+          "top": 143,
+          "width": 984,
+          "height": 738
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 204,
+          "right": 931,
+          "bottom": 818,
+          "width": 840,
+          "height": 615
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 673215,
+          "sha256": "8346ad161b0f596959964dd8d7613c1ce0160cbd06a951eabfd52d3920150f5b"
+        },
+        "shadow": {
+          "bytes": 22987,
+          "sha256": "84f3dd37c7986b455c529da366f92a303c807a89495e955180f2169b70812753"
+        },
+        "optical": {
+          "bytes": 648264,
+          "sha256": "73e852117bc67e3081e465a2090188688878a1568718edff33e69b3189e1ea1b"
+        }
+      }
+    }
+  }
+}

@@ -3,6 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import React from 'react';
 import {renderToString} from 'react-dom/server';
 import {createServer} from 'vite';
@@ -22,7 +23,7 @@ async function callbacks(p,storeId='shop'){
 }
 async function fixture(t){const dir=await fs.mkdtemp(path.join(os.tmpdir(),'round46-store-settings-'));let app=await startServer({dataDir:dir});t.after(async()=>{await app.close();await fs.rm(dir,{recursive:true,force:true});});for(const s of stores)await app.store.upsert('stores',s);return {get app(){return app;},async restart(){await app.close();app=await startServer({dataDir:dir});},async request(p){return fetch(`http://127.0.0.1:${app.port}/api/records/products`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(p)});}};}
 test('whole React store settings shows repair notice for historical missing price maps without any write',async t=>{
- const dir=await fs.mkdtemp(path.join(os.tmpdir(),'round46-ssr-'));const vite=await createServer({root:path.resolve(new URL('../',import.meta.url).pathname),configFile:false,cacheDir:path.join(dir,'cache'),logLevel:'silent',server:{watch:null}});t.after(async()=>{await vite.close();await fs.rm(dir,{recursive:true,force:true});});await vite.listen();await vite.environments.ssr.pluginContainer.buildStart({});
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'round46-ssr-'));const vite=await createServer({root:fileURLToPath(new URL('../',import.meta.url)),configFile:false,cacheDir:path.join(dir,'cache'),logLevel:'silent',server:{watch:null}});t.after(async()=>{await vite.close();await fs.rm(dir,{recursive:true,force:true});});await vite.listen();await vite.environments.ssr.pluginContainer.buildStart({});
  const {ProductStoreSettings}=await vite.ssrLoadModule('/src/editor/ProductStoreSettings.tsx');const {StudioContext}=await vite.ssrLoadModule('/src/studio.tsx');
  for(const override of [{},{currency:'EUR'},{currency:25,prices:{}},{currency:'USD',prices:null},{currency:'USD',prices:[]}]){const p=product();p.storeOverrides={shop:override};const original=structuredClone(p),writes=[];const html=renderToString(React.createElement(StudioContext.Provider,{value:{state:{stores},notify(){}}},React.createElement(ProductStoreSettings,{product:p,onChange:next=>writes.push(next)})));assert.match(html,/role="alert"/);assert.match(html,/cần sửa/i);assert.deepEqual(p,original);assert.deepEqual(writes,[]);}
 });

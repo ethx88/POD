@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "kind": "golf-towel",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/golf-towel.json",
+    "sha256": "1d1091fc53b373860891d5a6e0a37f42e6779db74b708d692f3bfb53f46f6894"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/golf-towel/diptych-v1.png",
+        "sha256": "bd827d89d14bb59ccf9c7f7e948c0866bdebe37e338d21e8a31d767fc40554e8",
+        "width": 1536,
+        "height": 1024
+      },
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 768,
+        "height": 1024
+      },
+      "compileSource": {
+        "path": "artifacts/product-templates/golf-towel/sources/front.png",
+        "sha256": "d50a0d529ddbcbb6b5ab60cf8d2da038fcb011e40d7cc2aa4348ddabafe88e46"
+      },
+      "outputDir": "artifacts/product-templates/golf-towel/front",
+      "printQuad": {
+        "left": 0.3,
+        "top": 0.22,
+        "right": 0.7,
+        "bottom": 0.86
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.8559429153924566,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 768,
+          "height": 1024,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 164,
+          "top": 77,
+          "width": 657,
+          "height": 876
+        },
+        "productBounds": {
+          "left": 255,
+          "top": 93,
+          "right": 768,
+          "bottom": 931,
+          "width": 514,
+          "height": 839
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1067295,
+          "sha256": "ef38008a7540a68953b2f2ffb681e28dc2239f494a374179d6fd0b3d4768dda1"
+        },
+        "shadow": {
+          "bytes": 20165,
+          "sha256": "6976e3dcec4ce14c6b29e832564a7a88df18ddcfdc2306d8cd727c02fd764894"
+        },
+        "optical": {
+          "bytes": 680317,
+          "sha256": "f49185669b2b23019b207f454c377d50e617792f8808a416df43d7c35c90a578"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/golf-towel/diptych-v1.png",
+        "sha256": "bd827d89d14bb59ccf9c7f7e948c0866bdebe37e338d21e8a31d767fc40554e8",
+        "width": 1536,
+        "height": 1024
+      },
+      "crop": {
+        "left": 768,
+        "top": 0,
+        "width": 768,
+        "height": 1024
+      },
+      "compileSource": {
+        "path": "artifacts/product-templates/golf-towel/sources/back.png",
+        "sha256": "b265fb6d8d9a21ce15aca182dd4b94447dad2e2b46847f9570e025f13eea9bd7"
+      },
+      "outputDir": "artifacts/product-templates/golf-towel/back",
+      "printQuad": {
+        "left": 0.3,
+        "top": 0.22,
+        "right": 0.7,
+        "bottom": 0.86
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.8559429153924566,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 768,
+          "height": 1024,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 203,
+          "top": 77,
+          "width": 657,
+          "height": 876
+        },
+        "productBounds": {
+          "left": 253,
+          "top": 93,
+          "right": 769,
+          "bottom": 931,
+          "width": 517,
+          "height": 839
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1070168,
+          "sha256": "446cc238d817a093df169ff43cf78ffa7607c49cb5508a9b4563e08ba5d84921"
+        },
+        "shadow": {
+          "bytes": 19796,
+          "sha256": "aa7f6b2a928656c31418b1e7d7fe359e3954138ec4cf6a742e46f949dbdac879"
+        },
+        "optical": {
+          "bytes": 682916,
+          "sha256": "2d23c86cdf218e79a9fd6378299a54ccf275d0e02a9a1f9561d1885e827cf933"
+        }
+      }
+    }
+  }
+}

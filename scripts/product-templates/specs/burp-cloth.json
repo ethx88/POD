@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "burp-cloth",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/burp-cloth/front-v1.png",
+      "printQuad": {
+        "left": 0.39,
+        "top": 0.17,
+        "right": 0.61,
+        "bottom": 0.83
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/burp-cloth/back-v1.png",
+      "printQuad": {
+        "left": 0.39,
+        "top": 0.17,
+        "right": 0.61,
+        "bottom": 0.83
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "sources": [
+    {
+      "name": "luggage-strap-front",
+      "path": "assets/product-sources/luggage-strap/front.png",
+      "tool": "image_gen",
+      "description": "Original generic folded woven polyester suitcase belt, horizontal studio flat lay, native transparent cutout. Closed side release clasp at left.",
+      "width": 2172,
+      "height": 724,
+      "channels": 4,
+      "hasAlpha": true,
+      "sha256": "e37cf3c7b8c7c0aa9744e0332856c36a22d5a8d75d4503767952a74d35a4ed1d"
+    },
+    {
+      "name": "luggage-strap-back",
+      "path": "assets/product-sources/luggage-strap/back.png",
+      "tool": "image_gen",
+      "description": "Original generic folded woven polyester suitcase belt, horizontal studio flat lay, native transparent cutout. Reverse of the front reference, folded webbing above clasp.",
+      "width": 2172,
+      "height": 724,
+      "channels": 4,
+      "hasAlpha": true,
+      "sha256": "c378ef2f122ed12c7233632021cee7e22b22d9189a9f1a2ee0238bfb0125ca54"
+    }
+  ]
+}

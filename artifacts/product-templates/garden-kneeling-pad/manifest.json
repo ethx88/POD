@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "kind": "garden-kneeling-pad",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/garden-kneeling-pad.json",
+    "sha256": "0955b3d714cdb88918ced97de89a48aef346976dee356e8e80b98010c36beb5d"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/garden-kneeling-pad/front.png",
+        "sha256": "5d2e4c49a09d3dd9f50349eb85b8deabd937b3a22691a8638d9642d5704e1c4b",
+        "width": 1920,
+        "height": 960
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/garden-kneeling-pad/front.png",
+        "sha256": "5d2e4c49a09d3dd9f50349eb85b8deabd937b3a22691a8638d9642d5704e1c4b"
+      },
+      "outputDir": "artifacts/product-templates/garden-kneeling-pad/front",
+      "printQuad": {
+        "left": 0.23,
+        "top": 0.34,
+        "right": 0.87,
+        "bottom": 0.66
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6084637681159419,
+        "sourceCrop": {
+          "left": 235,
+          "top": 100,
+          "width": 1450,
+          "height": 760,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 35,
+          "discardedAlpha": {
+            "nonZeroPixels": 0,
+            "alphaSum": 0,
+            "maxAlpha": 0
+          }
+        },
+        "placement": {
+          "left": 71,
+          "top": 281,
+          "width": 882,
+          "height": 462
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 302,
+          "right": 931,
+          "bottom": 721,
+          "width": 840,
+          "height": 420
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 297474,
+          "sha256": "1b13893fbc9b08db21e1563bc6af056809cab76330a2c07a7c14f28b21f534f2"
+        },
+        "shadow": {
+          "bytes": 17534,
+          "sha256": "e0dcc8a0819bb7a9f5f194b2955983c1fb22f617eb27b15c71674d6a3a62be28"
+        },
+        "optical": {
+          "bytes": 383887,
+          "sha256": "8a631887c9ff594b85575eb2a49e4e8db72f3d7b6b250388cd292229e4e7ba4d"
+        }
+      }
+    },
+    "back": {
+      "materialType": "rubber",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/garden-kneeling-pad/back.png",
+        "sha256": "3bea1d4e39feae531faffbc48e2db9c035d71fa0dc0c628d4816082374c6c76c",
+        "width": 1920,
+        "height": 960
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/garden-kneeling-pad/back.png",
+        "sha256": "3bea1d4e39feae531faffbc48e2db9c035d71fa0dc0c628d4816082374c6c76c"
+      },
+      "outputDir": "artifacts/product-templates/garden-kneeling-pad/back",
+      "printQuad": {
+        "left": 0.23,
+        "top": 0.34,
+        "right": 0.87,
+        "bottom": 0.66
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6084637681159419,
+        "sourceCrop": {
+          "left": 235,
+          "top": 100,
+          "width": 1450,
+          "height": 760,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 35,
+          "discardedAlpha": {
+            "nonZeroPixels": 0,
+            "alphaSum": 0,
+            "maxAlpha": 0
+          }
+        },
+        "placement": {
+          "left": 71,
+          "top": 281,
+          "width": 882,
+          "height": 462
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 302,
+          "right": 931,
+          "bottom": 721,
+          "width": 840,
+          "height": 420
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 350676,
+          "sha256": "6db8577d2f2c25c8267fe56e8d1e75a5378b8f14ce0778feba4c587869ec6cdb"
+        },
+        "shadow": {
+          "bytes": 17534,
+          "sha256": "e0dcc8a0819bb7a9f5f194b2955983c1fb22f617eb27b15c71674d6a3a62be28"
+        },
+        "optical": {
+          "bytes": 462159,
+          "sha256": "f5a3977d376de970645c982114fff0f3a9dfdbfeb6341f31c55bd675ea729275"
+        }
+      }
+    }
+  }
+}

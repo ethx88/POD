@@ -1,0 +1,8 @@
+{
+  "generator": "assets/product-sources/pen-holder/render.mjs",
+  "description": "Original ray-traced generic two-compartment ceramic pen holder, 90 × 78 × 106 mm. No supplier reference.",
+  "sha256": {
+    "front": "3ec841cdc4f96181ffe4cda181616c9da2f9b3bf80372758113bd99dfd42e50a",
+    "back": "983639cbb99c4f0b84fee89675b2e9655cfe8a1759c787c1d58ee0af24bb4ae7"
+  }
+}

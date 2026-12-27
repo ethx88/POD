@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "saddle-cover",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/saddle-cover/front.png",
+      "printQuad": {
+        "left": 0.34,
+        "top": 0.6,
+        "right": 0.66,
+        "bottom": 0.8
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/saddle-cover/back.png",
+      "printQuad": {
+        "left": 0.34,
+        "top": 0.6,
+        "right": 0.66,
+        "bottom": 0.8
+      }
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import {PRODUCT_KINDS} from '../shared/product-kinds.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -206,7 +207,7 @@ test('catalog API persists seeded types, enforces revisions, and retries batches
   t.after(async () => { await app.close().catch(() => {}); await fs.rm(dataDir, { recursive: true, force: true }); });
 
   let state = await (await api(app, '/api/state')).json();
-  assert.equal(state.productTypes.length, 26);
+  assert.equal(state.productTypes.length, PRODUCT_KINDS.length);
   const seed = state.productTypes.find(type => type.kind === 'tshirt');
   assert.equal(seed.status, 'ready');
 

@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "kind": "needle-case",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/needle-case.json",
+    "sha256": "485606fbb22bcc44cd71cb0265247b66b24f623713445a0a5cfdb13a6acc644e"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/needle-case.png",
+        "sha256": "7b5f9920b0cc2e1c15008e2394cdc55da6374036fbe71fe70813d5a4fe5fd513",
+        "width": 1774,
+        "height": 887
+      },
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 887,
+        "height": 887
+      },
+      "compileSource": {
+        "path": "artifacts/product-templates/needle-case/sources/front.png",
+        "sha256": "614d93328868996fb6ee68f45ea651e227a6e23ed8bd040317de154af31703b7"
+      },
+      "outputDir": "artifacts/product-templates/needle-case/front",
+      "printQuad": {
+        "left": 0.27,
+        "top": 0.18,
+        "right": 0.606,
+        "bottom": 0.82
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 1.0548743718592963,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 887,
+          "height": 887,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 28,
+          "top": 44,
+          "width": 936,
+          "height": 936
+        },
+        "productBounds": {
+          "left": 179,
+          "top": 93,
+          "right": 844,
+          "bottom": 932,
+          "width": 666,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1316041,
+          "sha256": "2735eb1c2aa4f38c4f1a6a7fc101ba19ac43c5bb124eb7a3844ea4575904b5e4"
+        },
+        "shadow": {
+          "bytes": 21828,
+          "sha256": "edb82001ad8d91aaa17f1ee04e99626e64109137a1da7ddb11adad2e54bf00a0"
+        },
+        "optical": {
+          "bytes": 888232,
+          "sha256": "3a8b58bba9b6e6ed2c348429151dbf58578461973e140c75b96e66ee2c26127d"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/needle-case.png",
+        "sha256": "7b5f9920b0cc2e1c15008e2394cdc55da6374036fbe71fe70813d5a4fe5fd513",
+        "width": 1774,
+        "height": 887
+      },
+      "crop": {
+        "left": 887,
+        "top": 0,
+        "width": 887,
+        "height": 887
+      },
+      "compileSource": {
+        "path": "artifacts/product-templates/needle-case/sources/back.png",
+        "sha256": "fc503f92afccdcd9e3b714409e8183d717ccf2e1a816ed1e7b906f4bb5d70214"
+      },
+      "outputDir": "artifacts/product-templates/needle-case/back",
+      "printQuad": {
+        "left": 0.35,
+        "top": 0.18,
+        "right": 0.686,
+        "bottom": 0.82
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 1.056201257861635,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 887,
+          "height": 887,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 58,
+          "top": 44,
+          "width": 937,
+          "height": 937
+        },
+        "productBounds": {
+          "left": 180,
+          "top": 93,
+          "right": 844,
+          "bottom": 932,
+          "width": 665,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1306024,
+          "sha256": "37597d151d95e6e3143ca9b54d33dcdd6eea1d8aea6752c10c8f3ee853897981"
+        },
+        "shadow": {
+          "bytes": 22534,
+          "sha256": "dbe800912719be06ff6efc5005835fa5d1d36684f87ec0e67742e88693e282a6"
+        },
+        "optical": {
+          "bytes": 883607,
+          "sha256": "ea83f8230cff518e6576589bcfdebd3c52503f3f694a60211f0e7d783322da7a"
+        }
+      }
+    }
+  }
+}

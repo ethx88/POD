@@ -1,0 +1,142 @@
+{
+  "version": 3,
+  "compiler": "native-alpha-cutout",
+  "sourcePath": "assets/product-sources/pen-holder/front.png",
+  "sourceSha256": "3ec841cdc4f96181ffe4cda181616c9da2f9b3bf80372758113bd99dfd42e50a",
+  "source": {
+    "width": 1280,
+    "height": 1280,
+    "transparentPixels": 1026906,
+    "solidPixels": 609600,
+    "partialPixels": 1894,
+    "borderNonZeroPixels": 0,
+    "borderMaxAlpha": 0
+  },
+  "stage": {
+    "width": 1024,
+    "height": 1024,
+    "occupancy": 0.82,
+    "scale": 0.9227252747252747,
+    "sourceCrop": {
+      "left": 279,
+      "top": 159,
+      "width": 722,
+      "height": 956,
+      "mode": "native-alpha-content-window",
+      "framingAlphaThreshold": 2,
+      "margin": 23,
+      "discardedAlpha": {
+        "nonZeroPixels": 0,
+        "alphaSum": 0,
+        "maxAlpha": 0
+      }
+    },
+    "placement": {
+      "left": 179,
+      "top": 71,
+      "width": 666,
+      "height": 882
+    },
+    "productBounds": {
+      "left": 201,
+      "top": 92,
+      "right": 822,
+      "bottom": 931,
+      "width": 622,
+      "height": 840
+    }
+  },
+  "material": {
+    "blendMode": "source-over",
+    "colorIndependent": true,
+    "nativeAlphaDirect": true,
+    "materialType": "ceramic",
+    "shadowType": "foot",
+    "alphaWeightedBlurSigma": 22.528,
+    "whiteReference": 153,
+    "whiteReferencePercentile": 0.75,
+    "broadStructureStrength": 0.72,
+    "detailStrength": 0.28,
+    "maximumHighlight": 0.075,
+    "layerContract": {
+      "coverage": "source.png native alpha",
+      "optical": "neutral source-over response, unclipped by coverage",
+      "shadow": "black RGBA background shadow",
+      "compositeOrder": [
+        "background",
+        "shadow",
+        "product-color-and-artwork",
+        "optical",
+        "destination-in-source-alpha"
+      ]
+    }
+  },
+  "colors": {
+    "red": "#AD3B35",
+    "black": "#16191C",
+    "white": "#FFFFFF",
+    "navy": "#24394A"
+  },
+  "outputs": {
+    "source": {
+      "bytes": 326093,
+      "sha256": "db62944c629b72681a50ca6e808764c938e2182f4b1f9c76b19d81b4916cd628"
+    },
+    "backdrop": {
+      "bytes": 31254,
+      "sha256": "8acdded2993ddfdcf9021dbec3be137dd3bcf6f0279167932b821e536502a609"
+    },
+    "shadow": {
+      "bytes": 7122,
+      "sha256": "8d008b5c091309f493b657f878407a074cf7514aeb9c4131ba7d31c313b0cb59"
+    },
+    "optical": {
+      "bytes": 359840,
+      "sha256": "9e98f3320d3608e43ea65dd1e051b4b247ed659394aa7b80beff5649311aea0b"
+    },
+    "masterSource": {
+      "bytes": 340546,
+      "sha256": "4f258a9b8999a52a90d174c205997ca19c8c63f0d7a8f05667e863570362c81a"
+    },
+    "material": {
+      "bytes": 376877,
+      "sha256": "9483380c817d7ecd60bb69b7149d02a8a85a5e0c56948ea4b664a31329df35ab"
+    },
+    "masterWhite": {
+      "bytes": 208701,
+      "sha256": "ce6fdf70fa6f5ab2e8f56fa3792284b9f835468a9acaa006a61354f8cc57a67f"
+    },
+    "preview-red": {
+      "bytes": 257622,
+      "sha256": "9c992f7583600f2a4c0ac02d1a6e00c4d2d73419cb3c64141a9bea8939ba8ca2"
+    },
+    "preview-black": {
+      "bytes": 164531,
+      "sha256": "d3c26a67f98fde4b99f9f2a7d6b9a3937c174ad0d88c95391d18998c771373d3"
+    },
+    "preview-white": {
+      "bytes": 208701,
+      "sha256": "ce6fdf70fa6f5ab2e8f56fa3792284b9f835468a9acaa006a61354f8cc57a67f"
+    },
+    "preview-navy": {
+      "bytes": 202745,
+      "sha256": "c1b8f2765abda1999d959a3cbd3e8ae2c3a913f0394b9564c00a54ce01c506a8"
+    },
+    "edges-red-4x": {
+      "bytes": 38313,
+      "sha256": "f45ac674c77433e1535ca9e2e5b06a539819f8f17e5d1934973a659f4e0659df"
+    },
+    "edges-black-4x": {
+      "bytes": 27990,
+      "sha256": "ec0f8dfdae2301670d12e0f89e5a3d861a307ac2fa3b0f0e8d8f7efeb044692d"
+    },
+    "edges-white-4x": {
+      "bytes": 32322,
+      "sha256": "e0ff992c53d91f6c9648f8fade4a669a216b56c8280ca40876065e2f191e2ae4"
+    },
+    "edges-navy-4x": {
+      "bytes": 33231,
+      "sha256": "a2241b414370620939d02155782dd16ff1a2a233d62a29c5f8f302149859f15d"
+    }
+  }
+}

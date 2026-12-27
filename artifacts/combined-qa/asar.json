@@ -1,0 +1,849 @@
+{
+  "asarSha256": "545ffb580d2c16f7e0712d0d34747774074b82ae9e39bdd1bf45a446710cdab4",
+  "matched": [
+    {
+      "file": "server/shopify.mjs",
+      "sha256": "2168815dcc90126208155527bfeba9d7c6d03422b9f17523ac398ca6bd49001a"
+    },
+    {
+      "file": "dist/assets/index-C1toDniV.js",
+      "sha256": "ea4e66f404ce89a6e453442eaee2ab27413564ac0113885a7f42e7bab3b37d7a"
+    },
+    {
+      "file": "dist/assets/index-CIhdn8_U.css",
+      "sha256": "6b139301a5180271e1150fce4587fafefe15e3ffa759a57b1c7e235309d2fe15"
+    },
+    {
+      "file": "dist/mockup-templates/v4/manifest.json",
+      "sha256": "f077c9a64333d0837fd14cd571d1f625d45386d309e505823420fa4a20052e2b"
+    },
+    {
+      "file": "dist/mockup-templates/v4/tshirt.png",
+      "sha256": "2cdf67a786e430a6e50409dfd576264dc956944651ffda7805f0b6add5ac1021"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/tshirt-optical.png",
+      "sha256": "860ff0fc56cf0fe3028c6f84418ae667e9c499c685295915fca4211caf78c428"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/tshirt-source.png",
+      "sha256": "21f2156755dc957b9c459c9dd7d29ef573df8fd85eac5191ff59364568731c68"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/tshirt-shadow.png",
+      "sha256": "e80bf04e669968d815c1b3b88244ab8f0a211380c2321d7bb67c0c9e8a92c118"
+    },
+    {
+      "file": "dist/mockup-templates/v4/sweatshirt.png",
+      "sha256": "c74fe570fb5f90f97ebb012c04cfc16b999f9e259baed8661323992216be5214"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/sweatshirt-optical.png",
+      "sha256": "5807d66b3ad5317528c43b0c169fbf2e33f1ea2dde98a38a61f5448ad52b6abf"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/sweatshirt-source.png",
+      "sha256": "9899e9792bc3d49c5c53eec244c9667018452e2e9718e1b72fea14fc29dcf1df"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/sweatshirt-shadow.png",
+      "sha256": "d1a72ab10d49ca12f3eabb896b71b3e091fd77ba32bbccca7aece8445b19e34f"
+    },
+    {
+      "file": "dist/mockup-templates/v4/hoodie.png",
+      "sha256": "f75530548d2d83455f65ad9b08b7f30ee12bf88d3f6e23d79492dc395491288c"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/hoodie-optical.png",
+      "sha256": "5d97dea7fcb977592ea1dd902521a1e273fe2046ad0a2c85b4942a658db571cb"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/hoodie-source.png",
+      "sha256": "e962ceafbd317d5aa3f4533de71698750fb733d26eb5a4696335f810b3f9eb2d"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/hoodie-shadow.png",
+      "sha256": "937b20c26399805b4172e30befb757e9118c9b0e18522bd7b77eca1a63d03340"
+    },
+    {
+      "file": "dist/mockup-templates/v4/mug.png",
+      "sha256": "82b4f764f92b8f3153d3ae3dc3096acde133ec512934fb9d0e2eb53e18c175c6"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/mug-optical.png",
+      "sha256": "a885fdec33287fc9d87cc25803a320fc60536a3b99bab247eb53c28edc501326"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/mug-source.png",
+      "sha256": "8636b209b4b0dbe8499b618a4ef9dff050c07dbd93635bea617a8958bebae7f6"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/mug-shadow.png",
+      "sha256": "f6921178a255da13cf34efba8cac436a9c0808682392c7d43016a5a0479a9d33"
+    },
+    {
+      "file": "dist/mockup-templates/v4/tote.png",
+      "sha256": "58b7fc1b0f97beb271d4e4f1aaa080c24496105dae9459ab9c36b15e351d4d6e"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/tote-optical.png",
+      "sha256": "e5d66d4df83f43b3e5f0b442482ac8d314ac00cbd4b8df800aa361aff392ff0c"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/tote-source.png",
+      "sha256": "a1f201bb78f2b4347f8c7b4f7ff8b94010a2efda3ece2b800dfccb384983e564"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/tote-shadow.png",
+      "sha256": "5f25144a0309d4c9ca62d87586367df7e862adc5490bfe4a1995bae9f9fb16c4"
+    },
+    {
+      "file": "dist/mockup-templates/v4/pillow.png",
+      "sha256": "12a18dee2f0af35518a8ed8d7a5fce890b153116b49b662b0ae02b4a2d01b313"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/pillow-optical.png",
+      "sha256": "1f8f23916279a071d49b372c167833617163c70bc244a91ffbdcdee7daab67a7"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/pillow-source.png",
+      "sha256": "58b2b8a65f050e4e191e94398bba486bb9d55355d413809b4d3fcc528eecbb91"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/pillow-shadow.png",
+      "sha256": "8429ffe19168ced6ac7caa9874a4672e70a2a7c9dd8fa62152df0a3bca584ad8"
+    },
+    {
+      "file": "dist/mockup-templates/v4/blanket.png",
+      "sha256": "2c6581dadadcd24b923e8a83c92607ce6da0973577646525f9fd80919aed5d72"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/blanket-optical.png",
+      "sha256": "c77da619f6aba33fc598d5a244a6adbeeae420f3f8d996905e517c578a1a3079"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/blanket-source.png",
+      "sha256": "588a59b45687d8a34881fc19624b19c2b5f7d9eaa835e05fc376d1cead6b16c9"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/blanket-shadow.png",
+      "sha256": "ba1788307b3ab66879cadb83436f114a3c3039613faf3ebb7dfb7b82b398f20e"
+    },
+    {
+      "file": "dist/mockup-templates/v4/tumbler.png",
+      "sha256": "f310e539b5b2e8beda60b70687ee8b85dda0a78eda09a499f5924829e6262911"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/tumbler-optical.png",
+      "sha256": "020ffcdcf4adf0dbff65aa158e6e287aadfbe41a5a54f167b3a880f997f6f6c0"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/tumbler-source.png",
+      "sha256": "9b527ec3c15dc7fbc6b1fa7bde80d075b1545fccb31bf8b35e5fe59050493919"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/tumbler-shadow.png",
+      "sha256": "e132a15f5355bfb863ca07f11738676190695a2dcb2b9d8aa27a271e62989edf"
+    },
+    {
+      "file": "dist/mockup-templates/v4/water-bottle.png",
+      "sha256": "03cc99603f664c86b2680a7c1c7759ef1f15a08806f2a8d6e9fab94b0f0dcdd6"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/water-bottle-optical.png",
+      "sha256": "f964c6ef742ccce9e5c1f16b4e94b3060131e4de868e73e42eaf7db3936cd261"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/water-bottle-source.png",
+      "sha256": "de314131eb1c180c06cce277d8b0bbbe56c520f93f15340c1ef71b706d15ccc2"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/water-bottle-shadow.png",
+      "sha256": "361f3509074954958af83818fcf1d3f5b2898c963d55b1ece97990e12e0c45e2"
+    },
+    {
+      "file": "dist/mockup-templates/v4/mousepad.png",
+      "sha256": "51c39cbd567181a8fefb69b859ad5ace9349abf8f0d08123d0331e3cfda212e5"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/mousepad-optical.png",
+      "sha256": "e3074d8417b3391b087d5797e00eb89fcf90b78f828b74b3fcc728e2897078b2"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/mousepad-source.png",
+      "sha256": "e432d4ef9cd84be63528d21ea3b0a6ea3e3f0cbe0109efd4885db3a22a7ba130"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/mousepad-shadow.png",
+      "sha256": "4808589eec48433e00a70df1f28b111cd89d70f067a51ad4c61941b665dae1d2"
+    },
+    {
+      "file": "dist/mockup-templates/v4/notebook.png",
+      "sha256": "5778af80dddc4cc1824e86e3456b67351f997f55f10fc2e0beadd9320ec4c2c0"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/notebook-optical.png",
+      "sha256": "c353dbdac21a927de384fd548a93534a7dcc323aa86514b9e68d0ac456efea7c"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/notebook-source.png",
+      "sha256": "7ba6acb47a03eb8a6277f3078b6a658289bf57c2b6e93c0c949cc1ba95d6e7c8"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/notebook-shadow.png",
+      "sha256": "d8e0603ce859488c5de50951eafaba2a48a5a4c740244b13b58e2b756e19170f"
+    },
+    {
+      "file": "dist/mockup-templates/v4/phone-case.png",
+      "sha256": "e3bfeacef821c0d3dc1078407b88dc8605a292b6af9fd386ff363e7c95e240f8"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/phone-case-optical.png",
+      "sha256": "4aaab3024be37e7df92e307c0433bea2ddee80142fa660bbee892565704e9aae"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/phone-case-source.png",
+      "sha256": "53f4ce931043e1f4293dc9daf12fbd599b918e20d522012b56f2e6d730524cfb"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/phone-case-shadow.png",
+      "sha256": "c41215bf22cf04f3a394b88ffae140f87b0466874b9e4de3dc4691f891fffe79"
+    },
+    {
+      "file": "dist/mockup-templates/v4/cap.png",
+      "sha256": "c622cd4c63724976e8802385a574234be349cbeced8aa8313465f67924dee2b3"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/cap-optical.png",
+      "sha256": "f01d0b9238227f6ce9b302d47472e06e12d38cc6ea39ea503edc7d8436cf1409"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/cap-source.png",
+      "sha256": "b8787ce078aee6fb74bb2f322df8e8bac371ebe6839b2934fbd2657d6a4def75"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/cap-shadow.png",
+      "sha256": "91752b298f276a8c14dc24d57b6692dd7d5a8b075673746ae4753f1fda13515f"
+    },
+    {
+      "file": "dist/mockup-templates/v4/apron.png",
+      "sha256": "31014a5b204d211d61aca9382d652e6b9b52e0625383cc82508b21027ffa5b95"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/apron-optical.png",
+      "sha256": "4c4df5415c393b5c926b62a429f8b6bcb80814185a9d529a566def035875e501"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/apron-source.png",
+      "sha256": "865f4349112c24a7050c188e6ba545656774da1c77e17f10d0f8b7372219d6b1"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/apron-shadow.png",
+      "sha256": "9da68d622cb9b470823fd0c9d271416b7847f381f96de88f00cc88d35bc0b9d0"
+    },
+    {
+      "file": "dist/mockup-templates/v4/towel.png",
+      "sha256": "b1ae200cbd33f8c2c633e2487818dfafb3c09ccc370fda1689fd3874687e30f7"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/towel-optical.png",
+      "sha256": "a1798489425e3cbbc4c6a7cae51d6f7e55f4bc7920e07269664eb453cdee02ca"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/towel-source.png",
+      "sha256": "d5cae9df4dd21c1b4451054aa93c1d9a5ce34560c39d24ed47027626af4dbec2"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/towel-shadow.png",
+      "sha256": "80ba6bfee86c013d7e124e40083caa85390c15806675554a24d4fcc586b848ce"
+    },
+    {
+      "file": "dist/mockup-templates/v4/doormat.png",
+      "sha256": "c878f4eead439665ba7891c509d032a178749a620d48da2c8c50df06e4d2004c"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/doormat-optical.png",
+      "sha256": "7365da53c2ea1d830b60ce726370fd2a0c00d11adbd5f7100bb0e98f1305c01d"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/doormat-source.png",
+      "sha256": "b47016c089c0f2f6ceac896a906b8d158498a5fd03c104e6509997a2e2381de3"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/doormat-shadow.png",
+      "sha256": "146d771d1c0321f5391fb054fb18d584f4654d9766e41a764b222716cc92436b"
+    },
+    {
+      "file": "dist/mockup-templates/v4/coaster.png",
+      "sha256": "6d0626c7deb9747ef1e6ccb087acc5f77a24b34d4ea2d47c1dd287872d2a2426"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/coaster-optical.png",
+      "sha256": "fa55577d816cd5ba50907eb86433d63e4ebb3eb6e6c54353d0f845998bc9d6bc"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/coaster-source.png",
+      "sha256": "653efefedd0a027be87cb10fed298973212792c628c7e410828ed64e27cf6f13"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/coaster-shadow.png",
+      "sha256": "dfc76a8aceaa7bdba5c50047aabe2750229ca8f1e193e0d21dd67160fa83cd0d"
+    },
+    {
+      "file": "dist/mockup-templates/v4/canvas.png",
+      "sha256": "f081bc5aeda83d8eaeeeb1d0db0e08c656bf898123687841b2ad4def1a6d8246"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/canvas-optical.png",
+      "sha256": "bd2c0d0612d1067f3962ee6bd4c1b0421cd55d75a0696a7086152ed35bdd7afd"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/canvas-source.png",
+      "sha256": "f9aa3573ac25d40bb65b0bc20862640fba735410345f4efe0bb2e97d3ed22f09"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/canvas-shadow.png",
+      "sha256": "65ed1c743b5e34c3d443788b18218bc5471bd1ed1baa582d4bb8fd5e61ae2ac7"
+    },
+    {
+      "file": "dist/mockup-templates/v4/ornament.png",
+      "sha256": "9ca109ad0a1f497f19637f9eebc1bcc2cfbdb2bdf8b99eb7355b04656f4eff30"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/ornament-optical.png",
+      "sha256": "d1b5e94485cb36dab5ebf257b8f766dee8e5a03ba91c88255e93cbe58a5eb8db"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/ornament-source.png",
+      "sha256": "c76efdf5f43f963e466d69b2b7d98c9ef1c72a2cc6df00449d3b4ebd2373a845"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/ornament-shadow.png",
+      "sha256": "e3085e3178df5cce3da887d56bfa3f48ed4651b3040beee797268c107a4ab836"
+    },
+    {
+      "file": "dist/mockup-templates/v4/cosmetic-pouch.png",
+      "sha256": "1b183ef6d36cb75674433da2ca2bf04d58141e2c3464887ae3fa534ac9604f94"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/cosmetic-pouch-optical.png",
+      "sha256": "c6b97ed17291b67f04454b2e46f128efead2c30d8667467db1ad1db0475a32e1"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/cosmetic-pouch-source.png",
+      "sha256": "c277376533ceaf8b405d7f04056779942cda812c2270c6da6dbfc5770fb9d0e1"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/cosmetic-pouch-shadow.png",
+      "sha256": "3f4443928b88c47e1041f4c402339beebf92f7331f32f119b1f7e56374754a06"
+    },
+    {
+      "file": "dist/mockup-templates/v4/backpack.png",
+      "sha256": "75b217fa7e2fc4edd5ebfa12cc6406810c08e0df495166474a3d7c90be0c79ed"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/backpack-optical.png",
+      "sha256": "74e308c6334e1a7d9a9efb8b61486a8811fef01481a057f50d6100fff6e47308"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/backpack-source.png",
+      "sha256": "d344704ed1d1ff310cc1d9fe9cf149fc0b37f8a716d69341039f33543364925c"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/backpack-shadow.png",
+      "sha256": "2478a375f7f5fa805244de7c1ba1e8b151d6ca923837615f8983ff298f42ad73"
+    },
+    {
+      "file": "dist/mockup-templates/v4/socks.png",
+      "sha256": "e808d4016784b0f6ccf733f99a3329ded5b9f91c71d8a7acc58ed7f0f234fcb0"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/socks-optical.png",
+      "sha256": "1dc5188fefc7bb4927bca5c27cf80f1c53fa6f84a0b343dc510b032de2420054"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/socks-source.png",
+      "sha256": "70b0267d2e75194be2167cf9c1a7410aa79632e0142333742c633b1965553766"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/socks-shadow.png",
+      "sha256": "765dc19b27c89a00a0f22283358af5281bac741742854a6118e2262b1ed6e525"
+    },
+    {
+      "file": "dist/mockup-templates/v4/calendar.png",
+      "sha256": "6256cb046612ee1b82ed06f7095760571ca276039682d1889899ea2c85945ead"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/calendar-optical.png",
+      "sha256": "671dde807c19f852a0219340485214bdf9af95e9d2e2db61c5b421a244916623"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/calendar-source.png",
+      "sha256": "9420acc4ca53345001a221da306422fd9f713179476145879aaeed54c256a8fd"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/calendar-shadow.png",
+      "sha256": "4f1799f7733953ce554ccf0187ce6f0f108ce99f1474a92067ba1e60098f8674"
+    },
+    {
+      "file": "dist/mockup-templates/v4/bucket-hat.png",
+      "sha256": "0fd356695499571b1916d4b1cfc6ca9755c748a88a219a44cf7b91bb7f6eefdd"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/bucket-hat-optical.png",
+      "sha256": "a28a2f440303a0c9816df4000ee0128f607920658ebe8cb8241c8957fa796fbe"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/bucket-hat-source.png",
+      "sha256": "a55dadbd0fd1895cf52e205d4f57daf3f07709798882a2926697e3a9aa31969a"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/bucket-hat-shadow.png",
+      "sha256": "47e1e5d7ae6e67f4bf7d55db0a97cf311b9b514d342fdfa79defa755913f4de7"
+    },
+    {
+      "file": "dist/mockup-templates/v4/pet-bowl.png",
+      "sha256": "f4ea3dee840074c4808ba91c83d179ebf0b308e9645927870ac451a18f45cf70"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/pet-bowl-optical.png",
+      "sha256": "5bbe8016ba89fcc30e1b6d21fd5c3f6c821b0609cfe20b6c3c9283bc0bf83d9d"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/pet-bowl-source.png",
+      "sha256": "ff291332049da1d5d336edecd04e53e980aaa0648a5b1f30ef43377020f9d8fe"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/pet-bowl-shadow.png",
+      "sha256": "0c416eef87d303353fdec5d85162f42e4e7da42db318cb70d38572b71e14def0"
+    },
+    {
+      "file": "dist/mockup-templates/v4/pet-food-mat.png",
+      "sha256": "5eee14b68767efeffa15176adda431c2f53a59e4f1b140f008afe28e72e89cec"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/pet-food-mat-optical.png",
+      "sha256": "6f00e6f3e605715a1533af7cb394b4f42ed92850a572a8a9094aaaeac19dcb59"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/pet-food-mat-source.png",
+      "sha256": "5c76c9a57f5f17e8b7fbcc533886b434c46e37f7967b7d98073e567f7b98a441"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/pet-food-mat-shadow.png",
+      "sha256": "49e5c7d16171ee1455aafcfd169569de060383132dcdde05537be596b473bb4d"
+    },
+    {
+      "file": "dist/mockup-templates/v4/garden-kneeling-pad.png",
+      "sha256": "fe7ea8f00c29322ff3af2eec08d2994be74e41ebb7a5ef47680f54f1eb2ef3e4"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/garden-kneeling-pad-optical.png",
+      "sha256": "45a4c85a9a38b77eed7608335b58d1b731b7c9f4fa390496b685d77105d9ef12"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/garden-kneeling-pad-source.png",
+      "sha256": "8aeef897fca13643fc7fb4781016fcb05c8e87f65b6ab04ad6fbc08f017a5f9d"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/garden-kneeling-pad-shadow.png",
+      "sha256": "906d8d9e7f8aa3cf1d3131120461d28710b19bc400e9cc5b8f8848729d74ad42"
+    },
+    {
+      "file": "dist/mockup-templates/v4/guitar-strap.png",
+      "sha256": "b4f73756404648bd45dcf53faea2e9bec6a2c34a5bed86e201569c0a5c91e096"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/guitar-strap-optical.png",
+      "sha256": "72f320dd228be9682a9a874be4032891e8749cdcc1375ea13efa683de0f65e33"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/guitar-strap-source.png",
+      "sha256": "2570381dc47ba07e2b56bc43755178f2c94a3c4f3070d4f43931db53b0c6d155"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/guitar-strap-shadow.png",
+      "sha256": "2d483b026996ca2ffa4341e6cb6171018755a27bf36e17ab6037694c0d127b65"
+    },
+    {
+      "file": "dist/mockup-templates/v4/saddle-cover.png",
+      "sha256": "395de97d186647ac12fd64b303bc1cae18dd29a822ad978b3fc03cd2acc33a6e"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/saddle-cover-optical.png",
+      "sha256": "3d1c1215fdd03a3d83132c48f71a9acc78967bc89f9d024e7e8f10c0c1807227"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/saddle-cover-source.png",
+      "sha256": "af8ff7208bc9650d40bdd3937777bc4de1bb0a6d2f4e373385361a2dda2753eb"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/saddle-cover-shadow.png",
+      "sha256": "bae82979cf9a72efa539e0fb9f04dc11717128f95c99fa3799bfea5b5a1f0d22"
+    },
+    {
+      "file": "dist/mockup-templates/v4/oven-mitt.png",
+      "sha256": "263fc10bda962e51c30c32949d606b1c4285c11962ed1df0b791b5ec33f3526c"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/oven-mitt-optical.png",
+      "sha256": "63147b3d96d15384b0ba199f9d485befcb6288758dbd233976de5d43d6a66296"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/oven-mitt-source.png",
+      "sha256": "586f2767aa78501aeccf7038674bec2ae7122b41694528b308574d258c3a43de"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/oven-mitt-shadow.png",
+      "sha256": "2cc719a84488887521c69fbc04135f10056172f18200feb243def3206e8feb51"
+    },
+    {
+      "file": "dist/mockup-templates/v4/luggage-strap.png",
+      "sha256": "5d028eeb0cfbc767e7816c426210d4dd7be1c437e5a8253a2a7c89aefe81351f"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/luggage-strap-optical.png",
+      "sha256": "110ebb12f774445720923c3f957587aee390394169c61886d430992620253b31"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/luggage-strap-source.png",
+      "sha256": "1b23c2446b51560fde422eef23352f4d4e138216befb501dc88b6d16e55cffc1"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/luggage-strap-shadow.png",
+      "sha256": "dff7734c4eae30d120bb06e8638e262d92ee6fbe192ebbe747de39f6515ef288"
+    },
+    {
+      "file": "dist/mockup-templates/v4/dice-tray.png",
+      "sha256": "250dc43af5d6f9530a62cb0f08d552ce9fe9db8f8e79fe75a7615f6f7ddc2b49"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/dice-tray-optical.png",
+      "sha256": "851af0fa1acff0110400a9e13069e5f8880f794dd5f9dae7369268dbf1cb4a98"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/dice-tray-source.png",
+      "sha256": "1e3ebc9e5885011c04f56b8982174b718804f607c938e135f976f5ab6d0af5d4"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/dice-tray-shadow.png",
+      "sha256": "a8ffa7c1da4222594f4b897401d2c47938b1064acfdfafed4254f77ed4a0badb"
+    },
+    {
+      "file": "dist/mockup-templates/v4/burp-cloth.png",
+      "sha256": "1ad5134c8caed30d4c2b98b18052c9221944cbbb90a93391f96a4403702f391c"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/burp-cloth-optical.png",
+      "sha256": "ed7f7dd32f328d4c456a3e72b13bae2b599ae1f7778c0f96d2136f59acac9c8d"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/burp-cloth-source.png",
+      "sha256": "c2b655d3dfdb00a8bc9b184a2d1db367602930459164dd881f40235aa7bb64e6"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/burp-cloth-shadow.png",
+      "sha256": "3bb8e7865f9b368ca33ec8b9b72dd49838e7f75f1cc19f4be7d3a677b531d783"
+    },
+    {
+      "file": "dist/mockup-templates/v4/seat-belt-pad.png",
+      "sha256": "d1cc7381185aac5f59fef4b848403dd2863354ab47e1521d34b1c9a067c237c9"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/seat-belt-pad-optical.png",
+      "sha256": "03db770e3c71a0849c72e4909cce2ad03a0a4991699d125476b7929b955fbf93"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/seat-belt-pad-source.png",
+      "sha256": "9ae3704615de9982188ea003f39f2eb5c09fa6c66f2fb40f50cae19ccd2bf240"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/seat-belt-pad-shadow.png",
+      "sha256": "5fb4e32f93649eeb76d8330fae626b718dccb2a172d89c3c1c14f18a60b41cc5"
+    },
+    {
+      "file": "dist/mockup-templates/v4/bath-mat.png",
+      "sha256": "d1dfb8a41ef3a76ea76016a0454bb46e7045406e38165dafeac0ef6c29cb957f"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/bath-mat-optical.png",
+      "sha256": "4ade43155cad225d8ad963bc4cc5405f30362069309e253ae9808ac23a3b131f"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/bath-mat-source.png",
+      "sha256": "bffcd4668c1948825b19eaaf874864014a9368132da51589ec8ddae8e29157bf"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/bath-mat-shadow.png",
+      "sha256": "ca744a78491a699c67a8bf676b9e2493fb9e8b57fdb4e62f93ca6c086dc2fd87"
+    },
+    {
+      "file": "dist/mockup-templates/v4/book-sleeve.png",
+      "sha256": "43b44bc8e7494e198c92f20d8db0bb198124a3dc178f128648421c201196496e"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/book-sleeve-optical.png",
+      "sha256": "48099dae978dbdf84abd884e2812c5282b3e7f6b92109e7956ee70443e0f55de"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/book-sleeve-source.png",
+      "sha256": "0d932edc755592d9bc84bc02c8f88af54202317442500b220d8935ef414e0bf4"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/book-sleeve-shadow.png",
+      "sha256": "b8232f35265a434d10b7701bb9fe4448a414fe7ee971cf8b0d5f41cf85478487"
+    },
+    {
+      "file": "dist/mockup-templates/v4/yoga-mat.png",
+      "sha256": "c2840a1c23936a91418bc6e3791cce5426481cbaea609b37f4c88902e6316460"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/yoga-mat-optical.png",
+      "sha256": "f5f9e1ecb8632f53706b23f32939fb0ef6773dc574ef43beca155ecabe742817"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/yoga-mat-source.png",
+      "sha256": "8c16c6ae7f565390adeee4003960b36e8c1f92de0685f0568e3517ede67fe131"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/yoga-mat-shadow.png",
+      "sha256": "fd9876338205449316a6cae8b56689e131d1a0fd682fc676fa9a1b4218ab6c69"
+    },
+    {
+      "file": "dist/mockup-templates/v4/picnic-blanket.png",
+      "sha256": "0009bc8e901879d644da9384b7bbd4fae656518b3d56fb168d319d9852d8a23d"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/picnic-blanket-optical.png",
+      "sha256": "581e9af5eed85546a3673556cc63656813eb51dccc141e7653df5dd7d0cb0e66"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/picnic-blanket-source.png",
+      "sha256": "c6909e54e52b196e99a5c4e39a318d43d15bce96414f515882f58db08e22a8fb"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/picnic-blanket-shadow.png",
+      "sha256": "cea551e3946d7ab3041e48f579cdd9a0507ff0447afda2c3b28405cb08f03707"
+    },
+    {
+      "file": "dist/mockup-templates/v4/pen-holder.png",
+      "sha256": "e948a3a82839703353b686a43294b37485693ba1da248be5f764d7fb1bb546ed"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/pen-holder-optical.png",
+      "sha256": "9d01588ecd88c64c92c49ef249fdd01f68020ede777fe373e03a0e19e23c2696"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/pen-holder-source.png",
+      "sha256": "ec872abaa85c3d1e1346cfec6ffbb04a2b897c4d5530b3d6a1a2ba7ea9b14b09"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/pen-holder-shadow.png",
+      "sha256": "39aa5d5344d7470fbc4fa4626b52aa72b77346cfc631db4e480e0f0a41272538"
+    },
+    {
+      "file": "dist/mockup-templates/v4/camera-neck-strap.png",
+      "sha256": "2827c7809a59a7a5cfbd5d8d59c866c2d36cbdbd4ae7fec2f2cf7054576b2b14"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/camera-neck-strap-optical.png",
+      "sha256": "c94d9f12c43a30dc4560aa7c5a07a7adec2bcde7ba0965a74b3940271fa0727d"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/camera-neck-strap-source.png",
+      "sha256": "2f0defc35f6b8d49cc3e67598aa901d93f3d449ee2b6b48b04477aea5c85eee2"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/camera-neck-strap-shadow.png",
+      "sha256": "6a2901c7c8e926df94c0ee229aebb73d13a58b3f8548940af672bfba188e89ae"
+    },
+    {
+      "file": "dist/mockup-templates/v4/needle-case.png",
+      "sha256": "33197e8f00162bc2181c846915ba7aea79dc1d5320655ba98c9886148b6cc80b"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/needle-case-optical.png",
+      "sha256": "83767415de3dcfeb62e4f92cf44439be95cc5cc394ef3826178c0d20533b5c35"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/needle-case-source.png",
+      "sha256": "e66113bdf80d6a61c32596be0037f75bcce41bdec4af3c44811c26fe214f2e61"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/needle-case-shadow.png",
+      "sha256": "ebbe01f846bfba8aae8f39035f22ef78a50c1ea829147361ff555363730d5fb0"
+    },
+    {
+      "file": "dist/mockup-templates/v4/sleep-mask.png",
+      "sha256": "31aed113eb22dab5a54bbb9a1efdd63122208cc31dbac6ea3d8dd9720339b332"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/sleep-mask-optical.png",
+      "sha256": "a9d4ba2d8ac4cd53cdba81dc1aec5ccdcbdb9ef506ff9fa58c1be7166e46ac22"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/sleep-mask-source.png",
+      "sha256": "92b2abdd031822dd3a662a771b23016662419fd8fe5e03c3b9c9c2a46f995a05"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/sleep-mask-shadow.png",
+      "sha256": "cdc542c7876abcc66571997d0da0d71499ff1b338203cf4a45b09b2487f7cb58"
+    },
+    {
+      "file": "dist/mockup-templates/v4/wine-tote.png",
+      "sha256": "813b699b36f3aa59be2631ff79334790c00779ea1d4919b24c7b6c5d681a7a2f"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/wine-tote-optical.png",
+      "sha256": "85e1982640b47f305cf2de913208e71226780f846b594689eeced7f029925aef"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/wine-tote-source.png",
+      "sha256": "6a5b9059108b34b80d0d0ad23e1218b46a3a90ed2e45bc886c83d064bf36ee3a"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/wine-tote-shadow.png",
+      "sha256": "e44f30fd955327ce4195d0ff9b16dc148b77937969e2a4eced337766eea94d82"
+    },
+    {
+      "file": "dist/mockup-templates/v4/golf-towel.png",
+      "sha256": "8792149399e898ba7fdf0939471e69aaa4a7e44ecc16318cbf7c04ddcd73aacd"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/golf-towel-optical.png",
+      "sha256": "9236d32eb1ebf03924a13c1550043094d31e2ec7a4092a05b85fec6badb8f671"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/golf-towel-source.png",
+      "sha256": "5500bb0f7a715556d6e3732ac98592b575506f976fde9031f2fe0e555162a9a8"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/golf-towel-shadow.png",
+      "sha256": "86c39e63a1682ee2a44fc05daea1509ad5deaf5423af093c4ddf8598472235f0"
+    },
+    {
+      "file": "dist/mockup-templates/v4/key-rack.png",
+      "sha256": "260ec55bbb467e3c9e611caf5a0b07bb24e3c2bcf8d34f8a61ea6365c50267ba"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/key-rack-optical.png",
+      "sha256": "1b947935e45dcc7617a3d68852fa13f72ea9694fb61a0a71f3e793f014f1508f"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/key-rack-source.png",
+      "sha256": "331fcf7664d74d4754613c9b4fe584cac8d2c75143bb9009c44ad786cba65075"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/key-rack-shadow.png",
+      "sha256": "a2d1763ee2011428251798275469dc30623dc3652ed23bc666768348b20ca260"
+    },
+    {
+      "file": "dist/mockup-templates/v4/tree-skirt.png",
+      "sha256": "1e25bf4350083ad7119f1a4bb070f33cde02f2ee6258b6ee36e7eb22a22b8e16"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/tree-skirt-optical.png",
+      "sha256": "3306ff7493ed8a8beb38a6874b5d47419ce36963dfb33bc52490181844442989"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/tree-skirt-source.png",
+      "sha256": "583be0bbfbe1f456e0c8a5577534a32132702052badb8bd5fa04ff15fdaf8dab"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/tree-skirt-shadow.png",
+      "sha256": "be6adcd38a9812eacf3de2e6fa800c671624e1c3ae81d8dd06f4f704da94b34f"
+    },
+    {
+      "file": "dist/mockup-templates/v4/slide-sandals.png",
+      "sha256": "b7d32b30ad5ef3de128e50be35d999b8088647c03bc2c23cca67abe3c6314e68"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/slide-sandals-optical.png",
+      "sha256": "8d4c9481c28f574fe0a6c18fbd48401fabff30c1bc3005c32a5be1e213cd441a"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/slide-sandals-source.png",
+      "sha256": "11f1edcba60789433a055838214fab8e4077da017f147677841e8af8ff96c870"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/slide-sandals-shadow.png",
+      "sha256": "a8d1c6602a2475e437436eab1cfdab313dd57e6a3ebb0e0dc59c6bac3d3ed0e0"
+    },
+    {
+      "file": "dist/mockup-templates/v4/scrunchie.png",
+      "sha256": "12d63355f945c7f01fff78ffe59b0784a9ef01e902c2b80db145c688ed1ceef3"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/scrunchie-optical.png",
+      "sha256": "120e6a6e5fe46dfa7cc671595b8326d08f0ca4faccf6f1fcd892b4939d8c8759"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/scrunchie-source.png",
+      "sha256": "4ad5c14956af7eee07ae2f6785311eba6ebd15c407a64d029219bce257733a44"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/scrunchie-shadow.png",
+      "sha256": "9a958be604f77f55eaff38ecf447c5e6352b26433b34ab992e3364fdc0f53aab"
+    },
+    {
+      "file": "dist/mockup-templates/v4/wall-clock.png",
+      "sha256": "a7b7af955ac25f67d1fc98529a323b8b22a94142b5670cd44a45c15a10706379"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/wall-clock-optical.png",
+      "sha256": "be0081c0377cb562f2163c43bcb58ef96e51f3436efa05042bb2126b7f6b2cab"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/wall-clock-source.png",
+      "sha256": "f13d53c608ffd9f48e9e494a56eb82d9441b4a8f0ca47d660949c4d12169e774"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/wall-clock-shadow.png",
+      "sha256": "c8bb51561060404a9fbfaa615982613d30384770ad6245cf2c801f1d18b1b887"
+    },
+    {
+      "file": "dist/mockup-templates/v4/laundry-hamper.png",
+      "sha256": "883550219389b7e9ccec2e5808d9eaa185aeb43e5cfe961d7985d8633edd3428"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/laundry-hamper-optical.png",
+      "sha256": "5d1259b0a28a890b740a16781a3033fb1ae10269e86a2b62c4b2e08c7b50903a"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/laundry-hamper-source.png",
+      "sha256": "403dc4abd9c194360c0d987a7b558ac5dd11c4b1a0a525173ea77a600b966da0"
+    },
+    {
+      "file": "dist/mockup-templates/v4/layers/laundry-hamper-shadow.png",
+      "sha256": "0bdec041135e66acdecdeeb1fffba65eb4a930af38f7b23b90283a2a83a860a6"
+    },
+    {
+      "file": "dist/mockup-templates/v4/revisions/pet-bowl-r2/manifest.json",
+      "sha256": "409b96894f393c04bcaa8f950d1566ea5246bac7b4cb5bfa5cace5c4c7c3848b"
+    },
+    {
+      "file": "dist/mockup-templates/v4/revisions/pet-bowl-r2/pet-bowl.png",
+      "sha256": "dfa7651f00beffd83a73ac673ee821036d97a908bb11e9a382b624c702334689"
+    },
+    {
+      "file": "dist/mockup-templates/v4/revisions/pet-bowl-r2/layers/pet-bowl-material.png",
+      "sha256": "214e7e9359e989995cbe407167d8ec764a8e8f1ea56d129b1eae7ec78f0e7ef3"
+    },
+    {
+      "file": "dist/mockup-templates/v4/revisions/pet-bowl-r2/layers/pet-bowl-optical.png",
+      "sha256": "feda4a5f70d777e8ec235417997ab47d30f891827805a7c01ba1597753499fee"
+    },
+    {
+      "file": "dist/mockup-templates/v4/revisions/pet-bowl-r2/layers/pet-bowl-shadow.png",
+      "sha256": "2b89f8ec7265559c1ae153500277327b45a37db7cd295d469a1f25128bb5ffdd"
+    },
+    {
+      "file": "dist/mockup-templates/v4/revisions/pet-bowl-r2/layers/pet-bowl-source.png",
+      "sha256": "1afe6eccd7fd73b5a96ac5f88aebeacddf61d6bba7ba951335d5288060082a99"
+    },
+    {
+      "file": "dist/mockup-templates/v4/revisions/pet-bowl-r2/layers/pet-bowl-backdrop.png",
+      "sha256": "f30ab668b13fc6fd207a5a0fa46df5c3adcdd3422c0c72ed4738f860596ab4af"
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "burp-cloth",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/burp-cloth.json",
+    "sha256": "ab607ce352040549343969a97d28e5690442be18dd21f7dc5c95def864b0d8b9"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/burp-cloth/front-v1.png",
+        "sha256": "bfd6746078a6307ee7fc5e98dadb6f27b05fe0c8a915b8e49fa95a25276d8a9d",
+        "width": 1024,
+        "height": 1536
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/burp-cloth/front-v1.png",
+        "sha256": "bfd6746078a6307ee7fc5e98dadb6f27b05fe0c8a915b8e49fa95a25276d8a9d"
+      },
+      "outputDir": "artifacts/product-templates/burp-cloth/front",
+      "printQuad": {
+        "left": 0.39,
+        "top": 0.17,
+        "right": 0.61,
+        "bottom": 0.83
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6058297258297258,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1024,
+          "height": 1536,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 206,
+          "top": 38,
+          "width": 620,
+          "height": 931
+        },
+        "productBounds": {
+          "left": 312,
+          "top": 92,
+          "right": 709,
+          "bottom": 931,
+          "width": 398,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 610217,
+          "sha256": "684717b9bff979dcea8a9f49b31725a7c2b32d94745a483706f5332ee6504928"
+        },
+        "shadow": {
+          "bytes": 33366,
+          "sha256": "5843779c705b9cdd167fbe8de01cd797054e42c1a081fb85a74de66fb6589f6a"
+        },
+        "optical": {
+          "bytes": 512059,
+          "sha256": "72fcd54ec2d9453c1fcacc9ac6e20fe5493e74fc7f96560168a918b8b2749177"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/burp-cloth/back-v1.png",
+        "sha256": "d0062d905ca23fb05b53e7d40a7d4ef210ed2f6acf3bdacf8da56ca681c064d3",
+        "width": 1024,
+        "height": 1536
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/burp-cloth/back-v1.png",
+        "sha256": "d0062d905ca23fb05b53e7d40a7d4ef210ed2f6acf3bdacf8da56ca681c064d3"
+      },
+      "outputDir": "artifacts/product-templates/burp-cloth/back",
+      "printQuad": {
+        "left": 0.39,
+        "top": 0.17,
+        "right": 0.61,
+        "bottom": 0.83
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.6053929343907715,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1024,
+          "height": 1536,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 207,
+          "top": 39,
+          "width": 620,
+          "height": 930
+        },
+        "productBounds": {
+          "left": 311,
+          "top": 92,
+          "right": 714,
+          "bottom": 931,
+          "width": 404,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 693480,
+          "sha256": "6be285ef079af07d22e528c509705faad62f23b003913e1a856ce6693a4391e2"
+        },
+        "shadow": {
+          "bytes": 33777,
+          "sha256": "d418e3804f659b3ab61bd5b43a22537f6a14c60fc3650a015349507dc8e7e36f"
+        },
+        "optical": {
+          "bytes": 510722,
+          "sha256": "aee0c2bb18dac9697d475f8cfc4e70f984b0ab0dfdaa556a6839853f62310443"
+        }
+      }
+    }
+  }
+}

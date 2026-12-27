@@ -1,0 +1,291 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-27T06:27:30.125Z",
+  "status": "complete-inventory",
+  "contract": {
+    "provenance": "assets/product-sources/luggage-strap/provenance.json",
+    "expectedSourceCount": 2,
+    "componentAlphaThreshold": 8,
+    "solidAlphaThreshold": 240,
+    "sourceMutation": false,
+    "visualApprovalRequired": true,
+    "note": "Numerical checks flag likely defects but do not approve source quality. Review every pair and 3x edge sheet."
+  },
+  "summary": {
+    "sourceCount": 2,
+    "expectedSourceCount": 2,
+    "productCount": 1,
+    "completePairs": 1,
+    "incompletePairs": 0,
+    "errorCount": 0,
+    "warningCount": 3,
+    "numericalPass": true,
+    "visualApproval": "pending"
+  },
+  "errors": [],
+  "warnings": [
+    {
+      "source": "luggage-strap-front",
+      "severity": "warning",
+      "code": "sub-threshold-alpha-dust-on-border",
+      "pixels": 48,
+      "maximumAlpha": 1
+    },
+    {
+      "source": "luggage-strap-front",
+      "severity": "warning",
+      "code": "source-margin-below-review-target",
+      "minimumMargin": 77,
+      "minimumMarginRatio": 0.035451197053407
+    },
+    {
+      "source": "luggage-strap-back",
+      "severity": "warning",
+      "code": "source-margin-below-review-target",
+      "minimumMargin": 59,
+      "minimumMarginRatio": 0.02716390423572744
+    }
+  ],
+  "flaggedComponentEvidence": [],
+  "pairs": [
+    {
+      "kind": "luggage-strap",
+      "complete": true,
+      "views": {
+        "front": "luggage-strap-front",
+        "back": "luggage-strap-back"
+      },
+      "dimensionsMatch": true,
+      "contactSheet": "artifacts/luggage-strap/source-qa/pairs/luggage-strap-pair.png",
+      "edgeSheet": "artifacts/luggage-strap/source-qa/edges/luggage-strap-edges-3x.png"
+    }
+  ],
+  "sources": [
+    {
+      "name": "luggage-strap-front",
+      "path": "assets/product-sources/luggage-strap/front.png",
+      "expected": {
+        "sha256": "e37cf3c7b8c7c0aa9744e0332856c36a22d5a8d75d4503767952a74d35a4ed1d",
+        "width": 2172,
+        "height": 724,
+        "channels": 4,
+        "hasAlpha": true
+      },
+      "actual": {
+        "sha256": "e37cf3c7b8c7c0aa9744e0332856c36a22d5a8d75d4503767952a74d35a4ed1d",
+        "format": "png",
+        "width": 2172,
+        "height": 724,
+        "channels": 4,
+        "hasAlpha": true,
+        "bytes": 2304583
+      },
+      "alpha": {
+        "transparentPixels": 785341,
+        "solidPixels": 762256,
+        "partialPixels": 24931,
+        "pixelsAtOrAbove8": 771718,
+        "coverageAt8Ratio": 0.49074992623342795,
+        "opaqueRatio": 0.4847328632622122,
+        "fringePixels": 5315,
+        "fringeRatioOfVisible": 0.0068872308278412585,
+        "border": {
+          "nonZeroPixels": 48,
+          "pixelsAtOrAbove8": 0,
+          "maximumAlpha": 1
+        },
+        "boundsAt8": {
+          "left": 80,
+          "top": 151,
+          "right": 2094,
+          "bottom": 566,
+          "width": 2015,
+          "height": 416,
+          "marginPixels": {
+            "left": 80,
+            "top": 151,
+            "right": 77,
+            "bottom": 157
+          },
+          "marginRatios": {
+            "left": 0.03683241252302026,
+            "top": 0.2085635359116022,
+            "right": 0.035451197053407,
+            "bottom": 0.21685082872928177
+          }
+        },
+        "coreBounds": {
+          "left": 81,
+          "top": 152,
+          "right": 2093,
+          "bottom": 565,
+          "width": 2013,
+          "height": 414,
+          "marginPixels": {
+            "left": 81,
+            "top": 152,
+            "right": 78,
+            "bottom": 158
+          },
+          "marginRatios": {
+            "left": 0.03729281767955801,
+            "top": 0.20994475138121546,
+            "right": 0.03591160220994475,
+            "bottom": 0.21823204419889503
+          }
+        },
+        "fringe": {
+          "maximumExpansionPixels": 1,
+          "expansionPixels": {
+            "left": 1,
+            "top": 1,
+            "right": 1,
+            "bottom": 1
+          }
+        },
+        "components": {
+          "count": 1,
+          "main": {
+            "pixels": 771718,
+            "alphaSum": 193810615,
+            "maximumAlpha": 255,
+            "bounds": {
+              "left": 80,
+              "top": 151,
+              "right": 2094,
+              "bottom": 566
+            }
+          },
+          "disconnectedCount": 0,
+          "disconnectedPixels": 0,
+          "disconnected": [],
+          "omittedDisconnectedComponents": 0
+        }
+      },
+      "findings": [
+        {
+          "severity": "warning",
+          "code": "sub-threshold-alpha-dust-on-border",
+          "pixels": 48,
+          "maximumAlpha": 1
+        },
+        {
+          "severity": "warning",
+          "code": "source-margin-below-review-target",
+          "minimumMargin": 77,
+          "minimumMarginRatio": 0.035451197053407
+        }
+      ]
+    },
+    {
+      "name": "luggage-strap-back",
+      "path": "assets/product-sources/luggage-strap/back.png",
+      "expected": {
+        "sha256": "c378ef2f122ed12c7233632021cee7e22b22d9189a9f1a2ee0238bfb0125ca54",
+        "width": 2172,
+        "height": 724,
+        "channels": 4,
+        "hasAlpha": true
+      },
+      "actual": {
+        "sha256": "c378ef2f122ed12c7233632021cee7e22b22d9189a9f1a2ee0238bfb0125ca54",
+        "format": "png",
+        "width": 2172,
+        "height": 724,
+        "channels": 4,
+        "hasAlpha": true,
+        "bytes": 2130955
+      },
+      "alpha": {
+        "transparentPixels": 770996,
+        "solidPixels": 776083,
+        "partialPixels": 25449,
+        "pixelsAtOrAbove8": 786090,
+        "coverageAt8Ratio": 0.4998893501419371,
+        "opaqueRatio": 0.493525711465869,
+        "fringePixels": 5439,
+        "fringeRatioOfVisible": 0.0069190550700301496,
+        "border": {
+          "nonZeroPixels": 0,
+          "pixelsAtOrAbove8": 0,
+          "maximumAlpha": 0
+        },
+        "boundsAt8": {
+          "left": 81,
+          "top": 171,
+          "right": 2112,
+          "bottom": 575,
+          "width": 2032,
+          "height": 405,
+          "marginPixels": {
+            "left": 81,
+            "top": 171,
+            "right": 59,
+            "bottom": 148
+          },
+          "marginRatios": {
+            "left": 0.03729281767955801,
+            "top": 0.2361878453038674,
+            "right": 0.02716390423572744,
+            "bottom": 0.20441988950276244
+          }
+        },
+        "coreBounds": {
+          "left": 82,
+          "top": 173,
+          "right": 2111,
+          "bottom": 573,
+          "width": 2030,
+          "height": 401,
+          "marginPixels": {
+            "left": 82,
+            "top": 173,
+            "right": 60,
+            "bottom": 150
+          },
+          "marginRatios": {
+            "left": 0.037753222836095765,
+            "top": 0.23895027624309392,
+            "right": 0.027624309392265192,
+            "bottom": 0.20718232044198895
+          }
+        },
+        "fringe": {
+          "maximumExpansionPixels": 2,
+          "expansionPixels": {
+            "left": 1,
+            "top": 2,
+            "right": 1,
+            "bottom": 2
+          }
+        },
+        "components": {
+          "count": 1,
+          "main": {
+            "pixels": 786090,
+            "alphaSum": 197529246,
+            "maximumAlpha": 255,
+            "bounds": {
+              "left": 81,
+              "top": 171,
+              "right": 2112,
+              "bottom": 575
+            }
+          },
+          "disconnectedCount": 0,
+          "disconnectedPixels": 0,
+          "disconnected": [],
+          "omittedDisconnectedComponents": 0
+        }
+      },
+      "findings": [
+        {
+          "severity": "warning",
+          "code": "source-margin-below-review-target",
+          "minimumMargin": 59,
+          "minimumMarginRatio": 0.02716390423572744
+        }
+      ]
+    }
+  ]
+}

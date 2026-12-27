@@ -183,6 +183,7 @@ export function ConnectionsPage() {
                   <input value={edit.model ?? ''} onChange={(event) => setEdit({...edit, model: event.target.value})} placeholder="Model ID của provider" />
                 </label>
                 <label className="field">API key
+                  {edit.needsReconnect && <span>Cần kết nối lại trước khi dùng dịch vụ này. Có thể đóng để tiếp tục làm việc ngoại tuyến.</span>}
                   <input type="password" autoComplete="off" value={secret} onChange={(event) => setSecret(event.target.value)} placeholder={edit.hasSecret ? 'Đã có key, để trống để giữ nguyên' : 'Nhập API key'} />
                 </label>
               </>
@@ -453,7 +454,8 @@ export function StoresPage() {
               </label>
             )}
             <label className="field">{edit.authMode === 'client_credentials' ? 'Client secret' : 'Admin API access token'}
-              <input type="password" autoComplete="off" value={secret} onChange={(event) => setSecret(event.target.value)} placeholder={edit.hasSecret ? 'Để trống để giữ credential hiện tại' : 'Credential riêng của store'} />
+              {edit.needsReconnect && <span>Cần kết nối lại trước khi dùng dịch vụ này. Có thể đóng để tiếp tục làm việc ngoại tuyến.</span>}
+                  <input type="password" autoComplete="off" value={secret} onChange={(event) => setSecret(event.target.value)} placeholder={edit.hasSecret ? 'Để trống để giữ credential hiện tại' : 'Credential riêng của store'} />
             </label>
             <p className="subtle">Đổi domain, phương thức xác thực hoặc Client ID cần nhập credential mới. Token cần quyền đọc/ghi sản phẩm và đọc đơn cho tính năng tương ứng. Client credentials chỉ áp dụng khi app/store đáp ứng điều kiện Shopify.</p>
             <div className="modal-foot"><Submit busy={busy}>Lưu cửa hàng</Submit></div>

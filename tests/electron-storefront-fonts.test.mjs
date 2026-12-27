@@ -29,9 +29,9 @@ test('desktop initializes fonts before importing the server and Sharp', async ()
 
 test('native font paths resolve outside ASAR on macOS and Windows', () => {
   const { storefrontFontDirectory } = require('../electron/storefront-fonts.cjs');
-  assert.equal(storefrontFontDirectory('/Applications/POD.app/Contents/Resources/app.asar'), '/Applications/POD.app/Contents/Resources/app.asar.unpacked/assets/storefront-fonts');
+  assert.equal(storefrontFontDirectory('/Applications/POD.app/Contents/Resources/app.asar', path.posix), '/Applications/POD.app/Contents/Resources/app.asar.unpacked/assets/storefront-fonts');
   assert.equal(storefrontFontDirectory('C:\\Program Files\\POD Studio\\resources\\app.asar', path.win32), 'C:\\Program Files\\POD Studio\\resources\\app.asar.unpacked\\assets\\storefront-fonts');
-  assert.equal(storefrontFontDirectory('/dev/POD-Shopify'), '/dev/POD-Shopify/assets/storefront-fonts');
+  assert.equal(storefrontFontDirectory('/dev/POD-Shopify', path.posix), '/dev/POD-Shopify/assets/storefront-fonts');
 });
 
 test('missing packaged fonts fail startup without changing environment', async () => {

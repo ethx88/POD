@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "camera-neck-strap",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/camera-neck-strap.json",
+    "sha256": "8f3922fd8207e95a9d945d71682c4c7c539cb596db3ebc5eb7f58de421137434"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/camera-neck-strap/front.png",
+        "sha256": "6b905ba30279391c527bae32d9a0059995eb37df5dd60ced1f716df6ebe0c4d1",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/camera-neck-strap/front.png",
+        "sha256": "6b905ba30279391c527bae32d9a0059995eb37df5dd60ced1f716df6ebe0c4d1"
+      },
+      "outputDir": "artifacts/product-templates/camera-neck-strap/front",
+      "printQuad": {
+        "left": 0.23,
+        "top": 0.185,
+        "right": 0.77,
+        "bottom": 0.265
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.708590717299578,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 69,
+          "top": 35,
+          "width": 889,
+          "height": 889
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 167,
+          "right": 932,
+          "bottom": 857,
+          "width": 841,
+          "height": 691
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 430785,
+          "sha256": "1c6aed392eee39f46e7c380ce08afeafd47549c0d9bd58b66494101e8b873b87"
+        },
+        "shadow": {
+          "bytes": 40076,
+          "sha256": "655801e3b2e10220930d729f01d43786399d46fdc1480fbfa4c1f93435d6b294"
+        },
+        "optical": {
+          "bytes": 308931,
+          "sha256": "0164d750f1ca5edbc6fe407a80ad69c8faf9e0dd6b5664b36b85d2a70bb1d0a7"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/camera-neck-strap/back.png",
+        "sha256": "5ceabb1b5a859ed87d36fa1b92a449185c05d551141701b1c3f90836ac92d6a9",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/camera-neck-strap/back.png",
+        "sha256": "5ceabb1b5a859ed87d36fa1b92a449185c05d551141701b1c3f90836ac92d6a9"
+      },
+      "outputDir": "artifacts/product-templates/camera-neck-strap/back",
+      "printQuad": {
+        "left": 0.23,
+        "top": 0.185,
+        "right": 0.77,
+        "bottom": 0.265
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7038390611902766,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 72,
+          "top": 38,
+          "width": 883,
+          "height": 883
+        },
+        "productBounds": {
+          "left": 93,
+          "top": 167,
+          "right": 931,
+          "bottom": 856,
+          "width": 839,
+          "height": 690
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 443178,
+          "sha256": "6b79ccc3343c4128168e393f804611a11bff28327159abf736df06d1455009de"
+        },
+        "shadow": {
+          "bytes": 40299,
+          "sha256": "e8287f897613fe0a34e47d9703411c9c50c7ab365a76d9dc300f6a20f29ef3a0"
+        },
+        "optical": {
+          "bytes": 301382,
+          "sha256": "0f3bf3d280dac135d644acd66e74680a086021267cc21f28ca6544804d08afa9"
+        }
+      }
+    }
+  }
+}

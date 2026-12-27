@@ -211,7 +211,15 @@ test('cancelling before ACP registration does not spawn the provider', async () 
   await fs.rm(dataDir, { recursive: true, force: true });
 });
 
-const FAKE_ACP_AGENT = path.resolve('tests/fixtures/fake-acp-agent.mjs');
+// These adapters must never inherit credentials from the developer's profile.
+const isolatedCodexHome=await fs.mkdtemp(path.join(os.tmpdir(),'pod-fake-home-'));
+const previousHome=process.env.CODEX_HOME;
+process.env.CODEX_HOME=isolatedCodexHome;
+test.after(async()=>{
+  if(previousHome===undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME=previousHome;
+  await fs.rm(isolatedCodexHome,{recursive:true,force:true});
+});
+const FAKE_ACP_AGENT = new URL('./fixtures/fake-acp-agent.mjs',import.meta.url).href;
 
 function memoryStore(dataDir) {
   const records = new Map();

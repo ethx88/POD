@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "wall-clock",
+  "materialType": "polymer-dial",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/wall-clock/front.png",
+      "printQuad": {
+        "left": 0.32,
+        "top": 0.55,
+        "right": 0.68,
+        "bottom": 0.73
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/wall-clock/back.png",
+      "printQuad": {
+        "left": 0.32,
+        "top": 0.55,
+        "right": 0.68,
+        "bottom": 0.73
+      }
+    }
+  }
+}

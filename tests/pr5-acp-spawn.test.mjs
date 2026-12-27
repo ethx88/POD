@@ -42,7 +42,7 @@ for (const failure of ['ENOENT', 'EACCES']) {
       console.log('HOST_ALIVE_AFTER_FAILURES');
     `;
     const started = Date.now();
-    const result = await run(process.execPath, ['--input-type=module', '-e', script], {timeout: 6000});
+    const result = await run(process.execPath, ['--input-type=module', '-e', script], {timeout: 6000,env:{...process.env,CODEX_HOME:path.join(directory,'fixture-home')}});
     assert.match(result.stdout, /HOST_ALIVE_AFTER_FAILURES/);
     assert.ok(Date.now() - started < 5000, 'spawn errors settle before the 15/30 second ACP timeout');
     assert.doesNotMatch(result.stderr, /Unhandled|unhandled/i);

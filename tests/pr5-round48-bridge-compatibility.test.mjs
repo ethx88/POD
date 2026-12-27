@@ -6,7 +6,7 @@ import os from 'node:os';
 import http from 'node:http';
 import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import sharp from 'sharp';
 import {createStorage} from '../server/storage.mjs';
 import {createStorefrontHandler,publishRemoteTemplate} from '../server/storefront.mjs';
@@ -14,7 +14,7 @@ import {createProductType,createCatalogProduct} from '../shared/catalog.mjs';
 const legacyRevision='db175330740d80ca7706dcc76fe32f451c3d7e60';
 async function fixture(t,legacy=true,capability){
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'round48-compat-')),local=await createStorage({dataDir:path.join(dir,'local')}),store=await createStorage({dataDir:path.join(dir,'remote')}),requests=[];let factory=createStorefrontHandler;
- if(legacy){const original=new URL('../server/storefront.mjs',import.meta.url),require=createRequire(import.meta.url);let source=execFileSync('git',['show',legacyRevision+':server/storefront.mjs'],{cwd:path.dirname(path.dirname(original.pathname)),encoding:'utf8'});source=source.replace(/from '(\.[^']+)'/g,(_,relative)=>`from '${new URL(relative,original).href}'`).replace("from 'sharp'",`from '${pathToFileURL(require.resolve('sharp')).href}'`).replace(/new URL\('(\.[^']+)', import.meta.url\)/g,(_,relative)=>`new URL('${new URL(relative,original).href}')`);const file=path.join(dir,'legacy.mjs');await fs.writeFile(file,source);factory=(await import(pathToFileURL(file))).createStorefrontHandler;}
+ if(legacy){const original=new URL('../server/storefront.mjs',import.meta.url),require=createRequire(import.meta.url);let source=execFileSync('git',['show',legacyRevision+':server/storefront.mjs'],{cwd:path.dirname(path.dirname(fileURLToPath(original))),encoding:'utf8'});source=source.replace(/from '(\.[^']+)'/g,(_,relative)=>`from '${new URL(relative,original).href}'`).replace("from 'sharp'",`from '${pathToFileURL(require.resolve('sharp')).href}'`).replace(/new URL\('(\.[^']+)', import.meta.url\)/g,(_,relative)=>`new URL('${new URL(relative,original).href}')`);const file=path.join(dir,'legacy.mjs');await fs.writeFile(file,source);factory=(await import(pathToFileURL(file))).createStorefrontHandler;}
  const handler=factory({store,publicBaseUrl:'https://custom.example',adminToken:'compat-token'});const server=http.createServer(async(req,res)=>{requests.push({method:req.method,path:req.url});if(capability&&req.url==='/api/customize/admin/bridge-capabilities'){res.writeHead(capability.status,{'content-type':'application/json'}).end(JSON.stringify(capability.body));return;}try{if(!await handler(req,res,new URL(req.url,'http://localhost')))res.writeHead(404).end();}catch(error){res.writeHead(error.status||500,{'content-type':'application/json'}).end(JSON.stringify({error:error.message}));}});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await local.close();await store.close();await fs.rm(dir,{recursive:true,force:true});});return {dir,local,store,requests,remote:{origin:`http://127.0.0.1:${server.address().port}`,token:'compat-token'}};
 }
 async function artwork(width=8,height=8){const raw=Buffer.alloc(width*height*4);let state=19;for(let i=0;i<raw.length;i++){state^=state<<13;state^=state>>>17;state^=state<<5;raw[i]=state&255;}return sharp(raw,{raw:{width,height,channels:4}}).png().toBuffer();}

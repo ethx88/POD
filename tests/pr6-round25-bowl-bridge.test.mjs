@@ -3,16 +3,16 @@ import test from 'node:test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import sharp from 'sharp';
 import {getSurfaceConfig} from '../src/lib/product-surfaces.mjs';
 const secret='round25-bowl-bridge-fixture-secret-32';
 async function fixture(t){
  const repo=fileURLToPath(new URL('../',import.meta.url)),root=await fs.mkdtemp(path.join(os.tmpdir(),'pod-r25-bowl-'));
  for(const dir of ['server','shared','src/lib'])await fs.cp(path.join(repo,dir),path.join(root,dir),{recursive:true});
- await fs.symlink(path.join(repo,'node_modules'),path.join(root,'node_modules'));
+ await fs.symlink(path.join(repo,'node_modules'),path.join(root,'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
  for(const revision of [undefined,'pet-bowl-r2']){const config=getSurfaceConfig('pet-bowl','front',revision);for(const[field,color]of [['templateUrl','#808080'],['coverageLayerUrl','#ffffff'],['materialLayerUrl',revision?'#ff0000':'#00000000'],['shadowLayerUrl','#00000000']]){const file=path.join(root,'public',config[field]);await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,await sharp({create:{width:640,height:320,channels:4,background:color}}).png().toBuffer());}}
- const {startServer}=await import(path.join(root,'server/index.mjs')),{startStorefrontServer}=await import(path.join(root,'server/storefront-cli.mjs')),{renderArtwork}=await import(path.join(root,'server/storefront.mjs'));
+ const {startServer}=await import(pathToFileURL(path.join(root,'server/index.mjs')).href),{startStorefrontServer}=await import(pathToFileURL(path.join(root,'server/storefront-cli.mjs')).href),{renderArtwork}=await import(pathToFileURL(path.join(root,'server/storefront.mjs')).href);
  const app=await startServer({dataDir:path.join(root,'desktop')}),remote=await startStorefrontServer({dataDir:path.join(root,'remote'),port:0,publicBaseUrl:'https://bowl.example',adminToken:secret,encryptionKey:'ab'.repeat(32)});
  const nativeFetch=globalThis.fetch,payloads=[];
  globalThis.fetch=async(url,options)=>{if(String(url).startsWith('https://bowl.example/')){if(String(url).endsWith('/import-publish'))payloads.push(JSON.parse(options.body));return nativeFetch(String(url).replace('https://bowl.example',`http://127.0.0.1:${remote.port}`),options);}return nativeFetch(url,options);};

@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 export async function verifyNativeSnapshotPackage(archive, outputDirectory) {
   archive = await realpath(path.resolve(archive));
-  const entries = listPackage(archive);
+  const entries = listPackage(archive).map(entry => entry.split(path.sep).join('/'));
   const files = ['dist/mockup-templates/v4/manifest.json', ...PHOTO_PRODUCT_KINDS.flatMap(kind => [
     `dist/mockup-templates/v4/${kind}.png`,
     ...['source', 'shadow', 'optical'].map(layer => `dist/mockup-templates/v4/layers/${kind}-${layer}.png`),
@@ -24,14 +24,14 @@ export async function verifyNativeSnapshotPackage(archive, outputDirectory) {
   for (const file of files) {
     assert.ok(entries.includes(`/${file}`), `Missing archive entry: ${file}`);
     const original = await readFile(path.join(repo, 'public', file.slice('dist/'.length)));
-    const packed = extractFile(archive, file);
+    const packed = extractFile(archive, path.normalize(file));
     assert.equal(hash(packed), hash(original), `Packaged asset differs: ${file}`);
     assets.push({ file, sha256: hash(packed) });
   }
   assert.ok(!entries.some(file => /dist\/mockup-templates\/(?:v3\/|layers\/|[^/]+\.(?:png|svg)$)/.test(file)), 'Legacy template assets are bundled');
   assert.ok(!entries.some(file => /\.glb$/i.test(file)), 'Legacy GLB assets are bundled');
   for (const file of ['server/native-snapshot.mjs', 'src/lib/product-surfaces.mjs']) {
-    assert.equal(hash(extractFile(archive, file)), hash(await readFile(path.join(repo, file))), `Stale runtime: ${file}`);
+    assert.equal(hash(extractFile(archive, path.normalize(file))), hash(await readFile(path.join(repo, file))), `Stale runtime: ${file}`);
   }
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'pod-native-asar-'));
   try {
@@ -68,7 +68,7 @@ export async function verifyNativeSnapshotPackage(archive, outputDirectory) {
           await fs.mkdir(path.dirname(path.join(missing,file)),{recursive:true});
           await fs.writeFile(path.join(missing,file),await fs.readFile(path.join(archive,file)));
         }
-        await fs.symlink(archive+'.unpacked/node_modules',path.join(missing,'node_modules'));
+        await fs.symlink(archive+'.unpacked/node_modules',path.join(missing,'node_modules'),process.platform==='win32'?'junction':'dir');
         const isolated=await import(pathToFileURL(path.join(missing,'server/native-snapshot.mjs')));
         await assert.rejects(isolated.renderNativeSnapshotView({kind:'tshirt',exportWidth:320,exportHeight:320},'front',input),/Missing native snapshot asset: \\/mockup-templates\\/v4\\/tshirt.png/);
         console.log(JSON.stringify({sharpPath,renders:results,missingAssetRejected:true}));app.exit(0);

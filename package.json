@@ -8,12 +8,14 @@
   "author": "POD Studio",
   "scripts": {
     "dev": "concurrently -k \"node server/dev.mjs\" \"vite --host 127.0.0.1\"",
-    "desktop": "electron .",
-    "build": "tsc --noEmit && vite build",
+    "desktop": "node scripts/desktop.mjs",
+    "native:build": "node scripts/build-workspace.mjs",
+    "build": "npm run build:ui && node scripts/build-desktop.mjs",
+    "build:ui": "tsc --noEmit && vite build",
     "test": "node --test tests/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "package:mac": "node scripts/package-macos-local.mjs",
-    "package:win": "npm run build && electron-builder --win zip --x64",
+    "package:win": "npm run build:ui && node scripts/build-workspace.mjs --zip",
     "sign:mac": "node scripts/sign-macos.mjs"
   },
   "dependencies": {
@@ -83,11 +85,6 @@
       "category": "public.app-category.graphics-design",
       "target": [
         "dir"
-      ]
-    },
-    "win": {
-      "target": [
-        "zip"
       ]
     },
     "beforePack": "./scripts/prepare-native.cjs",

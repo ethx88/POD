@@ -1,0 +1,7 @@
+# Garden kneeling pad
+
+The generic seed is `generic-garden-kneeling-pad`. Its example size is 46 × 23 cm with a 360 × 180 mm front print canvas, a 5 mm safe inset and three default colors. The print region starts to the right of the hand grip. The textured rubber reverse is for preview only. Dimensions and price are editable examples without supplier attribution.
+
+The original orthographic render in `assets/product-sources/garden-kneeling-pad/render.mjs` generates both native RGBA sources from the same padded body with a through-slot, edge binding, woven face and textured tread. Run it with Node from the repository root. Compile with `node scripts/product-templates/build.mjs --spec scripts/product-templates/specs/garden-kneeling-pad.json`. Keep JSON inputs and manifests in LF and repository paths slash-separated for hash verification.
+
+The WebPs and webp-qa.json record local Electron renderer checks based on scripts/qa/expansion-render.cjs. The selected seed received a 2:1 GROW test chart. The chart is QA artwork only. Both views used white on dark gray, black on light gray, navy on orange and red on blue. Red is an additional renderer stress test. Each 1024 px canvas was exported using canvasToBlob at 0.92 quality and decoded to compare RGB values. The reverse was checked again with legacy artwork to confirm it stayed blank. The slot and outer edge were inspected at native size and 3× magnification.

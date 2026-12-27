@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "kind": "slide-sandals",
+  "materialType": "polymer",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/slide-sandals.json",
+    "sha256": "daf3bed618a1a7892022154104199d44a617a1a2ad461c262b7d1c14c83e8edf"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "polymer",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/slide-sandals/front.png",
+        "sha256": "1574b99ad20cd557d6bf49283c0c5725d4b392be5806c96d0d181e4ecd1097a4",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/slide-sandals/front.png",
+        "sha256": "1574b99ad20cd557d6bf49283c0c5725d4b392be5806c96d0d181e4ecd1097a4"
+      },
+      "outputDir": "artifacts/product-templates/slide-sandals/front",
+      "printQuad": {
+        "left": 0.14,
+        "top": 0.29,
+        "right": 0.38,
+        "bottom": 0.43
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7682342177493138,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 31,
+          "top": 23,
+          "width": 963,
+          "height": 963
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 97,
+          "right": 931,
+          "bottom": 925,
+          "width": 840,
+          "height": 829
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 953713,
+          "sha256": "8d7b926ac8bbc56102bd4b481544dcb6b00c516e2e215bd29e299c872f4532a9"
+        },
+        "shadow": {
+          "bytes": 48790,
+          "sha256": "b9c872c8f84d3a690219112149a9582f16976342d5a7d653a333c9f2e5bb2f6e"
+        },
+        "optical": {
+          "bytes": 656166,
+          "sha256": "922c5aaf5aaaf3ff371bf657e05494ee70ae349467526876494d058478b79483"
+        }
+      }
+    },
+    "back": {
+      "materialType": "polymer",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/slide-sandals/back.png",
+        "sha256": "78518edc97d577534a6ede92d7185b825d16ddff04a67388890c56ef5f3619c3",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/slide-sandals/back.png",
+        "sha256": "78518edc97d577534a6ede92d7185b825d16ddff04a67388890c56ef5f3619c3"
+      },
+      "outputDir": "artifacts/product-templates/slide-sandals/back",
+      "printQuad": null,
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7668310502283104,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 1254,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 32,
+          "top": 24,
+          "width": 962,
+          "height": 962
+        },
+        "productBounds": {
+          "left": 93,
+          "top": 96,
+          "right": 932,
+          "bottom": 927,
+          "width": 840,
+          "height": 832
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 1020766,
+          "sha256": "ceef6e569af0423c823fdfe4fa6112c0a0b8b39fadbabdb9f6e0ba6f839f1505"
+        },
+        "shadow": {
+          "bytes": 49172,
+          "sha256": "d77bf308f7ddbfab4006d322c412e299bb9fe7d882c412db73e4e3a4e60cdb41"
+        },
+        "optical": {
+          "bytes": 711461,
+          "sha256": "f5e46099bc7e91ff891512a3b9932455473db58e5a7e17acf2153d4fcfaef4a3"
+        }
+      }
+    }
+  }
+}

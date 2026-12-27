@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "kind": "yoga-mat",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/yoga-mat.json",
+    "sha256": "22465cce68a84f055541b4cf94de12d48202a301dd913ce4ed2eb2e215401a33"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/yoga-mat/front.png",
+        "sha256": "151167a230e48815818ccb7f7b030dfd46d361e47ffb234306c273109868f7df",
+        "width": 820,
+        "height": 2440
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/yoga-mat/front.png",
+        "sha256": "151167a230e48815818ccb7f7b030dfd46d361e47ffb234306c273109868f7df"
+      },
+      "outputDir": "artifacts/product-templates/yoga-mat/front",
+      "printQuad": {
+        "left": 0.375,
+        "top": 0.125,
+        "right": 0.625,
+        "bottom": 0.875
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.45834061135371174,
+        "sourceCrop": {
+          "left": 58,
+          "top": 258,
+          "width": 704,
+          "height": 1924,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 46,
+          "discardedAlpha": {
+            "nonZeroPixels": 0,
+            "alphaSum": 0,
+            "maxAlpha": 0
+          }
+        },
+        "placement": {
+          "left": 351,
+          "top": 71,
+          "width": 323,
+          "height": 882
+        },
+        "productBounds": {
+          "left": 372,
+          "top": 92,
+          "right": 652,
+          "bottom": 931,
+          "width": 281,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 233765,
+          "sha256": "871447d122d230cf96050942f073c1e437e30931f7929e908995b058358b2f43"
+        },
+        "shadow": {
+          "bytes": 12462,
+          "sha256": "a928d95a7e07f73988eeb24768457a5f5b49687aa890fc955b478c78d561900d"
+        },
+        "optical": {
+          "bytes": 328438,
+          "sha256": "2d60bda8da2888b821763d0ed9f02fc428a0c35da0d728bb8f2aa47bbf973aff"
+        }
+      }
+    },
+    "back": {
+      "materialType": "rubber",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/yoga-mat/back.png",
+        "sha256": "fae1cfabf7928586f72049a5a22dbfb28c2237bbc26cc4f832470d05b89873fc",
+        "width": 820,
+        "height": 2440
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/yoga-mat/back.png",
+        "sha256": "fae1cfabf7928586f72049a5a22dbfb28c2237bbc26cc4f832470d05b89873fc"
+      },
+      "outputDir": "artifacts/product-templates/yoga-mat/back",
+      "printQuad": {
+        "left": 0.375,
+        "top": 0.125,
+        "right": 0.625,
+        "bottom": 0.875
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.45834061135371174,
+        "sourceCrop": {
+          "left": 58,
+          "top": 258,
+          "width": 704,
+          "height": 1924,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 46,
+          "discardedAlpha": {
+            "nonZeroPixels": 0,
+            "alphaSum": 0,
+            "maxAlpha": 0
+          }
+        },
+        "placement": {
+          "left": 351,
+          "top": 71,
+          "width": 323,
+          "height": 882
+        },
+        "productBounds": {
+          "left": 372,
+          "top": 92,
+          "right": 652,
+          "bottom": 931,
+          "width": 281,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 253029,
+          "sha256": "c164965511c7887b8960635672a90b2afacf202d28cf46a4a8385b6f72d696d7"
+        },
+        "shadow": {
+          "bytes": 12462,
+          "sha256": "a928d95a7e07f73988eeb24768457a5f5b49687aa890fc955b478c78d561900d"
+        },
+        "optical": {
+          "bytes": 351355,
+          "sha256": "c52e585f5783450724016ac63253a691a80460682cfe215436fddd2c68a676cd"
+        }
+      }
+    }
+  }
+}

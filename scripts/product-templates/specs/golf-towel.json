@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "kind": "golf-towel",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/golf-towel/diptych-v1.png",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 768,
+        "height": 1024
+      },
+      "printQuad": {
+        "left": 0.3,
+        "top": 0.22,
+        "right": 0.7,
+        "bottom": 0.86
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/golf-towel/diptych-v1.png",
+      "crop": {
+        "left": 768,
+        "top": 0,
+        "width": 768,
+        "height": 1024
+      },
+      "printQuad": {
+        "left": 0.3,
+        "top": 0.22,
+        "right": 0.7,
+        "bottom": 0.86
+      }
+    }
+  }
+}

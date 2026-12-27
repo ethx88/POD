@@ -1,0 +1,27 @@
+{
+  "description": "Generic overhead microfiber bath mat with a recessed double border. The unprinted rubber reverse was generated separately using the face as reference. Both files retain native RGBA.",
+  "sources": [
+    {
+      "name": "bath-mat-front",
+      "original": "exec-f043daba-21fa-44d2-8a2a-733f3cdf4960.png",
+      "path": "assets/product-sources/bath-mat/front.png",
+      "tool": "image_gen",
+      "sha256": "8093fb44f86dd0be757c386cccedbb4c79b47f5f7c216f6df65f3c276f8fe9c5",
+      "width": 1586,
+      "height": 992,
+      "channels": 4,
+      "hasAlpha": true
+    },
+    {
+      "name": "bath-mat-back",
+      "original": "exec-b9da8eab-1d30-429b-a69f-a6bd3f28a51d.png",
+      "path": "assets/product-sources/bath-mat/back.png",
+      "tool": "image_gen",
+      "sha256": "b9e1bb879470cadfa872c13f56b590db70103581da65ea1850b5e48e1ab47029",
+      "width": 1633,
+      "height": 963,
+      "channels": 4,
+      "hasAlpha": true
+    }
+  ]
+}

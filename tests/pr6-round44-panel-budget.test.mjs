@@ -26,7 +26,7 @@ test('runtime direct front export budgets only the requested view, and unknown v
 });
 
 test('calendar thirteen pages remain selectable alternatives, wrap canvas is decoded once for both views, and all registry defaults validate',async t=>{
- for(const kind of PRODUCT_KINDS)validateProductType(createProductType(kind));assert.equal(PRODUCT_KINDS.length,26);
+ for(const kind of PRODUCT_KINDS)validateProductType(createProductType(kind));assert.equal(new Set(PRODUCT_KINDS).size,PRODUCT_KINDS.length);
  const f=await imageStore(t),calendar=createCatalogProduct(createProductType('calendar'),{id:'design',title:'Calendar',imageUrl:'/assets/art'},{id:'calendar'});calendar.exportWidth=calendar.exportHeight=320;calendar.catalog.selectedSurfaceId='month-06';const before=structuredClone(calendar);const output=await renderArtwork(f.store,{product:calendar,slots:[]},{});assert.equal(f.reads,1);assert.deepEqual([(await sharp(output).metadata()).width,(await sharp(output).metadata()).height],[320,320]);assert.equal(calendar.catalog.typeSnapshot.surfaces.length,13);assert.deepEqual(calendar,before);
  const wrap=createCatalogProduct(createProductType('pet-bowl'),{id:'design',title:'Wrap',imageUrl:'/assets/art'},{id:'wrap'});wrap.exportWidth=wrap.exportHeight=320;const readBefore=f.reads;const native=await renderArtwork(f.store,{product:wrap,slots:[]},{});assert.equal(f.reads-readBefore,1);assert.deepEqual([(await sharp(native).metadata()).width,(await sharp(native).metadata()).height],[640,320]);
 });

@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "kind": "wall-clock",
+  "materialType": "polymer-dial",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/wall-clock.json",
+    "sha256": "5eaa351ae263c808a9f78b0f8151065b3bacdac52f5be6c5d5ba8fb3a9ae3c23"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "polymer-dial",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/wall-clock/front.png",
+        "sha256": "6da18001202670d622b78d709710f9f6f02aa491e5b00fa3570be7846c3e3d37",
+        "width": 1400,
+        "height": 1400
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/wall-clock/front.png",
+        "sha256": "6da18001202670d622b78d709710f9f6f02aa491e5b00fa3570be7846c3e3d37"
+      },
+      "outputDir": "artifacts/product-templates/wall-clock/front",
+      "printQuad": {
+        "left": 0.32,
+        "top": 0.55,
+        "right": 0.68,
+        "bottom": 0.73
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.83968,
+        "sourceCrop": {
+          "left": 175,
+          "top": 175,
+          "width": 1050,
+          "height": 1050,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 25,
+          "discardedAlpha": {
+            "nonZeroPixels": 0,
+            "alphaSum": 0,
+            "maxAlpha": 0
+          }
+        },
+        "placement": {
+          "left": 71,
+          "top": 71,
+          "width": 882,
+          "height": 882
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 92,
+          "right": 931,
+          "bottom": 931,
+          "width": 840,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 230636,
+          "sha256": "82615d9b296db2662ab2150f6b5137eab488cf9d0e054fcd56e03d74b46a4d4a"
+        },
+        "shadow": {
+          "bytes": 35635,
+          "sha256": "c04a412c9cdb50ab557ed711971832c53fa7d5c1705489373224f92a62163b4d"
+        },
+        "optical": {
+          "bytes": 315565,
+          "sha256": "51400ad6b61c7ac56369a417f2edcf7b47fb16024bc0b1d0af9ab80c24ecb531"
+        }
+      }
+    },
+    "back": {
+      "materialType": "polymer-dial",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/wall-clock/back.png",
+        "sha256": "65326692946cb19928056c30dc3c647c61b8d68373210eea458062dd625dae76",
+        "width": 1400,
+        "height": 1400
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/wall-clock/back.png",
+        "sha256": "65326692946cb19928056c30dc3c647c61b8d68373210eea458062dd625dae76"
+      },
+      "outputDir": "artifacts/product-templates/wall-clock/back",
+      "printQuad": {
+        "left": 0.32,
+        "top": 0.55,
+        "right": 0.68,
+        "bottom": 0.73
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.83968,
+        "sourceCrop": {
+          "left": 175,
+          "top": 175,
+          "width": 1050,
+          "height": 1050,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 25,
+          "discardedAlpha": {
+            "nonZeroPixels": 0,
+            "alphaSum": 0,
+            "maxAlpha": 0
+          }
+        },
+        "placement": {
+          "left": 71,
+          "top": 71,
+          "width": 882,
+          "height": 882
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 92,
+          "right": 931,
+          "bottom": 931,
+          "width": 840,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 158776,
+          "sha256": "b4e70ff0c38ec1d69af443893d37acee7460c7ec70c1a85af523290c28548de3"
+        },
+        "shadow": {
+          "bytes": 35635,
+          "sha256": "c04a412c9cdb50ab557ed711971832c53fa7d5c1705489373224f92a62163b4d"
+        },
+        "optical": {
+          "bytes": 235665,
+          "sha256": "798e0cd7d48e2e3638cc71e30baa42882e4a97cf5441667a95236bbe9e7c45b3"
+        }
+      }
+    }
+  }
+}

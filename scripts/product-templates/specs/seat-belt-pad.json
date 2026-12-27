@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "kind": "seat-belt-pad",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/seat-belt-pad/v1.png",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 631,
+        "height": 1246
+      },
+      "printQuad": {
+        "left": 0.41,
+        "top": 0.156,
+        "right": 0.59,
+        "bottom": 0.844
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/seat-belt-pad/v1.png",
+      "crop": {
+        "left": 631,
+        "top": 0,
+        "width": 632,
+        "height": 1246
+      },
+      "printQuad": {
+        "left": 0.404,
+        "top": 0.156,
+        "right": 0.5,
+        "bottom": 0.844
+      }
+    }
+  }
+}

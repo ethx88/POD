@@ -1,0 +1,90 @@
+[
+  {
+    "kind": "tree-skirt",
+    "view": "front",
+    "color": "#ffffff",
+    "background": "#28282a",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 4371,
+    "exportMeanError": 1.1687602996826172
+  },
+  {
+    "kind": "tree-skirt",
+    "view": "back",
+    "color": "#ffffff",
+    "background": "#28282a",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 4393,
+    "exportMeanError": 1.1253995895385742
+  },
+  {
+    "kind": "tree-skirt",
+    "view": "front",
+    "color": "#101010",
+    "background": "#f4f2ee",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 4395,
+    "exportMeanError": 0.7721544901529948
+  },
+  {
+    "kind": "tree-skirt",
+    "view": "back",
+    "color": "#101010",
+    "background": "#f4f2ee",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 4416,
+    "exportMeanError": 0.6986608505249023
+  },
+  {
+    "kind": "tree-skirt",
+    "view": "front",
+    "color": "#b5162b",
+    "background": "#017582",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 4601,
+    "exportMeanError": 1.299054781595866
+  },
+  {
+    "kind": "tree-skirt",
+    "view": "back",
+    "color": "#b5162b",
+    "background": "#017582",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 4644,
+    "exportMeanError": 1.12469482421875
+  },
+  {
+    "kind": "tree-skirt",
+    "view": "front",
+    "color": "#162947",
+    "background": "#f0833b",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 534880,
+    "exportMeanError": 1.3153587977091472
+  },
+  {
+    "kind": "tree-skirt",
+    "view": "back",
+    "color": "#162947",
+    "background": "#f0833b",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 536391,
+    "exportMeanError": 1.234257698059082
+  }
+]

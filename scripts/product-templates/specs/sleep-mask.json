@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "sleep-mask",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/sleep-mask/front-v1.png",
+      "printQuad": {
+        "left": 0.2,
+        "top": 0.402,
+        "right": 0.8,
+        "bottom": 0.552
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/sleep-mask/back-v1.png",
+      "printQuad": {
+        "left": 0.25,
+        "top": 0.392,
+        "right": 0.75,
+        "bottom": 0.45
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+# Template provenance hashes include the exact JSON line endings.
+artifacts/product-templates/*/manifest.json text eol=lf
+scripts/product-templates/specs/*.json text eol=lf
+artifacts/hard-products/app-state-final.json text eol=lf
+# Original compiler input ends with one CRLF after LF-delimited JSON.
+scripts/product-templates/specs/saddle-cover.json -text -eol whitespace=cr-at-eol
+assets/storefront-fonts/*-LICENSE.txt text eol=lf

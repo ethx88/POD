@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "kind": "wine-tote",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/wine-tote.png",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 627,
+        "height": 1254
+      },
+      "printQuad": {
+        "left": 0.4,
+        "top": 0.35,
+        "right": 0.6,
+        "bottom": 0.85
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/wine-tote.png",
+      "crop": {
+        "left": 627,
+        "top": 0,
+        "width": 627,
+        "height": 1254
+      },
+      "printQuad": {
+        "left": 0.4,
+        "top": 0.35,
+        "right": 0.6,
+        "bottom": 0.85
+      }
+    }
+  }
+}

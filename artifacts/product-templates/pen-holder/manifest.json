@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "kind": "pen-holder",
+  "materialType": "ceramic",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/pen-holder.json",
+    "sha256": "9990006b3201e955f8900f38187d94c85da1a212e4e5fa425c34ff22a52aad6b"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "ceramic",
+      "shadowType": "foot",
+      "original": {
+        "path": "assets/product-sources/pen-holder/front.png",
+        "sha256": "3ec841cdc4f96181ffe4cda181616c9da2f9b3bf80372758113bd99dfd42e50a",
+        "width": 1280,
+        "height": 1280
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/pen-holder/front.png",
+        "sha256": "3ec841cdc4f96181ffe4cda181616c9da2f9b3bf80372758113bd99dfd42e50a"
+      },
+      "outputDir": "artifacts/product-templates/pen-holder/front",
+      "printQuad": {
+        "left": 0.298,
+        "top": 0.345,
+        "right": 0.702,
+        "bottom": 0.8
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.9227252747252747,
+        "sourceCrop": {
+          "left": 279,
+          "top": 159,
+          "width": 722,
+          "height": 956,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 23,
+          "discardedAlpha": {
+            "nonZeroPixels": 0,
+            "alphaSum": 0,
+            "maxAlpha": 0
+          }
+        },
+        "placement": {
+          "left": 179,
+          "top": 71,
+          "width": 666,
+          "height": 882
+        },
+        "productBounds": {
+          "left": 201,
+          "top": 92,
+          "right": 822,
+          "bottom": 931,
+          "width": 622,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 326093,
+          "sha256": "db62944c629b72681a50ca6e808764c938e2182f4b1f9c76b19d81b4916cd628"
+        },
+        "shadow": {
+          "bytes": 7122,
+          "sha256": "8d008b5c091309f493b657f878407a074cf7514aeb9c4131ba7d31c313b0cb59"
+        },
+        "optical": {
+          "bytes": 359840,
+          "sha256": "9e98f3320d3608e43ea65dd1e051b4b247ed659394aa7b80beff5649311aea0b"
+        }
+      }
+    },
+    "back": {
+      "materialType": "ceramic",
+      "shadowType": "foot",
+      "original": {
+        "path": "assets/product-sources/pen-holder/back.png",
+        "sha256": "983639cbb99c4f0b84fee89675b2e9655cfe8a1759c787c1d58ee0af24bb4ae7",
+        "width": 1280,
+        "height": 1280
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/pen-holder/back.png",
+        "sha256": "983639cbb99c4f0b84fee89675b2e9655cfe8a1759c787c1d58ee0af24bb4ae7"
+      },
+      "outputDir": "artifacts/product-templates/pen-holder/back",
+      "printQuad": {
+        "left": 0.298,
+        "top": 0.345,
+        "right": 0.702,
+        "bottom": 0.8
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.9227252747252747,
+        "sourceCrop": {
+          "left": 279,
+          "top": 159,
+          "width": 722,
+          "height": 956,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 23,
+          "discardedAlpha": {
+            "nonZeroPixels": 0,
+            "alphaSum": 0,
+            "maxAlpha": 0
+          }
+        },
+        "placement": {
+          "left": 179,
+          "top": 71,
+          "width": 666,
+          "height": 882
+        },
+        "productBounds": {
+          "left": 201,
+          "top": 92,
+          "right": 822,
+          "bottom": 931,
+          "width": 622,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 326414,
+          "sha256": "4fd2bf2ba48e131fa992ef93a042f0f439852c7a8b900d4e6418de5c4c91e7be"
+        },
+        "shadow": {
+          "bytes": 7122,
+          "sha256": "8d008b5c091309f493b657f878407a074cf7514aeb9c4131ba7d31c313b0cb59"
+        },
+        "optical": {
+          "bytes": 358721,
+          "sha256": "b8b29b03ad7174e3f4dbe99bf034dc08d1b3bb2db0317c9539f95058e4128488"
+        }
+      }
+    }
+  }
+}

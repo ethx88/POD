@@ -1,0 +1,42 @@
+[
+  {
+    "kind": "bath-mat",
+    "view": "front",
+    "color": "#ffffff",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 9287,
+    "exportMeanError": 1.1900873184204102
+  },
+  {
+    "kind": "bath-mat",
+    "view": "back",
+    "color": "#ffffff",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 0.9878069559733073
+  },
+  {
+    "kind": "bath-mat",
+    "view": "front",
+    "color": "#24314b",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 9290,
+    "exportMeanError": 1.183746337890625
+  },
+  {
+    "kind": "bath-mat",
+    "view": "back",
+    "color": "#24314b",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 0.999156634012858
+  }
+]

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "kind": "pen-holder",
+  "materialType": "ceramic",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/pen-holder/front.png",
+      "printQuad": {
+        "left": 0.298,
+        "top": 0.345,
+        "right": 0.702,
+        "bottom": 0.8
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/pen-holder/back.png",
+      "printQuad": {
+        "left": 0.298,
+        "top": 0.345,
+        "right": 0.702,
+        "bottom": 0.8
+      }
+    }
+  }
+}

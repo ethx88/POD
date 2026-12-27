@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "kind": "sleep-mask",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/sleep-mask.json",
+    "sha256": "f56fa70094fdda680b2343b1700a043400eb1534d043e18b389296cc522deae7"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/sleep-mask/front-v1.png",
+        "sha256": "3da29e8116962de43568f351ebb68f336d4fc4bdceb576085d3e898db28a29f2",
+        "width": 1881,
+        "height": 836
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/sleep-mask/front-v1.png",
+        "sha256": "3da29e8116962de43568f351ebb68f336d4fc4bdceb576085d3e898db28a29f2"
+      },
+      "outputDir": "artifacts/product-templates/sleep-mask/front",
+      "printQuad": {
+        "left": 0.2,
+        "top": 0.402,
+        "right": 0.8,
+        "bottom": 0.552
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.5420787604906391,
+        "sourceCrop": {
+          "left": 107,
+          "top": 76,
+          "width": 1635,
+          "height": 697,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 39,
+          "discardedAlpha": {
+            "nonZeroPixels": 265,
+            "alphaSum": 265,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 69,
+          "top": 323,
+          "width": 886,
+          "height": 378
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 346,
+          "right": 931,
+          "bottom": 677,
+          "width": 840,
+          "height": 332
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 453999,
+          "sha256": "4b83ea98577561ce4afe822af5487cf6c90552fbb1a90ce8ce2de598b7f48de8"
+        },
+        "shadow": {
+          "bytes": 26551,
+          "sha256": "31060def7c5e448947a319d8ea2278a9c7d20fcff6b0f98cb54e951a1edf210e"
+        },
+        "optical": {
+          "bytes": 358398,
+          "sha256": "d49e4e1294cb9b60283360a9adcb5e39b02ff26743748e21e2e1cd2272c48da1"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/sleep-mask/back-v1.png",
+        "sha256": "cc2ccd37a1e18cb74c74ddd24276e69ac6062545579f6b217c10bcb0485707bd",
+        "width": 1882,
+        "height": 836
+      },
+      "crop": null,
+      "compileSource": {
+        "path": "assets/product-sources/sleep-mask/back-v1.png",
+        "sha256": "cc2ccd37a1e18cb74c74ddd24276e69ac6062545579f6b217c10bcb0485707bd"
+      },
+      "outputDir": "artifacts/product-templates/sleep-mask/back",
+      "printQuad": {
+        "left": 0.25,
+        "top": 0.392,
+        "right": 0.75,
+        "bottom": 0.45
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.5403346203346203,
+        "sourceCrop": {
+          "left": 106,
+          "top": 72,
+          "width": 1637,
+          "height": 703,
+          "mode": "native-alpha-content-window",
+          "framingAlphaThreshold": 2,
+          "margin": 39,
+          "discardedAlpha": {
+            "nonZeroPixels": 111,
+            "alphaSum": 111,
+            "maxAlpha": 1
+          }
+        },
+        "placement": {
+          "left": 69,
+          "top": 322,
+          "width": 885,
+          "height": 380
+        },
+        "productBounds": {
+          "left": 92,
+          "top": 345,
+          "right": 931,
+          "bottom": 678,
+          "width": 840,
+          "height": 334
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 493932,
+          "sha256": "a8834418e09c99a55457ac93e517ed521d3fb83f12698708d177c7f7be1c1725"
+        },
+        "shadow": {
+          "bytes": 26350,
+          "sha256": "36e95a16d48bb1fa46ce16797acc9a5875c688d6195f07eb3df98ad2a3c95081"
+        },
+        "optical": {
+          "bytes": 353057,
+          "sha256": "d6ea7f381a6a0304a453630513168258fb9e569ca6a3702ac91a82e5673aef1a"
+        }
+      }
+    }
+  }
+}

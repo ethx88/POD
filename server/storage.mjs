@@ -36,8 +36,9 @@ function restoreEncrypted(value) {
   return parsed.type === 'buffer' ? Buffer.from(parsed.data, 'base64') : parsed.data;
 }
 
-export async function createStorage({ dataDir, encrypt, decrypt }) {
+export async function createStorage({ dataDir, encrypt, decrypt, nativeStorage = false }) {
   if (!dataDir) throw new Error('dataDir is required');
+  const secretTable = nativeStorage ? 'nsh_secrets' : 'secrets';
   const root = path.resolve(dataDir);
   const assetDir = path.join(root, 'assets');
   const dbPath = path.join(root, 'pod-studio.sqlite');
@@ -80,7 +81,7 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
       salt TEXT NOT NULL,
       digest TEXT NOT NULL
     );
-    CREATE TABLE IF NOT EXISTS secrets (
+    CREATE TABLE IF NOT EXISTS ${secretTable} (
       scope TEXT NOT NULL,
       id TEXT NOT NULL,
       encrypted TEXT NOT NULL,
@@ -88,10 +89,10 @@ export async function createStorage({ dataDir, encrypt, decrypt }) {
     );
   `);
   db.run('CREATE INDEX IF NOT EXISTS snapshot_write_cancellations_scope_check ON snapshot_write_cancellations(scope_key,last_checked_at,write_id)');
-  const columns = db.exec('PRAGMA table_info(secrets)')[0].values.map(row => row[1]);
-  if (!columns.includes('expires_at')) db.run('ALTER TABLE secrets ADD COLUMN expires_at INTEGER');
-  db.run("UPDATE secrets SET expires_at = ? WHERE scope = 'storefront-asset-access' AND expires_at IS NULL", [Date.now() + 30 * 60 * 1000]);
-  db.run('CREATE INDEX IF NOT EXISTS secrets_scope_expiry ON secrets(scope,expires_at,id)');
+  const columns = db.exec(`PRAGMA table_info(${secretTable})`)[0].values.map(row => row[1]);
+  if (!columns.includes('expires_at')) db.run(`ALTER TABLE ${secretTable} ADD COLUMN expires_at INTEGER`);
+  db.run(`UPDATE ${secretTable} SET expires_at = ? WHERE scope = 'storefront-asset-access' AND expires_at IS NULL`, [Date.now() + 30 * 60 * 1000]);
+  db.run(`CREATE INDEX IF NOT EXISTS ${secretTable}_scope_expiry ON ${secretTable}(scope,expires_at,id)`);
   // Additive startup migration: index existing valid records without rewriting history.
   db.run(`CREATE INDEX IF NOT EXISTS customization_journal_scope_order
   ON records(CASE WHEN json_valid(data) THEN json_extract(data,'$.scopeKey') END,updated_at,id)
@@ -791,7 +792,7 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
       if (collection === 'stores') db.run("DELETE FROM records WHERE collection = 'orderRefreshes' AND json_extract(data, '$.storeId') = ?", [id]);
       if (collection === 'stores') deleteStoreMappings(id);
       if (collection === 'products') deleteProductMappings(id);
-      if (scope) db.run('DELETE FROM secrets WHERE scope = ? AND id = ?', [scope, id]);
+      if (scope) db.run(`DELETE FROM ${secretTable} WHERE scope = ? AND id = ?`, [scope, id]);
       db.run('COMMIT');
     } catch (error) {db.run('ROLLBACK'); throw error;}
     markMutation(collection === 'stores' ? 'remoteMaps' : collection);
@@ -901,7 +902,7 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     const key = `${scope}:${id}`;
     sessionSecrets.delete(key);
     sessionGrantExpirations.delete(key);
-    db.run('DELETE FROM secrets WHERE scope = ? AND id = ?', [scope, id]);
+    db.run(`DELETE FROM ${secretTable} WHERE scope = ? AND id = ?`, [scope, id]);
     await enqueuePersist();
     return true;
   }
@@ -923,7 +924,7 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
           const record = readStoreRecord(id);
           await assertStoreRecoveryCredential(record, {secret});
           fenceStoreCredentialWrite(record, secret);
-          db.run("DELETE FROM secrets WHERE scope = 'store' AND id = ?", [id]);
+          db.run(`DELETE FROM ${secretTable} WHERE scope = 'store' AND id = ?`, [id]);
           await enqueuePersist();
         }
         sessionSecrets.set(key, secret);
@@ -941,12 +942,12 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
         fenceStoreCredentialWrite(record, secret);
       }
       db.run(
-        `INSERT INTO secrets(scope,id,encrypted,expires_at) VALUES(?,?,?,?)
+        `INSERT INTO ${secretTable}(scope,id,encrypted,expires_at) VALUES(?,?,?,?)
          ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted,expires_at=excluded.expires_at`,
         [scope, id, normalizeEncrypted(encrypted), grant ? expiresAt : null]
       );
-      if (grant) db.run(`DELETE FROM secrets WHERE scope = 'storefront-asset-access' AND id IN (
-        SELECT id FROM secrets WHERE scope = 'storefront-asset-access' AND expires_at <= ? ORDER BY expires_at,id LIMIT 64
+      if (grant) db.run(`DELETE FROM ${secretTable} WHERE scope = 'storefront-asset-access' AND id IN (
+        SELECT id FROM ${secretTable} WHERE scope = 'storefront-asset-access' AND expires_at <= ? ORDER BY expires_at,id LIMIT 64
       )`, [Date.now()]);
       await enqueuePersist();
       return { persisted: true };
@@ -992,8 +993,8 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
         db.run(`INSERT INTO records(collection,id,data,updated_at) VALUES(?,?,?,?)
           ON CONFLICT(collection,id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`,
           [collection, saved.id, JSON.stringify(saved), new Date().toISOString()]);
-        if (clearSecret || (secret && !persistent)) db.run('DELETE FROM secrets WHERE scope = ? AND id = ?', [scope, saved.id]);
-        if (encrypted) db.run(`INSERT INTO secrets(scope,id,encrypted) VALUES(?,?,?)
+        if (clearSecret || (secret && !persistent)) db.run(`DELETE FROM ${secretTable} WHERE scope = ? AND id = ?`, [scope, saved.id]);
+        if (encrypted) db.run(`INSERT INTO ${secretTable}(scope,id,encrypted) VALUES(?,?,?)
           ON CONFLICT(scope,id) DO UPDATE SET encrypted=excluded.encrypted`, [scope, saved.id, encrypted]);
         db.run('COMMIT');
       } catch (error) {db.run('ROLLBACK'); throw error;}
@@ -1021,7 +1022,7 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     const key = `${scope}:${id}`;
     if (sessionSecrets.has(key)) return sessionSecrets.get(key);
     if (typeof decrypt !== 'function') return null;
-    const statement = db.prepare('SELECT encrypted FROM secrets WHERE scope = ? AND id = ?');
+    const statement = db.prepare(`SELECT encrypted FROM ${secretTable} WHERE scope = ? AND id = ?`);
     statement.bind([scope, id]);
     const encrypted = statement.step() ? statement.getAsObject().encrypted : null;
     statement.free();
@@ -1029,9 +1030,16 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return await decrypt(restoreEncrypted(encrypted));
   }
 
+  async function needsReconnect(scope,id) {
+    if (!nativeStorage || await hasSecret(scope,id)) return false;
+    if (!db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='secrets'").length) return false;
+    const statement=db.prepare('SELECT 1 FROM secrets WHERE scope = ? AND id = ?');
+    try { statement.bind([scope,id]); return statement.step(); } finally { statement.free(); }
+  }
+
   async function hasSecret(scope, id) {
     if (sessionSecrets.has(`${scope}:${id}`)) return true;
-    const statement = db.prepare('SELECT 1 FROM secrets WHERE scope = ? AND id = ?');
+    const statement = db.prepare(`SELECT 1 FROM ${secretTable} WHERE scope = ? AND id = ?`);
     statement.bind([scope, id]);
     const exists = statement.step();
     statement.free();
@@ -1077,7 +1085,7 @@ CREATE INDEX IF NOT EXISTS customization_snapshot_legacy_reference
     return scoped;
   }
 
-  const storage = { list, readOrderRefreshBatch, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, assertProductTypeReference, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, compareImportAttempt, fenceImportAttempt, commitProductMapping, commitProductSync, commitMockupMutation, commitOrderRecord, commitOrderRefresh, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, close, mutationVersion, forStoreIdentity, dataDir: root };
+  const storage = { list, readOrderRefreshBatch, listSnapshotWriteJournals, hasSnapshotReferences, get, upsert, assertProductTypeReference, updateCredentialStatus, upsertCredential, upsertRevision, upsertSnapshot, compareImportAttempt, fenceImportAttempt, commitProductMapping, commitProductSync, commitMockupMutation, commitOrderRecord, commitOrderRefresh, delete: remove, assetById, saveAsset, deleteAsset, clearSecret, cancelWrite, recoverCanceledAssets, setSecret, getSecret, hasSecret, needsReconnect, close, mutationVersion, forStoreIdentity, dataDir: root };
   const mutators = new Set(['upsert', 'upsertRevision', 'upsertSnapshot', 'compareImportAttempt', 'fenceImportAttempt', 'assertProductTypeReference', 'commitProductMapping', 'commitProductSync', 'commitMockupMutation', 'commitOrderRecord', 'commitOrderRefresh', 'delete', 'clearSecret', 'updateCredentialStatus']);
   for (const method of mutators) {
     const operation = storage[method];

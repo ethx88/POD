@@ -25,7 +25,7 @@ export async function waitForRuntime({ debugPort, child, timeoutMs = 60000, fetc
       const response = await fetchImpl(`http://127.0.0.1:${debugPort}/json/list`);
       if (!response.ok) throw new Error(`debug endpoint returned ${response.status}`);
       const pages = await response.json();
-      const page = pages.find(item => item.type === 'page' && /^http:\/\/127\.0\.0\.1:\d+\/?$/.test(item.url));
+      const page = pages.find(item => item.type === 'page' && /^http:\/\/127\.0\.0\.1:\d+\/?(?:#\/home)?$/.test(item.url));
       if (page) return { page, origin: new URL(page.url).origin };
       lastError = new Error('POD Studio page is not available at the debug endpoint');
     } catch (error) { lastError = error; }
@@ -104,8 +104,9 @@ async function stopProcess(child) {
 }
 
 async function launch(executable, dataDir, debugPort, downloadDir) {
-  const child = spawn(executable, [], {
-    env: { ...process.env, POD_DATA_DIR: dataDir, POD_DEBUG_PORT: String(debugPort), POD_DOWNLOAD_DIR: downloadDir },
+  // Use a deterministic test DPI. At 200% the Win32 frame can leave a 639px content viewport.
+  const child = spawn(executable, ['--force-device-scale-factor=1'], {
+    env: { ...process.env, POD_EDITOR_ONLY: '1', POD_DATA_DIR: dataDir, POD_DEBUG_PORT: String(debugPort), POD_DOWNLOAD_DIR: downloadDir },
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   });

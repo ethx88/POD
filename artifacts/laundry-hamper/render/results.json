@@ -1,0 +1,82 @@
+[
+  {
+    "kind": "laundry-hamper",
+    "view": "front",
+    "color": "#ffffff",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 115269,
+    "exportMeanError": 1.534518877665202
+  },
+  {
+    "kind": "laundry-hamper",
+    "view": "back",
+    "color": "#ffffff",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 115362,
+    "exportMeanError": 1.360796610514323
+  },
+  {
+    "kind": "laundry-hamper",
+    "view": "front",
+    "color": "#24314b",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 654478,
+    "exportMeanError": 1.76470947265625
+  },
+  {
+    "kind": "laundry-hamper",
+    "view": "back",
+    "color": "#24314b",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 653184,
+    "exportMeanError": 1.6268523534138997
+  },
+  {
+    "kind": "laundry-hamper",
+    "view": "front",
+    "color": "#1d1d1f",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 115253,
+    "exportMeanError": 1.5718237559000652
+  },
+  {
+    "kind": "laundry-hamper",
+    "view": "back",
+    "color": "#1d1d1f",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 115340,
+    "exportMeanError": 1.4571644465128581
+  },
+  {
+    "kind": "laundry-hamper",
+    "view": "front",
+    "color": "#d83a32",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 115302,
+    "exportMeanError": 1.9364951451619465
+  },
+  {
+    "kind": "laundry-hamper",
+    "view": "back",
+    "color": "#d83a32",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 115393,
+    "exportMeanError": 1.6453002293904622
+  }
+]

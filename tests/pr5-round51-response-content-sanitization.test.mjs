@@ -51,7 +51,7 @@ test('actual AI streaming and connection errors mask provider keys without chang
   t.after(async () => {globalThis.fetch = nativeFetch; await app.close(); await fs.rm(dataDir, {recursive: true, force: true});});
   const human = 'sk-summer2026 shpat_summer2026', output = 'sk-proj-abcdefgh12345678';
   const call = (url, body) => nativeFetch(`http://127.0.0.1:${app.port}${url}`, body === undefined ? {} : {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
-  const connection = {id: 'streaming', name: human, provider: 'claude-acp', command: process.execPath, args: ['--input-type=module', '-e', `process.env.FAKE_ACP_SCRIPT=${JSON.stringify(JSON.stringify([['agent_thought_chunk', output], ['tool_call', output], ['agent_message_chunk', output]]))};process.env.FAKE_ACP_DELAY='30';await import(${JSON.stringify(path.resolve('tests/fixtures/fake-acp-agent.mjs'))});`]};
+  const connection = {id: 'streaming', name: human, provider: 'claude-acp', command: process.execPath, args: ['--input-type=module', '-e', `process.env.FAKE_ACP_SCRIPT=${JSON.stringify(JSON.stringify([['agent_thought_chunk', output], ['tool_call', output], ['agent_message_chunk', output]]))};process.env.FAKE_ACP_DELAY='30';await import(${JSON.stringify(new URL('./fixtures/fake-acp-agent.mjs',import.meta.url).href)});`]};
   assert.equal((await call('/api/records/connections', connection)).status, 200);
   const run = await call('/api/ai/run', {connectionId: connection.id, kind: 'chat', prompt: human}); assert.equal(run.status, 202); const job = await run.json(); assert.equal(job.prompt, human);
   const stream = await (await call(`/api/ai/stream/${job.id}`)).text(); assert.equal(stream.includes(output), false);

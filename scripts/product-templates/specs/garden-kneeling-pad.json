@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "kind": "garden-kneeling-pad",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/garden-kneeling-pad/front.png",
+      "printQuad": {
+        "left": 0.23,
+        "top": 0.34,
+        "right": 0.87,
+        "bottom": 0.66
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/garden-kneeling-pad/back.png",
+      "materialType": "rubber",
+      "printQuad": {
+        "left": 0.23,
+        "top": 0.34,
+        "right": 0.87,
+        "bottom": 0.66
+      }
+    }
+  }
+}

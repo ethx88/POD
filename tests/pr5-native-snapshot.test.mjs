@@ -1,3 +1,4 @@
+import { PHOTO_PRODUCT_KINDS } from '../shared/product-kinds.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import sharp from 'sharp';
@@ -6,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { renderNativeSnapshotView } from '../server/native-snapshot.mjs';
 import { renderArtwork, renderPrintArtworkView } from '../server/storefront.mjs';
 import { createProductType, createCatalogProduct } from '../shared/catalog.mjs';
@@ -22,7 +23,7 @@ async function layer(url, view, size) {
 }
 
 test('native PNGs preserve every calibrated contour, material, and exactly one alpha across colors and backgrounds', async () => {
-  assert.equal(Object.keys(PRODUCT_SURFACES).length,25,'native registry includes all five complex kinds');
+  assert.deepEqual(Object.keys(PRODUCT_SURFACES).sort(), [...PHOTO_PRODUCT_KINDS].sort());
   const transparent = await png('#00000000');
   for (const kind of Object.keys(PRODUCT_SURFACES)) for (const view of ['front','back']) {
     const surface = PRODUCT_SURFACES[kind][view];
@@ -87,14 +88,14 @@ test('disposable prepared container packages exact registry and every v4 asset w
   for(const directory of ['server','shared','src/lib','public/storefront','public/samples','public/mockup-templates/v4','assets/storefront-fonts'])await cp(path.join(repo,directory),path.join(temp,directory),{recursive:true});
   await mkdir(path.join(temp,'deploy/cloudflare/scripts'),{recursive:true});
   const script=path.join(temp,'deploy/cloudflare/scripts/prepare-container.mjs');await writeFile(script,await readFile(path.join(repo,'deploy/cloudflare/scripts/prepare-container.mjs')));
-  execFileSync(process.execPath,[script]);await symlink(path.join(repo,'node_modules'),path.join(temp,'node_modules'));
+  execFileSync(process.execPath,[script]);await symlink(path.join(repo,'node_modules'),path.join(temp,'node_modules'),process.platform==='win32'?'junction':'dir');
   const container=path.join(temp,'deploy/cloudflare/container');
   const entries=await readdir(path.join(repo,'public/mockup-templates/v4'),{recursive:true});
   let verified=0;
   for(const entry of entries){if(!entry.endsWith('.png')&&!entry.endsWith('.json'))continue;const source=await readFile(path.join(repo,'public/mockup-templates/v4',entry)),packed=await readFile(path.join(container,'public/mockup-templates/v4',entry));assert.equal(crypto.createHash('sha256').update(packed).digest('hex'),crypto.createHash('sha256').update(source).digest('hex'));verified++;}
-  assert.ok(verified>=100,'all photos, alpha, optical, shadow and provenance manifests are packed');
+  assert.ok(verified>=200,'all photos, alpha, optical, shadow and provenance manifests are packed');
   assert.equal(entries.some(entry=>entry.endsWith('.glb')),false);
-  const module=await import(path.join(container,'server/native-snapshot.mjs'));
+  const module=await import(pathToFileURL(path.join(container,'server/native-snapshot.mjs')).href);
   const output=await module.renderNativeSnapshotView({kind:'mug',color:'#172231',exportWidth:320,exportHeight:320},'front',await png('#ff00ff'));
   assert.equal((await sharp(output).metadata()).format,'png');
   assert.match(await readFile(path.join(repo,'deploy/cloudflare/Dockerfile'),'utf8'),/^COPY container\/src \.\/src$/m);
@@ -110,18 +111,18 @@ test('desktop package files provide registry and native runtime resolves actual 
   // Use Vite's built static output, not the source public directory. The sandbox has no public assets.
   const built=path.join(repo,'dist/mockup-templates/v4');
   await cp(built,path.join(temporary,'dist/mockup-templates/v4'),{recursive:true});
-  await symlink(path.join(repo,'node_modules'),path.join(temporary,'node_modules'));
+  await symlink(path.join(repo,'node_modules'),path.join(temporary,'node_modules'),process.platform==='win32'?'junction':'dir');
   assert.deepEqual(await readFile(path.join(temporary,'src/lib/product-surfaces.mjs')),await readFile(path.join(repo,'src/lib/product-surfaces.mjs')));
   const urls = new Set(Object.values(PRODUCT_SURFACES).flatMap(views => Object.values(views).flatMap(surface => [surface.templateUrl, surface.coverageLayerUrl, surface.materialLayerUrl, surface.shadowLayerUrl])));
-  assert.equal(urls.size,100,'all twenty-five native templates carry photo, coverage, optical and shadow files');
+  assert.equal(urls.size,PHOTO_PRODUCT_KINDS.length*4,'all native templates carry photo, coverage, optical and shadow files');
   for(const url of urls) {
     const packed = await readFile(path.join(temporary,'dist',url));
     const source = await readFile(path.join(repo,'public',url));
     assert.equal(crypto.createHash('sha256').update(packed).digest('hex'),crypto.createHash('sha256').update(source).digest('hex'),`${url}: built desktop assets preserve native bytes`);
   }
-  const module=await import(path.join(temporary,'server/native-snapshot.mjs'));
+  const module=await import(pathToFileURL(path.join(temporary,'server/native-snapshot.mjs')).href);
   const input=await png('#ff00ff');
-  for(const kind of ['tshirt','backpack','socks','calendar','bucket-hat','pet-bowl']) {
+  for(const kind of PHOTO_PRODUCT_KINDS) {
     const product={kind,color:'#172231',exportWidth:320,exportHeight:320};
     assert.deepEqual((await raw(await module.renderNativeSnapshotView(product,'front',input))).data,(await raw(await renderNativeSnapshotView(product,'front',input))).data,`${kind}: actual dist-only packaged runtime matches native source renderer`);
   }

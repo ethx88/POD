@@ -46,13 +46,13 @@ test('snapshot renderer selects captured old/new assets in a disposable runtime'
   const {mkdtemp,cp,mkdir,writeFile,symlink,rm}=await import('node:fs/promises');
   const {default:path}=await import('node:path');
   const {default:os}=await import('node:os');
-  const {fileURLToPath}=await import('node:url');
+  const {fileURLToPath, pathToFileURL}=await import('node:url');
   const {default:sharp}=await import('sharp');
   const repo=fileURLToPath(new URL('../',import.meta.url));
   const temporary=await mkdtemp(path.join(os.tmpdir(),'bowl-revision-'));
   t.after(()=>rm(temporary,{recursive:true,force:true}));
   for(const dir of ['server','shared','src/lib']) await cp(path.join(repo,dir),path.join(temporary,dir),{recursive:true});
-  await symlink(path.join(repo,'node_modules'),path.join(temporary,'node_modules'));
+  await symlink(path.join(repo,'node_modules'),path.join(temporary,'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
   const rgba=async color=>sharp({create:{width:640,height:320,channels:4,background:color}}).png().toBuffer();
   for(const [revision,optical] of [[undefined,'#00000000'],['pet-bowl-r2','#ff0000']]) {
     const config=getSurfaceConfig('pet-bowl','front',revision);
@@ -60,7 +60,7 @@ test('snapshot renderer selects captured old/new assets in a disposable runtime'
       const file=path.join(temporary,'public',config[field]);await mkdir(path.dirname(file),{recursive:true});await writeFile(file,await rgba(color));
     }
   }
-  const {renderNativeSnapshotView}=await import(path.join(temporary,'server/native-snapshot.mjs'));
+  const {renderNativeSnapshotView}=await import(pathToFileURL(path.join(temporary,'server/native-snapshot.mjs')).href);
   const type=createProductType('pet-bowl','snapshot-revision');delete type.templateAssetRevision;
   const old=makeProduct(type); old.color='#00ff00'; old.exportWidth=320;old.exportHeight=320;
   const current=structuredClone(old);current.catalog.typeSnapshot.templateAssetRevision='pet-bowl-r2';

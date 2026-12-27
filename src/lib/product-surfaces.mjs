@@ -30,7 +30,7 @@ function surface(kind, view, quad, options = {}) {
 // Coordinates are normalized within a single square of the front/back diptych.
 // They are intentionally centralized so photo-specific calibration stays data-only.
 export const PRODUCT_SURFACES = Object.freeze({
-  ...Object.fromEntries(Object.entries(NEW_PRINT_CALIBRATION).map(([kind,views])=>[kind,Object.freeze(Object.fromEntries(Object.entries(views).map(([view,config])=>[view,surface(kind,view,config.quad,{...config,material:view==='back'&&['mousepad','doormat'].includes(kind)?'rubber':NEW_PRODUCT_PROFILES[kind].profile,preserveSourceColor:view==='back'&&['mousepad','doormat','canvas'].includes(kind)})])))])),
+  ...Object.fromEntries(Object.entries(NEW_PRINT_CALIBRATION).map(([kind,views])=>[kind,Object.freeze(Object.fromEntries(Object.entries(views).map(([view,config])=>[view,surface(kind,view,config.quad,{...config,material:view==='back'&&['mousepad','doormat','pet-food-mat','bath-mat','garden-kneeling-pad','yoga-mat'].includes(kind)?'rubber':NEW_PRODUCT_PROFILES[kind].profile,preserveSourceColor:view==='back'&&['mousepad','doormat','canvas','pet-food-mat','bath-mat','garden-kneeling-pad','yoga-mat','picnic-blanket','wall-clock'].includes(kind)})])))])),
   tshirt: Object.freeze({
     front: surface('tshirt', 'front', [{ x: .32, y: .29 }, { x: .68, y: .29 }, { x: .68, y: .72 }, { x: .32, y: .72 }]),
     back: surface('tshirt', 'back', [{ x: .32, y: .27 }, { x: .68, y: .27 }, { x: .68, y: .72 }, { x: .32, y: .72 }]),

@@ -29,4 +29,10 @@ import App from './App';
 // The desktop shell hides the title bar of its main window and says so in the URL it loads, so the app reserves
 // room for the traffic lights and offers a drag strip. A window it opens keeps the native frame and no such mark.
 if (new URLSearchParams(window.location.search).get('titlebar') === 'hidden') document.documentElement.classList.add('is-frameless');
-createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);
+if (new URLSearchParams(location.search).get('render-only') === '1') {
+  Object.assign(window, {async renderWorkspace(product:import('../shared/types').Product,view:'front'|'back') {
+    const {renderProductMockup}=await import('./lib/product-mockup');
+    const canvas=await renderProductMockup(product,{view,maxDimension:2048,strict:true});
+    return canvas.toDataURL('image/webp',.92);
+  }});
+} else createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);

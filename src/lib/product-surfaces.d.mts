@@ -9,7 +9,7 @@ export type SurfaceConfig = {
   shadowLayerUrl: string;
   templateView: { x: number; y: number; width: number; height: number };
   quad: readonly SurfacePoint[];
-  material: 'cloth' | 'ceramic' | 'coated-metal' | 'polymer' | 'paper' | 'canvas' | 'rubber';
+  material: 'cloth' | 'ceramic' | 'coated-metal' | 'polymer' | 'polymer-dial' | 'paper' | 'canvas' | 'rubber';
   displacement: number;
   cylindricalArc: number;
   cylindricalSag: number;

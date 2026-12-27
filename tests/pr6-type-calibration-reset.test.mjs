@@ -18,7 +18,10 @@ function harness(source, selectedId = source.surfaces[0].id) {
     ts.forEachChild(node, visit);
   }
   visit(ast); assert.equal(functions.length, names.length);
-  const bindings = {SAMPLE_PLACEMENT, createCalendarLayers, fitLayerToSurfaces, ...Object.fromEntries([...components].map(name => [name, name])), createProductType, defaultPrintZone, resolveSurfaceZone, PRODUCT_SURFACES,
+  const samples = ast.statements.filter(ts.isVariableStatement).flatMap(statement => [...statement.declarationList.declarations])
+    .filter(node => ['SAMPLE_ARTWORK', 'STRAP_SAMPLE'].includes(node.name.getText(ast)));
+  const bindings = {SAMPLE_PLACEMENT,
+    ...Object.fromEntries(samples.map(node => [node.name.getText(ast), Function(`return (${node.initializer.getText(ast)});`)()])), createCalendarLayers, fitLayerToSurfaces, ...Object.fromEntries([...components].map(name => [name, name])), createProductType, defaultPrintZone, resolveSurfaceZone, PRODUCT_SURFACES,
     React: {createElement(type, props, ...children) {return {type: typeof type === 'function' ? type.name : type, props: {...props, children}};}},
     useState: initial => [initial, () => {}], useMemo: recipe => recipe(), useCallback: callback => callback,
   };
@@ -61,7 +64,10 @@ test('Reset restores all four native calibration points after manual zone editin
         nonrectangular++;
         assert.notDeepEqual(mapArtworkPoint(surface.quad, .17, .63), mapArtworkPoint(zoneToQuad(bounds), .17, .63), 'restored projection differs from its bounding rectangle');
       }
-      assert.equal(state.mutations, 2); validateProductType(state.draft);
+      assert.equal(state.mutations, 2);
+      if (view === 'back' && ['saddle-cover', 'slide-sandals', 'sleep-mask'].includes(kind)) {
+        assert.throws(() => validateProductType(state.draft), /Back print surfaces are unsupported/);
+      } else validateProductType(state.draft);
       assert.deepEqual(createProductType(kind).surfaces, before.surfaces, 'registry defaults remain untouched');
       checked++;
     }
@@ -69,15 +75,15 @@ test('Reset restores all four native calibration points after manual zone editin
   assert.ok(checked >= 30); assert.ok(nonrectangular >= 2);
 });
 
-test('Reset restores separate backpack main and pocket quads without modifying the other panel', () => {
-  const source = createProductType('backpack');
+for (const kind of ['backpack', 'slide-sandals']) test(`Reset restores separate ${kind} quads without modifying the other panel`, () => {
+  const source = createProductType(kind);
   for (const selected of source.surfaces) {
     const state = harness(source, selected.id), other = source.surfaces.find(surface => surface.id !== selected.id);
     state.controls().stage.props.onChange(customZone);
     state.controls().reset.props.onClick();
     assert.deepEqual(state.draft.surfaces.find(surface => surface.id === selected.id).quad, selected.quad);
     assert.deepEqual(state.draft.surfaces.find(surface => surface.id === other.id), other);
-    assert.notDeepEqual(selected.quad, PRODUCT_SURFACES.backpack.front.quad, 'panel reset must not expand onto the entire bag');
+    if (kind === 'backpack') assert.notDeepEqual(selected.quad, PRODUCT_SURFACES.backpack.front.quad, 'panel reset must not expand onto the entire bag');
     validateProductType(state.draft);
   }
 });

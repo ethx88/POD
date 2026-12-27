@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "kind": "dice-tray",
+  "materialType": "cloth",
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "views": {
+    "front": {
+      "source": "assets/product-sources/dice-tray-v1.png",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 887,
+        "height": 887
+      },
+      "printQuad": {
+        "left": 0.31,
+        "top": 0.31,
+        "right": 0.69,
+        "bottom": 0.69
+      }
+    },
+    "back": {
+      "source": "assets/product-sources/dice-tray-v1.png",
+      "crop": {
+        "left": 887,
+        "top": 0,
+        "width": 887,
+        "height": 887
+      },
+      "printQuad": {
+        "left": 0.31,
+        "top": 0.31,
+        "right": 0.69,
+        "bottom": 0.69
+      }
+    }
+  }
+}

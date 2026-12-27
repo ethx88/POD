@@ -10,18 +10,20 @@ import {
   normalizeView,
   samplePremultipliedBilinear,
 } from '../src/lib/product-surfaces.mjs';
-import { NEW_PRODUCT_PROFILES, PHOTO_PRODUCT_KINDS } from '../shared/product-kinds.mjs';
+import { NEW_PRODUCT_PROFILES, PHOTO_PRODUCT_KINDS, PRODUCT_KINDS } from '../shared/product-kinds.mjs';
 
 const photoKinds = [...PHOTO_PRODUCT_KINDS];
 const views = ['front', 'back'];
 
 function expectedMaterial(kind, view) {
-  if (view === 'back' && (kind === 'mousepad' || kind === 'doormat')) return 'rubber';
+  if (view === 'back' && (kind === 'mousepad' || ['doormat', 'pet-food-mat', 'garden-kneeling-pad', 'bath-mat', 'yoga-mat'].includes(kind))) return 'rubber';
   return NEW_PRODUCT_PROFILES[kind]?.profile ?? (kind === 'mug' ? 'ceramic' : 'cloth');
 }
 
 test('each photo surface keeps its calibrated print quad inside one square view', () => {
-  assert.equal(photoKinds.length, 25);
+  assert.equal(photoKinds.length, 50);
+  assert.deepEqual(photoKinds, PRODUCT_KINDS.filter(kind => kind !== 'poster'));
+  assert.equal(new Set(photoKinds).size, photoKinds.length, 'Photo kinds must be unique');
   for (const kind of photoKinds) {
     for (const view of views) {
       const surface = getSurfaceConfig(kind, view);
@@ -114,7 +116,7 @@ test('every product view uses its physical material profile and selected backs p
     for (const view of views) {
       const surface = getSurfaceConfig(kind, view);
       assert.equal(surface.material, expectedMaterial(kind, view), `${kind} ${view} material`);
-      assert.equal(surface.preserveSourceColor, view === 'back' && ['mousepad', 'doormat', 'canvas'].includes(kind), `${kind} ${view} preserveSourceColor`);
+      assert.equal(surface.preserveSourceColor, view === 'back' && ['mousepad', 'doormat', 'canvas', 'bath-mat', 'pet-food-mat', 'garden-kneeling-pad', 'yoga-mat', 'picnic-blanket', 'wall-clock'].includes(kind), `${kind} ${view} preserveSourceColor`);
     }
   }
 });

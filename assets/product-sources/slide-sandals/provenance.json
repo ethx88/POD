@@ -1,0 +1,15 @@
+{
+  "tool": "OpenAI image_gen",
+  "purpose": "Generic molded EVA slide sandals. Visualization only. No supplier specifications.",
+  "front": {
+    "file": "front.png",
+    "sha256": "1574b99ad20cd557d6bf49283c0c5725d4b392be5806c96d0d181e4ecd1097a4",
+    "prompt": "Create an original photoreal e-commerce studio product template. Square transparent PNG. A matching anatomical LEFT and RIGHT pair of premium matte medium gray monochrome molded EVA slide sandals, photographed directly overhead in perfect flat lay. Two shoes side by side parallel vertical, toes up heels down, inner sides facing each other with very generous EMPTY transparent gap of 15% image width. Widely spaced, entirely disconnected. No debris or particles anywhere. Entire pair centered with 12% clear margin on all sides. Open toes, contoured footbeds with fine concentric ridges and inset heel cup. Each sandal has one broad, BLANK, smooth gently domed rectangular wide band across the forefoot with straight horizontal edges for printing a logo later. Crisp detail, subtle micrograin, realistic soft directional studio lighting, deep self shadow under strap. No logo, text, marks, ornaments, floor or cast shadow. Clean native antialiased transparency outside both silhouettes."
+  },
+  "back": {
+    "file": "back.png",
+    "sha256": "78518edc97d577534a6ede92d7185b825d16ddff04a67388890c56ef5f3619c3",
+    "reference": "front.png",
+    "prompt": "Show this exact pair of slides turned over, photographed from the outsole (bottom) side, toes still up, heels down and inner sides together as in reference. Both soles facing directly up at camera, only textured soles visible. Preserve identical dimensions, positions, spacing, margins. Neutral matte mid-gray EVA outsoles, elegant fine herringbone tread in recessed panels with sculpted borders. No logos, no text. Perfectly overhead studio product photo, true transparent background with NO cast shadow or floor. Wide transparent gap. No crop."
+  }
+}

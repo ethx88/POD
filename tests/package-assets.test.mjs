@@ -57,7 +57,7 @@ function fixture(t) {
 test('package ASAR gate hashes the legacy inventory and all seven pet-bowl revision files', async t => {
   const current = fixture(t);
   assert.deepEqual(current.files.filter(file => file.startsWith(`${revisionRoot}/`)), revisionFiles);
-  assert.equal(current.files.filter(file => /^dist\/mockup-templates\/v4\/(?:layers\/)?[^/]+\.png$/.test(file)).length, 25 * 4);
+  assert.equal(current.files.filter(file => /^dist\/mockup-templates\/v4\/(?:layers\/)?[^/]+\.png$/.test(file)).length, PHOTO_PRODUCT_KINDS.length * 4);
   const archive = await current.archive();
   for (const platform of ['mac', 'windows']) {
     const result = verifyArchiveFiles({...current, platform, archive});

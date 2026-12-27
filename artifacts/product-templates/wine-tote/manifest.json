@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "kind": "wine-tote",
+  "materialType": "cloth",
+  "compiler": "scripts/material-v3/cutout.mjs",
+  "spec": {
+    "path": "scripts/product-templates/specs/wine-tote.json",
+    "sha256": "c668bb03c18a6a123d55e485d1bcfcef745bf195965ce53ecbeb15151beea549"
+  },
+  "stage": {
+    "stageSize": 1024,
+    "occupancy": 0.82,
+    "shadowType": "flat"
+  },
+  "publish": false,
+  "views": {
+    "front": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/wine-tote.png",
+        "sha256": "bbb8573b24d43f1f7f189f64fd6d1d64d405daeffb379d6eda0adc1250455ed3",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 627,
+        "height": 1254
+      },
+      "compileSource": {
+        "path": "artifacts/product-templates/wine-tote/sources/front.png",
+        "sha256": "4e607a3af4115f72115811de452def59840dbb33bf41af721919947e5f96ccf2"
+      },
+      "outputDir": "artifacts/product-templates/wine-tote/front",
+      "printQuad": {
+        "left": 0.4,
+        "top": 0.35,
+        "right": 0.6,
+        "bottom": 0.85
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7551079136690647,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 627,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 256,
+          "top": 34,
+          "width": 473,
+          "height": 947
+        },
+        "productBounds": {
+          "left": 357,
+          "top": 92,
+          "right": 665,
+          "bottom": 931,
+          "width": 309,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 473587,
+          "sha256": "27f2261b60c3337fa6fe5c008fa0a9c7dd2a6a5e948fff5d324b3d7f600179fe"
+        },
+        "shadow": {
+          "bytes": 27710,
+          "sha256": "0d08fa94b894058024b1aa3819ffd4da14798795dc0f43259ce452f255fd920a"
+        },
+        "optical": {
+          "bytes": 407483,
+          "sha256": "5610019f84e6b5d8a9f5e3a7f735581d4cbec3ce8389a59980b7caa85e988ada"
+        }
+      }
+    },
+    "back": {
+      "materialType": "cloth",
+      "shadowType": "flat",
+      "original": {
+        "path": "assets/product-sources/wine-tote.png",
+        "sha256": "bbb8573b24d43f1f7f189f64fd6d1d64d405daeffb379d6eda0adc1250455ed3",
+        "width": 1254,
+        "height": 1254
+      },
+      "crop": {
+        "left": 627,
+        "top": 0,
+        "width": 627,
+        "height": 1254
+      },
+      "compileSource": {
+        "path": "artifacts/product-templates/wine-tote/sources/back.png",
+        "sha256": "2ecb237dd297c965f55a17b94b18847ab1773a9f05708636d8cb4b27628fcf69"
+      },
+      "outputDir": "artifacts/product-templates/wine-tote/back",
+      "printQuad": {
+        "left": 0.4,
+        "top": 0.35,
+        "right": 0.6,
+        "bottom": 0.85
+      },
+      "stage": {
+        "width": 1024,
+        "height": 1024,
+        "occupancy": 0.82,
+        "scale": 0.7551079136690647,
+        "sourceCrop": {
+          "left": 0,
+          "top": 0,
+          "width": 627,
+          "height": 1254,
+          "mode": "full-source"
+        },
+        "placement": {
+          "left": 298,
+          "top": 33,
+          "width": 473,
+          "height": 947
+        },
+        "productBounds": {
+          "left": 358,
+          "top": 92,
+          "right": 665,
+          "bottom": 931,
+          "width": 308,
+          "height": 840
+        }
+      },
+      "layers": {
+        "source": {
+          "bytes": 464734,
+          "sha256": "397594e853b72ab918c0cf2791df3596b78d9533a075f5bba4439ba7d5ad33fd"
+        },
+        "shadow": {
+          "bytes": 27499,
+          "sha256": "1dd908b29705ad8103ce3c95cdd8f9d9087b6d39301595c820212eb5edd15db5"
+        },
+        "optical": {
+          "bytes": 407888,
+          "sha256": "410a78d85b321a3ff6371e01116ad9a8232751ae7051704a7102d6990876a6dc"
+        }
+      }
+    }
+  }
+}

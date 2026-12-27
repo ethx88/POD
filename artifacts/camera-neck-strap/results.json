@@ -1,0 +1,82 @@
+[
+  {
+    "kind": "camera-neck-strap",
+    "view": "front",
+    "color": "#ffffff",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 24728,
+    "exportMeanError": 0.798821767171224
+  },
+  {
+    "kind": "camera-neck-strap",
+    "view": "back",
+    "color": "#ffffff",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 0.6754290262858073
+  },
+  {
+    "kind": "camera-neck-strap",
+    "view": "front",
+    "color": "#1d1d1f",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 24739,
+    "exportMeanError": 0.9472141265869141
+  },
+  {
+    "kind": "camera-neck-strap",
+    "view": "back",
+    "color": "#1d1d1f",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 0.8282639185587565
+  },
+  {
+    "kind": "camera-neck-strap",
+    "view": "front",
+    "color": "#24314b",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 38606,
+    "exportMeanError": 0.8780088424682617
+  },
+  {
+    "kind": "camera-neck-strap",
+    "view": "back",
+    "color": "#24314b",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 12033,
+    "exportMeanError": 0.766686757405599
+  },
+  {
+    "kind": "camera-neck-strap",
+    "view": "front",
+    "color": "#c02637",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 24751,
+    "exportMeanError": 0.9434467951456705
+  },
+  {
+    "kind": "camera-neck-strap",
+    "view": "back",
+    "color": "#c02637",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 0.8884334564208984
+  }
+]

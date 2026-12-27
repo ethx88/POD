@@ -1,0 +1,82 @@
+[
+  {
+    "kind": "seat-belt-pad",
+    "view": "front",
+    "color": "#ffffff",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 9620,
+    "exportMeanError": 0.6970802942911783
+  },
+  {
+    "kind": "seat-belt-pad",
+    "view": "back",
+    "color": "#ffffff",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 0.6281223297119141
+  },
+  {
+    "kind": "seat-belt-pad",
+    "view": "front",
+    "color": "#1d1d1f",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 9677,
+    "exportMeanError": 0.9190597534179688
+  },
+  {
+    "kind": "seat-belt-pad",
+    "view": "back",
+    "color": "#1d1d1f",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 0.8690980275472006
+  },
+  {
+    "kind": "seat-belt-pad",
+    "view": "front",
+    "color": "#24314b",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 9681,
+    "exportMeanError": 0.7911446889241537
+  },
+  {
+    "kind": "seat-belt-pad",
+    "view": "back",
+    "color": "#24314b",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 0.7269420623779297
+  },
+  {
+    "kind": "seat-belt-pad",
+    "view": "front",
+    "color": "#bf1730",
+    "printable": true,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 9778,
+    "exportMeanError": 0.9862988789876302
+  },
+  {
+    "kind": "seat-belt-pad",
+    "view": "back",
+    "color": "#bf1730",
+    "printable": false,
+    "width": 1024,
+    "height": 1024,
+    "inkPixels": 0,
+    "exportMeanError": 0.9475701649983724
+  }
+]
