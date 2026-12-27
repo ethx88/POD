@@ -151,7 +151,7 @@ for (const mode of ['sqlite', 'cloud']) {
 
   test(`snapshot references and unproven legacy ownership prevent abandonment (${mode})`, async t => {
     const f = await fixture(t, mode), published = await f.publish();
-    // Model a historical standalone preview with snapshot references independently of activation markers.
+    // Model a historical local preview: local publication preserves designId, while imports strip it.
     const staged = await f.store.get('customizations', published.templateId);
     await f.store.upsert('customizations', {...staged, publication: {...staged.publication, standalonePreview: true}});
     const snapshot = await f.post('/api/customize/snapshots', {token: published.token, variantId: '1', values: [{slotId: 'name', value: 'Reference'}]}); assert.equal(snapshot.status, 201);
@@ -234,6 +234,7 @@ for (const mode of ['sqlite', 'cloud']) test(`markerless historical standalone p
   assert.equal(Object.hasOwn(record, 'importOwnership'), false);
   const historical = structuredClone(record);
   delete historical.publication.standalonePreview;
+  historical.template.product.designId = 'historical-local-design';
   await f.store.upsert('customizations', historical);
   await f.restart();
   for (const route of ['/api/customize/template/', '/customize/']) {
@@ -246,4 +247,22 @@ for (const mode of ['sqlite', 'cloud']) test(`markerless historical standalone p
   assert.ok(await f.store.assetById(asset.id));
   assert.equal((await f.post('/api/customize/admin/activate-publication', {token: staged.token, shopifyBinding: binding})).status, 200);
   assert.equal((await fetch(f.remote.origin + '/api/customize/template/' + old.token)).status, 409, 'historical preview still retires after listing activation');
+});
+
+for (const mode of ['sqlite', 'cloud']) test(`markerless legacy imports remain staged even without import ownership (${mode})`, async t => {
+  const f = await fixture(t, mode);
+  const response = await f.post('/api/customize/admin/import-publish', {product: {...product(), designId: 'cannot-forge-local-provenance'}, assets: {artwork: {name: 'artwork.png', dataUrl}}, shopifyBinding: binding, shopifyVariants: {'1': 'legacy-default'}});
+  assert.equal(response.status, 201);
+  const published = await response.json(), record = await f.store.get('customizations', published.templateId);
+  assert.equal(Object.hasOwn(record.template.product, 'designId'), false);
+  const {importOwnership, ...legacy} = record;
+  delete legacy.publication.standalonePreview;
+  await f.store.upsert('customizations', legacy);
+  await f.restart();
+  const rows = await f.store.list('customizations');
+  for (const route of ['/api/customize/template/', '/customize/']) assert.equal((await fetch(f.remote.origin + route + published.token)).status, 409);
+  assert.equal((await f.post('/api/customize/snapshots', {token: published.token, variantId: '1', values: [{slotId: 'name', value: 'Blocked staged import'}]})).status, 409);
+  assert.deepEqual(await f.store.list('customizations'), rows);
+  assert.equal(await f.countGrants(), 0);
+  for (const id of importOwnership.ownedAssetIds) assert.ok(await f.store.assetById(id));
 });

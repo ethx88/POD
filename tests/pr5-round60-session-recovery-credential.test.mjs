@@ -9,6 +9,11 @@ import {startStorefrontServer} from '../server/storefront-cli.mjs';
 import {createCatalogProduct, createProductType} from '../shared/catalog.mjs';
 import {publishRemoteTemplate} from '../server/storefront.mjs';
 import {storefrontImportIdentity} from '../server/publication-recovery.mjs';
+import crypto from 'node:crypto';
+import {createRequire} from 'node:module';
+import initSqlJs from 'sql.js';
+const require = createRequire(import.meta.url);
+const SQL = await initSqlJs({locateFile: () => require.resolve('sql.js/dist/sql-wasm.wasm')});
 
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'round60-session-'));
@@ -45,6 +50,18 @@ async function fixture(t) {
   const intent = (state = 'pending', extra = {}) => ({id: 'bridge-import-intent-fixture', kind: 'bridge-import-intent', attemptId: 'fixture-attempt', state, productId: product.id, shopifyBinding: {storeId: owner.id, remoteProductId: mapping.remoteId}, remoteIdentity: storefrontImportIdentity(remote), attachmentPhase: 'attaching', ...extra});
   return {owner, secret, remote, product, mapping, intent, dataDir, get app(){return app;}, get shopifyReads(){return shopifyReads;},
     post(route, body) {return fetch(`http://127.0.0.1:${app.port}${route}`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});},
+    async seedRecoveryDigest(intentId, secret) {
+      await app.close();
+      const db = new SQL.Database(await fs.readFile(path.join(dataDir, 'pod-studio.sqlite')));
+      try {
+        const proof = db.prepare('SELECT salt FROM store_recovery_verifiers WHERE intent_id = ?');
+        proof.bind([intentId]); assert.equal(proof.step(), true); const salt = proof.getAsObject().salt; proof.free();
+        const digest = crypto.scryptSync(secret, Buffer.from(salt, 'hex'), 32, {N: 16384, r: 8, p: 1}).toString('hex');
+        db.run('UPDATE store_recovery_verifiers SET digest = ? WHERE intent_id = ?', [digest, intentId]);
+        await fs.writeFile(path.join(dataDir, 'pod-studio.sqlite'), db.export());
+      } finally {db.close();}
+      app = await startServer({dataDir});
+    },
     async restart() {await app.close(); app = await startServer({dataDir}); await app.store.setSecret('settings', 'storefront', JSON.stringify({url: remote.origin, secret: remote.token}));},
   };
 }
@@ -99,9 +116,11 @@ test('verifier persists through CAS updates and requires every matching recovery
   await f.app.store.compareImportAttempt(pending);
   await f.app.store.compareImportAttempt(known, pending);
   await assert.rejects(f.app.store.compareImportAttempt({...known, attachmentPhase: 'active'}, pending), {status: 409});
-  await f.app.store.setSecret('store', 'shop', 'different-admitted-secret');
+  await assert.rejects(f.app.store.setSecret('store', 'shop', 'different-admitted-secret'), {status: 409});
   const second = f.intent('pending', {id: 'bridge-import-intent-second', attemptId: 'second-attempt'});
   await f.app.store.compareImportAttempt(second);
+  // Model inconsistent historical owners through a bounded private fixture mutation.
+  await f.seedRecoveryDigest(second.id, 'different-admitted-secret');
   await f.restart();
   assert.equal((await f.post('/api/records/stores', {...f.owner, secret: f.secret})).status, 409);
   assert.equal((await f.post('/api/records/stores', {...f.owner, secret: 'different-admitted-secret'})).status, 409);

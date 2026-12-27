@@ -14,10 +14,10 @@ import {attachShopifyCustomizer} from '../server/shopify.mjs';
 const secret = 'publication-fixture-admin-token-32-characters';
 const binding = {storeId: 'shop', remoteProductId: 'gid://shopify/Product/1'};
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
-async function fixture(t) {
+async function fixture(t, {session = false} = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'pod-publication-'));
   const remote = await startStorefrontServer({dataDir: path.join(root, 'remote'), port: 0, publicBaseUrl: 'https://publication.example', adminToken: secret, encryptionKey: 'ab'.repeat(32)});
-  const secure = {encrypt: value => Buffer.from(value), decrypt: value => Buffer.from(value).toString()};
+  const secure = session ? {} : {encrypt: value => Buffer.from(value), decrypt: value => Buffer.from(value).toString()};
   let app = await startServer({dataDir: path.join(root, 'desktop'), ...secure});
   const nativeFetch = globalThis.fetch;
   const base = `http://127.0.0.1:${app.port}`, remoteBase = `http://127.0.0.1:${remote.port}`;
@@ -234,4 +234,28 @@ test('first listing with attachment committed stays private until activation suc
   await expectJson(await f.snapshot(intent.receipt.token), 201);
   assert.equal(f.operations.filter(op => op === 'publish').length, 1);
   assert.deepEqual(f.metafieldTokens, [intent.receipt.token]);
+});
+
+
+test('session-only credentials restore the same attached publication after application restart', async t => {
+  const f = await fixture(t, {session: true});
+  f.loseMetafield();
+  await expectJson(await f.attach(), 500);
+  const intent = (await f.app.store.list('customizations')).find(row => row.kind === 'bridge-import-intent');
+  await f.restart();
+  assert.equal(await f.app.store.getSecret('store', 'shop'), null);
+  const base = `http://127.0.0.1:${f.app.port}`;
+  const request = (route, body) => fetch(base + route, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+  await expectJson(await request('/api/storefront/connection', {url: 'https://publication.example', secret}), 200);
+  const owner = await f.app.store.get('stores', 'shop');
+  await expectJson(await request('/api/records/stores', {...owner, name: 'Fixture store', secret: 'different-fixture-key'}), 409);
+  await expectJson(await request('/api/records/stores', {...owner, name: 'Fixture store', secret: 'fixture-key'}), 200);
+  const recovered = await expectJson(await f.reconcile(), 200);
+  assert.equal(new URL(recovered.url).pathname.split('/').pop(), intent.receipt.token);
+  assert.deepEqual(f.metafieldTokens, [intent.receipt.token]);
+  assert.deepEqual(f.activationTokens, [intent.receipt.token]);
+  assert.equal(f.operations.filter(op => op === 'publish').length, 1);
+  assert.equal((await f.app.store.get('customizations', intent.id)).attachmentPhase, 'active');
+  assert.equal((await fetch(f.remoteBase + '/api/customize/template/' + intent.receipt.token)).status, 200);
+  assert.deepEqual(await readFile(f.asset.path), f.png);
 });
