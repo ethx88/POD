@@ -1,7 +1,7 @@
 import {calendarPageOrder, normalizeCalendarYear, updateCalendarYear} from '../../shared/calendar.mjs';
 import {createZip, type ZipEntry} from '../lib/zip-archive';
 import {duplicateCatalogProduct} from '../../shared/catalog.mjs';
-import {memo, startTransition, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowLeft, ArrowUp, CircleAlert, Copy, Crosshair,
   Download, Eye, EyeOff, Image as ImageIcon, Layers3, LoaderCircle, Lock, Maximize2, Plus, Redo2,
@@ -146,6 +146,39 @@ export function ProductEditor(props: ProductEditorProps) {
   const zoneWidthMm = surface?.widthMm ?? Math.round(exportSize.width / 300 * 25.4);
   const zoneHeightMm = surface?.heightMm ?? Math.round(exportSize.height / 300 * 25.4);
   const printAspect = zoneWidthMm / Math.max(1, zoneHeightMm);
+  // Passive PPI estimate: read only the selected image that the actual stage has already loaded.
+  const ppiProbe = selectedArtworkProbe(draft, catalog, surface, shownSelected, tab);
+  const ppiOwner = ppiProbe?.owner;
+  const ppiLayerId = ppiProbe?.layerId;
+  const ppiSource = ppiProbe?.source;
+  const [ppiPixels, setPpiPixels] = useState<{owner: string; width: number; height: number} | null>(null);
+  const ppiGeneration = useRef(0);
+  useLayoutEffect(() => {
+    const generation = ++ppiGeneration.current;
+    if (!ppiOwner || !ppiLayerId || !ppiSource) { setPpiPixels(null); return; }
+    const box = nodeRefs.current.get(ppiLayerId);
+    const image = box?.querySelector('img');
+    if (!box || !image) { setPpiPixels(null); return; }
+    const sample = () => {
+      if (generation !== ppiGeneration.current || nodeRefs.current.get(ppiLayerId) !== box || box.querySelector('img') !== image) return;
+      const pixels = readArtworkPixels(image, ppiSource, window.location.origin);
+      setPpiPixels((previous) => {
+        if (generation !== ppiGeneration.current) return previous;
+        if (!pixels) return null;
+        if (previous?.owner === ppiOwner && previous.width === pixels.width && previous.height === pixels.height) return previous;
+        return {owner: ppiOwner, ...pixels};
+      });
+    };
+    image.addEventListener('load', sample);
+    image.addEventListener('error', sample);
+    sample();
+    return () => {
+      ppiGeneration.current += 1;
+      image.removeEventListener('load', sample);
+      image.removeEventListener('error', sample);
+    };
+  }, [ppiOwner, ppiLayerId, ppiSource]);
+  const artworkPpi = ppiOwner && ppiPixels?.owner === ppiOwner ? estimateArtworkPpi(ppiPixels, shownSelected, surface) : null;
   const layerFitSurfaces = useMemo(() => {
     if (!catalog || !surface) return [];
     const base = catalog.typeSnapshot.surfaces.find(item => item.id === surface.id);
@@ -580,7 +613,7 @@ export function ProductEditor(props: ProductEditorProps) {
           <div className={`pod-canvas-foot${currentPngNoInk ? ' has-png-ink-context' : ''}`}><span>{exportSize.width} × {exportSize.height}px · {surface?.dpi ?? 300} DPI</span><span className={currentPngNoInk ? 'pod-canvas-status-context' : undefined}>{message || (selected ? `${selected.name} · ${Math.round(selected.width * zoneWidthMm)} × ${Math.round(selected.height * zoneHeightMm)} mm` : 'Bấm nền để bỏ chọn lớp.')}{currentPngNoInk && <strong>PNG mặt/trang này: Không có lớp ảnh/chữ có nội dung đang bật.</strong>}</span><span className="pod-canvas-hint">Giữ Shift khi kéo góc để khóa tỉ lệ gốc</span></div>
         </main>
 
-        <PropertiesPanel layer={shownSelected} draft={draft} catalog={catalog} surface={surface} zoneWidthMm={zoneWidthMm} zoneHeightMm={zoneHeightMm} printAspect={printAspect} exportSize={exportSize}
+        <PropertiesPanel layer={shownSelected} artworkPpi={artworkPpi} draft={draft} catalog={catalog} surface={surface} zoneWidthMm={zoneWidthMm} zoneHeightMm={zoneHeightMm} printAspect={printAspect} exportSize={exportSize}
           busy={busy} message={message} saveState={saveState}
           onPatch={(patch, withHistory) => selected && patchLayer(selected.id, patch, withHistory)} onDuplicate={() => selected && duplicateLayer(selected.id)} onRemove={() => selected && removeLayer(selected.id)}
           onDraft={(next) => applyDraft(next, true)} onChooseVariant={chooseVariant} onDuplicateProduct={handleDuplicate} onDelete={() => onDelete(product)} onMockups={onMockups ? () => onMockups(draft) : undefined} />
@@ -697,8 +730,37 @@ function LivePreview({layers, zoneHeightMm, exportSize, fps, kind, templateAsset
   </div>;
 }
 
-function PropertiesPanel({layer, draft, catalog, surface, zoneWidthMm, zoneHeightMm, printAspect, exportSize, busy, message, saveState, onPatch, onDuplicate, onRemove, onDraft, onChooseVariant, onDuplicateProduct, onDelete, onMockups}: {
-  layer?: Layer; draft: Product; catalog?: ProductCatalog; surface?: PrintSurface; zoneWidthMm: number; zoneHeightMm: number; printAspect: number;
+// Local asset uploads are validated as PNG/JPEG/WebP by the asset store. Other sources are not presumed raster.
+function canonicalRasterAsset(source: string) {
+  return typeof source === 'string' && source.length === 44 && /^\/assets\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(source);
+}
+
+function selectedArtworkProbe(draft: Product, catalog: ProductCatalog | undefined, surface: PrintSurface | undefined, layer: Layer | undefined, tab: EditorTab) {
+  if (tab !== 'design' || !catalog || !surface || surface.kind !== 'flat' || draft.kind === 'calendar' || catalog.typeSnapshot.kind === 'calendar' || catalog.typeSnapshot.templateKind === 'calendar'
+    || layer?.type !== 'image' || layer.visible === false || !canonicalRasterAsset(layer.src)
+    || ![surface.widthMm, surface.heightMm, layer.width, layer.height, surface.dpi].every(value => Number.isFinite(value) && value > 0)) return null;
+  return {owner: JSON.stringify([draft.id, draft.revision ?? null, surface.id, catalog.selectedColorId, catalog.selectedSizeId, layer.id, layer.src]), layerId: layer.id, source: layer.src};
+}
+
+function readArtworkPixels(image: HTMLImageElement, source: string, origin: string) {
+  if (!canonicalRasterAsset(source) || image.getAttribute('src') !== source || !image.complete || !image.currentSrc || image.currentSrc !== image.src
+    || !Number.isSafeInteger(image.naturalWidth) || image.naturalWidth <= 0 || !Number.isSafeInteger(image.naturalHeight) || image.naturalHeight <= 0) return null;
+  try { if (image.currentSrc !== new URL(source, origin).href) return null; } catch { return null; }
+  return {width: image.naturalWidth, height: image.naturalHeight};
+}
+
+function estimateArtworkPpi(pixels: {width: number; height: number}, layer: Layer | undefined, surface: PrintSurface | undefined) {
+  if (!surface || surface.kind !== 'flat' || layer?.type !== 'image' || layer.visible === false || !canonicalRasterAsset(layer.src)
+    || ![pixels.width, pixels.height, surface.widthMm, surface.heightMm, layer.width, layer.height].every(value => Number.isFinite(value) && value > 0)) return null;
+  const x = pixels.width * 25.4 / (surface.widthMm * layer.width);
+  const y = pixels.height * 25.4 / (surface.heightMm * layer.height);
+  return [x, y].every(value => Number.isFinite(value) && value > 0 && value <= Number.MAX_SAFE_INTEGER) ? {x, y} : null;
+}
+
+function formatArtworkPpi(value: number) { return new Intl.NumberFormat('vi-VN', {maximumFractionDigits: 1, useGrouping: false}).format(value); }
+
+function PropertiesPanel({layer, artworkPpi, draft, catalog, surface, zoneWidthMm, zoneHeightMm, printAspect, exportSize, busy, message, saveState, onPatch, onDuplicate, onRemove, onDraft, onChooseVariant, onDuplicateProduct, onDelete, onMockups}: {
+  layer?: Layer; artworkPpi: {x: number; y: number} | null; draft: Product; catalog?: ProductCatalog; surface?: PrintSurface; zoneWidthMm: number; zoneHeightMm: number; printAspect: number;
   exportSize: {width: number; height: number}; busy: boolean; message: string; saveState: SaveState;
   onPatch: (patch: Partial<Layer>, withHistory?: boolean) => void; onDuplicate: () => void; onRemove: () => void;
   onDraft: (product: Product) => void; onChooseVariant: (colorId: string, sizeId: string) => void; onDuplicateProduct: () => void; onDelete: () => void; onMockups?: () => void;
@@ -726,6 +788,7 @@ function PropertiesPanel({layer, draft, catalog, surface, zoneWidthMm, zoneHeigh
           </div>
           <RangeField label="Góc xoay" value={Math.round(layer.rotation > 180 ? layer.rotation - 360 : layer.rotation)} min={-180} max={180} suffix="°" onChange={(value) => onPatch({rotation: value}, false)} />
           <p className="pod-helper-copy">Trên bản in: {widthMm} × {heightMm} mm, vẫn nằm trong vùng in.</p>
+          {layer.type === 'image' && <p className="pod-helper-copy pod-ppi-estimate">PPI ảnh (ước tính, rộng × cao): {artworkPpi ? `${formatArtworkPpi(artworkPpi.x)} × ${formatArtworkPpi(artworkPpi.y)}` : 'Chưa xác định'}{artworkPpi && <> · DPI xuất: {surface?.dpi}</>}</p>}
         </div>
         <div className="pod-danger-row"><button type="button" className="button" onClick={onDuplicate}><Copy size={15} />Nhân bản lớp</button><button type="button" className="button danger-outline" disabled={layer.locked} onClick={onRemove}><Trash2 size={15} />Xóa lớp</button></div>
         </fieldset>

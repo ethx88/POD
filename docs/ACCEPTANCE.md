@@ -127,3 +127,7 @@ Các dữ liệu QA được cô lập trong `artifacts/*-data/` và không đư
 - Khởi động treo tại Keychain: chuyển sang lazy async, không decrypt credential khi chỉ đọc state, timeout có thông báo và không fallback plaintext.
 
 Bản ad-hoc có thể cần cấp lại quyền Keychain sau khi build lại do chữ ký thay đổi. Bản phân phối cần chứng chỉ ký ổn định. Sản xuất, nhà in, tồn kho và fulfillment không thuộc phạm vi v0.1.
+
+### PPI ảnh đã đặt (31/12/2026)
+- Chọn ảnh asset hợp lệ 600 × 300 trên vùng in phẳng 254 × 254 mm ở kích thước 50% × 50%: ước tính 120 × 60 PPI, khác với DPI xuất 300. Đổi riêng chiều rộng/cao hoặc size vùng in phải dùng kích thước vật lý chưa làm tròn.
+- Chỉ đọc ảnh đã tải trên stage đang chọn; chuyển nguồn hoặc biến thể đang chờ, lỗi nguồn, lớp ẩn, đường dẫn không xác định raster, legacy, vùng wrap/lịch không dùng kích thước cũ để báo PPI. Không tải ảnh bổ sung, không thay dữ liệu/history/renderer/Shopify/PNG. Lớp chữ không có PPI ảnh. Kiểm tra trình duyệt Chromium/Linux bằng fixture tổng hợp và PNG thật, không suy ra chất lượng in hay kích thước raw file.
