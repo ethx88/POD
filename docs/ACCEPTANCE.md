@@ -1,5 +1,12 @@
 # POD Studio v0.1: kết quả nghiệm thu local
 
+## Vòng lịch sử kéo layer, 30/12/2026
+
+- Mục tiêu: chọn layer hoặc kết thúc thao tác kéo với hình học chính xác như lúc bắt đầu không tiêu thụ lịch sử 40 mục hoặc xóa Làm lại; một thao tác kéo thực sự thay đổi hình học commit một mục qua đường sửa layer hiện có. Giữ nguyên ràng buộc vùng in, layer khóa, phím tắt, pointercancel và đường lưu.
+- Baseline de88f1afe9b8bc231315d74d9705bdc0723fa63a: 16 ca thao tác con trỏ/phím thật tại hai kích thước Chromium/Linux trên stage, LayerBox và các callback thật trích từ ProductEditor. Sáu ca mất Làm lại sau khi chọn/kéo trả về/nhấn tay nắm không đổi; hai ca chạm giới hạn 40 rồi chọn layer làm mất mục cũ nhất (chỉ còn 39 lần Hoàn tác). Bản nháp và hình học không đổi khi thao tác no-op.
+- Gate sửa: tests/editor-drag-history.test.mjs, các test hình học/catalog/editor liên quan và cùng 16 ca thành phần thực. Chấp nhận nếu lịch sử/dirty/generation, hình học, layer và dữ liệu catalog giữ nguyên ở no-op; Làm lại khôi phục đúng trạng thái, 40 lần Hoàn tác vẫn về đúng ban đầu, kéo thực sự chỉ commit một mục, layer khóa không sửa, nút Lưu no-op không gọi lưu và một sửa thực sự có thể gọi callback Lưu giả lập đúng một lần.
+- Giới hạn: callback Lưu trong bộ thử là bộ nhớ cục bộ giả lập; không phải toàn bộ app, lưu HTTP/đĩa, chất lượng mockup, native, thao tác đồng thời khi giữ con trỏ hoặc thiết bị cảm ứng. Không sử dụng dữ liệu cửa hàng/khách hàng thật.
+
 ## Vòng chỉnh giá biến thể, 30/12/2026
 
 - Mục tiêu: xem trước đúng khi có số nhập; cộng/tăng tương đối không tạo ghi đè giá hoặc lịch sử khi giá không đổi. Giữ lựa chọn đặt giá tuyệt đối, làm tròn, biến thể tắt bán, ID/SKU, cost và đường lưu hiện tại.

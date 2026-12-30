@@ -341,7 +341,7 @@ export function ProductEditor(props: ProductEditorProps) {
     event.stopPropagation();
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     const bounds = stageRef.current.getBoundingClientRect();
-    pushHistory();
+    // Selection and transient pointer geometry do not create an edit.
     setSelectedId(layer.id);
     const others = layers.filter((item) => item.id !== layer.id && item.visible !== false);
     dragRef.current = {
@@ -355,7 +355,7 @@ export function ProductEditor(props: ProductEditorProps) {
     const node = nodeRefs.current.get(layer.id);
     if (node) node.style.willChange = 'transform';
     setDragging(true);
-  }, [layers, pushHistory]);
+  }, [layers]);
 
   const moveDrag = useCallback((event: React.PointerEvent) => {
     const drag = dragRef.current;
@@ -390,8 +390,8 @@ export function ProductEditor(props: ProductEditorProps) {
     if (guideYRef.current) guideYRef.current.style.opacity = '0';
     if (!drag) return;
     const {x, y, width, height, rotation} = drag.next;
-    if (x === drag.base.x && y === drag.base.y && width === drag.base.width && height === drag.base.height && rotation === drag.base.rotation) { setPast((items) => items.slice(0, -1)); return; }
-    patchLayer(drag.id, {x, y, width, height, rotation}, false);
+    if (x === drag.base.x && y === drag.base.y && width === drag.base.width && height === drag.base.height && rotation === drag.base.rotation) return;
+    patchLayer(drag.id, {x, y, width, height, rotation}, true);
   }, [patchLayer]);
 
   useEffect(() => {
