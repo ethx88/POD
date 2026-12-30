@@ -877,7 +877,10 @@ function assertCalendarRasterBudget(catalog: ProductCatalog) {
 }
 
 function surfaceExportSize(surface: PrintSurface) { return {width: Math.max(1, Math.round(surface.widthMm * surface.dpi / 25.4)), height: Math.max(1, Math.round(surface.heightMm * surface.dpi / 25.4))}; }
-function safeFileName(value: string) { return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'artwork'; }
+function safeFileName(value: string) {
+  // Canonical accents and Vietnamese đ fold only in the outer download name, not the product title.
+  return value.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'artwork';
+}
 function normalizeHex(value: string) { return /^#[0-9a-f]{6}$/i.test(value) ? value : '#d7c8ad'; }
 function splitList(value: string) { return value.split(',').map((item) => item.trim()).filter(Boolean); }
 function readFileDataUrl(file: File) { return new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error('Không thể đọc file đã chọn.')); reader.readAsDataURL(file); }); }
