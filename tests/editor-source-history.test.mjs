@@ -23,14 +23,15 @@ const older={id:'p',revision:1,kind:'poster',title:'A',artworkUrl:'/a.png',price
 const local={...older,title:'A edit'};
 const next={...older,revision:2,title:'B',artworkUrl:'/b.png',price:47.25};
 function harness({dirty=false}={}) {
-  let draft=local,past=[older],future=[{...local,title:'A redo'}],conflict=false,busy=false,saveState='idle',message='',onSaveCalls=[],notices=[];
-  const histories={past,future},writes={past:0,future:0,draft:0,dirty:0,conflict:0};
+  let draft=local,past=[older],future=[{...local,title:'A redo'}],conflict=false,busy=false,undoDelete={layer:{id:'deleted'},index:0,owner:'local'},saveState='idle',message='',onSaveCalls=[],notices=[];
+  const histories={past,future,undoDelete},writes={past:0,future:0,draft:0,dirty:0,conflict:0,undoDelete:0};
   const sourceRevisionRef={current:1},localEditGenerationRef={current:5},latestProductRef={current:older};
   let resolve;
   const setter=(key,fn)=>value=>{writes[key]++;fn(value);};
   const common={sourceRevisionRef,localEditGenerationRef,latestProductRef,sanitizeProduct:p=>({...p}),
     setDraft:setter('draft',value=>{draft=typeof value==='function'?value(draft):value;}),
     setPast:setter('past',value=>{past=value;}),setFuture:setter('future',value=>{future=value;}),
+    setUndoDelete:setter('undoDelete',value=>{undoDelete=value;}),
     setDirty:setter('dirty',value=>{dirty=value;}),setExternalConflict:setter('conflict',value=>{conflict=value;})};
   const adopt=product=>compile(effect,{...common,product,draft,dirty})();
   const discard=product=>compile(reload,{...common,product})();
@@ -39,16 +40,18 @@ function harness({dirty=false}={}) {
     onSave:p=>{onSaveCalls.push(p);return new Promise(r=>{resolve=r;});},
     onNotify:(m,o)=>notices.push([m,o])},true)();
   return {adopt,discard,persist,respond:p=>resolve(p),latestProductRef,sourceRevisionRef,localEditGenerationRef,histories,writes,
-    get state(){return {draft,past,future,dirty,conflict,busy,saveState,message,onSaveCalls,notices};}};
+    get state(){return {draft,past,future,dirty,conflict,busy,undoDelete,saveState,message,onSaveCalls,notices};}};
 }
 function preserved(h) {
   assert.equal(h.state.past,h.histories.past);assert.equal(h.state.future,h.histories.future);
   assert.equal(h.writes.past,0);assert.equal(h.writes.future,0);assert.equal(h.localEditGenerationRef.current,5);
+  assert.equal(h.state.undoDelete,h.histories.undoDelete);assert.equal(h.writes.undoDelete,0);
 }
 function cleared(h,product) {
   assert.deepEqual(h.state.draft,product);assert.equal(h.sourceRevisionRef.current,product.revision);
   assert.deepEqual(h.state.past,[]);assert.deepEqual(h.state.future,[]);
   assert.equal(h.writes.past,1);assert.equal(h.writes.future,1);assert.equal(h.localEditGenerationRef.current,5);
+  assert.equal(h.state.undoDelete,null);assert.equal(h.writes.undoDelete,1);
   assert.equal(h.state.dirty,false);assert.equal(h.state.conflict,false);assert.equal(h.state.onSaveCalls.length,0);
 }
 test('accepting different same-ID source into clean editor clears both whole-product stacks',()=>{
