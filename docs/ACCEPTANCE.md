@@ -1,5 +1,9 @@
 # POD Studio v0.1: kết quả nghiệm thu local
 
+### Hoàn tác nhanh khi xóa layer (31/12/2026)
+- Baseline dac5f23405ba2d9f223c8af656ad53a956be0a0e: 18 ca thực tại hai kích thước Chromium/Linux trên LayersPanel, stage và các callback ProductEditor trích đúng mã; lưu dùng bộ xác thực catalog thật với phản hồi nguồn giả lập trong bộ nhớ. Hai ca khôi phục lớp mặt trước vào mặt sau vẫn qua xác thực, hai ca Hoàn tác rồi khôi phục nhanh tạo ID lớp trùng và bị xác thực từ chối; hai ca Tải bản mới và hai ca nhận bản nguồn sạch sau Lưu làm sống lại lớp đã xóa trong bản nguồn mới. Fixture khác ID không gắn key chỉ là đối chứng phòng vệ, App thật đã gắn key theo ID. Không phải mất dữ liệu server đã quan sát.
+- Gate sửa: editor-delete-toast.test.mjs, editor-source-history.test.mjs và nhóm test catalog/hình học/export/PPI liên quan, cùng 18 ca giao diện thật. Thông báo cũ không hiện/không được phép ghi sang vùng khác, sau lịch sử hay nhận bản nguồn mới; khôi phục cùng vùng hợp lệ giữ lớp và thứ tự, một mục lịch sử, giữ thời hạn 7 giây, cùng vùng wrap đổi góc, cảnh báo chưa tải mới và Lưu chính mình. Không chạy xuất PNG hoặc store thật trong fixture này, không đổi compositor, dữ liệu xuất, API hoặc native.
+
 ## Vòng tên tệp artwork tiếng Việt, 30/12/2026
 
 - Mục tiêu: tên ngoài PNG/ZIP nhận được từ Editor dễ nhận biết theo tiêu đề có dấu, và giống nhau cho hai cách biểu diễn Unicode tương đương. Chỉ thay helper tên file; giữ title gốc, đường xuất/ảnh/manifest/tên trang trong ZIP, hậu tố mặt/trang/năm, tên media Shopify và lịch sử Editor. NFD là phép chuẩn hoá tương đương chính tắc theo [Unicode UAX #15 rev.58](https://www.unicode.org/reports/tr15/tr15-58.html); bỏ dấu trong tên ASCII và map riêng Đ/đ là lựa chọn của POD, không phải quy tắc chuẩn hoá Unicode. [Microsoft: naming files](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file) chỉ tham khảo giới hạn tên; không suy diễn chính sách ghi đè/native.

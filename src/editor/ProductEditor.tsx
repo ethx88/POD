@@ -45,6 +45,7 @@ type PrintSide = 'front' | 'back';
 type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 type DragMode = Handle | 'move' | 'rotate';
+type DeletedLayer = {layer: Layer; index: number; owner: string};
 type Drag = {id: string; mode: DragMode; pointerId: number; originX: number; originY: number; base: Layer; next: Layer; width: number; height: number; snapX: number[]; snapY: number[]};
 
 const PRODUCT_KINDS = Object.keys(PRODUCT_LABELS) as ProductKind[];
@@ -79,7 +80,7 @@ export function ProductEditor(props: ProductEditorProps) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [externalConflict, setExternalConflict] = useState(false);
-  const [undoDelete, setUndoDelete] = useState<{layer: Layer; index: number} | null>(null);
+  const [undoDelete, setUndoDelete] = useState<DeletedLayer | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const nodeRefs = useRef(new Map<string, HTMLDivElement>());
   const guideXRef = useRef<HTMLDivElement>(null);
@@ -101,6 +102,7 @@ export function ProductEditor(props: ProductEditorProps) {
     setFuture([]);
     setSide('front');
     setSelectedId('');
+    setUndoDelete(null);
     setDirty(false);
     setExternalConflict(false);
     sourceRevisionRef.current = product.revision;
@@ -114,6 +116,7 @@ export function ProductEditor(props: ProductEditorProps) {
     // Whole-product history belongs to the accepted source; never replay an older source's snapshot.
     setPast([]);
     setFuture([]);
+    setUndoDelete(null);
     sourceRevisionRef.current = product.revision;
     setExternalConflict(false);
   }, [product, draft.id, dirty]);
@@ -136,6 +139,12 @@ export function ProductEditor(props: ProductEditorProps) {
   }, [catalog, currentSide, staleSurfaceSelection]);
   const layout = useMemo(() => catalog && surface ? getSurfaceLayout(catalog, surface.id, draft) : undefined, [catalog, surface, draft]);
   const layers = useMemo(() => catalog && layout ? layersFromLayout(layout) : legacyLayers(draft, currentSide), [catalog, layout, draft, currentSide]);
+  // Quick restores belong to one physical layer list, not to the current camera view or a saved revision.
+  const deleteOwner = deleteToastOwner(draft, surface, currentSide);
+  const activeUndoDelete = eligibleDeleteToast(undoDelete, deleteOwner, layers);
+  useEffect(() => {
+    if (undoDelete && !activeUndoDelete) setUndoDelete(current => current === undoDelete ? null : current);
+  }, [undoDelete, activeUndoDelete]);
   // The mockup of a color renders the artwork that color overrides, so the stage and the live preview show the same
   // source. Edits keep running on the stored layers, which leaves the artwork of the other colors untouched.
   const shownLayers = useMemo(() => catalog && layout ? layersForColor({...layout, layers}, catalog.selectedColorId, catalog.typeSnapshot.colors.find(color=>color.id===catalog.selectedColorId)?.hex ?? draft.color) : layers, [catalog, layout, layers, draft.color]);
@@ -285,19 +294,19 @@ export function ProductEditor(props: ProductEditorProps) {
     if (index < 0 || layers[index].locked) return;
     writeLayers(layers.filter((layer) => layer.id !== id));
     if (selectedId === id) setSelectedId('');
-    setUndoDelete({layer: layers[index], index});
+    setUndoDelete(deleteOwner === null ? null : {layer: layers[index], index, owner: deleteOwner});
     window.clearTimeout(undoTimerRef.current);
     undoTimerRef.current = window.setTimeout(() => setUndoDelete(null), 7000);
-  }, [layers, writeLayers, selectedId]);
+  }, [layers, writeLayers, selectedId, deleteOwner]);
 
   const restoreLayer = useCallback(() => {
-    if (!undoDelete) return;
+    if (!activeUndoDelete) return;
     const next = [...layers];
-    next.splice(Math.min(undoDelete.index, next.length), 0, undoDelete.layer);
+    next.splice(Math.min(activeUndoDelete.index, next.length), 0, activeUndoDelete.layer);
     writeLayers(next);
-    setSelectedId(undoDelete.layer.id);
+    setSelectedId(activeUndoDelete.layer.id);
     setUndoDelete(null);
-  }, [undoDelete, layers, writeLayers]);
+  }, [activeUndoDelete, layers, writeLayers]);
 
   const moveLayer = useCallback((id: string, step: 1 | -1) => {
     const index = layers.findIndex((layer) => layer.id === id);
@@ -333,6 +342,7 @@ export function ProductEditor(props: ProductEditorProps) {
   }
 
   const undo = useCallback(() => {
+    if (past.length) setUndoDelete(null);
     setPast((items) => {
       const previous = items.at(-1);
       if (!previous) return items;
@@ -342,9 +352,10 @@ export function ProductEditor(props: ProductEditorProps) {
       setDirty(true);
       return items.slice(0, -1);
     });
-  }, [draft]);
+  }, [draft, past.length]);
 
   const redo = useCallback(() => {
+    if (future.length) setUndoDelete(null);
     setFuture((items) => {
       const next = items[0];
       if (!next) return items;
@@ -354,7 +365,7 @@ export function ProductEditor(props: ProductEditorProps) {
       setDirty(true);
       return items.slice(1);
     });
-  }, [draft]);
+  }, [draft, future.length]);
 
   // Pointer moves write straight to the dragged node through a ref; state is touched once on pointerup.
   const paint = useCallback(() => {
@@ -575,12 +586,12 @@ export function ProductEditor(props: ProductEditorProps) {
 
       <nav className="pod-editor-tabs" aria-label="Các phần của sản phẩm">{TABS.map((item) => <button type="button" key={item.id} className={tab === item.id ? 'active' : ''} aria-current={tab === item.id ? 'page' : undefined} onClick={() => setTab(item.id)}>{item.label}</button>)}</nav>
 
-      {externalConflict && <div className="pod-conflict-banner" role="alert"><CircleAlert size={18} /><div><strong>Dữ liệu nguồn đã thay đổi</strong><span>Bản nháp của bạn vẫn được giữ. Tải bản mới chỉ khi muốn bỏ các chỉnh sửa hiện tại.</span></div><button type="button" className="button small" disabled={busy} onClick={() => { setDraft(sanitizeProduct(product)); setPast([]); setFuture([]); sourceRevisionRef.current = product.revision; setDirty(false); setExternalConflict(false); }}>Tải bản mới</button></div>}
+      {externalConflict && <div className="pod-conflict-banner" role="alert"><CircleAlert size={18} /><div><strong>Dữ liệu nguồn đã thay đổi</strong><span>Bản nháp của bạn vẫn được giữ. Tải bản mới chỉ khi muốn bỏ các chỉnh sửa hiện tại.</span></div><button type="button" className="button small" disabled={busy} onClick={() => { setDraft(sanitizeProduct(product)); setPast([]); setFuture([]); setUndoDelete(null); sourceRevisionRef.current = product.revision; setDirty(false); setExternalConflict(false); }}>Tải bản mới</button></div>}
 
       {relatedProducts && relatedProducts.length > 1 && <div className="pod-related-products" aria-label="Các sản phẩm trong cùng đợt tạo"><span>Đang cấu hình</span><div>{relatedProducts.map((item) => <button type="button" key={item.id} className={item.id === draft.id ? 'active' : ''} disabled={busy || item.id === draft.id || !onSwitchProduct} onClick={async () => { if (!onSwitchProduct) return; setBusy(true); try { await onSwitchProduct(draft, item); } catch (error) { onNotify(error instanceof Error ? error.message : 'Không thể chuyển sản phẩm.', {error: true}); } finally { setBusy(false); } }}><i style={{background: item.catalog?.typeSnapshot.colors.find((color) => color.id === item.catalog?.selectedColorId)?.hex ?? item.color}} /><span><strong>{item.catalog?.typeSnapshot.title ?? PRODUCT_LABELS[item.kind]}</strong><small>{item.catalog?.variants.filter((variant) => variant.enabled).length ?? item.sizes?.length ?? 0} biến thể</small></span></button>)}</div></div>}
 
       {tab === 'design' && <div className="pod-design-workspace">
-        <LayersPanel layers={shownLayers} selectedId={selectedId} zoneHeightMm={zoneHeightMm} designs={designs} canAddText={Boolean(catalog)} undoDelete={undoDelete}
+        <LayersPanel layers={shownLayers} selectedId={selectedId} zoneHeightMm={zoneHeightMm} designs={designs} canAddText={Boolean(catalog)} undoDelete={activeUndoDelete}
           onSelect={setSelectedId} onAddText={addTextLayer} onAddImage={addImageLayer} onToggle={(id, patch) => patchLayer(id, patch)}
           onMove={moveLayer} onRemove={removeLayer} onRestore={restoreLayer} onUpload={uploadArtwork} />
 
@@ -623,6 +634,15 @@ export function ProductEditor(props: ProductEditorProps) {
       {tab === 'content' && <ContentTab draft={draft} onChange={(next) => applyDraft(next, true)} onStores={onStores ? () => onStores(draft) : undefined} onMockups={onMockups ? () => onMockups(draft) : undefined} />}
     </section>
   );
+}
+
+function deleteToastOwner(draft: Product, surface: PrintSurface | undefined, currentSide: PrintSide) {
+  if (surface) return JSON.stringify([draft.id, draft.kind, 'surface', surface.id]);
+  return draft.catalog ? null : JSON.stringify([draft.id, draft.kind, 'legacy', currentSide]);
+}
+
+function eligibleDeleteToast(token: DeletedLayer | null, owner: string | null, layers: Layer[]) {
+  return token && owner !== null && token.owner === owner && !layers.some(layer => layer.id === token.layer.id) ? token : null;
 }
 
 const FULL_PLACEMENT: Placement = {x: 0, y: 0, width: 1, height: 1, rotation: 0};
