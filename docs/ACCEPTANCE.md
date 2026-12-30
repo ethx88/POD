@@ -1,5 +1,12 @@
 # POD Studio v0.1: kết quả nghiệm thu local
 
+## Vòng metadata mật độ PNG artwork, 30/12/2026
+
+- Mục tiêu: PNG phẳng từ Editor với vùng in DPI tường minh, kể cả từng trang lịch trong ZIP, ghi mật độ pHYs theo DPI đã resolve, không thay đổi nội dung raster. Giữ nguyên metadata của preview/legacy, đường WebP listing, kích thước, manifest và giới hạn xuất.
+- Baseline f9563ccee864df72e3c4bdfb72ab003ed42e12b5: 12 ca thực hai kích thước Chromium/Linux trên thành phần xuất thật trích từ ProductEditor, callback tải xuống của App và compositor/ZIP thật, ảnh tổng hợp cục bộ. 58 PNG tải xuống (56 trang/ảnh có DPI cấu hình, 2 legacy) đều không có pHYs; kích thước, IDAT, RGBA/alpha và bốn ZIP 13 trang + manifest đúng. Không suy diễn thành hỏng ảnh hoặc “96 DPI” khi chunk vắng.
+- Gate sửa: tests/png-print-density.test.mjs và các test liên quan; cùng ca thực so từng byte PNG gốc từ Canvas trước tagging, CRC/pHYs/IDAT, toàn bộ RGBA, dấu alpha, tên/thứ tự trang và manifest. Ví dụ A4 300 DPI vẫn 2480 × 3508 px và pHYs 11811 điểm/m; 96 DPI → 3780, 150 DPI → 5906. Trường hợp vượt giới hạn vẫn không cấp phát Canvas hoặc tải xuống; metadata được tính vào byte PNG thực trước kiểm tra ZIP. Không tạo pHYs giả khi DPI lịch sử không biểu diễn được.
+- Giới hạn: thành phần và tải xuống thực trong Chromium/Linux, không phải toàn bộ desktop, lưu HTTP/đĩa của bản ghi, native, máy in, khả năng trình đọc metadata hoặc chất lượng in. Không sửa ảnh nguồn, preview hoặc listing/storefront, không dùng dữ liệu cửa hàng/khách hàng thật.
+
 ## Vòng lịch sử kéo layer, 30/12/2026
 
 - Mục tiêu: chọn layer hoặc kết thúc thao tác kéo với hình học chính xác như lúc bắt đầu không tiêu thụ lịch sử 40 mục hoặc xóa Làm lại; một thao tác kéo thực sự thay đổi hình học commit một mục qua đường sửa layer hiện có. Giữ nguyên ràng buộc vùng in, layer khóa, phím tắt, pointercancel và đường lưu.

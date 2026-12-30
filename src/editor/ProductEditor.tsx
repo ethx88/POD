@@ -425,7 +425,7 @@ export function ProductEditor(props: ProductEditorProps) {
       if (draft.kind === 'calendar' && catalog) assertCalendarRasterBudget(catalog);
       if (draft.kind === 'calendar' && !catalog && (!Number.isSafeInteger(exportSize.width) || !Number.isSafeInteger(exportSize.height) || exportSize.width > 16000 || exportSize.height > 16000 || exportSize.width * exportSize.height > 32_000_000)) throw new Error('Trang lịch vượt giới hạn lưu và xuất PNG: cạnh tối đa 16000px và 32 triệu pixel mỗi trang. Hãy chọn kích thước hoặc DPI phù hợp.');
       await requireExportFonts(shownLayers);
-      const blob = await composeBlob(shownLayers, {width: exportSize.width, height: exportSize.height, zoneHeightMm, strict: true});
+      const blob = await composeBlob(shownLayers, {width: exportSize.width, height: exportSize.height, zoneHeightMm, strict: true, ...(surface ? {printDpi: surface.dpi} : {})});
       await onExport(blob, `${safeFileName(draft.title)}-${surface?.id ?? currentSide}.png`);
       setMessage(`Đã xuất PNG ${exportSize.width} × ${exportSize.height}px.`);
     } catch (error) {
@@ -450,7 +450,7 @@ export function ProductEditor(props: ProductEditorProps) {
         const pageLayout = getSurfaceLayout(catalog, page.id, draft);
         const pageLayers = layersForColor({...pageLayout, layers: layersFromLayout(pageLayout)}, catalog.selectedColorId, selectedColor?.hex ?? draft.color);
         await requireExportFonts(pageLayers);
-        const blob = await composeBlob(pageLayers, {...size, zoneHeightMm: resolved.heightMm, strict: true});
+        const blob = await composeBlob(pageLayers, {...size, zoneHeightMm: resolved.heightMm, strict: true, printDpi: resolved.dpi});
         if (blob.size > maxEncodedBytes - encodedBytes) throw new Error('Bộ lịch vượt giới hạn 128 MiB dữ liệu PNG. Không có file ZIP nào được xuất.');
         encodedBytes += blob.size;
         const name = `${String(index).padStart(2, '0')}-${page.pageRole === 'cover' ? 'cover' : `month-${String(page.month).padStart(2, '0')}`}.png`;
