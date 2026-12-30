@@ -1,5 +1,13 @@
 # POD Studio v0.1: kết quả nghiệm thu local
 
+## Vòng hiệu chỉnh số vùng in, 30/12/2026
+
+- Mục tiêu: không tạo tọa độ vùng in ngoài [0,1] hoặc làm thay đổi cạnh đối diện khi nhập số. Phạm vi duy nhất là Product Type → Tọa độ nâng cao; giữ nguyên trình kéo, validator, dữ liệu mẫu, renderer và đường lưu.
+- Baseline ad00a28265566956e88943f979c583996e9ed749: 30 ca thực trên thành phần React trích đúng mã nguồn (2 kích thước Chromium/Linux), 14 ca tạo bản nháp vùng chữ nhật bị catalog validator từ chối và 16 ca hợp lệ/no-op. Dữ liệu hình học giả lập cục bộ, không phải toàn bộ app, lưu HTTP, ảnh mockup hoặc thiết bị native.
+- Gate sửa: tests/type-numeric-calibration.test.mjs và các test catalog/hình học/surface có liên quan; chạy lại thành phần thật với bốn cạnh, vùng hẹp, cốc wrap, tứ giác và số lẻ gần biên. Chấp nhận khi mọi bản nháp hợp lệ, giá trị nhập hiển thị chuẩn, ba cạnh còn lại và vùng in khác giữ nguyên, no-op không xóa tứ giác hay làm dirty bản nháp.
+- Giới hạn giai đoạn: toàn bộ desktop/build nền tảng, Windows WebView2, macOS, đồ họa mockup thật, lưu lại từ HTTP và Shopify chưa được kiểm chứng trong vòng hiệu chỉnh thành phần này; không dùng các ca này để suy diễn chất lượng in hoặc phát hành desktop.
+
+
 ## Bản thiết kế lại native-alpha-v4, ngày 13/09/2026
 
 Bộ nguồn cũ với contour SVG đã bị user từ chối. Bản hiện tại dùng nguồn RGBA mới, lớp optical và shadow tách nền, native coverage áp đúng một lần. Các artifact `artifacts/alpha/` và `artifacts/2d/` là lịch sử, không chứng minh chất lượng bản mới.
