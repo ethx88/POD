@@ -896,14 +896,60 @@ function ZoneStage({catalog, surfaceId, kind, view, color, background, name, wid
   </div>;
 }
 
+// The numeric controls edit a single edge. Keep existing catalog-valid narrow
+// spans rather than inflating an unrelated axis to the drag editor's minimum.
+function numericZoneBounds(zone: PrintZone, index: number) {
+  const axis = index % 2;
+  const span = zone[axis + 2] - zone[axis];
+  const other = 1 - axis;
+  const minimum = .02; // catalog rectangle minimum; authored quads can be narrower
+  const needsExpansion = span < minimum - 1e-12;
+  const lowerEdge = index < 2;
+  const bound = !needsExpansion && span <= MIN_ZONE ? zone[index]
+    : lowerEdge ? zone[axis + 2] - (needsExpansion ? minimum : MIN_ZONE)
+      : zone[axis] + (needsExpansion ? minimum : MIN_ZONE);
+  const min = lowerEdge ? 0 : bound;
+  const max = lowerEdge ? bound : 1;
+  const disabled = zone[other + 2] - zone[other] < minimum - 1e-12 || min > max;
+  return {min, max, disabled, needsExpansion};
+}
+
+function commitZoneEdge(zone: PrintZone, index: number, percent: number): PrintZone | null {
+  const {min, max, disabled, needsExpansion} = numericZoneBounds(zone, index);
+  if (disabled || !Number.isFinite(percent) || percent === Math.round(zone[index] * 1000) / 10) return null;
+  const requested = percent / 100;
+  // If an authored quad is narrower than a legal rectangle, don't convert
+  // it unless this deliberate edit itself supplies enough width or height.
+  if (needsExpansion && (requested < min - 1e-12 || requested > max + 1e-12)) return null;
+  const value = Math.min(max, Math.max(min, requested));
+  if (value === zone[index]) return null;
+  const updated = [...zone] as PrintZone;
+  updated[index] = value;
+  if (updated.some(edge => !Number.isFinite(edge) || edge < 0 || edge > 1)
+    || updated[2] - updated[0] < .02 - 1e-12 || updated[3] - updated[1] < .02 - 1e-12) return null;
+  return updated;
+}
+
 function QuadFields({zone, onChange}: {zone: PrintZone; onChange: (zone: PrintZone) => void}) {
   const labels = ['Trái', 'Trên', 'Phải', 'Dưới'];
-  return <div className="pt-quad-fields">{zone.map((value, index) => <NumberField key={labels[index]} label={labels[index]} value={Math.round(value * 1000) / 10} min={0} max={100} step={.1} suffix="%"
-    onChange={(next) => {
-      const updated = [...zone] as PrintZone;
-      updated[index] = next / 100;
-      onChange([Math.min(updated[0], updated[2] - MIN_ZONE), Math.min(updated[1], updated[3] - MIN_ZONE), Math.max(updated[2], updated[0] + MIN_ZONE), Math.max(updated[3], updated[1] + MIN_ZONE)]);
-    }} />)}</div>;
+  const [resets, setResets] = useState([0, 0, 0, 0]);
+  const bounds = zone.map((_, index) => numericZoneBounds(zone, index));
+  return <div className="pt-quad-fields">{zone.map((value, index) => {
+    const display = Math.round(value * 1000) / 10;
+    const {min, max, disabled} = bounds[index];
+    return <NumberField key={`${labels[index]}:${resets[index]}`} label={labels[index]} value={display}
+      min={Math.min(display, min * 100)} max={Math.max(display, max * 100)} step={.1} suffix="%" disabled={disabled}
+      onChange={(next) => {
+        const updated = commitZoneEdge(zone, index, next);
+        // NumberField keeps the entered text if its displayed value doesn't
+        // change. Refresh only this blurred field to restore canonical text.
+        if (!updated || Math.round(updated[index] * 1000) / 10 === display)
+          setResets(previous => previous.map((count, i) => i === index ? count + 1 : count));
+        if (updated) onChange(updated);
+      }} />;
+  })}
+    {bounds.some(bound => bound.needsExpansion) && <p className="subtle" style={{gridColumn: '1 / -1', margin: 0}}>Vùng tứ giác quá hẹp: hãy nới chính chiều hẹp trước khi đổi cạnh kia.</p>}
+  </div>;
 }
 
 function MockupsTab({draft}: {draft: ProductType}) {

@@ -77,6 +77,8 @@ Với sản phẩm customize: seller đặt sẵn các slot text/ảnh trong tem
 - Một design có nhiều bố cục sản phẩm. Đổi design không tự áp lên listing đã bán nếu chưa duyệt phiên bản mới.
 - Giao diện đề xuất: bên trái là asset/layer, giữa là sản phẩm và vùng in, bên phải là kích thước/căn chỉnh. Chế độ chỉnh mặt in phẳng và preview sản phẩm dùng cùng placement; kéo/resize phải cập nhật preview bề mặt ngay, không cần gọi AI mỗi thao tác.
 
+**Hiệu chỉnh tọa độ vùng in của Product Type (30/12/2026).** Bốn trường phần trăm Trái/Trên/Phải/Dưới trong “Tọa độ nâng cao” chỉ chỉnh cạnh được nhập, không tự dời ba cạnh còn lại. Mỗi cạnh bị giới hạn trong ảnh mẫu và không vượt qua cạnh đối diện; khung bình thường giữ khoảng tối thiểu 5% như công cụ kéo. Vùng chữ nhật đã hợp lệ hẹp hơn 5% (catalog chấp nhận từ 2%) giữ khoảng hiện có hoặc được nới, không tự phình khi chỉnh trục kia. Với tứ giác đã hiệu chỉnh hẹp dưới 2%, chỉ chuyển thành chữ nhật nếu người dùng chủ động nới đúng chiều tới vùng hợp lệ; không xóa tứ giác khi nhập không thay đổi hoặc không đủ điều kiện. Trường số hiển thị lại giá trị chuẩn sau commit, kể cả khi không phát sinh sửa bản nháp. Đây là quy tắc hiệu chỉnh template, không thay đổi giới hạn kéo artwork, renderer hoặc API.
+
 ### 5.3.1 Catalog phiên bản đầu
 
 | Nhóm sản phẩm | Editor/preview | Vùng in cần cấu hình theo sản phẩm thực | Yêu cầu bề mặt |
