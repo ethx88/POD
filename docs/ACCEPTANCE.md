@@ -1,5 +1,13 @@
 # POD Studio v0.1: kết quả nghiệm thu local
 
+## Vòng chỉnh giá biến thể, 30/12/2026
+
+- Mục tiêu: xem trước đúng khi có số nhập; cộng/tăng tương đối không tạo ghi đè giá hoặc lịch sử khi giá không đổi. Giữ lựa chọn đặt giá tuyệt đối, làm tròn, biến thể tắt bán, ID/SKU, cost và đường lưu hiện tại.
+- Baseline 909f79c3c68296d9b8eff31975703708513e4904: 26 ca thực ở hai kích thước Chromium/Linux trên thành phần React CatalogVariants, callback draft/history thật trích từ ProductEditor và helper cập nhật giá mẫu độc lập. 4 preview sai khi trống, 6 ca delta không đổi nhưng tạo draft/history và ghi đè, 2 ca phần trăm hỗn hợp ghi đè cả giá không đổi. Các trạng thái vẫn qua validator catalog; đây là lỗi UX và ý nghĩa ghi đè, không phải hỏng dữ liệu đã lưu.
+- Gate sửa: tests/catalog-variant-bulk-noop.test.mjs và test liên quan; chạy lại thành phần thật với blank/clear, delta ±0, số lẻ dưới cent, không đổi sau làm tròn, phần trăm hỗn hợp, đặt giá bằng giá cũ/0 cho draft, giá tăng/giảm hợp lệ, biến thể tắt, sửa từng giá. Chấp nhận khi trạng thái/giá/flag/ID/SKU/cost và helper cập nhật mẫu chính xác, không tạo history/dirty ở no-op, nút và preview phản ánh số bị tác động. Test phòng hồi quy helper với cấu trúc legacy đọc được nhưng ID trùng phải giữ phép tính riêng từng hàng; validator vẫn từ chối record sai đó, không phải hỗ trợ lưu record lỗi.
+- Giới hạn: không phải toàn bộ editor/UpdateTypeModal, lưu HTTP, Shopify, kiểm thử full app, rendering mockup, native Windows/macOS. Không có dữ liệu cửa hàng hoặc khách hàng thật.
+
+
 ## Vòng hiệu chỉnh số vùng in, 30/12/2026
 
 - Mục tiêu: không tạo tọa độ vùng in ngoài [0,1] hoặc làm thay đổi cạnh đối diện khi nhập số. Phạm vi duy nhất là Product Type → Tọa độ nâng cao; giữ nguyên trình kéo, validator, dữ liệu mẫu, renderer và đường lưu.
