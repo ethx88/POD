@@ -4,10 +4,12 @@
 import type {Layer, TextLayer} from '../../shared/types';
 import {fontStack, normalizeFont, normalizeWeight} from '../../shared/fonts.mjs';
 import {textLineOffset} from './geometry.mjs';
+import {withPngPrintDensity} from '../lib/png-print-density';
 
 // strict turns a source that will not decode into a rejection instead of a missing layer. An export sets it
 // so the saved file never claims success while a layer is absent; a preview leaves it off to stay usable.
-export interface CompositeOptions {width:number; height:number; zoneHeightMm:number; strict?:boolean; imageFit?:'fill'|'contain'|Record<string, 'contain'>}
+// Only explicit flat-print downloads request density metadata; preview and legacy callers leave it unset.
+export interface CompositeOptions {width:number; height:number; zoneHeightMm:number; strict?:boolean; imageFit?:'fill'|'contain'|Record<string, 'contain'>; printDpi?:number}
 type Surface = OffscreenCanvas | HTMLCanvasElement;
 
 const PT_TO_MM = 25.4 / 72;
@@ -101,8 +103,10 @@ export async function composeLayers(layers: Layer[], options: CompositeOptions):
 
 export async function composeBlob(layers: Layer[], options: CompositeOptions) {
   const canvas = await composeLayers(layers, options);
-  if ('convertToBlob' in canvas) return canvas.convertToBlob({type: 'image/png'});
-  return new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Không tạo được PNG.')), 'image/png'));
+  const blob = 'convertToBlob' in canvas
+    ? await canvas.convertToBlob({type: 'image/png'})
+    : await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Không tạo được PNG.')), 'image/png'));
+  return options.printDpi === undefined ? blob : withPngPrintDensity(blob, options.printDpi);
 }
 
 export async function composeObjectUrl(layers: Layer[], options: CompositeOptions) {
