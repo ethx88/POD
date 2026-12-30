@@ -108,6 +108,9 @@
 .pod-canvas-foot{display:flex;justify-content:space-between;gap:20px;min-height:34px;padding:8px 11px;border-top:1px solid var(--line);background:var(--paper);font-size:10px;color:var(--muted-3)}
 .pod-canvas-foot span:last-child{text-align:right}
 .pod-canvas-hint{white-space:nowrap;opacity:.8}
+.pod-canvas-foot.has-png-ink-context{flex-wrap:wrap;row-gap:4px}
+.pod-canvas-status-context{order:1;flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
+.pod-canvas-status-context strong{display:block;color:var(--muted-2);font-weight:600;line-height:1.4}
 
 .pod-editor-controls{display:flex;flex:1;flex-direction:column;gap:13px;overflow:auto}
 .pod-editor-controls .field{font-size:11px}

@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import type {Design, ImageLayer, Layer, Placement, PrintSurface, Product, ProductCatalog, ProductKind, SurfaceLayout, TextLayer} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
-import {constrainSurfacePlacement, fitLayer as fitCanvasLayer, fitResizedLayer as fitCanvasResizedLayer, fitLayerToSurfaces, layersForColor, layersFromLayout, layoutWithLayers, resizeLayer, resolvePrintSurface, resolveSurfaceProjection} from '../../shared/print-layout.mjs';
+import {constrainSurfacePlacement, fitLayer as fitCanvasLayer, fitResizedLayer as fitCanvasResizedLayer, fitLayerToSurfaces, layerDrawsInk, layersForColor, layersFromLayout, layoutWithLayers, resizeLayer, resolvePrintSurface, resolveSurfaceProjection} from '../../shared/print-layout.mjs';
 import {DEFAULT_TEXT_FONT, TEXT_FONTS, fontStack, normalizeFont, normalizeWeight} from '../../shared/fonts.mjs';
 import {Segmented} from '../components/ui';
 import {ColorField, NumberField, RangeField} from '../components/fields';
@@ -136,6 +136,7 @@ export function ProductEditor(props: ProductEditorProps) {
   // The mockup of a color renders the artwork that color overrides, so the stage and the live preview show the same
   // source. Edits keep running on the stored layers, which leaves the artwork of the other colors untouched.
   const shownLayers = useMemo(() => catalog && layout ? layersForColor({...layout, layers}, catalog.selectedColorId, catalog.typeSnapshot.colors.find(color=>color.id===catalog.selectedColorId)?.hex ?? draft.color) : layers, [catalog, layout, layers, draft.color]);
+  const currentPngNoInk = layers.length > 0 && !shownLayers.some(layerDrawsInk);
   const selected = layers.find((layer) => layer.id === selectedId);
   const shownSelected = shownLayers.find((layer) => layer.id === selectedId);
   const exportSize = surface ? surfaceExportSize(surface) : {width: draft.exportWidth ?? 1800, height: draft.exportHeight ?? 2400};
@@ -573,7 +574,7 @@ export function ProductEditor(props: ProductEditorProps) {
             {previewOn && <LivePreview layers={shownLayers} zoneHeightMm={zoneHeightMm} exportSize={exportSize} fps={display.previewFps} kind={draft.kind} templateAssetRevision={draft.templateAssetRevision} {...projection} catalog={catalog} surfaceId={surface?.id}
               color={selectedColor?.hex ?? draft.color} background={draft.mockupBackgroundColor} view={currentSide} caption={`${selectedColor?.name ?? draft.color}${selectedSize ? ` · ${selectedSize.name}` : ''}`} />}
           </div>
-          <div className="pod-canvas-foot"><span>{exportSize.width} × {exportSize.height}px · {surface?.dpi ?? 300} DPI</span><span>{message || (selected ? `${selected.name} · ${Math.round(selected.width * zoneWidthMm)} × ${Math.round(selected.height * zoneHeightMm)} mm` : 'Bấm nền để bỏ chọn lớp.')}</span><span className="pod-canvas-hint">Giữ Shift khi kéo góc để khóa tỉ lệ gốc</span></div>
+          <div className={`pod-canvas-foot${currentPngNoInk ? ' has-png-ink-context' : ''}`}><span>{exportSize.width} × {exportSize.height}px · {surface?.dpi ?? 300} DPI</span><span className={currentPngNoInk ? 'pod-canvas-status-context' : undefined}>{message || (selected ? `${selected.name} · ${Math.round(selected.width * zoneWidthMm)} × ${Math.round(selected.height * zoneHeightMm)} mm` : 'Bấm nền để bỏ chọn lớp.')}{currentPngNoInk && <strong>PNG mặt/trang này: Không có lớp ảnh/chữ có nội dung đang bật.</strong>}</span><span className="pod-canvas-hint">Giữ Shift khi kéo góc để khóa tỉ lệ gốc</span></div>
         </main>
 
         <PropertiesPanel layer={shownSelected} draft={draft} catalog={catalog} surface={surface} zoneWidthMm={zoneWidthMm} zoneHeightMm={zoneHeightMm} printAspect={printAspect} exportSize={exportSize}

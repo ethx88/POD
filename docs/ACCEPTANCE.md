@@ -1,5 +1,12 @@
 # POD Studio v0.1: kết quả nghiệm thu local
 
+## Vòng ngữ cảnh PNG không có lớp in đang bật, 30/12/2026
+
+- Mục tiêu: người dùng thấy lưu ý về lớp ảnh/chữ có nội dung đang bật ở đúng mặt/trang PNG hiện tại, trước và sau khi xuất. Không chặn xuất trống có chủ ý và không suy diễn kết quả pixel, toàn bộ ZIP, lỗi font hoặc lỗi nguồn.
+- Baseline 003632fc2efbe889f400abe74f4edeff175c6089: 28 ca thao tác thật Chromium/Linux hai kích thước trên phần export của ProductEditor, callback tải xuống App và compositor/ZIP thật. 10 PNG đơn có danh sách lớp nhưng không có nội dung ảnh/chữ đang bật xuất thành công với RGBA bằng 0 và thông báo bình thường: lớp ẩn, nguồn rỗng, chữ chỉ có khoảng trắng, màu chọn ghi đè ảnh thành rỗng, mặt sau ẩn trong khi mặt trước có ảnh. Hai PNG từ ảnh có nguồn nhưng hoàn toàn trong suốt là đối chứng, không được phân loại thiếu lớp. Hai ZIP có bìa/trang trống có chủ ý và một trang có ảnh.
+- Gate sửa: tests/editor-empty-print-context.test.mjs và các gate liên quan, cùng 28 ca thực. Chấp nhận khi lưu ý thụ động chỉ hiện ở trạng thái cấu trúc phù hợp trên đúng mặt/trang đã resolve, thông báo và điều khiển cũ nguyên vẹn; toàn bộ byte PNG gốc, PNG đã ghi DPI, alpha/RGBA và ZIP/manifest không đổi; lỗi danh sách rỗng hoặc nguồn hỏng vẫn không tải xuống. Font Be Vietnam Pro thử bằng tài sản font đóng gói đã pin, không bỏ qua kiểm tra font.
+- Giới hạn: thành phần trích đúng mã nguồn và tải xuống thật trong Chromium/Linux với ảnh tổng hợp cục bộ; thử thêm bố cục footer hẹp ~420 px bằng CSS thật, không phải toàn bộ editor/native, trình in, lưu HTTP/đĩa hay Shopify. Không phải chức năng quét pixel hoặc đánh giá chất lượng in.
+
 ## Vòng metadata mật độ PNG artwork, 30/12/2026
 
 - Mục tiêu: PNG phẳng từ Editor với vùng in DPI tường minh, kể cả từng trang lịch trong ZIP, ghi mật độ pHYs theo DPI đã resolve, không thay đổi nội dung raster. Giữ nguyên metadata của preview/legacy, đường WebP listing, kích thước, manifest và giới hạn xuất.
