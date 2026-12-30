@@ -15,24 +15,21 @@ export function CatalogVariants({ catalog, onChange }: CatalogVariantsProps) {
   const colors = catalog.typeSnapshot.colors;
   const sizes = catalog.typeSnapshot.sizes;
   const currency = catalog.typeSnapshot.currency || 'Chưa đặt tiền tệ';
-  const amountNumber = Number(amount);
   const enabledCount = catalog.variants.filter((variant) => variant.enabled).length;
-  const previewRange = useMemo(() => {
-    if (!Number.isFinite(amountNumber) || !enabledCount) return null;
-    const prices = catalog.variants.filter((variant) => variant.enabled).map((variant) => bulkPrice(variant.price, mode, amountNumber));
-    return [Math.min(...prices), Math.max(...prices)] as const;
-  }, [amountNumber, catalog.variants, enabledCount, mode]);
+  const bulkPlan = useMemo(() => planBulkPricing(catalog.variants, mode, amount), [catalog.variants, mode, amount]);
+  const affectedCount = bulkPlan?.updates.size ?? 0;
+  const previewRange = bulkPlan?.range ?? null;
 
   const updateVariant = useCallback((id: string, update: (variant: CatalogVariant) => CatalogVariant) => {
     onChange({ ...catalog, variants: catalog.variants.map((variant) => variant.id === id ? update(variant) : variant) });
   }, [catalog, onChange]);
 
   function applyBulk() {
-    if (!Number.isFinite(amountNumber)) return;
+    if (!bulkPlan || !bulkPlan.updates.size) return;
     onChange({
       ...catalog,
-      variants: catalog.variants.map((variant) => variant.enabled
-        ? { ...variant, price: bulkPrice(variant.price, mode, amountNumber), priceOverride: true }
+      variants: catalog.variants.map((variant, index) => variant.enabled && bulkPlan.updates.has(index)
+        ? { ...variant, price: bulkPlan.updates.get(index)!, priceOverride: true }
         : variant),
     });
     setAmount('');
@@ -68,10 +65,10 @@ export function CatalogVariants({ catalog, onChange }: CatalogVariantsProps) {
             <span>{mode === 'percent' ? 'Phần trăm' : `Số tiền (${currency})`}</span>
             <input type="number" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" />
           </label>
-          <button type="button" className="button primary" disabled={!Number.isFinite(amountNumber) || amount === '' || !enabledCount} onClick={applyBulk}>Áp dụng {enabledCount} biến thể</button>
+          <button type="button" className="button primary" disabled={!affectedCount} onClick={applyBulk}>Áp dụng {bulkPlan ? affectedCount : enabledCount} biến thể</button>
         </div>
         <p className="pod-bulk-preview">
-          {previewRange ? <>Xem trước: <strong>{formatMoney(previewRange[0], currency)} - {formatMoney(previewRange[1], currency)}</strong></> : 'Nhập giá trị để xem khoảng giá sau khi áp dụng.'}
+          {bulkPlan && !affectedCount ? 'Không có thay đổi giá sau khi tính.' : previewRange ? <>Xem trước: <strong>{formatMoney(previewRange[0], currency)} - {formatMoney(previewRange[1], currency)}</strong></> : 'Nhập giá trị để xem khoảng giá sau khi áp dụng.'}
         </p>
       </section>
 
@@ -147,8 +144,31 @@ const VariantCell = memo(function VariantCell({ variant, currency, onUpdate }: {
   );
 });
 
+// Preview and Apply share row indices from the same immutable variants array.
+// A relative change that
+// doesn't change a price must not turn an inherited price into an override.
+// Explicitly setting a price still records that choice for every enabled row.
+function planBulkPricing(variants: CatalogVariant[], mode: BulkMode, rawAmount: string) {
+  const amount = Number(rawAmount);
+  if (!rawAmount.trim() || !Number.isFinite(amount)) return null;
+  const updates = new Map<number, number>();
+  let min = Infinity, max = -Infinity, count = 0;
+  for (let index = 0; index < variants.length; index++) {
+    const variant = variants[index];
+    if (!variant.enabled) continue;
+    const price = bulkPrice(variant.price, mode, amount);
+    count++;
+    min = Math.min(min, price);
+    max = Math.max(max, price);
+    if (mode === 'set' || price !== variant.price) updates.set(index, price);
+  }
+  return count ? {range: [min, max] as const, updates} : null;
+}
+
 function bulkPrice(price: number, mode: BulkMode, amount: number) {
   if (mode === 'set') return roundMoney(Math.max(0, amount));
+  // Zero delta is identity, including existing valid prices with sub-cent precision.
+  if (amount === 0) return price;
   if (mode === 'add') return roundMoney(Math.max(0, price + amount));
   return roundMoney(Math.max(0, price * (1 + amount / 100)));
 }

@@ -79,6 +79,8 @@ Với sản phẩm customize: seller đặt sẵn các slot text/ảnh trong tem
 
 **Hiệu chỉnh tọa độ vùng in của Product Type (30/12/2026).** Bốn trường phần trăm Trái/Trên/Phải/Dưới trong “Tọa độ nâng cao” chỉ chỉnh cạnh được nhập, không tự dời ba cạnh còn lại. Mỗi cạnh bị giới hạn trong ảnh mẫu và không vượt qua cạnh đối diện; khung bình thường giữ khoảng tối thiểu 5% như công cụ kéo. Vùng chữ nhật đã hợp lệ hẹp hơn 5% (catalog chấp nhận từ 2%) giữ khoảng hiện có hoặc được nới, không tự phình khi chỉnh trục kia. Với tứ giác đã hiệu chỉnh hẹp dưới 2%, chỉ chuyển thành chữ nhật nếu người dùng chủ động nới đúng chiều tới vùng hợp lệ; không xóa tứ giác khi nhập không thay đổi hoặc không đủ điều kiện. Trường số hiển thị lại giá trị chuẩn sau commit, kể cả khi không phát sinh sửa bản nháp. Đây là quy tắc hiệu chỉnh template, không thay đổi giới hạn kéo artwork, renderer hoặc API.
 
+**Chỉnh giá biến thể hàng loạt (30/12/2026).** Chưa nhập số tiền/phần trăm thì không hiển thị khoảng giá giả định. Với “Cộng tiền” và “Tăng %”, chỉ áp dụng cho biến thể đang bật có giá thực sự đổi sau phép tính hiện có; giá không đổi không trở thành ghi đè giá mẫu, không tạo thay đổi bản nháp/lịch sử nếu toàn bộ giữ nguyên. Delta bằng 0 luôn giữ nguyên giá hiện có, kể cả giá có độ chính xác nhỏ hơn một cent. Nút áp dụng ghi số biến thể thực sự bị tác động; nếu không có thay đổi, nút tắt và giải thích lý do. Chế độ “Đặt giá” vẫn là lựa chọn chủ động ghi đè giá cho mọi biến thể đang bật, kể cả đặt bằng giá cũ; giữ quy tắc làm tròn, mức giá 0 của bản nháp và giới hạn sẵn có của catalog.
+
 ### 5.3.1 Catalog phiên bản đầu
 
 | Nhóm sản phẩm | Editor/preview | Vùng in cần cấu hình theo sản phẩm thực | Yêu cầu bề mặt |
