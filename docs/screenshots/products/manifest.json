@@ -1,0 +1,2496 @@
+{
+  "sourceCommit": "a93c43c1f62047c6f905ea72db6a26ec3e6084a6",
+  "sourceTree": "8976ce7f2c9763c362c92c54b917d48e9b818fc0",
+  "catalogCount": 51,
+  "capture": {
+    "platform": "Chromium 151.0.7922.34 / Linux",
+    "viewport": [
+      1440,
+      900
+    ],
+    "devicePixelRatio": 1,
+    "component": "ProductTypesPage → ProductPreview",
+    "screenshot": "Lossless contiguous crop of the real Live preview panel; canonical synthetic catalog and original sample artwork. Not full desktop app, native capture or SKU photography."
+  },
+  "sourcePins": [
+    {
+      "path": "package-lock.json",
+      "gitBlob": "a39098da3cd3b36d8206834838704b9ec0f0bda3",
+      "sha256": "ac4a27fba65faf858e19e8df0e86bdc666614cbe92e3504406aa6d00234fae0b"
+    },
+    {
+      "path": "shared/catalog.mjs",
+      "gitBlob": "a06eca2289d7a60eb7d3fc357e07582f2477084a",
+      "sha256": "7a644ec580860648b11fb9a38003758405ec58037deefbbcf6425e120ba83e08"
+    },
+    {
+      "path": "shared/product-kinds.mjs",
+      "gitBlob": "c5575e3bd8d3a7cc04ffe979275c0af76ac0eb29",
+      "sha256": "3cbe67978a439b7fd5fb372a577cbf71d42c6a1b9ca170823d33ccda6e9b199e"
+    },
+    {
+      "path": "src/editor/editor.css",
+      "gitBlob": "4262a25fcb21a93d9bd7a67d460dbd815a80a31b",
+      "sha256": "400021f743defa082048659a10cd4e98652c74e4abde85869e62b7eb5776da90"
+    },
+    {
+      "path": "src/styles.css",
+      "gitBlob": "df1f070c246e53ed847e12dac54c928f3810e0de",
+      "sha256": "894e8f105f27083e320b86609cc3a54e39e12f78a83455e0b4baf3e5df645f4a"
+    },
+    {
+      "path": "src/editor/ProductPreview.tsx",
+      "gitBlob": "b5304a88b0a414661ac701ebfd997c37b4223ec3",
+      "sha256": "7f3b80511c3040ec0312ca561444ae7368afe3d771c7ffc8307f6fb05cc57869"
+    },
+    {
+      "path": "src/lib/product-mockup.ts",
+      "gitBlob": "a770901f9285252471962208fa58ca7241acad80",
+      "sha256": "5d1b15ac2691638d31908e8d2c695afdf0d1a61551d70e0950a1cdd0aa708d40"
+    },
+    {
+      "path": "src/lib/product-surfaces.mjs",
+      "gitBlob": "b45835b51f3696674df997ad786871d539e4a09f",
+      "sha256": "def4c0b3339e9696edeb86d08d21c10e260895fe9856711b35392811d5a691f3"
+    },
+    {
+      "path": "src/pages/ProductTypes.tsx",
+      "gitBlob": "c11ca2b92ed83b72bd208f1049cb76ea4f49791b",
+      "sha256": "283028777a50c22729ec7904aa475ced210465eb47fda426175e5d3a7edb521d"
+    },
+    {
+      "path": "src/pages/product-types.css",
+      "gitBlob": "0eb21756c493e37a08167468560cac4dbf0de3cf",
+      "sha256": "97330dab93cbc0cbc7b1fbc674413be5c48dfacbbdd2c53597c19953021bc2ca"
+    }
+  ],
+  "products": [
+    {
+      "id": "tshirt",
+      "title": "Áo thun cơ bản",
+      "file": "tshirt.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 91329,
+      "sha256": "4af3c3724f4670cb33e33a618242b152f88078eb3506dc5b88ae05f975b8cf57",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/tshirt.png",
+          "gitBlob": "ab0e0975aed5c26183dab510596457b9cd528eb1",
+          "sha256": "2cdf67a786e430a6e50409dfd576264dc956944651ffda7805f0b6add5ac1021"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/tshirt-optical.png",
+          "gitBlob": "6de04a93ce17d93c75901f3d35128445c4422f5d",
+          "sha256": "860ff0fc56cf0fe3028c6f84418ae667e9c499c685295915fca4211caf78c428"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/tshirt-source.png",
+          "gitBlob": "fab942f3e5e57efd3d1640ecf26ef9ccc7f9a370",
+          "sha256": "21f2156755dc957b9c459c9dd7d29ef573df8fd85eac5191ff59364568731c68"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/tshirt-shadow.png",
+          "gitBlob": "f23916ea7db1a5ea2a534a1ae548c1c47ca0f656",
+          "sha256": "e80bf04e669968d815c1b3b88244ab8f0a211380c2321d7bb67c0c9e8a92c118"
+        }
+      ]
+    },
+    {
+      "id": "sweatshirt",
+      "title": "Sweatshirt cơ bản",
+      "file": "sweatshirt.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 102261,
+      "sha256": "4cf988e6748dd29104fcb9e178aa4c6abcbf33cfd874fba26cecd5a2846653a4",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/sweatshirt.png",
+          "gitBlob": "6f5ac682ae02df9acb95b32bd568c6cb708e41f7",
+          "sha256": "c74fe570fb5f90f97ebb012c04cfc16b999f9e259baed8661323992216be5214"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/sweatshirt-optical.png",
+          "gitBlob": "289a7b3a7173ed019b18fa87f29fca657185293c",
+          "sha256": "5807d66b3ad5317528c43b0c169fbf2e33f1ea2dde98a38a61f5448ad52b6abf"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/sweatshirt-source.png",
+          "gitBlob": "1b59e07b6161721641e99959899a18c216b7a79d",
+          "sha256": "9899e9792bc3d49c5c53eec244c9667018452e2e9718e1b72fea14fc29dcf1df"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/sweatshirt-shadow.png",
+          "gitBlob": "9ddd807665dee326b77ca8583107a2c08f06ed22",
+          "sha256": "d1a72ab10d49ca12f3eabb896b71b3e091fd77ba32bbccca7aece8445b19e34f"
+        }
+      ]
+    },
+    {
+      "id": "hoodie",
+      "title": "Hoodie cơ bản",
+      "file": "hoodie.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 108299,
+      "sha256": "cc8e7bf0f88e50f24662381319b68a6f146514c8229b8323405b602968dddc7e",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/hoodie.png",
+          "gitBlob": "4910486e9271aedaff4c17189c4e20600dc00268",
+          "sha256": "f75530548d2d83455f65ad9b08b7f30ee12bf88d3f6e23d79492dc395491288c"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/hoodie-optical.png",
+          "gitBlob": "75e7a57cdc6121339cf91d7d0824ed53fe2677d5",
+          "sha256": "5d97dea7fcb977592ea1dd902521a1e273fe2046ad0a2c85b4942a658db571cb"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/hoodie-source.png",
+          "gitBlob": "6013f97877ea552e72d25237df7a891f834c5ac5",
+          "sha256": "e962ceafbd317d5aa3f4533de71698750fb733d26eb5a4696335f810b3f9eb2d"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/hoodie-shadow.png",
+          "gitBlob": "ae68da3e4ec43b5ba4c460de33fe9f119a473c04",
+          "sha256": "937b20c26399805b4172e30befb757e9118c9b0e18522bd7b77eca1a63d03340"
+        }
+      ]
+    },
+    {
+      "id": "cap",
+      "title": "Mũ lưỡi trai",
+      "file": "cap.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 104244,
+      "sha256": "e9cf7c0a5603e815e113585cfd422f004f5afc61aa4e9c6c1f397e8c98d0dfce",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/cap.png",
+          "gitBlob": "5ecad0dd5c7f8acff6fd2ce43eb971f94fdf77aa",
+          "sha256": "c622cd4c63724976e8802385a574234be349cbeced8aa8313465f67924dee2b3"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/cap-optical.png",
+          "gitBlob": "88916caca1ebd6c7f57173ef102556cb7ed7ea4c",
+          "sha256": "f01d0b9238227f6ce9b302d47472e06e12d38cc6ea39ea503edc7d8436cf1409"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/cap-source.png",
+          "gitBlob": "bf3f74af8b396b11ae873b11b8f28a822f7e8f8a",
+          "sha256": "b8787ce078aee6fb74bb2f322df8e8bac371ebe6839b2934fbd2657d6a4def75"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/cap-shadow.png",
+          "gitBlob": "94a3f7f68c84a23d0c3a9e843889d097d88784ee",
+          "sha256": "91752b298f276a8c14dc24d57b6692dd7d5a8b075673746ae4753f1fda13515f"
+        }
+      ]
+    },
+    {
+      "id": "bucket-hat",
+      "title": "Mũ bucket",
+      "file": "bucket-hat.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 77695,
+      "sha256": "c942dd87b45da351af5b9280012117014028c2e4fc6e4cde169f563a9b3b5bbf",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/bucket-hat.png",
+          "gitBlob": "7721eb39b5dad6c090d938bb2078c13b21f4bc1b",
+          "sha256": "0fd356695499571b1916d4b1cfc6ca9755c748a88a219a44cf7b91bb7f6eefdd"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/bucket-hat-optical.png",
+          "gitBlob": "1cdc217c69f991171604819ea0fd816f65bf2ffb",
+          "sha256": "a28a2f440303a0c9816df4000ee0128f607920658ebe8cb8241c8957fa796fbe"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/bucket-hat-source.png",
+          "gitBlob": "ff549de9f0c1f6ca8fb57021f1c7802309679273",
+          "sha256": "a55dadbd0fd1895cf52e205d4f57daf3f07709798882a2926697e3a9aa31969a"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/bucket-hat-shadow.png",
+          "gitBlob": "28e7165e274260f1aa967a730900fd9f0219b36a",
+          "sha256": "47e1e5d7ae6e67f4bf7d55db0a97cf311b9b514d342fdfa79defa755913f4de7"
+        }
+      ]
+    },
+    {
+      "id": "socks",
+      "title": "Tất cổ cao",
+      "file": "socks.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 88023,
+      "sha256": "4eb0508d30b53cf8f06f41ab9783648dac392f3bca009812506defe1ddf24a01",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/socks.png",
+          "gitBlob": "15d42ccd5df5da3f7ff8f069795e0992d90725fa",
+          "sha256": "e808d4016784b0f6ccf733f99a3329ded5b9f91c71d8a7acc58ed7f0f234fcb0"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/socks-optical.png",
+          "gitBlob": "4579c8b2f1398e3c3e3af6c0ece54c68a7c93511",
+          "sha256": "1dc5188fefc7bb4927bca5c27cf80f1c53fa6f84a0b343dc510b032de2420054"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/socks-source.png",
+          "gitBlob": "12bda7baa9823beaaf977ae744f25ecd69d498ba",
+          "sha256": "70b0267d2e75194be2167cf9c1a7410aa79632e0142333742c633b1965553766"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/socks-shadow.png",
+          "gitBlob": "7fff17b2f4a8f05e2b2a6ce466982bf060791f5d",
+          "sha256": "765dc19b27c89a00a0f22283358af5281bac741742854a6118e2262b1ed6e525"
+        }
+      ]
+    },
+    {
+      "id": "apron",
+      "title": "Tạp dề",
+      "file": "apron.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 73787,
+      "sha256": "bafda53ef17b245196b874e950cb549c2bd2648612878b3db6ce28febdabec71",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/apron.png",
+          "gitBlob": "dd231301f4593686c785666fcaf33efec75483a9",
+          "sha256": "31014a5b204d211d61aca9382d652e6b9b52e0625383cc82508b21027ffa5b95"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/apron-optical.png",
+          "gitBlob": "fce4b2db748da9e9ebf1aa7723fdd885614a80e9",
+          "sha256": "4c4df5415c393b5c926b62a429f8b6bcb80814185a9d529a566def035875e501"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/apron-source.png",
+          "gitBlob": "2261ae0c0ef886d89e7f51fab8ac190427c1cce4",
+          "sha256": "865f4349112c24a7050c188e6ba545656774da1c77e17f10d0f8b7372219d6b1"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/apron-shadow.png",
+          "gitBlob": "e9a27fbe81d0dc3deccad8e27f43007c36d876e4",
+          "sha256": "9da68d622cb9b470823fd0c9d271416b7847f381f96de88f00cc88d35bc0b9d0"
+        }
+      ]
+    },
+    {
+      "id": "slide-sandals",
+      "title": "Dép quai ngang",
+      "file": "slide-sandals.png",
+      "view": "front",
+      "surface": {
+        "id": "left-strap",
+        "name": "Quai trái",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 82090,
+      "sha256": "93e6f38506fbe1f8969ce72c978b904c2bc8d9ddd145498a87dbc66e49693627",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/slide-sandals.png",
+          "gitBlob": "ba5183399f81838b002da691c11642d9944a841e",
+          "sha256": "b7d32b30ad5ef3de128e50be35d999b8088647c03bc2c23cca67abe3c6314e68"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/slide-sandals-optical.png",
+          "gitBlob": "eb0e5a245f3e2e9bfe7201954f392ffff6134e7c",
+          "sha256": "8d4c9481c28f574fe0a6c18fbd48401fabff30c1bc3005c32a5be1e213cd441a"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/slide-sandals-source.png",
+          "gitBlob": "601b450b5c1105c459075c68c41ce1ef02fff012",
+          "sha256": "11f1edcba60789433a055838214fab8e4077da017f147677841e8af8ff96c870"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/slide-sandals-shadow.png",
+          "gitBlob": "ab45a0f6fb63500297b1c821fc64a1205bd5e197",
+          "sha256": "a8d1c6602a2475e437436eab1cfdab313dd57e6a3ebb0e0dc59c6bac3d3ed0e0"
+        }
+      ]
+    },
+    {
+      "id": "scrunchie",
+      "title": "Dây buộc tóc scrunchie",
+      "file": "scrunchie.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 102665,
+      "sha256": "7687c7df95b6c40d73aa72dde47d0b6c57fc7c6d0a0518d589881d8d976e0cb1",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/scrunchie.png",
+          "gitBlob": "01daa303733c15a643cc61d84ed41681dd522788",
+          "sha256": "12d63355f945c7f01fff78ffe59b0784a9ef01e902c2b80db145c688ed1ceef3"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/scrunchie-optical.png",
+          "gitBlob": "1f5a8eca4a11d2f6f54db641c8103e876e98d64b",
+          "sha256": "120e6a6e5fe46dfa7cc671595b8326d08f0ca4faccf6f1fcd892b4939d8c8759"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/scrunchie-source.png",
+          "gitBlob": "acff8f2c8296c60abe23255cccc028cab485e188",
+          "sha256": "4ad5c14956af7eee07ae2f6785311eba6ebd15c407a64d029219bce257733a44"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/scrunchie-shadow.png",
+          "gitBlob": "8b909247a989b5cc852691b92bc5ec82c01a3164",
+          "sha256": "9a958be604f77f55eaff38ecf447c5e6352b26433b34ab992e3364fdc0f53aab"
+        }
+      ]
+    },
+    {
+      "id": "tote",
+      "title": "Tote cơ bản",
+      "file": "tote.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 82313,
+      "sha256": "dd3c9ca2c086e44be411df8ba9621d5f7e0923376db954f66b79eb8a43272283",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/tote.png",
+          "gitBlob": "e89c4bbc816194cb98c1691296d3755ebb51b0b0",
+          "sha256": "58b7fc1b0f97beb271d4e4f1aaa080c24496105dae9459ab9c36b15e351d4d6e"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/tote-optical.png",
+          "gitBlob": "7cac3c4ab472b7377813da8a0bd868b5bc23e4f9",
+          "sha256": "e5d66d4df83f43b3e5f0b442482ac8d314ac00cbd4b8df800aa361aff392ff0c"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/tote-source.png",
+          "gitBlob": "6f219717470f29f6e02ae12c389532e61d98b048",
+          "sha256": "a1f201bb78f2b4347f8c7b4f7ff8b94010a2efda3ece2b800dfccb384983e564"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/tote-shadow.png",
+          "gitBlob": "12d80b4a1cfd15a4d5d36de0075608caeba10a9a",
+          "sha256": "5f25144a0309d4c9ca62d87586367df7e862adc5490bfe4a1995bae9f9fb16c4"
+        }
+      ]
+    },
+    {
+      "id": "cosmetic-pouch",
+      "title": "Túi đựng mỹ phẩm",
+      "file": "cosmetic-pouch.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 84499,
+      "sha256": "8171604bb5de657e50f95e946dd7594330f106b218a7f46cfe1ce7310d9aab56",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/cosmetic-pouch.png",
+          "gitBlob": "3bb2146b43baa0ac039f767e14178a44f45054d0",
+          "sha256": "1b183ef6d36cb75674433da2ca2bf04d58141e2c3464887ae3fa534ac9604f94"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/cosmetic-pouch-optical.png",
+          "gitBlob": "f5e42d3587195f303ababca787e672f93a3bdda4",
+          "sha256": "c6b97ed17291b67f04454b2e46f128efead2c30d8667467db1ad1db0475a32e1"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/cosmetic-pouch-source.png",
+          "gitBlob": "3ce252a6352a7f30dfb4f2d3bcccd5c2072e87a0",
+          "sha256": "c277376533ceaf8b405d7f04056779942cda812c2270c6da6dbfc5770fb9d0e1"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/cosmetic-pouch-shadow.png",
+          "gitBlob": "a36d8d93cdc22b22a36d4db7bdbe668308b58c17",
+          "sha256": "3f4443928b88c47e1041f4c402339beebf92f7331f32f119b1f7e56374754a06"
+        }
+      ]
+    },
+    {
+      "id": "backpack",
+      "title": "Balo",
+      "file": "backpack.png",
+      "view": "front",
+      "surface": {
+        "id": "main-panel",
+        "name": "Panel chính",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 94076,
+      "sha256": "1ab263ee3b776fa5fa9602a6813f62abcb93dff07d6d88ff2ba995de8da66231",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/backpack.png",
+          "gitBlob": "8e50697350068a247e1d914913875cc4f015f0ab",
+          "sha256": "75b217fa7e2fc4edd5ebfa12cc6406810c08e0df495166474a3d7c90be0c79ed"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/backpack-optical.png",
+          "gitBlob": "b34083f6e1d415ac934539a09050f4b2c9177c14",
+          "sha256": "74e308c6334e1a7d9a9efb8b61486a8811fef01481a057f50d6100fff6e47308"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/backpack-source.png",
+          "gitBlob": "64410f2fd10e95b0dd3d96bd922433de7bf5658c",
+          "sha256": "d344704ed1d1ff310cc1d9fe9cf149fc0b37f8a716d69341039f33543364925c"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/backpack-shadow.png",
+          "gitBlob": "a5555074938205ae6779c5753532ce6338e1f86b",
+          "sha256": "2478a375f7f5fa805244de7c1ba1e8b151d6ca923837615f8983ff298f42ad73"
+        }
+      ]
+    },
+    {
+      "id": "phone-case",
+      "title": "Ốp điện thoại",
+      "file": "phone-case.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 50929,
+      "sha256": "6704f92a3d04ff3fbcbfbd74aa5a994ded48d6ce5d1e78b65649424e5cf31e6f",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/phone-case.png",
+          "gitBlob": "820ade8b1913959049289efe3dd075ecf9203732",
+          "sha256": "e3bfeacef821c0d3dc1078407b88dc8605a292b6af9fd386ff363e7c95e240f8"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/phone-case-optical.png",
+          "gitBlob": "56841c2e5bb6f7b898a2e611c200258670cdd5e1",
+          "sha256": "4aaab3024be37e7df92e307c0433bea2ddee80142fa660bbee892565704e9aae"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/phone-case-source.png",
+          "gitBlob": "b3ac0bc228e2e994b343b9587900c2c6e6c14367",
+          "sha256": "53f4ce931043e1f4293dc9daf12fbd599b918e20d522012b56f2e6d730524cfb"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/phone-case-shadow.png",
+          "gitBlob": "ac924ffac45009cd72e50c528f2b01cc8226ce45",
+          "sha256": "c41215bf22cf04f3a394b88ffae140f87b0466874b9e4de3dc4691f891fffe79"
+        }
+      ]
+    },
+    {
+      "id": "book-sleeve",
+      "title": "Túi đựng sách có đệm",
+      "file": "book-sleeve.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 117316,
+      "sha256": "48f159a7a30b59e43a0eba8733e50dc72063281421e2a6bb0f87c824ff51cbc7",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/book-sleeve.png",
+          "gitBlob": "5adafb7df3fa241629215f81a5cab39bf9b89aeb",
+          "sha256": "43b44bc8e7494e198c92f20d8db0bb198124a3dc178f128648421c201196496e"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/book-sleeve-optical.png",
+          "gitBlob": "24fe706af4e526babbbf4cd30a206ca9833345d9",
+          "sha256": "48099dae978dbdf84abd884e2812c5282b3e7f6b92109e7956ee70443e0f55de"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/book-sleeve-source.png",
+          "gitBlob": "05de5c1b1535f431eb5dc47d26f9d235b4400702",
+          "sha256": "0d932edc755592d9bc84bc02c8f88af54202317442500b220d8935ef414e0bf4"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/book-sleeve-shadow.png",
+          "gitBlob": "2ef28ea0c7d40805a4f06369cb0a62a648595cfe",
+          "sha256": "b8232f35265a434d10b7701bb9fe4448a414fe7ee971cf8b0d5f41cf85478487"
+        }
+      ]
+    },
+    {
+      "id": "sleep-mask",
+      "title": "Bịt mắt ngủ satin",
+      "file": "sleep-mask.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 58035,
+      "sha256": "34203100a4781ff4575f63565e7da9e442ce8e0f37ff31d3d16fc99908c878ca",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/sleep-mask.png",
+          "gitBlob": "d56efacd5acf08f0c6c4d2cd704a546fa709a301",
+          "sha256": "31aed113eb22dab5a54bbb9a1efdd63122208cc31dbac6ea3d8dd9720339b332"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/sleep-mask-optical.png",
+          "gitBlob": "014eaefac0259f2b83147c47affb10d4edeffbf6",
+          "sha256": "a9d4ba2d8ac4cd53cdba81dc1aec5ccdcbdb9ef506ff9fa58c1be7166e46ac22"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/sleep-mask-source.png",
+          "gitBlob": "aa538a2848ced4538f807975c8d0d11e96dd2de3",
+          "sha256": "92b2abdd031822dd3a662a771b23016662419fd8fe5e03c3b9c9c2a46f995a05"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/sleep-mask-shadow.png",
+          "gitBlob": "7332e57e2bd9b901eca7f7f3335cf103092f0434",
+          "sha256": "cdc542c7876abcc66571997d0da0d71499ff1b338203cf4a45b09b2487f7cb58"
+        }
+      ]
+    },
+    {
+      "id": "wine-tote",
+      "title": "Túi giữ nhiệt đựng rượu vang",
+      "file": "wine-tote.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 62168,
+      "sha256": "da3bbbf54408c091f28596f8b621183d1c32ba7d78d33085edd049b216a1fa18",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/wine-tote.png",
+          "gitBlob": "4b9a2780bc10c8487c34084dbde644fc3a55ae21",
+          "sha256": "813b699b36f3aa59be2631ff79334790c00779ea1d4919b24c7b6c5d681a7a2f"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/wine-tote-optical.png",
+          "gitBlob": "4721427abf14e4408a4aee1daa2099e172a313df",
+          "sha256": "85e1982640b47f305cf2de913208e71226780f846b594689eeced7f029925aef"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/wine-tote-source.png",
+          "gitBlob": "56c604f8170b44f5e29ebb539211cc544dcc0079",
+          "sha256": "6a5b9059108b34b80d0d0ad23e1218b46a3a90ed2e45bc886c83d064bf36ee3a"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/wine-tote-shadow.png",
+          "gitBlob": "83a6d11222e8451d44e7bab6806a7454f53f1b27",
+          "sha256": "e44f30fd955327ce4195d0ff9b16dc148b77937969e2a4eced337766eea94d82"
+        }
+      ]
+    },
+    {
+      "id": "luggage-strap",
+      "title": "Dây đai vali",
+      "file": "luggage-strap.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 53801,
+      "sha256": "747390aeb82f0ce50ccfe7fff01c163da9c1f68e5bda7a48ac123d168b150dda",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/luggage-strap.png",
+          "gitBlob": "187353de23d56a867c842f5786dee961501d0649",
+          "sha256": "5d028eeb0cfbc767e7816c426210d4dd7be1c437e5a8253a2a7c89aefe81351f"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/luggage-strap-optical.png",
+          "gitBlob": "de932ba1d5c65ffc819906fac1f4c54a67bd8342",
+          "sha256": "110ebb12f774445720923c3f957587aee390394169c61886d430992620253b31"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/luggage-strap-source.png",
+          "gitBlob": "ac182671bb7eda1d95e1d01fbc5481ecee78c9e5",
+          "sha256": "1b23c2446b51560fde422eef23352f4d4e138216befb501dc88b6d16e55cffc1"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/luggage-strap-shadow.png",
+          "gitBlob": "1f06567b285bd80b92d1d69678464ffbec8ccb54",
+          "sha256": "dff7734c4eae30d120bb06e8638e262d92ee6fbe192ebbe747de39f6515ef288"
+        }
+      ]
+    },
+    {
+      "id": "camera-neck-strap",
+      "title": "Dây đeo cổ máy ảnh",
+      "file": "camera-neck-strap.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 66617,
+      "sha256": "60085fed7b4fb06bd537b1f85ca51c5f4cbba80d367b1ea1496825ca4e49c9b9",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/camera-neck-strap.png",
+          "gitBlob": "7655b1ec54cbb50b26e70d7cc17b558dff5e128b",
+          "sha256": "2827c7809a59a7a5cfbd5d8d59c866c2d36cbdbd4ae7fec2f2cf7054576b2b14"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/camera-neck-strap-optical.png",
+          "gitBlob": "297b20c9e04c8a1725432b3a28673121d9142891",
+          "sha256": "c94d9f12c43a30dc4560aa7c5a07a7adec2bcde7ba0965a74b3940271fa0727d"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/camera-neck-strap-source.png",
+          "gitBlob": "0b511bf2481d771c12edf7399fdff4c6cc5700b1",
+          "sha256": "2f0defc35f6b8d49cc3e67598aa901d93f3d449ee2b6b48b04477aea5c85eee2"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/camera-neck-strap-shadow.png",
+          "gitBlob": "ba8868dd145ca9de7953c34c637f7fff8d24cb43",
+          "sha256": "6a2901c7c8e926df94c0ee229aebb73d13a58b3f8548940af672bfba188e89ae"
+        }
+      ]
+    },
+    {
+      "id": "mug",
+      "title": "Cốc cơ bản",
+      "file": "mug.png",
+      "view": "front",
+      "surface": {
+        "id": "wrap",
+        "name": "Quanh thân",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 60006,
+      "sha256": "7d0907582345b97cb2089391815b724d898807eced71e228be6574cca8908e7b",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/mug.png",
+          "gitBlob": "bb3adf122db9021077fa663c0c52ff1df6e8070c",
+          "sha256": "82b4f764f92b8f3153d3ae3dc3096acde133ec512934fb9d0e2eb53e18c175c6"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/mug-optical.png",
+          "gitBlob": "b5c5e4567a394175081da0175ebfd12deb15c24c",
+          "sha256": "a885fdec33287fc9d87cc25803a320fc60536a3b99bab247eb53c28edc501326"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/mug-source.png",
+          "gitBlob": "76f0a3845ff46fa7bb692635576e9c0f802442a1",
+          "sha256": "8636b209b4b0dbe8499b618a4ef9dff050c07dbd93635bea617a8958bebae7f6"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/mug-shadow.png",
+          "gitBlob": "aefc8ec50d31622f1aba53f903d2d6981ad7ddfd",
+          "sha256": "f6921178a255da13cf34efba8cac436a9c0808682392c7d43016a5a0479a9d33"
+        }
+      ]
+    },
+    {
+      "id": "tumbler",
+      "title": "Tumbler",
+      "file": "tumbler.png",
+      "view": "front",
+      "surface": {
+        "id": "wrap",
+        "name": "Quanh thân",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 43368,
+      "sha256": "2b0ce056b7777946af9eb5bd465ea4252c4c0efed3dd98245438950f3f918f92",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/tumbler.png",
+          "gitBlob": "7406d59cdba3de15077e61b03c742ed9331c2e5b",
+          "sha256": "f310e539b5b2e8beda60b70687ee8b85dda0a78eda09a499f5924829e6262911"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/tumbler-optical.png",
+          "gitBlob": "293723a7bae5d53ec7e0cbea587bdbf85f91e895",
+          "sha256": "020ffcdcf4adf0dbff65aa158e6e287aadfbe41a5a54f167b3a880f997f6f6c0"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/tumbler-source.png",
+          "gitBlob": "7cf7f42e635a693bc1a2a30e6a14f062b840f2fd",
+          "sha256": "9b527ec3c15dc7fbc6b1fa7bde80d075b1545fccb31bf8b35e5fe59050493919"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/tumbler-shadow.png",
+          "gitBlob": "5f593c90c379eecaa7c94883aa0f5ba5f27e6a36",
+          "sha256": "e132a15f5355bfb863ca07f11738676190695a2dcb2b9d8aa27a271e62989edf"
+        }
+      ]
+    },
+    {
+      "id": "water-bottle",
+      "title": "Bình nước",
+      "file": "water-bottle.png",
+      "view": "front",
+      "surface": {
+        "id": "wrap",
+        "name": "Quanh thân",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 34614,
+      "sha256": "af09a56d77ed91b80bf8f4cd396f49ed84f142bd8149d1d50155c3248303c6fb",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/water-bottle.png",
+          "gitBlob": "e1f0b2b97a0407b7ad75519e7f005879883a3108",
+          "sha256": "03cc99603f664c86b2680a7c1c7759ef1f15a08806f2a8d6e9fab94b0f0dcdd6"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/water-bottle-optical.png",
+          "gitBlob": "f616025ba96976da32d7126b5f504ab299a8ee22",
+          "sha256": "f964c6ef742ccce9e5c1f16b4e94b3060131e4de868e73e42eaf7db3936cd261"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/water-bottle-source.png",
+          "gitBlob": "589ff0ba68847c98a7f4123c2467f01d57b80251",
+          "sha256": "de314131eb1c180c06cce277d8b0bbbe56c520f93f15340c1ef71b706d15ccc2"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/water-bottle-shadow.png",
+          "gitBlob": "56f2c46392dc9821a187a5afe8d06257177d3d3b",
+          "sha256": "361f3509074954958af83818fcf1d3f5b2898c963d55b1ece97990e12e0c45e2"
+        }
+      ]
+    },
+    {
+      "id": "coaster",
+      "title": "Đế lót ly",
+      "file": "coaster.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 66003,
+      "sha256": "ad85c677ddd7b51c9c42ee21186c74ceed8c6d2a5fa117a53fc976624f7b669f",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/coaster.png",
+          "gitBlob": "16a695a29c6493f789b912c0b13c185f04328a1c",
+          "sha256": "6d0626c7deb9747ef1e6ccb087acc5f77a24b34d4ea2d47c1dd287872d2a2426"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/coaster-optical.png",
+          "gitBlob": "ce6deb14c452967e884a9b60987dcf484743d684",
+          "sha256": "fa55577d816cd5ba50907eb86433d63e4ebb3eb6e6c54353d0f845998bc9d6bc"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/coaster-source.png",
+          "gitBlob": "49297bbd3bc37534596b1e75f50a42e4a261558f",
+          "sha256": "653efefedd0a027be87cb10fed298973212792c628c7e410828ed64e27cf6f13"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/coaster-shadow.png",
+          "gitBlob": "5778c9e7926ecfc3926f3a005af9ce43c3e1b612",
+          "sha256": "dfc76a8aceaa7bdba5c50047aabe2750229ca8f1e193e0d21dd67160fa83cd0d"
+        }
+      ]
+    },
+    {
+      "id": "oven-mitt",
+      "title": "Găng tay lò nướng",
+      "file": "oven-mitt.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 97923,
+      "sha256": "a8ea13e8065dafe97efa660a054e491fe82c62b18cbed08a2aa67aa33840cb4a",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/oven-mitt.png",
+          "gitBlob": "3fb6fc2d3294a2c5752b4451e98083674fc703a6",
+          "sha256": "263fc10bda962e51c30c32949d606b1c4285c11962ed1df0b791b5ec33f3526c"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/oven-mitt-optical.png",
+          "gitBlob": "99eb3da96af72b731cf0be94b7e53615aee8ce01",
+          "sha256": "63147b3d96d15384b0ba199f9d485befcb6288758dbd233976de5d43d6a66296"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/oven-mitt-source.png",
+          "gitBlob": "dcd78de527969a9edae629da132cde5b01bbb522",
+          "sha256": "586f2767aa78501aeccf7038674bec2ae7122b41694528b308574d258c3a43de"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/oven-mitt-shadow.png",
+          "gitBlob": "257aa5634240404012b4e76c95b4ee7e4954b5a0",
+          "sha256": "2cc719a84488887521c69fbc04135f10056172f18200feb243def3206e8feb51"
+        }
+      ]
+    },
+    {
+      "id": "poster",
+      "title": "Poster cơ bản",
+      "file": "poster.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 25946,
+      "sha256": "f9760fcb20f9d81691ddd2ed2506504ea9572679e3fe30d2246f640e212da119",
+      "assets": []
+    },
+    {
+      "id": "canvas",
+      "title": "Tranh canvas căng khung",
+      "file": "canvas.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 107963,
+      "sha256": "b40926d16df71b94cc3d6977e2893d5467c2f96f14cd75f91122a54c703366a8",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/canvas.png",
+          "gitBlob": "d16a96d0544c534ea1dc411aedd6f9bc87607712",
+          "sha256": "f081bc5aeda83d8eaeeeb1d0db0e08c656bf898123687841b2ad4def1a6d8246"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/canvas-optical.png",
+          "gitBlob": "4060d2521b08a9c40b175fc6ad7760e19a038e2a",
+          "sha256": "bd2c0d0612d1067f3962ee6bd4c1b0421cd55d75a0696a7086152ed35bdd7afd"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/canvas-source.png",
+          "gitBlob": "af737dc32a60b33d8543f9971cdb3718762f9738",
+          "sha256": "f9aa3573ac25d40bb65b0bc20862640fba735410345f4efe0bb2e97d3ed22f09"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/canvas-shadow.png",
+          "gitBlob": "206a6b53cab587adb095109cfc394a7e41db3fcd",
+          "sha256": "65ed1c743b5e34c3d443788b18218bc5471bd1ed1baa582d4bb8fd5e61ae2ac7"
+        }
+      ]
+    },
+    {
+      "id": "pillow",
+      "title": "Gối vuông",
+      "file": "pillow.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 121847,
+      "sha256": "40454ac181f6a7f1148317618e8a67ecb88b1691ad076904d1a73879e124a7e3",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/pillow.png",
+          "gitBlob": "fadcbdb806ae188d175ac811c48bb13390523277",
+          "sha256": "12a18dee2f0af35518a8ed8d7a5fce890b153116b49b662b0ae02b4a2d01b313"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/pillow-optical.png",
+          "gitBlob": "3d0a790712478d070b6e8d038be1bba2df659c27",
+          "sha256": "1f8f23916279a071d49b372c167833617163c70bc244a91ffbdcdee7daab67a7"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/pillow-source.png",
+          "gitBlob": "39d3a5a5680f2c0831fc307e76a6ce8835e2f417",
+          "sha256": "58b2b8a65f050e4e191e94398bba486bb9d55355d413809b4d3fcc528eecbb91"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/pillow-shadow.png",
+          "gitBlob": "1897e8fd304d1fcd78a0ac46e9430f13841fcce0",
+          "sha256": "8429ffe19168ced6ac7caa9874a4672e70a2a7c9dd8fa62152df0a3bca584ad8"
+        }
+      ]
+    },
+    {
+      "id": "blanket",
+      "title": "Blanket",
+      "file": "blanket.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 98831,
+      "sha256": "1451d77e59ff12674d5259410af45102cc0f23951f0697694e4a6a8a1670aa32",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/blanket.png",
+          "gitBlob": "3c94030e0cdec18e750a00f164d9cbc86e3407fe",
+          "sha256": "2c6581dadadcd24b923e8a83c92607ce6da0973577646525f9fd80919aed5d72"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/blanket-optical.png",
+          "gitBlob": "ab6c470eb769d8440c7a170a2183205f690bceaa",
+          "sha256": "c77da619f6aba33fc598d5a244a6adbeeae420f3f8d996905e517c578a1a3079"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/blanket-source.png",
+          "gitBlob": "34f8addc76592656118022ef85d34c9f009f423a",
+          "sha256": "588a59b45687d8a34881fc19624b19c2b5f7d9eaa835e05fc376d1cead6b16c9"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/blanket-shadow.png",
+          "gitBlob": "8870c309b4761cbe526ad0bed468a24209eb1dd2",
+          "sha256": "ba1788307b3ab66879cadb83436f114a3c3039613faf3ebb7dfb7b82b398f20e"
+        }
+      ]
+    },
+    {
+      "id": "towel",
+      "title": "Khăn tắm",
+      "file": "towel.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 87655,
+      "sha256": "49a29585fe1ebcdb0d1f1cbb5eb07a04e97b446b372c73e2430a6c8104c84b7b",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/towel.png",
+          "gitBlob": "a821f807f90884dfb48468a38bc8e7be8ded707d",
+          "sha256": "b1ae200cbd33f8c2c633e2487818dfafb3c09ccc370fda1689fd3874687e30f7"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/towel-optical.png",
+          "gitBlob": "9863c3ef3588285a1f017ec6f12184d11c6ba31d",
+          "sha256": "a1798489425e3cbbc4c6a7cae51d6f7e55f4bc7920e07269664eb453cdee02ca"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/towel-source.png",
+          "gitBlob": "cf95fe4e7db5fe820f65cde45fe4fb760058e98c",
+          "sha256": "d5cae9df4dd21c1b4451054aa93c1d9a5ce34560c39d24ed47027626af4dbec2"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/towel-shadow.png",
+          "gitBlob": "12c0670add20a0682bf82e86153c9b9487ed06c7",
+          "sha256": "80ba6bfee86c013d7e124e40083caa85390c15806675554a24d4fcc586b848ce"
+        }
+      ]
+    },
+    {
+      "id": "doormat",
+      "title": "Thảm chùi chân",
+      "file": "doormat.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 115788,
+      "sha256": "a7581891537c5a1770638b92ec800e2f38608c2e9cf83690e4e726bf487facc7",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/doormat.png",
+          "gitBlob": "95f2a060b6671d32d0908f6bcfd069c55f6569fb",
+          "sha256": "c878f4eead439665ba7891c509d032a178749a620d48da2c8c50df06e4d2004c"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/doormat-optical.png",
+          "gitBlob": "91acdf743510fcea3871fb594dd3b885254bc90d",
+          "sha256": "7365da53c2ea1d830b60ce726370fd2a0c00d11adbd5f7100bb0e98f1305c01d"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/doormat-source.png",
+          "gitBlob": "2155cd47ff36b3a001ae73a7db8d2ed17611c445",
+          "sha256": "b47016c089c0f2f6ceac896a906b8d158498a5fd03c104e6509997a2e2381de3"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/doormat-shadow.png",
+          "gitBlob": "8f0f0de0c5106773c0840c9c9864d44c0f8e32a1",
+          "sha256": "146d771d1c0321f5391fb054fb18d584f4654d9766e41a764b222716cc92436b"
+        }
+      ]
+    },
+    {
+      "id": "ornament",
+      "title": "Ornament treo",
+      "file": "ornament.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 47568,
+      "sha256": "5c9305d118a4cc8f3248b0b2dda9d31024f5d8ab8eae80dda24131e03d0a60d3",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/ornament.png",
+          "gitBlob": "644bf370128c13199c22767ca17b967f72bbd51a",
+          "sha256": "9ca109ad0a1f497f19637f9eebc1bcc2cfbdb2bdf8b99eb7355b04656f4eff30"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/ornament-optical.png",
+          "gitBlob": "234c8026665095bb964df57b4917205548798e4e",
+          "sha256": "d1b5e94485cb36dab5ebf257b8f766dee8e5a03ba91c88255e93cbe58a5eb8db"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/ornament-source.png",
+          "gitBlob": "4ba297f10b2ce1373e059c23904857b38e6c644a",
+          "sha256": "c76efdf5f43f963e466d69b2b7d98c9ef1c72a2cc6df00449d3b4ebd2373a845"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/ornament-shadow.png",
+          "gitBlob": "f14bbe4436dbb94b41cdc9725c5443bb4327b139",
+          "sha256": "e3085e3178df5cce3da887d56bfa3f48ed4651b3040beee797268c107a4ab836"
+        }
+      ]
+    },
+    {
+      "id": "bath-mat",
+      "title": "Thảm nhà tắm",
+      "file": "bath-mat.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 97467,
+      "sha256": "01f9628a2e29d4691d027d00dedc0f58c43abb964374bf5107da7b44921f5cfa",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/bath-mat.png",
+          "gitBlob": "dabc606d64ec51ca4bf848888027c2d3fdbf7c8d",
+          "sha256": "d1dfb8a41ef3a76ea76016a0454bb46e7045406e38165dafeac0ef6c29cb957f"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/bath-mat-optical.png",
+          "gitBlob": "103709ab5e88cf8a224891bd92d4f892561b2aff",
+          "sha256": "4ade43155cad225d8ad963bc4cc5405f30362069309e253ae9808ac23a3b131f"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/bath-mat-source.png",
+          "gitBlob": "efc48debd0b26e8f9b64a42717491e050acd2b28",
+          "sha256": "bffcd4668c1948825b19eaaf874864014a9368132da51589ec8ddae8e29157bf"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/bath-mat-shadow.png",
+          "gitBlob": "3dddb3ee6e20b5dadcbbb82f553531689688aa80",
+          "sha256": "ca744a78491a699c67a8bf676b9e2493fb9e8b57fdb4e62f93ca6c086dc2fd87"
+        }
+      ]
+    },
+    {
+      "id": "key-rack",
+      "title": "Giá treo chìa khóa 5 móc",
+      "file": "key-rack.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 44479,
+      "sha256": "e8cf016325e3715122e033bc164b06f1b55a64452855e454d5a82c2e8a90071c",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/key-rack.png",
+          "gitBlob": "07e3707d63be9aeea7bf2c13890931a66673cdca",
+          "sha256": "260ec55bbb467e3c9e611caf5a0b07bb24e3c2bcf8d34f8a61ea6365c50267ba"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/key-rack-optical.png",
+          "gitBlob": "cac3e2a99086dc56501eb17d67a645c60a85053c",
+          "sha256": "1b947935e45dcc7617a3d68852fa13f72ea9694fb61a0a71f3e793f014f1508f"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/key-rack-source.png",
+          "gitBlob": "e23ff3b1cb5b4d4ab1e5d89d5b53a250a89ffc85",
+          "sha256": "331fcf7664d74d4754613c9b4fe584cac8d2c75143bb9009c44ad786cba65075"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/key-rack-shadow.png",
+          "gitBlob": "b574f2f8257bd122c3d981ba1bb36ad984945eea",
+          "sha256": "a2d1763ee2011428251798275469dc30623dc3652ed23bc666768348b20ca260"
+        }
+      ]
+    },
+    {
+      "id": "tree-skirt",
+      "title": "Thảm chân cây thông Noel",
+      "file": "tree-skirt.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 119022,
+      "sha256": "95c5a3f3138517f3225c14cec5d72b6bd1a3b2024328121558ef385a3fc3e35d",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/tree-skirt.png",
+          "gitBlob": "08fa9d219e3100f79eb3c24e0997f8bc7af37f70",
+          "sha256": "1e25bf4350083ad7119f1a4bb070f33cde02f2ee6258b6ee36e7eb22a22b8e16"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/tree-skirt-optical.png",
+          "gitBlob": "76467c9c71d6533f86c27a9d105eb9035d0e4e1d",
+          "sha256": "3306ff7493ed8a8beb38a6874b5d47419ce36963dfb33bc52490181844442989"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/tree-skirt-source.png",
+          "gitBlob": "4b581974b5b52dc39bdddfde746471976a001acc",
+          "sha256": "583be0bbfbe1f456e0c8a5577534a32132702052badb8bd5fa04ff15fdaf8dab"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/tree-skirt-shadow.png",
+          "gitBlob": "27d8379c8637aff733951eae1ba6b93522b61d90",
+          "sha256": "be6adcd38a9812eacf3de2e6fa800c671624e1c3ae81d8dd06f4f704da94b34f"
+        }
+      ]
+    },
+    {
+      "id": "wall-clock",
+      "title": "Đồng hồ treo tường",
+      "file": "wall-clock.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 68947,
+      "sha256": "73370c0468bd38bf63504d457388ad27bf035c7041d305a9e6401a226a89a7f6",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/wall-clock.png",
+          "gitBlob": "d2eaebb8485eb552b15bedb382ff53e999ddf281",
+          "sha256": "a7b7af955ac25f67d1fc98529a323b8b22a94142b5670cd44a45c15a10706379"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/wall-clock-optical.png",
+          "gitBlob": "aa5f3e97706eb07e8348d8307676d11e5346894d",
+          "sha256": "be0081c0377cb562f2163c43bcb58ef96e51f3436efa05042bb2126b7f6b2cab"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/wall-clock-source.png",
+          "gitBlob": "7fa279e12887337ced77985392920ba4c7a371b8",
+          "sha256": "f13d53c608ffd9f48e9e494a56eb82d9441b4a8f0ca47d660949c4d12169e774"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/wall-clock-shadow.png",
+          "gitBlob": "46cc6b592dc76f2c817f1850814c3e1097407b2f",
+          "sha256": "c8bb51561060404a9fbfaa615982613d30384770ad6245cf2c801f1d18b1b887"
+        }
+      ]
+    },
+    {
+      "id": "laundry-hamper",
+      "title": "Giỏ đựng đồ giặt",
+      "file": "laundry-hamper.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 99988,
+      "sha256": "e41afcb4adedcca45788c4849e79cdacd4943c74fe16f18c0582fcae53aa8a06",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/laundry-hamper.png",
+          "gitBlob": "eb586cb5dea073b697476753e1349cd3d783375a",
+          "sha256": "883550219389b7e9ccec2e5808d9eaa185aeb43e5cfe961d7985d8633edd3428"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/laundry-hamper-optical.png",
+          "gitBlob": "996d410e45828b4bf96b48343c2bac3edac0a10f",
+          "sha256": "5d1259b0a28a890b740a16781a3033fb1ae10269e86a2b62c4b2e08c7b50903a"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/laundry-hamper-source.png",
+          "gitBlob": "956ebd3357606130344540b4dc96ba907894d9f4",
+          "sha256": "403dc4abd9c194360c0d987a7b558ac5dd11c4b1a0a525173ea77a600b966da0"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/laundry-hamper-shadow.png",
+          "gitBlob": "bfdc858382534e0d3ad34aa8c7a97dcc08c33959",
+          "sha256": "0bdec041135e66acdecdeeb1fffba65eb4a930af38f7b23b90283a2a83a860a6"
+        }
+      ]
+    },
+    {
+      "id": "mousepad",
+      "title": "Lót chuột",
+      "file": "mousepad.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 127534,
+      "sha256": "f4634a034082af38227e780e2db27173c944bb37b79a5008e607556352227f8c",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/mousepad.png",
+          "gitBlob": "13870ad049db1d9f905ede05af16ab489a7de1d2",
+          "sha256": "51c39cbd567181a8fefb69b859ad5ace9349abf8f0d08123d0331e3cfda212e5"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/mousepad-optical.png",
+          "gitBlob": "3df206b146327a14eae10a94dadfd84c6f23b974",
+          "sha256": "e3074d8417b3391b087d5797e00eb89fcf90b78f828b74b3fcc728e2897078b2"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/mousepad-source.png",
+          "gitBlob": "3a1f5bc977d4f231b2bfbde4bae94904b387a2ec",
+          "sha256": "e432d4ef9cd84be63528d21ea3b0a6ea3e3f0cbe0109efd4885db3a22a7ba130"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/mousepad-shadow.png",
+          "gitBlob": "13c015122790faba7f148a18e69fa91bd5e768de",
+          "sha256": "4808589eec48433e00a70df1f28b111cd89d70f067a51ad4c61941b665dae1d2"
+        }
+      ]
+    },
+    {
+      "id": "notebook",
+      "title": "Sổ tay",
+      "file": "notebook.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 94517,
+      "sha256": "a6e184cee25f0ed31a227add9050c2641f55e1d70f9f829598477ad78a1aac39",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/notebook.png",
+          "gitBlob": "a1aa2c6043ab19bf9a011772a73fc531e7a6510b",
+          "sha256": "5778af80dddc4cc1824e86e3456b67351f997f55f10fc2e0beadd9320ec4c2c0"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/notebook-optical.png",
+          "gitBlob": "8ed3b16ebc0c1c8e907e262b374b3717bdb66295",
+          "sha256": "c353dbdac21a927de384fd548a93534a7dcc323aa86514b9e68d0ac456efea7c"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/notebook-source.png",
+          "gitBlob": "fdac626bcd350323b503091a1b05eba992a3fc00",
+          "sha256": "7ba6acb47a03eb8a6277f3078b6a658289bf57c2b6e93c0c949cc1ba95d6e7c8"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/notebook-shadow.png",
+          "gitBlob": "e8d6f53d98ca41a8aa5dbc30eb3c01dd468a4c07",
+          "sha256": "d8e0603ce859488c5de50951eafaba2a48a5a4c740244b13b58e2b756e19170f"
+        }
+      ]
+    },
+    {
+      "id": "calendar",
+      "title": "Lịch ảnh 13 trang",
+      "file": "calendar.png",
+      "view": "front",
+      "surface": {
+        "id": "cover",
+        "name": "Bìa",
+        "count": 13
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 80713,
+      "sha256": "f2dc984f2df8a7d417357e8256504bfc722994f321d1fda75c822251bf4a9145",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/calendar.png",
+          "gitBlob": "03f168477a5fcaf1add97e1653514b6b160d5391",
+          "sha256": "6256cb046612ee1b82ed06f7095760571ca276039682d1889899ea2c85945ead"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/calendar-optical.png",
+          "gitBlob": "55786452f9fa911a2f6efa3eb449dab9c13bcb6c",
+          "sha256": "671dde807c19f852a0219340485214bdf9af95e9d2e2db61c5b421a244916623"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/calendar-source.png",
+          "gitBlob": "f1ee15a152b31f1d7ea524a1f5eeef6dec9f0079",
+          "sha256": "9420acc4ca53345001a221da306422fd9f713179476145879aaeed54c256a8fd"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/calendar-shadow.png",
+          "gitBlob": "82ceca5f84a75d26f0a575c082c045ef86488f92",
+          "sha256": "4f1799f7733953ce554ccf0187ce6f0f108ce99f1474a92067ba1e60098f8674"
+        }
+      ]
+    },
+    {
+      "id": "pen-holder",
+      "title": "Ống cắm bút hai ngăn",
+      "file": "pen-holder.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 43747,
+      "sha256": "e32357fec2c57c6a33fce1843e7b6569ebefda70283ceeb2dc3613b16e7fcb08",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/pen-holder.png",
+          "gitBlob": "19e52c5a555f23e4020df78b74c53e35861a27ba",
+          "sha256": "e948a3a82839703353b686a43294b37485693ba1da248be5f764d7fb1bb546ed"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/pen-holder-optical.png",
+          "gitBlob": "dea42555a22976555e8bd0cf09a1aaa3786e250c",
+          "sha256": "9d01588ecd88c64c92c49ef249fdd01f68020ede777fe373e03a0e19e23c2696"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/pen-holder-source.png",
+          "gitBlob": "d66f84875708f203b69636c4b45049bf25928630",
+          "sha256": "ec872abaa85c3d1e1346cfec6ffbb04a2b897c4d5530b3d6a1a2ba7ea9b14b09"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/pen-holder-shadow.png",
+          "gitBlob": "a8a61a1bc2b3af95bcdcff2bc87a74903610f161",
+          "sha256": "39aa5d5344d7470fbc4fa4626b52aa72b77346cfc631db4e480e0f0a41272538"
+        }
+      ]
+    },
+    {
+      "id": "dice-tray",
+      "title": "Khay gieo xúc xắc lục giác",
+      "file": "dice-tray.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 106442,
+      "sha256": "008054062b2312c45b3aae6524d4e84d389fe80639b2f4f6e4f8188c6a6b63dc",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/dice-tray.png",
+          "gitBlob": "072322360deb854a4f9786fbec56ba4584b85175",
+          "sha256": "250dc43af5d6f9530a62cb0f08d552ce9fe9db8f8e79fe75a7615f6f7ddc2b49"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/dice-tray-optical.png",
+          "gitBlob": "663cdc165d6e84b8a2797ee4b7f160183a7943d3",
+          "sha256": "851af0fa1acff0110400a9e13069e5f8880f794dd5f9dae7369268dbf1cb4a98"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/dice-tray-source.png",
+          "gitBlob": "b7faa57f4f92a53ed8551ba0d05cccb72023992b",
+          "sha256": "1e3ebc9e5885011c04f56b8982174b718804f607c938e135f976f5ab6d0af5d4"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/dice-tray-shadow.png",
+          "gitBlob": "f56080e8515c97a5fa0feafb575e5ae8684df3bc",
+          "sha256": "a8ffa7c1da4222594f4b897401d2c47938b1064acfdfafed4254f77ed4a0badb"
+        }
+      ]
+    },
+    {
+      "id": "needle-case",
+      "title": "Sổ đựng kim khâu",
+      "file": "needle-case.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 126200,
+      "sha256": "43c983d9983bebe8e30d9e86a2fca9a4e03778b908e54b47b84d5f4f6083ee6d",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/needle-case.png",
+          "gitBlob": "9ac71bd175a9f39965e3797eef8807704461b9ef",
+          "sha256": "33197e8f00162bc2181c846915ba7aea79dc1d5320655ba98c9886148b6cc80b"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/needle-case-optical.png",
+          "gitBlob": "918015953b810d81a93278a0a84c24e0ebff1284",
+          "sha256": "83767415de3dcfeb62e4f92cf44439be95cc5cc394ef3826178c0d20533b5c35"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/needle-case-source.png",
+          "gitBlob": "873cd588ae69e81621ab0e446607144871a5d790",
+          "sha256": "e66113bdf80d6a61c32596be0037f75bcce41bdec4af3c44811c26fe214f2e61"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/needle-case-shadow.png",
+          "gitBlob": "d94e476f6703e1743dc0bd86dd4f6cde8e1ab200",
+          "sha256": "ebbe01f846bfba8aae8f39035f22ef78a50c1ea829147361ff555363730d5fb0"
+        }
+      ]
+    },
+    {
+      "id": "pet-bowl",
+      "title": "Bát ăn thú cưng",
+      "file": "pet-bowl.png",
+      "view": "front",
+      "surface": {
+        "id": "wrap",
+        "name": "Quanh thân",
+        "count": 1
+      },
+      "templateAssetRevision": "pet-bowl-r2",
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 36689,
+      "sha256": "87f695ee87ec9d240aeaa051324a27834b702bf4ebbef95786649f76c827d1dd",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/revisions/pet-bowl-r2/pet-bowl.png",
+          "gitBlob": "4538523704803abf01cfd0cf417e46b02ec51034",
+          "sha256": "dfa7651f00beffd83a73ac673ee821036d97a908bb11e9a382b624c702334689"
+        },
+        {
+          "path": "public/mockup-templates/v4/revisions/pet-bowl-r2/layers/pet-bowl-optical.png",
+          "gitBlob": "c0667c43b88a96b011ab51b1da3eecaeb8d52e07",
+          "sha256": "feda4a5f70d777e8ec235417997ab47d30f891827805a7c01ba1597753499fee"
+        },
+        {
+          "path": "public/mockup-templates/v4/revisions/pet-bowl-r2/layers/pet-bowl-source.png",
+          "gitBlob": "35280bb63a74ca70ccbb7b434897cba44e8be5ed",
+          "sha256": "1afe6eccd7fd73b5a96ac5f88aebeacddf61d6bba7ba951335d5288060082a99"
+        },
+        {
+          "path": "public/mockup-templates/v4/revisions/pet-bowl-r2/layers/pet-bowl-shadow.png",
+          "gitBlob": "ffd42e3d7a657e5e5a66a7021fc3d65e0d059867",
+          "sha256": "2b89f8ec7265559c1ae153500277327b45a37db7cd295d469a1f25128bb5ffdd"
+        }
+      ]
+    },
+    {
+      "id": "pet-food-mat",
+      "title": "Thảm lót bát ăn thú cưng",
+      "file": "pet-food-mat.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 88130,
+      "sha256": "94ed4772c579920e479157695ccf176845de6095cc60d973f0e8155a5b3ae4c0",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/pet-food-mat.png",
+          "gitBlob": "2ec6fb8e258179cd6bdd6f7370f689460c5f2f98",
+          "sha256": "5eee14b68767efeffa15176adda431c2f53a59e4f1b140f008afe28e72e89cec"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/pet-food-mat-optical.png",
+          "gitBlob": "4ce1835e97d974e361bd9c95702a12bc1e440c3e",
+          "sha256": "6f00e6f3e605715a1533af7cb394b4f42ed92850a572a8a9094aaaeac19dcb59"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/pet-food-mat-source.png",
+          "gitBlob": "a8f3deb8435463841b4d474dbf5528ca05e69d3f",
+          "sha256": "5c76c9a57f5f17e8b7fbcc533886b434c46e37f7967b7d98073e567f7b98a441"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/pet-food-mat-shadow.png",
+          "gitBlob": "2e9b939e63b7156ea9c315891b23961bf37ecb72",
+          "sha256": "49e5c7d16171ee1455aafcfd169569de060383132dcdde05537be596b473bb4d"
+        }
+      ]
+    },
+    {
+      "id": "burp-cloth",
+      "title": "Khăn vỗ ợ cho bé",
+      "file": "burp-cloth.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 77953,
+      "sha256": "dc3b35bd56ac0f9bd451c4158ac291ace4e1658b7d4897ca5f351496c6ba9263",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/burp-cloth.png",
+          "gitBlob": "6285d8a4e87804373616bddeeec6bce1f5ff457d",
+          "sha256": "1ad5134c8caed30d4c2b98b18052c9221944cbbb90a93391f96a4403702f391c"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/burp-cloth-optical.png",
+          "gitBlob": "7e60f31be37b818b45b3a514d0fc5216357d3258",
+          "sha256": "ed7f7dd32f328d4c456a3e72b13bae2b599ae1f7778c0f96d2136f59acac9c8d"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/burp-cloth-source.png",
+          "gitBlob": "532ec10c3b1f0ad928dfe3c43b2976cdae42a962",
+          "sha256": "c2b655d3dfdb00a8bc9b184a2d1db367602930459164dd881f40235aa7bb64e6"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/burp-cloth-shadow.png",
+          "gitBlob": "fdc3444e04a03fea4f0d33aaa876732b8439f3b1",
+          "sha256": "3bb8e7865f9b368ca33ec8b9b72dd49838e7f75f1cc19f4be7d3a677b531d783"
+        }
+      ]
+    },
+    {
+      "id": "seat-belt-pad",
+      "title": "Đệm vai dây an toàn ô tô",
+      "file": "seat-belt-pad.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 70125,
+      "sha256": "f88dc0fb562734f3280975aae3bf9a7510a25cd6519c7a80b0b3644433dc769c",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/seat-belt-pad.png",
+          "gitBlob": "d7c155b442fccfee868bffd9789bed0af3bbab9f",
+          "sha256": "d1cc7381185aac5f59fef4b848403dd2863354ab47e1521d34b1c9a067c237c9"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/seat-belt-pad-optical.png",
+          "gitBlob": "4bacfd5664a9849d00138ccf4e4c4d8efaeeff21",
+          "sha256": "03db770e3c71a0849c72e4909cce2ad03a0a4991699d125476b7929b955fbf93"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/seat-belt-pad-source.png",
+          "gitBlob": "5d85ac9634aa2b6f63241e25c374a98b9f165ad7",
+          "sha256": "9ae3704615de9982188ea003f39f2eb5c09fa6c66f2fb40f50cae19ccd2bf240"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/seat-belt-pad-shadow.png",
+          "gitBlob": "de86591b5cdfbb1f74e15e3813d94d8b93ac77c8",
+          "sha256": "5fb4e32f93649eeb76d8330fae626b718dccb2a172d89c3c1c14f18a60b41cc5"
+        }
+      ]
+    },
+    {
+      "id": "garden-kneeling-pad",
+      "title": "Đệm quỳ làm vườn",
+      "file": "garden-kneeling-pad.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 58989,
+      "sha256": "c67fbbda7fadcdb791f51994c7ae38d5320f026cb28c0c0b6cbd9989262ff529",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/garden-kneeling-pad.png",
+          "gitBlob": "03f484eaefb9851407f46d1365643d49469acfca",
+          "sha256": "fe7ea8f00c29322ff3af2eec08d2994be74e41ebb7a5ef47680f54f1eb2ef3e4"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/garden-kneeling-pad-optical.png",
+          "gitBlob": "b73946926211e2121f2526e469db8c4fcdea29fb",
+          "sha256": "45a4c85a9a38b77eed7608335b58d1b731b7c9f4fa390496b685d77105d9ef12"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/garden-kneeling-pad-source.png",
+          "gitBlob": "ab4efc87ca7e2195903d6b51067c008f11f37536",
+          "sha256": "8aeef897fca13643fc7fb4781016fcb05c8e87f65b6ab04ad6fbc08f017a5f9d"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/garden-kneeling-pad-shadow.png",
+          "gitBlob": "c022b998ae5c22038c0fb46eeb12dec46ddd961f",
+          "sha256": "906d8d9e7f8aa3cf1d3131120461d28710b19bc400e9cc5b8f8848729d74ad42"
+        }
+      ]
+    },
+    {
+      "id": "guitar-strap",
+      "title": "Dây đeo đàn guitar",
+      "file": "guitar-strap.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 2
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 71853,
+      "sha256": "1eb396d2793ceaa2b517945e8d56b8dfbf7c7b1c94fbd124041ce88b66d5e10c",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/guitar-strap.png",
+          "gitBlob": "7b2c1b8391685e4d99a06edd8b9698a054263bc8",
+          "sha256": "b4f73756404648bd45dcf53faea2e9bec6a2c34a5bed86e201569c0a5c91e096"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/guitar-strap-optical.png",
+          "gitBlob": "a8e6d8fbd20725b86d35a2626d2ef506c4946776",
+          "sha256": "72f320dd228be9682a9a874be4032891e8749cdcc1375ea13efa683de0f65e33"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/guitar-strap-source.png",
+          "gitBlob": "5b3d1a1ecc70d25666bbcbad2b3769ee83f101f3",
+          "sha256": "2570381dc47ba07e2b56bc43755178f2c94a3c4f3070d4f43931db53b0c6d155"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/guitar-strap-shadow.png",
+          "gitBlob": "1577682b60f2eff895c916df32470a1e7dfd8a9f",
+          "sha256": "2d483b026996ca2ffa4341e6cb6171018755a27bf36e17ab6037694c0d127b65"
+        }
+      ]
+    },
+    {
+      "id": "saddle-cover",
+      "title": "Bọc yên xe đạp",
+      "file": "saddle-cover.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 81040,
+      "sha256": "30eb463609538d2a708e841e889677faad2b633e8209237562eab1670e09bc9c",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/saddle-cover.png",
+          "gitBlob": "745e2a3d5dd0f0a62a2636243fee9d36abbb284f",
+          "sha256": "395de97d186647ac12fd64b303bc1cae18dd29a822ad978b3fc03cd2acc33a6e"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/saddle-cover-optical.png",
+          "gitBlob": "dbe986cdb9ceacdff99c3a7723f6cd9e262c2947",
+          "sha256": "3d1c1215fdd03a3d83132c48f71a9acc78967bc89f9d024e7e8f10c0c1807227"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/saddle-cover-source.png",
+          "gitBlob": "a38180bdd07496fbbf900b8d0232004abb361e6f",
+          "sha256": "af8ff7208bc9650d40bdd3937777bc4de1bb0a6d2f4e373385361a2dda2753eb"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/saddle-cover-shadow.png",
+          "gitBlob": "39d2d2c92ed9c600f1c0dce8deed65268a0b6489",
+          "sha256": "bae82979cf9a72efa539e0fb9f04dc11717128f95c99fa3799bfea5b5a1f0d22"
+        }
+      ]
+    },
+    {
+      "id": "yoga-mat",
+      "title": "Thảm tập yoga",
+      "file": "yoga-mat.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 51560,
+      "sha256": "bad7566be08c68c80e80c221d0e3e2aae2d5d908d45e11b19a35f1fc4b2ee495",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/yoga-mat.png",
+          "gitBlob": "7b5e996c9043310c28e8032672c4fe8d52dc2b74",
+          "sha256": "c2840a1c23936a91418bc6e3791cce5426481cbaea609b37f4c88902e6316460"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/yoga-mat-optical.png",
+          "gitBlob": "018aa37889ae17f5c4477e197624147aa8fbcadf",
+          "sha256": "f5f9e1ecb8632f53706b23f32939fb0ef6773dc574ef43beca155ecabe742817"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/yoga-mat-source.png",
+          "gitBlob": "7dae60140d2314b4521de54638f04a9509c07b44",
+          "sha256": "8c16c6ae7f565390adeee4003960b36e8c1f92de0685f0568e3517ede67fe131"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/yoga-mat-shadow.png",
+          "gitBlob": "9ef00f0c2c115bf310df8371bb317ae279001d71",
+          "sha256": "fd9876338205449316a6cae8b56689e131d1a0fd682fc676fa9a1b4218ab6c69"
+        }
+      ]
+    },
+    {
+      "id": "picnic-blanket",
+      "title": "Thảm dã ngoại (Picnic Blanket)",
+      "file": "picnic-blanket.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 88654,
+      "sha256": "23682b78aa49e79d0c76a026b4411dc42edfc034d1b48206336185ac96af646e",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/picnic-blanket.png",
+          "gitBlob": "afb4ee0efddf7bd995a9e9694c3b42ba0327f28c",
+          "sha256": "0009bc8e901879d644da9384b7bbd4fae656518b3d56fb168d319d9852d8a23d"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/picnic-blanket-optical.png",
+          "gitBlob": "5bda9ff8c6db7492cc6acbc5749038a7b36522cf",
+          "sha256": "581e9af5eed85546a3673556cc63656813eb51dccc141e7653df5dd7d0cb0e66"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/picnic-blanket-source.png",
+          "gitBlob": "088e65025d628a0b975db4205f02243ccc437298",
+          "sha256": "c6909e54e52b196e99a5c4e39a318d43d15bce96414f515882f58db08e22a8fb"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/picnic-blanket-shadow.png",
+          "gitBlob": "48de0e83dfb5978df4652b5e09716370a0899957",
+          "sha256": "cea551e3946d7ab3041e48f579cdd9a0507ff0447afda2c3b28405cb08f03707"
+        }
+      ]
+    },
+    {
+      "id": "golf-towel",
+      "title": "Khăn lau gậy golf",
+      "file": "golf-towel.png",
+      "view": "front",
+      "surface": {
+        "id": "front",
+        "name": "Mặt trước",
+        "count": 1
+      },
+      "templateAssetRevision": null,
+      "color": {
+        "id": "white",
+        "name": "Trắng",
+        "hex": "#ffffff",
+        "code": "WH"
+      },
+      "canvasDimensions": [
+        620,
+        620
+      ],
+      "width": 478,
+      "height": 669,
+      "bytes": 123269,
+      "sha256": "6e44a131ff9a47189b90e136eb810646078a9c35c697de987fb93c5798987cb2",
+      "assets": [
+        {
+          "path": "public/mockup-templates/v4/golf-towel.png",
+          "gitBlob": "ee20018f4f2c14be934a1abd420245de2c4f3da0",
+          "sha256": "8792149399e898ba7fdf0939471e69aaa4a7e44ecc16318cbf7c04ddcd73aacd"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/golf-towel-optical.png",
+          "gitBlob": "f2c1709ee7f2e0bc913072a479c2602a49382f45",
+          "sha256": "9236d32eb1ebf03924a13c1550043094d31e2ec7a4092a05b85fec6badb8f671"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/golf-towel-source.png",
+          "gitBlob": "5761de8d6e07fca588155c8fa85690c1e86683aa",
+          "sha256": "5500bb0f7a715556d6e3732ac98592b575506f976fde9031f2fe0e555162a9a8"
+        },
+        {
+          "path": "public/mockup-templates/v4/layers/golf-towel-shadow.png",
+          "gitBlob": "cfc06cfbb6fe96f08a75a3b0300ab79e74edfc70",
+          "sha256": "86c39e63a1682ee2a44fc05daea1509ad5deaf5423af093c4ddf8598472235f0"
+        }
+      ]
+    }
+  ]
+}
