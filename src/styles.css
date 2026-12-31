@@ -62,6 +62,8 @@ h1,h2,h3,h4,p{margin:0}
 
 .workspace{flex:1;min-width:0;display:flex;flex-direction:column}
 .topbar{position:sticky;top:0;z-index:20;height:56px;flex-shrink:0;display:flex;align-items:center;gap:12px;padding:0 20px;background:var(--bg);border-bottom:1px solid var(--line)}
+/* Keep keyboard-focused controls below the normal editor's 56px sticky topbar. */
+html:has(.app-shell:not(.focus) .main-content.editor-main) {scroll-padding-top:64px;}
 .breadcrumb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted-3);min-width:0}
 .breadcrumb strong{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .topbar-right{margin-left:auto;display:flex;align-items:center;gap:8px}
