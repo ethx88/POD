@@ -11,7 +11,7 @@ function find(predicate) {
   function visit(node){if(predicate(node))rows.push(node);ts.forEachChild(node,visit);}
   visit(source);assert.equal(rows.length,1);return rows[0];
 }
-const effect=find(n=>ts.isCallExpression(n)&&n.expression.getText(source)==='useEffect'&&n.arguments[0]?.getText(source).includes('product.id !== draft.id')).arguments[0].getText(source);
+const effect=find(n=>ts.isCallExpression(n)&&n.expression.getText(source)==='useEffect'&&n.arguments[0]?.getText(source).includes('if (product.id !== draft.id || product.revision === sourceRevisionRef.current) return;')).arguments[0].getText(source);
 const reload=find(n=>ts.isJsxAttribute(n)&&n.name.getText(source)==='onClick'&&n.initializer&&ts.isJsxExpression(n.initializer)&&n.initializer.expression?.getText(source).includes('setDraft(sanitizeProduct(product));')&&n.initializer.expression.getText(source).includes('setDirty(false)')).initializer.expression.getText(source);
 const save=find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='handleSave').getText(source);
 function compile(text,bindings,declaration=false) {
@@ -25,10 +25,10 @@ const next={...older,revision:2,title:'B',artworkUrl:'/b.png',price:47.25};
 function harness({dirty=false}={}) {
   let draft=local,past=[older],future=[{...local,title:'A redo'}],conflict=false,busy=false,undoDelete={layer:{id:'deleted'},index:0,owner:'local'},saveState='idle',message='',onSaveCalls=[],notices=[];
   const histories={past,future,undoDelete},writes={past:0,future:0,draft:0,dirty:0,conflict:0,undoDelete:0};
-  const sourceRevisionRef={current:1},localEditGenerationRef={current:5},latestProductRef={current:older};
+  const sourceRevisionRef={current:1},uploadSourceEpochRef={current:4},localEditGenerationRef={current:5},latestProductRef={current:older};
   let resolve;
   const setter=(key,fn)=>value=>{writes[key]++;fn(value);};
-  const common={sourceRevisionRef,localEditGenerationRef,latestProductRef,sanitizeProduct:p=>({...p}),
+  const common={sourceRevisionRef,uploadSourceEpochRef,localEditGenerationRef,latestProductRef,sanitizeProduct:p=>({...p}),
     setDraft:setter('draft',value=>{draft=typeof value==='function'?value(draft):value;}),
     setPast:setter('past',value=>{past=value;}),setFuture:setter('future',value=>{future=value;}),
     setUndoDelete:setter('undoDelete',value=>{undoDelete=value;}),
@@ -39,19 +39,19 @@ function harness({dirty=false}={}) {
     assertCalendarRasterBudget(){throw Error('Unexpected calendar path');},
     onSave:p=>{onSaveCalls.push(p);return new Promise(r=>{resolve=r;});},
     onNotify:(m,o)=>notices.push([m,o])},true)();
-  return {adopt,discard,persist,respond:p=>resolve(p),latestProductRef,sourceRevisionRef,localEditGenerationRef,histories,writes,
+  return {adopt,discard,persist,respond:p=>resolve(p),latestProductRef,sourceRevisionRef,uploadSourceEpochRef,localEditGenerationRef,histories,writes,
     get state(){return {draft,past,future,dirty,conflict,busy,undoDelete,saveState,message,onSaveCalls,notices};}};
 }
 function preserved(h) {
   assert.equal(h.state.past,h.histories.past);assert.equal(h.state.future,h.histories.future);
   assert.equal(h.writes.past,0);assert.equal(h.writes.future,0);assert.equal(h.localEditGenerationRef.current,5);
-  assert.equal(h.state.undoDelete,h.histories.undoDelete);assert.equal(h.writes.undoDelete,0);
+  assert.equal(h.state.undoDelete,h.histories.undoDelete);assert.equal(h.writes.undoDelete,0);assert.equal(h.uploadSourceEpochRef.current,4);
 }
 function cleared(h,product) {
   assert.deepEqual(h.state.draft,product);assert.equal(h.sourceRevisionRef.current,product.revision);
   assert.deepEqual(h.state.past,[]);assert.deepEqual(h.state.future,[]);
   assert.equal(h.writes.past,1);assert.equal(h.writes.future,1);assert.equal(h.localEditGenerationRef.current,5);
-  assert.equal(h.state.undoDelete,null);assert.equal(h.writes.undoDelete,1);
+  assert.equal(h.state.undoDelete,null);assert.equal(h.writes.undoDelete,1);assert.equal(h.uploadSourceEpochRef.current,5);
   assert.equal(h.state.dirty,false);assert.equal(h.state.conflict,false);assert.equal(h.state.onSaveCalls.length,0);
 }
 test('accepting different same-ID source into clean editor clears both whole-product stacks',()=>{
