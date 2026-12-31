@@ -46,6 +46,7 @@ type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 type DragMode = Handle | 'move' | 'rotate';
 type DeletedLayer = {layer: Layer; index: number; owner: string};
+type CompletedArtworkUpload = {owner: string | null; sourceEpoch: number; src: string; title: string; designId: string};
 type Drag = {id: string; mode: DragMode; pointerId: number; originX: number; originY: number; base: Layer; next: Layer; width: number; height: number; snapX: number[]; snapY: number[]};
 
 const PRODUCT_KINDS = Object.keys(PRODUCT_LABELS) as ProductKind[];
@@ -81,6 +82,7 @@ export function ProductEditor(props: ProductEditorProps) {
   const [busy, setBusy] = useState(false);
   const [externalConflict, setExternalConflict] = useState(false);
   const [undoDelete, setUndoDelete] = useState<DeletedLayer | null>(null);
+  const [completedUploads, setCompletedUploads] = useState<CompletedArtworkUpload[]>([]);
   const stageRef = useRef<HTMLDivElement>(null);
   const nodeRefs = useRef(new Map<string, HTMLDivElement>());
   const guideXRef = useRef<HTMLDivElement>(null);
@@ -88,6 +90,8 @@ export function ProductEditor(props: ProductEditorProps) {
   const dragRef = useRef<Drag | null>(null);
   const rafRef = useRef(0);
   const sourceRevisionRef = useRef(product.revision);
+  const uploadSourceEpochRef = useRef(0);
+  const drainedUploadRef = useRef<CompletedArtworkUpload | null>(null);
   const localEditGenerationRef = useRef(0);
   const latestProductRef = useRef(product);
   latestProductRef.current = product;
@@ -103,6 +107,7 @@ export function ProductEditor(props: ProductEditorProps) {
     setSide('front');
     setSelectedId('');
     setUndoDelete(null);
+    uploadSourceEpochRef.current += 1;
     setDirty(false);
     setExternalConflict(false);
     sourceRevisionRef.current = product.revision;
@@ -117,6 +122,7 @@ export function ProductEditor(props: ProductEditorProps) {
     setPast([]);
     setFuture([]);
     setUndoDelete(null);
+    uploadSourceEpochRef.current += 1;
     sourceRevisionRef.current = product.revision;
     setExternalConflict(false);
   }, [product, draft.id, dirty]);
@@ -141,6 +147,7 @@ export function ProductEditor(props: ProductEditorProps) {
   const layers = useMemo(() => catalog && layout ? layersFromLayout(layout) : legacyLayers(draft, currentSide), [catalog, layout, draft, currentSide]);
   // Quick restores belong to one physical layer list, not to the current camera view or a saved revision.
   const deleteOwner = deleteToastOwner(draft, surface, currentSide);
+  const uploadOwner = artworkUploadOwner(deleteOwner, catalog);
   const activeUndoDelete = eligibleDeleteToast(undoDelete, deleteOwner, layers);
   useEffect(() => {
     if (undoDelete && !activeUndoDelete) setUndoDelete(current => current === undoDelete ? null : current);
@@ -289,6 +296,27 @@ export function ProductEditor(props: ProductEditorProps) {
     addLayer({id: crypto.randomUUID(), type: 'image', name, visible: true, locked: false, x: .1, y: .1, width: .8, height: .8, rotation: 0, src, designId});
   }, [addLayer]);
 
+  // Upload responses can complete together. Consume one saved design per committed editor render,
+  // after source adoption above, so each placement uses the current layer list and history.
+  useEffect(() => {
+    const upload = completedUploads[0];
+    if (!upload || drainedUploadRef.current === upload) return;
+    drainedUploadRef.current = upload;
+    setCompletedUploads(items => items[0] === upload ? items.slice(1) : items);
+    const pendingSource = product.id !== draft.id || (!dirty && product.revision !== sourceRevisionRef.current);
+    if (!canPlaceArtworkUpload(upload, uploadOwner, uploadSourceEpochRef.current, pendingSource)) {
+      setMessage('Đã thêm artwork vào thư viện, nhưng chưa đặt vào vùng in vì bản đang chỉnh sửa đã thay đổi.');
+      return;
+    }
+    try {
+      addImageLayer(upload.src, upload.title, upload.designId);
+      setMessage('Đã thêm artwork vào thư viện.');
+    } catch (error) {
+      setMessage('');
+      onNotify(error instanceof Error ? error.message : 'Không thể tải artwork.', {error: true});
+    }
+  }, [completedUploads, uploadOwner, product.id, product.revision, draft.id, dirty, addImageLayer, onNotify]);
+
   const removeLayer = useCallback((id: string) => {
     const index = layers.findIndex((layer) => layer.id === id);
     if (index < 0 || layers[index].locked) return;
@@ -326,6 +354,8 @@ export function ProductEditor(props: ProductEditorProps) {
   }, [layers, writeLayers, printAspect, fitLayer]);
 
   async function uploadArtwork(file: File) {
+    const owner = uploadOwner;
+    const sourceEpoch = uploadSourceEpochRef.current;
     setMessage('Đang tải artwork vào thư viện…');
     try {
       const dataUrl = await readFileDataUrl(file);
@@ -333,8 +363,7 @@ export function ProductEditor(props: ProductEditorProps) {
       const title = file.name.replace(/\.[^.]+$/, '');
       const design: Design = {id: crypto.randomUUID(), title, imageUrl: asset.url, createdAt: new Date().toISOString(), tags: [], source: 'upload', version: 1};
       await postJson('/api/records/designs', design);
-      addImageLayer(asset.url, title, design.id);
-      setMessage('Đã thêm artwork vào thư viện.');
+      setCompletedUploads(items => [...items, {owner, sourceEpoch, src: asset.url, title, designId: design.id}]);
     } catch (error) {
       setMessage('');
       onNotify(error instanceof Error ? error.message : 'Không thể tải artwork.', {error: true});
@@ -586,7 +615,7 @@ export function ProductEditor(props: ProductEditorProps) {
 
       <nav className="pod-editor-tabs" aria-label="Các phần của sản phẩm">{TABS.map((item) => <button type="button" key={item.id} className={tab === item.id ? 'active' : ''} aria-current={tab === item.id ? 'page' : undefined} onClick={() => setTab(item.id)}>{item.label}</button>)}</nav>
 
-      {externalConflict && <div className="pod-conflict-banner" role="alert"><CircleAlert size={18} /><div><strong>Dữ liệu nguồn đã thay đổi</strong><span>Bản nháp của bạn vẫn được giữ. Tải bản mới chỉ khi muốn bỏ các chỉnh sửa hiện tại.</span></div><button type="button" className="button small" disabled={busy} onClick={() => { setDraft(sanitizeProduct(product)); setPast([]); setFuture([]); setUndoDelete(null); sourceRevisionRef.current = product.revision; setDirty(false); setExternalConflict(false); }}>Tải bản mới</button></div>}
+      {externalConflict && <div className="pod-conflict-banner" role="alert"><CircleAlert size={18} /><div><strong>Dữ liệu nguồn đã thay đổi</strong><span>Bản nháp của bạn vẫn được giữ. Tải bản mới chỉ khi muốn bỏ các chỉnh sửa hiện tại.</span></div><button type="button" className="button small" disabled={busy} onClick={() => { setDraft(sanitizeProduct(product)); setPast([]); setFuture([]); setUndoDelete(null); uploadSourceEpochRef.current += 1; sourceRevisionRef.current = product.revision; setDirty(false); setExternalConflict(false); }}>Tải bản mới</button></div>}
 
       {relatedProducts && relatedProducts.length > 1 && <div className="pod-related-products" aria-label="Các sản phẩm trong cùng đợt tạo"><span>Đang cấu hình</span><div>{relatedProducts.map((item) => <button type="button" key={item.id} className={item.id === draft.id ? 'active' : ''} disabled={busy || item.id === draft.id || !onSwitchProduct} onClick={async () => { if (!onSwitchProduct) return; setBusy(true); try { await onSwitchProduct(draft, item); } catch (error) { onNotify(error instanceof Error ? error.message : 'Không thể chuyển sản phẩm.', {error: true}); } finally { setBusy(false); } }}><i style={{background: item.catalog?.typeSnapshot.colors.find((color) => color.id === item.catalog?.selectedColorId)?.hex ?? item.color}} /><span><strong>{item.catalog?.typeSnapshot.title ?? PRODUCT_LABELS[item.kind]}</strong><small>{item.catalog?.variants.filter((variant) => variant.enabled).length ?? item.sizes?.length ?? 0} biến thể</small></span></button>)}</div></div>}
 
@@ -643,6 +672,14 @@ function deleteToastOwner(draft: Product, surface: PrintSurface | undefined, cur
 
 function eligibleDeleteToast(token: DeletedLayer | null, owner: string | null, layers: Layer[]) {
   return token && owner !== null && token.owner === owner && !layers.some(layer => layer.id === token.layer.id) ? token : null;
+}
+
+function artworkUploadOwner(physicalOwner: string | null, catalog: ProductCatalog | undefined) {
+  return physicalOwner === null ? null : JSON.stringify([physicalOwner, catalog?.selectedColorId ?? null, catalog?.selectedSizeId ?? null]);
+}
+
+function canPlaceArtworkUpload(upload: CompletedArtworkUpload, owner: string | null, sourceEpoch: number, pendingSource: boolean) {
+  return !pendingSource && owner !== null && upload.owner === owner && upload.sourceEpoch === sourceEpoch;
 }
 
 const FULL_PLACEMENT: Placement = {x: 0, y: 0, width: 1, height: 1, rotation: 0};
