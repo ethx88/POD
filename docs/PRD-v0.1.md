@@ -318,3 +318,6 @@ Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh đ�
 ### ZIP lịch 13 trang: lưu ý trang không có lớp có nội dung (01/01/2027)
 - Sau khi xuất ZIP thành công, nếu trang nào không có lớp ảnh/chữ có nội dung đang bật trong stack đã resolve của màu được chọn, liệt kê tên vai trò/trang theo thứ tự Bìa, Tháng 1…12 trong thông báo thành công hiện có. Giữ nguyên thông báo cũ khi không có trang như vậy. Không quét pixel, không dự đoán mực/in, không coi ảnh có nguồn nhưng trong suốt là trang thiếu lớp.
 - Vẫn cho xuất trang trống có chủ ý đầy đủ 13 PNG và manifest; giữ đúng logic font, lỗi nguồn, kích thước/DPI, giới hạn raster/byte, màu và layer, dữ liệu/lịch sử và lưu ý PNG riêng cho mặt/trang đang chọn. Không thay đổi quy trình lưu sản phẩm hay Shopify.
+
+### Hiển thị lưu ý trang lịch ngay trong toast sau xuất ZIP (01/01/2027)
+- Khi xuất ZIP có trang không có lớp ảnh/chữ có nội dung đang bật, đưa cùng chi tiết trang đã resolve vào toast thành công hiện có (chỉ một toast), để người dùng vẫn thấy lưu ý khi vùng thông tin bền nằm ngoài khung nhìn. Giữ nguyên thông báo chi tiết bền tại Editor, toast chung khi không có trang như vậy hoặc xuất PNG, thời gian/toàn bộ cơ chế toast cũ, không tự đổi focus/cuộn. Không chặn trang trống có chủ ý, không đổi nội dung ZIP/PNG/manifest/DPI hay luồng lỗi/lưu.
