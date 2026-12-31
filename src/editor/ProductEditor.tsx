@@ -1,7 +1,7 @@
 import {calendarPageOrder, normalizeCalendarYear, updateCalendarYear} from '../../shared/calendar.mjs';
 import {createZip, type ZipEntry} from '../lib/zip-archive';
 import {duplicateCatalogProduct} from '../../shared/catalog.mjs';
-import {memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {memo, startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowLeft, ArrowUp, CircleAlert, Copy, Crosshair,
   Download, Eye, EyeOff, Image as ImageIcon, Layers3, LoaderCircle, Lock, Maximize2, Plus, Redo2,
@@ -78,6 +78,13 @@ export function ProductEditor(props: ProductEditorProps) {
   const [previewOn, setPreviewOn] = useState(true);
   const [dirty, setDirty] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>('idle');
+  const [confirmBack, setConfirmBack] = useState(false);
+  const backButtonRef = useRef<HTMLButtonElement>(null);
+  const backDialogRef = useRef<HTMLDialogElement>(null);
+  const backStayRef = useRef<HTMLButtonElement>(null);
+  const backDiscardRef = useRef<HTMLButtonElement>(null);
+  const backTitleId = useId();
+  const backDescriptionId = useId();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [externalConflict, setExternalConflict] = useState(false);
@@ -98,6 +105,16 @@ export function ProductEditor(props: ProductEditorProps) {
   const undoTimerRef = useRef(0);
 
   usePollPause(dragging);
+
+  // The native modal keeps the App underneath inert. Stay is the least destructive action.
+  useLayoutEffect(() => {
+    if (!confirmBack) return;
+    const dialog = backDialogRef.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    backStayRef.current?.focus({preventScroll: true});
+    return () => { if (dialog.open) dialog.close(); };
+  }, [confirmBack]);
 
   useEffect(() => {
     const next = sanitizeProduct(product);
@@ -473,6 +490,7 @@ export function ProductEditor(props: ProductEditorProps) {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (confirmBack) return;
       const target = event.target as HTMLElement | null;
       if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
@@ -491,7 +509,7 @@ export function ProductEditor(props: ProductEditorProps) {
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [tab, selected, patchLayer, removeLayer, redo, undo]);
+  }, [tab, selected, patchLayer, removeLayer, redo, undo, confirmBack]);
 
   async function handleExport() {
     if (!layers.length) return onNotify('Hãy thêm ít nhất một lớp trước khi xuất.', {error: true});
@@ -554,6 +572,25 @@ export function ProductEditor(props: ProductEditorProps) {
     } catch (error) { onNotify(error instanceof Error ? error.message : 'Không thể đổi năm lịch.', {error: true}); }
   }
 
+  function requestBack() {
+    if (saveState === 'saving' || confirmBack) return;
+    if (!dirty) { onBack(); return; }
+    setConfirmBack(true);
+  }
+
+  function stayInEditor() {
+    backDialogRef.current?.close();
+    setConfirmBack(false);
+    backButtonRef.current?.focus({preventScroll: true});
+  }
+
+  function discardAndBack() {
+    if (!confirmBack || saveState === 'saving') return;
+    backDialogRef.current?.close();
+    setConfirmBack(false);
+    onBack();
+  }
+
   async function handleSave() {
     const submittedGeneration = localEditGenerationRef.current;
     const submittedId = draft.id;
@@ -603,7 +640,7 @@ export function ProductEditor(props: ProductEditorProps) {
   return (
     <section className="pod-editor-shell">
       <header className="pod-editor-toolbar">
-        <button type="button" className="icon-button" aria-label="Quay lại danh sách sản phẩm" title="Quay lại" onClick={onBack}><ArrowLeft size={17} /></button>
+        <button ref={backButtonRef} type="button" className="icon-button" aria-label="Quay lại danh sách sản phẩm" title="Quay lại" disabled={saveState === 'saving'} onClick={requestBack}><ArrowLeft size={17} /></button>
         <div className="pod-title-block"><span className="pod-editor-breadcrumb">Sản phẩm / {catalog?.typeSnapshot.title ?? PRODUCT_LABELS[draft.kind]}</span><input className="pod-title-input" aria-label="Tên sản phẩm" value={draft.title} onChange={(event) => applyDraft({...draft, title: event.target.value}, false)} /></div>
         <span className="spacer" />
         <SaveIndicator state={saveState} dirty={dirty} />
@@ -612,6 +649,27 @@ export function ProductEditor(props: ProductEditorProps) {
         {draft.kind === 'calendar' && <button type="button" className="button" disabled={busy} onClick={handleCalendarExport}><Download size={15} />Xuất bộ lịch ZIP</button>}
         <button type="button" className="button primary" disabled={busy || !dirty} onClick={handleSave}>{saveState === 'saving' ? <LoaderCircle size={15} className="spin" /> : <Save size={15} />}Lưu sản phẩm</button>
       </header>
+
+      {confirmBack && <dialog ref={backDialogRef} className="modal w440 confirm pod-editor-back-dialog" role="dialog" aria-modal="true" aria-labelledby={backTitleId} aria-describedby={backDescriptionId}
+        onCancel={(event) => { event.preventDefault(); stayInEditor(); }}
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (event.key !== 'Tab') return;
+          if (event.shiftKey && document.activeElement === backStayRef.current) {
+            event.preventDefault();
+            backDiscardRef.current?.focus();
+          } else if (!event.shiftKey && document.activeElement === backDiscardRef.current) {
+            event.preventDefault();
+            backStayRef.current?.focus();
+          }
+        }}>
+        <h2 id={backTitleId}>Bỏ các thay đổi chưa lưu?</h2>
+        <p id={backDescriptionId}>Nếu quay lại danh sách, các thay đổi chưa lưu của sản phẩm này sẽ bị bỏ.</p>
+        <div className="modal-foot" style={{marginTop: 20}}>
+          <button ref={backStayRef} type="button" className="button primary" onClick={stayInEditor}>Tiếp tục chỉnh sửa</button>
+          <button ref={backDiscardRef} type="button" className="button danger" onClick={discardAndBack}>Bỏ thay đổi</button>
+        </div>
+      </dialog>}
 
       <nav className="pod-editor-tabs" aria-label="Các phần của sản phẩm">{TABS.map((item) => <button type="button" key={item.id} className={tab === item.id ? 'active' : ''} aria-current={tab === item.id ? 'page' : undefined} onClick={() => setTab(item.id)}>{item.label}</button>)}</nav>
 
