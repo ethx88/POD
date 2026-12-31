@@ -93,7 +93,7 @@
 .pod-layer-handle.nw{top:-6px;left:-6px}.pod-layer-handle.n{top:-6px;left:calc(50% - 6px)}.pod-layer-handle.ne{top:-6px;right:-6px}.pod-layer-handle.e{top:calc(50% - 6px);right:-6px}
 .pod-layer-handle.se{right:-6px;bottom:-6px}.pod-layer-handle.s{bottom:-6px;left:calc(50% - 6px)}.pod-layer-handle.sw{bottom:-6px;left:-6px}.pod-layer-handle.w{top:calc(50% - 6px);left:-6px}
 .pod-layer-rotate{position:absolute;top:-34px;left:calc(50% - 13px);display:grid;place-items:center;width:26px;height:26px;border:2px solid #fff;border-radius:50%;background:var(--accent-hover);color:#fff;box-shadow:0 2px 6px rgba(41,45,39,.25);cursor:grab;touch-action:none}
-.pod-layer-rotate::after{content:"";position:absolute;top:24px;left:11px;width:1px;height:10px;background:var(--accent-hover)}
+.pod-layer-rotate::after{content:"";position:absolute;top:24px;left:11px;width:1px;height:10px;background:var(--accent-hover);pointer-events:none}
 .pod-stage-guide{position:absolute;opacity:0;background:var(--accent-hover);pointer-events:none}
 .pod-stage-guide.vertical{top:-8px;bottom:-8px;left:calc(50% - .5px);width:1px}
 .pod-stage-guide.horizontal{top:calc(50% - .5px);right:-8px;left:-8px;height:1px}
