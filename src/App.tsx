@@ -376,9 +376,11 @@ export default function App() {
                   notify('Đã lưu sản phẩm');
                   return saved;
                 }}
-                onExport={(blob, name) => {
+                onExport={(blob, name, noticeDetail) => {
                   downloadBlob(blob, name);
-                  notify(name.endsWith('.zip')?'Đã xuất bộ artwork ZIP':'Đã xuất PNG artwork');
+                  const isZip = name.endsWith('.zip');
+                  const success = isZip ? 'Đã xuất bộ artwork ZIP' : 'Đã xuất PNG artwork';
+                  notify(isZip && noticeDetail ? `${success}. ${noticeDetail}` : success);
                 }}
                 onNotify={notify}
                 onDuplicate={async (product) => {

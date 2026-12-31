@@ -30,7 +30,7 @@ export interface ProductEditorProps {
   designs: Design[];
   onBack: () => void;
   onSave: (product: Product) => Product | void | Promise<Product | void>;
-  onExport: (blob: Blob, name: string) => void | Promise<void>;
+  onExport: (blob: Blob, name: string, noticeDetail?: string) => void | Promise<void>;
   onNotify: (message: string, options?: {error?: boolean}) => void;
   onDuplicate: (product: Product) => void | Promise<void>;
   onDelete: (product: Product) => void;
@@ -557,9 +557,13 @@ export function ProductEditor(props: ProductEditorProps) {
       const manifest = new TextEncoder().encode(JSON.stringify({version: 1, year: normalizeCalendarYear(catalog.typeSnapshot.calendarYear), pages: manifestPages}, null, 2));
       if (manifest.byteLength > maxEncodedBytes - encodedBytes) throw new Error('Bộ lịch vượt giới hạn 128 MiB dữ liệu ZIP. Không có file nào được xuất.');
       entries.push({name: 'manifest.json', data: manifest});
-      await onExport(createZip(entries), `${safeFileName(draft.title)}-${normalizeCalendarYear(catalog.typeSnapshot.calendarYear)}.zip`);
+      const noticeDetail = blankPages.length ? `Trang không có lớp ảnh/chữ có nội dung đang bật: ${blankPages.join(', ')}.` : undefined;
+      const zip = createZip(entries);
+      const name = `${safeFileName(draft.title)}-${normalizeCalendarYear(catalog.typeSnapshot.calendarYear)}.zip`;
+      if (noticeDetail) await onExport(zip, name, noticeDetail);
+      else await onExport(zip, name);
       const success = 'Đã xuất đủ 13 trang PNG và manifest trong ZIP.';
-      setMessage(blankPages.length ? `${success} Trang không có lớp ảnh/chữ có nội dung đang bật: ${blankPages.join(', ')}.` : success);
+      setMessage(noticeDetail ? `${success} ${noticeDetail}` : success);
     } catch (error) {
       setMessage('');
       onNotify(error instanceof Error ? error.message : 'Không thể xuất bộ lịch.', {error: true});
