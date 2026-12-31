@@ -797,8 +797,8 @@ const LayerBox = memo(function LayerBox({layer, index, selected, zoneHeightMm, r
     onPointerDown={(event) => { onSelect(); onBegin(event, layer, 'move'); }}>
     {layer.type === 'image' ? <img src={layer.src} alt="" draggable={false} /> : <span className="pod-layer-text" style={textStyle(layer, zoneHeightMm)}>{layer.text}</span>}
     {selected && !layer.locked && <>
-      {HANDLES.map((handle) => <button type="button" key={handle} className={`pod-layer-handle ${handle}`} style={{cursor: HANDLE_CURSOR[handle]}} aria-label={`Đổi cỡ lớp hướng ${handle}`} onPointerDown={(event) => onBegin(event, layer, handle)} />)}
-      <button type="button" className="pod-layer-rotate" aria-label="Xoay lớp" onPointerDown={(event) => onBegin(event, layer, 'rotate')}><RotateCw size={12} /></button>
+      {HANDLES.map((handle) => <span key={handle} className={`pod-layer-handle ${handle}`} style={{cursor: HANDLE_CURSOR[handle]}} aria-hidden="true" onPointerDown={(event) => onBegin(event, layer, handle)} />)}
+      <span className="pod-layer-rotate" aria-hidden="true" onPointerDown={(event) => onBegin(event, layer, 'rotate')}><RotateCw size={12} /></span>
     </>}
   </div>;
 });
@@ -891,6 +891,7 @@ function PropertiesPanel({layer, artworkPpi, draft, catalog, surface, zoneWidthM
         {layer.type === 'text' && <TextProperties layer={layer} onPatch={onPatch} />}
         <div className="pod-control-section">
           <div className="pod-control-title"><span>Vị trí trong vùng in</span></div>
+          {!layer.locked && <p className="pod-helper-copy">Bàn phím: dùng Rộng, Cao và Góc xoay để chỉnh lớp.</p>}
           <div className="pod-place-row">
             <button type="button" className="button small" onClick={() => onPatch({x: .5 - layer.width / 2, y: .5 - layer.height / 2})}><Crosshair size={14} />Giữa</button>
             <button type="button" className="button small" onClick={() => onPatch({x: 0, y: 0, width: 1, height: 1})}><Maximize2 size={14} />Khớp</button>
