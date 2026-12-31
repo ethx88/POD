@@ -713,7 +713,13 @@ export function ProductEditor(props: ProductEditorProps) {
 
         <PropertiesPanel layer={shownSelected} artworkPpi={artworkPpi} draft={draft} catalog={catalog} surface={surface} zoneWidthMm={zoneWidthMm} zoneHeightMm={zoneHeightMm} printAspect={printAspect} exportSize={exportSize}
           busy={busy} message={message} saveState={saveState}
-          onPatch={(patch, withHistory) => selected && patchLayer(selected.id, patch, withHistory)} onDuplicate={() => selected && duplicateLayer(selected.id)} onRemove={() => selected && removeLayer(selected.id)}
+          onPatch={(patch, withHistory) => selected && patchLayer(selected.id, patch, withHistory)}
+          onRotate={(rotation, withHistory) => {
+            if (!selected || selected.locked) return false;
+            const before = localEditGenerationRef.current;
+            patchLayer(selected.id, {rotation}, withHistory);
+            return localEditGenerationRef.current !== before;
+          }} onDuplicate={() => selected && duplicateLayer(selected.id)} onRemove={() => selected && removeLayer(selected.id)}
           onDraft={(next) => applyDraft(next, true)} onChooseVariant={chooseVariant} onDuplicateProduct={handleDuplicate} onDelete={() => onDelete(product)} onMockups={onMockups ? () => onMockups(draft) : undefined} />
       </div>}
 
@@ -874,10 +880,66 @@ function estimateArtworkPpi(pixels: {width: number; height: number}, layer: Laye
 
 function formatArtworkPpi(value: number) { return new Intl.NumberFormat('vi-VN', {maximumFractionDigits: 1, useGrouping: false}).format(value); }
 
-function PropertiesPanel({layer, artworkPpi, draft, catalog, surface, zoneWidthMm, zoneHeightMm, printAspect, exportSize, busy, message, saveState, onPatch, onDuplicate, onRemove, onDraft, onChooseVariant, onDuplicateProduct, onDelete, onMockups}: {
+// Rotation alone owns a history transaction: each real keyboard change, or the
+// first accepted input of a native pointer gesture. The common RangeField stays unchanged.
+function effectiveRotation(value: number) { return (value % 360 + 360) % 360; }
+function rotationChangePlan(previous: number, next: number, pointerChanged: boolean) {
+  if (!Number.isFinite(next) || next < -180 || next > 180) return null;
+  const angle = effectiveRotation(next);
+  return angle === previous ? null : {angle, withHistory: !pointerChanged};
+}
+function RotationField({label, rotation, onChange}: {label: string; rotation: number; onChange: (value: number, withHistory: boolean) => boolean}) {
+  const display = Math.round(rotation > 180 ? rotation - 360 : rotation);
+  const [live, setLive] = useState(display);
+  const editing = useRef(false);
+  const latest = useRef(effectiveRotation(rotation));
+  const pointer = useRef<{id: number; changed: boolean} | null>(null);
+  useLayoutEffect(() => {
+    latest.current = effectiveRotation(rotation);
+    if (!editing.current) setLive(display);
+  }, [rotation, display]);
+  const reset = useCallback(() => { pointer.current = null; editing.current = false; }, []);
+  const finishPointer = useCallback((event: {pointerId: number}) => {
+    if (pointer.current?.id === event.pointerId) reset();
+  }, [reset]);
+  useEffect(() => {
+    window.addEventListener('pointerup', finishPointer);
+    window.addEventListener('pointercancel', finishPointer);
+    window.addEventListener('blur', reset);
+    return () => {
+      window.removeEventListener('pointerup', finishPointer);
+      window.removeEventListener('pointercancel', finishPointer);
+      window.removeEventListener('blur', reset);
+      reset();
+    };
+  }, [finishPointer, reset]);
+  return <label className="field range-field">{label}
+    <span className="range-row">
+      <input type="range" min={-180} max={180} step={1} value={live}
+        onPointerDown={(event) => { if (event.isPrimary && event.button === 0) pointer.current = {id: event.pointerId, changed: false}; }}
+        onPointerUp={finishPointer} onPointerCancel={finishPointer} onLostPointerCapture={finishPointer}
+        onKeyDown={reset} onBlur={reset}
+        onChange={(event) => {
+          const next = event.currentTarget.valueAsNumber;
+          if (!Number.isFinite(next)) return;
+          editing.current = true; setLive(next);
+          const gesture = pointer.current;
+          const plan = rotationChangePlan(latest.current, next, gesture?.changed ?? false);
+          if (!plan) return;
+          // This edit is synchronous. The parent confirms that its actual draft generation advanced.
+          if (!onChange(next, plan.withHistory)) { editing.current = false; setLive(display); return; }
+          latest.current = plan.angle;
+          if (gesture && pointer.current === gesture) gesture.changed = true;
+        }} />
+      <output>{live}°</output>
+    </span>
+  </label>;
+}
+
+function PropertiesPanel({layer, artworkPpi, draft, catalog, surface, zoneWidthMm, zoneHeightMm, printAspect, exportSize, busy, message, saveState, onPatch, onRotate, onDuplicate, onRemove, onDraft, onChooseVariant, onDuplicateProduct, onDelete, onMockups}: {
   layer?: Layer; artworkPpi: {x: number; y: number} | null; draft: Product; catalog?: ProductCatalog; surface?: PrintSurface; zoneWidthMm: number; zoneHeightMm: number; printAspect: number;
   exportSize: {width: number; height: number}; busy: boolean; message: string; saveState: SaveState;
-  onPatch: (patch: Partial<Layer>, withHistory?: boolean) => void; onDuplicate: () => void; onRemove: () => void;
+  onPatch: (patch: Partial<Layer>, withHistory?: boolean) => void; onRotate: (rotation: number, withHistory: boolean) => boolean; onDuplicate: () => void; onRemove: () => void;
   onDraft: (product: Product) => void; onChooseVariant: (colorId: string, sizeId: string) => void; onDuplicateProduct: () => void; onDelete: () => void; onMockups?: () => void;
 }) {
   const widthMm = layer ? Math.round(layer.width * zoneWidthMm) : 0;
@@ -902,7 +964,7 @@ function PropertiesPanel({layer, artworkPpi, draft, catalog, surface, zoneWidthM
             <NumberField label="Rộng (%)" value={round1(layer.width * 100)} min={2} max={100} step={.5} suffix="%" onChange={(value) => onPatch({width: value / 100})} />
             <NumberField label="Cao (%)" value={round1(layer.height * 100)} min={2} max={100} step={.5} suffix="%" onChange={(value) => onPatch({height: value / 100})} />
           </div>
-          <RangeField label="Góc xoay" value={Math.round(layer.rotation > 180 ? layer.rotation - 360 : layer.rotation)} min={-180} max={180} suffix="°" onChange={(value) => onPatch({rotation: value}, false)} />
+          <RotationField label="Góc xoay" key={JSON.stringify([draft.id, draft.kind, surface?.id ?? null, catalog?.selectedColorId ?? null, catalog?.selectedSizeId ?? null, layer.id, draft.revision ?? null, layer.locked])} rotation={layer.rotation} onChange={onRotate} />
           <p className="pod-helper-copy">Trên bản in: {widthMm} × {heightMm} mm, vẫn nằm trong vùng in.</p>
           {layer.type === 'image' && <p className="pod-helper-copy pod-ppi-estimate">PPI ảnh (ước tính, rộng × cao): {artworkPpi ? `${formatArtworkPpi(artworkPpi.x)} × ${formatArtworkPpi(artworkPpi.y)}` : 'Chưa xác định'}{artworkPpi && <> · DPI xuất: {surface?.dpi}</>}</p>}
         </div>
