@@ -5,6 +5,7 @@ import test from 'node:test';
 import ts from 'typescript';
 import {withPngPrintDensity} from '../src/lib/png-print-density.ts';
 import {createZip} from '../src/lib/zip-archive.ts';
+import {layerDrawsInk} from '../shared/print-layout.mjs';
 
 const sig=Buffer.from([137,80,78,71,13,10,26,10]);
 const rgba=Buffer.from([0,12,34,56,255,80,90,100,128]); // filter 0, two pixels
@@ -114,7 +115,7 @@ test('actual calendar ZIP handler uses each resolved page DPI and checks final e
     const calls=[],outputs=[],errors=[],old=blob(without),retained=[];
     const run=sourceFunction('../src/editor/ProductEditor.tsx','handleCalendarExport',{
       catalog:{selectedColorId:'c',typeSnapshot:{calendarYear:2028}},draft:{title:'QA',color:'#ffffff'},selectedColor:{hex:'#ffffff'},
-      assertCalendarRasterBudget:()=>pages,getSurfaceLayout:()=>({layers:[]}),layersFromLayout:()=>[],layersForColor:()=>[],
+      assertCalendarRasterBudget:()=>pages,getSurfaceLayout:()=>({layers:[]}),layersFromLayout:()=>[],layersForColor:()=>[],layerDrawsInk,
       requireExportFonts:async()=>{},composeBlob:async(layers,options)=>{calls.push(options);if(tooLarge)return {size:128*1024*1024+1,arrayBuffer:async()=>{retained.push(true);throw Error('must not retain oversized final blob');}};return withPngPrintDensity(old,options.printDpi);},
       normalizeCalendarYear:x=>x,createZip,safeFileName:()=> 'qa',onExport:async(blob,name)=>outputs.push({blob,name}),setBusy(){},setMessage(){},onNotify:(...v)=>errors.push(v),
     });return {run,calls,outputs,errors,retained};
