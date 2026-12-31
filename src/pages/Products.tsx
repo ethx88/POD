@@ -251,9 +251,37 @@ function ListingStatus({listings, stores, compact}: {listings: ListingSummary[];
   return <div className={`pc-listings ${compact ? 'compact' : ''}`}>{listings.slice(0, compact ? 2 : 3).map((listing) => <span key={listing.storeId} className={listing.status === 'error' || listing.status === 'failed' || listing.status === 'outdated' ? 'error' : ''} title={listing.status === 'outdated' ? 'Cần đồng bộ lại' : listing.status}><i />{stores.find((store) => store.id === listing.storeId)?.name ?? listing.storeId}</span>)}{listings.length > (compact ? 2 : 3) && <small>+{listings.length - (compact ? 2 : 3)}</small>}</div>;
 }
 
-function bulkPriceProduct(product: Product, transform: (price: number) => number): Product {
+type BulkPriceMode = 'fixed' | 'add' | 'percent';
+
+function bulkProductPrice(price: number, mode: BulkPriceMode, value: number) {
+  // A literal relative zero is an identity, even for historical sub-cent values.
+  if (mode !== 'fixed' && value === 0) return price;
+  return Math.max(0, Math.round((mode === 'fixed' ? value : mode === 'add' ? price + value : price * (1 + value / 100)) * 100) / 100);
+}
+
+function planProductBulkPricing(products: Product[], mode: BulkPriceMode, rawValue: string) {
+  const value = Number(rawValue);
+  const valid = rawValue.trim() !== '' && Number.isFinite(value);
+  const previews = products.map((product) => {
+    const variants = product.catalog?.variants.filter((variant) => variant.enabled) ?? [];
+    const hasTarget = !product.catalog || variants.length > 0;
+    const oldPrices = variants.length ? variants.map((variant) => variant.price) : [product.price];
+    const transform = (price: number) => valid ? bulkProductPrice(price, mode, value) : price;
+    const newPrices = hasTarget ? oldPrices.map(transform) : oldPrices;
+    const actionable = valid && hasTarget && (mode === 'fixed' || newPrices.some((price, index) => price !== oldPrices[index]));
+    return {product, before: [Math.min(...oldPrices), Math.max(...oldPrices)] as const,
+      after: valid ? [Math.min(...newPrices), Math.max(...newPrices)] as const : null, transform, actionable};
+  });
+  return {valid, previews};
+}
+
+function bulkPriceProduct(product: Product, transform: (price: number) => number, changedOnly = false): Product {
   if (needsCatalogRepair(product)) throw new Error('Catalog đã lưu cần sửa dữ liệu rõ ràng.');
-  const variants: CatalogVariant[] | undefined = product.catalog?.variants.map((variant) => variant.enabled ? {...variant, price: transform(variant.price), priceOverride: true} : variant);
+  const variants: CatalogVariant[] | undefined = product.catalog?.variants.map((variant) => {
+    if (!variant.enabled) return variant;
+    const price = transform(variant.price);
+    return changedOnly && price === variant.price ? variant : {...variant, price, priceOverride: true};
+  });
   const enabledPrices = variants?.filter((variant) => variant.enabled).map((variant) => variant.price) ?? [];
   const price = variants ? (enabledPrices.length ? Math.min(...enabledPrices) : product.price) : transform(product.price);
   if (!Number.isFinite(price) || (['ready', 'synced'].includes(product.status) && [price, ...enabledPrices].some((value) => !Number.isFinite(value) || Number(value.toFixed(2)) <= 0))) {
@@ -265,15 +293,38 @@ function bulkPriceProduct(product: Product, transform: (price: number) => number
 }
 
 function BulkPriceModal({products, onClose, onSaved}: {products: Product[]; onClose: () => void; onSaved: () => void}) {
-  const studio = useStudio(); const [mode, setMode] = useState<'fixed' | 'add' | 'percent'>('fixed'); const [value, setValue] = useState(0); const [busy, setBusy] = useState(false);
-  const previews = useMemo(() => products.map((product) => {const variants = product.catalog?.variants.filter((variant) => variant.enabled) ?? []; const oldPrices = variants.length ? variants.map((variant) => variant.price) : [product.price]; const transform = (price: number) => Math.max(0, Math.round((mode === 'fixed' ? value : mode === 'add' ? price + value : price * (1 + value / 100)) * 100) / 100); return {product, before: [Math.min(...oldPrices), Math.max(...oldPrices)] as const, after: [Math.min(...oldPrices.map(transform)), Math.max(...oldPrices.map(transform))] as const, transform};}), [mode, products, value]);
-  async function apply() {setBusy(true); const results: PromiseSettledResult<unknown>[] = [];
-    for (const {product, transform} of previews) {
-      try {results.push({status: 'fulfilled', value: await saveRecord('products', bulkPriceProduct(product, transform))});}
+  const studio = useStudio();
+  const [mode, setMode] = useState<BulkPriceMode>('fixed');
+  const [rawValue, setRawValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const {valid, previews} = useMemo(() => planProductBulkPricing(products, mode, rawValue), [mode, products, rawValue]);
+  const actionableCount = previews.filter((item) => item.actionable).length;
+  async function apply() {
+    const actionable = previews.filter((item) => item.actionable);
+    if (busy || !actionable.length) return;
+    setBusy(true);
+    const results: PromiseSettledResult<unknown>[] = [];
+    for (const {product, transform} of actionable) {
+      try {results.push({status: 'fulfilled', value: await saveRecord('products', bulkPriceProduct(product, transform, mode !== 'fixed'))});}
       catch (reason) {results.push({status: 'rejected', reason});}
-    } const failures: string[] = []; results.forEach((result, index) => {if (result.status === 'rejected') failures.push(`${previews[index].product.title}: ${result.reason instanceof Error ? result.reason.message : 'Lưu thất bại'}`);}); setBusy(false); studio.notify(failures.length ? `Đã lưu ${results.length - failures.length}/${results.length}. Lỗi: ${failures.join('; ')}` : `Đã cập nhật giá cho ${results.length} sản phẩm.`, failures.length ? {error: true} : undefined); onSaved();}
+    }
+    const failures: string[] = [];
+    results.forEach((result, index) => {if (result.status === 'rejected') failures.push(`${actionable[index].product.title}: ${result.reason instanceof Error ? result.reason.message : 'Lưu thất bại'}`);});
+    const skipped = previews.length - actionable.length;
+    const skipNotice = skipped ? ` Không đổi: ${skipped} sản phẩm.` : '';
+    setBusy(false);
+    studio.notify(failures.length ? `Đã lưu ${results.length - failures.length}/${results.length}.${skipNotice} Lỗi: ${failures.join('; ')}` : `Đã cập nhật giá cho ${results.length} sản phẩm.${skipNotice}`, failures.length ? {error: true} : undefined);
+    onSaved();
+  }
   const range = (pair: readonly [number, number], currency: string) => priceLabel({colors: 0, variants: 0, minPrice: pair[0], maxPrice: pair[1], currency, blockers: []});
-  return <Modal title={`Chỉnh giá ${products.length} sản phẩm`} width={680} onClose={onClose}><div className="pc-price-modes">{([['fixed', 'Đặt giá'], ['add', 'Cộng số tiền'], ['percent', 'Tăng phần trăm']] as const).map(([id, label]) => <button type="button" key={id} className={mode === id ? 'active' : ''} onClick={() => setMode(id)}>{label}</button>)}</div><label className="field">{mode === 'fixed' ? 'Giá mới' : mode === 'add' ? 'Số tiền cộng thêm' : 'Phần trăm tăng'}<div className="pc-bulk-value"><input type="number" step="0.01" value={value} onChange={(event) => setValue(Number(event.target.value))} /><span>{mode === 'percent' ? '%' : 'theo tiền tệ từng sản phẩm'}</span></div></label><div className="pc-price-preview"><header><span>Sản phẩm</span><span>Hiện tại</span><span>Sau cập nhật</span></header>{previews.map(({product, before, after}) => <div key={product.id}><strong>{product.title}</strong><span>{range(before, product.catalog?.typeSnapshot.currency ?? 'USD')}</span><b>{range(after, product.catalog?.typeSnapshot.currency ?? 'USD')}</b></div>)}</div><div className="warn-card">Các variant được chỉnh sẽ giữ nguyên ID và được đánh dấu là giá ghi đè. Sản phẩm lỗi không ảnh hưởng các mục còn lại.</div><div className="modal-foot"><button type="button" className="button" disabled={busy} onClick={onClose}>Hủy</button><button type="button" className="button primary" disabled={busy || !Number.isFinite(value)} onClick={() => void apply()}>{busy ? 'Đang lưu...' : 'Xác nhận cập nhật'}</button></div></Modal>;
+  return <Modal title={`Chỉnh giá ${products.length} sản phẩm`} width={680} onClose={onClose}>
+    <div className="pc-price-modes">{([['fixed', 'Đặt giá'], ['add', 'Cộng số tiền'], ['percent', 'Tăng phần trăm']] as const).map(([id, label]) => <button type="button" key={id} className={mode === id ? 'active' : ''} onClick={() => setMode(id)}>{label}</button>)}</div>
+    <label className="field">{mode === 'fixed' ? 'Giá mới' : mode === 'add' ? 'Số tiền cộng thêm' : 'Phần trăm tăng'}<div className="pc-bulk-value"><input type="number" step="0.01" value={rawValue} onChange={(event) => setRawValue(event.target.value)} /><span>{mode === 'percent' ? '%' : 'theo tiền tệ từng sản phẩm'}</span></div></label>
+    <div className="pc-price-preview"><header><span>Sản phẩm</span><span>Hiện tại</span><span>Sau cập nhật</span></header>{previews.map(({product, before, after}) => <div key={product.id}><strong>{product.title}</strong><span>{range(before, product.catalog?.typeSnapshot.currency ?? 'USD')}</span><b>{after ? range(after, product.catalog?.typeSnapshot.currency ?? 'USD') : '—'}</b></div>)}</div>
+    <p className="subtle" role="status">{!valid ? 'Nhập giá trị để xem trước.' : !actionableCount ? 'Không có giá nào thay đổi.' : `Sẽ xử lý ${actionableCount}/${products.length} sản phẩm; bỏ qua ${products.length - actionableCount} không đổi.`}</p>
+    <div className="warn-card">Khi cộng hoặc tăng phần trăm, chỉ variant có giá thay đổi được đánh dấu là giá ghi đè. Đặt giá là thao tác chủ động. Sản phẩm lỗi không ảnh hưởng các mục còn lại.</div>
+    <div className="modal-foot"><button type="button" className="button" disabled={busy} onClick={onClose}>Hủy</button><button type="button" className="button primary" disabled={busy || !actionableCount} onClick={() => void apply()}>{busy ? 'Đang lưu...' : 'Xác nhận cập nhật'}</button></div>
+  </Modal>;
 }
 
 function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product; latest?: ProductType; onClose: () => void; onSaved: () => void}) {

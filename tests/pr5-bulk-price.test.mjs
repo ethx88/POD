@@ -70,10 +70,10 @@ test('bulk apply rejects one invalid product while saving valid siblings', async
   const saved = [];
   const notices = [];
   let refreshed = false;
-  const apply = Function('previews', 'bulkPriceProduct', 'setBusy', 'saveRecord', 'studio', 'onSaved', `${code}\nreturn apply;`)([
-    {product: {...product('ready'), title: 'Invalid'}, transform: () => 0},
-    {product: {...product('ready'), title: 'Valid'}, transform: () => 18},
-  ], bulkPriceProduct, () => {}, async (_collection, record) => {saved.push(record);}, {notify: (...args) => notices.push(args)}, () => {refreshed = true;});
+  const apply = Function('previews', 'busy', 'mode', 'bulkPriceProduct', 'setBusy', 'saveRecord', 'studio', 'onSaved', `${code}\nreturn apply;`)([
+    {product: {...product('ready'), title: 'Invalid'}, transform: () => 0, actionable: true},
+    {product: {...product('ready'), title: 'Valid'}, transform: () => 18, actionable: true},
+  ], false, 'fixed', bulkPriceProduct, () => {}, async (_collection, record) => {saved.push(record);}, {notify: (...args) => notices.push(args)}, () => {refreshed = true;});
   await apply();
   assert.equal(saved.length, 1);
   assert.equal(saved[0].title, 'Valid');
