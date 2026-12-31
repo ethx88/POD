@@ -541,9 +541,11 @@ export function ProductEditor(props: ProductEditorProps) {
       let encodedBytes = 0;
       const entries: ZipEntry[] = [];
       const manifestPages = [];
+      const blankPages: string[] = [];
       for (const [index, {page, resolved, size}] of rasterPages.entries()) {
         const pageLayout = getSurfaceLayout(catalog, page.id, draft);
         const pageLayers = layersForColor({...pageLayout, layers: layersFromLayout(pageLayout)}, catalog.selectedColorId, selectedColor?.hex ?? draft.color);
+        if (!pageLayers.some(layerDrawsInk)) blankPages.push(page.pageRole === 'cover' ? 'Bìa' : `Tháng ${page.month}`);
         await requireExportFonts(pageLayers);
         const blob = await composeBlob(pageLayers, {...size, zoneHeightMm: resolved.heightMm, strict: true, printDpi: resolved.dpi});
         if (blob.size > maxEncodedBytes - encodedBytes) throw new Error('Bộ lịch vượt giới hạn 128 MiB dữ liệu PNG. Không có file ZIP nào được xuất.');
@@ -556,7 +558,8 @@ export function ProductEditor(props: ProductEditorProps) {
       if (manifest.byteLength > maxEncodedBytes - encodedBytes) throw new Error('Bộ lịch vượt giới hạn 128 MiB dữ liệu ZIP. Không có file nào được xuất.');
       entries.push({name: 'manifest.json', data: manifest});
       await onExport(createZip(entries), `${safeFileName(draft.title)}-${normalizeCalendarYear(catalog.typeSnapshot.calendarYear)}.zip`);
-      setMessage('Đã xuất đủ 13 trang PNG và manifest trong ZIP.');
+      const success = 'Đã xuất đủ 13 trang PNG và manifest trong ZIP.';
+      setMessage(blankPages.length ? `${success} Trang không có lớp ảnh/chữ có nội dung đang bật: ${blankPages.join(', ')}.` : success);
     } catch (error) {
       setMessage('');
       onNotify(error instanceof Error ? error.message : 'Không thể xuất bộ lịch.', {error: true});
