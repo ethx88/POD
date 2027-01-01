@@ -66,6 +66,17 @@ export function updateCalendarYear(catalog,year,artworkUrl='',designId) {
    }
    insertionIndex=layers.length;
   }
+  // A newly introduced leap day must not undo an explicit choice to hide the previous February's dates.
+  const previousYear=catalog.typeSnapshot.calendarYear;
+  const newLeapDay=replacements.get('calendar-date-29');
+  if(newLeapDay&&surface.pageRole==='month'&&surface.month===2&&Number.isInteger(previousYear)&&previousYear>=1900&&previousYear<=9999&&previousYear!==year&&Array.isArray(existing.layers)) {
+   const previousFebruary=calendarDates(previousYear,2);
+   if(previousFebruary.length===28) {
+    const previousIds=new Set(previousFebruary.map(({day})=>`calendar-date-${day}`));
+    const priorDates=existing.layers.filter(layer=>previousIds.has(layer.id));
+    if(priorDates.length&&priorDates.every(layer=>layer.type==='text'&&layer.visible===false)) replacements.set(newLeapDay.id,{...newLeapDay,visible:false});
+   }
+  }
   // New leap-day layers belong with the dates, below user overlays above the calendar stack.
   if(insertionIndex<0) insertionIndex=layers.findIndex(layer=>layer.id==='calendar-photo')+1;
   layers.splice(insertionIndex,0,...replacements.values());
