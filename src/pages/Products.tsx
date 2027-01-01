@@ -25,6 +25,19 @@ interface ProductFacts {colors: number; variants: number; minPrice: number; maxP
 function readableCatalog(product: Product) {return hasCatalogSnapshot(product) ? product.catalog : undefined;}
 function needsCatalogRepair(product: Product) {return Boolean(product.catalog) && !hasCatalogSnapshot(product);}
 
+// The grid previews the stored physical surface, preferring front when that surface supports it.
+function productCardPreviewProps(product: Product) {
+  const catalog = readableCatalog(product);
+  const surfaceId = catalog?.selectedSurfaceId;
+  const surface = catalog?.typeSnapshot.surfaces.find(item => item.id === surfaceId);
+  const view: 'front' | 'back' = surface?.views.includes('back') && !surface.views.includes('front') ? 'back' : 'front';
+  // Authoritative catalog layouts still win in the renderer. Without a layout, pair the
+  // selected view with its own flat artwork and placement (an empty back stays empty).
+  return {catalog, surfaceId, view,
+    artworkUrl: view === 'back' ? product.backArtworkUrl ?? '' : product.artworkUrl,
+    placement: view === 'back' ? product.backPlacement ?? product.placement : product.placement};
+}
+
 function productFacts(product: Product, approved: number): ProductFacts {
   const catalog = readableCatalog(product);
   const enabled = catalog?.variants.filter((variant) => variant.enabled) ?? [];
@@ -233,11 +246,12 @@ type ListingSummary = NonNullable<ReturnType<typeof useStudio>['state']['listing
 
 export function ProductCard({product, approved, designName, listings = [], selected = false, latestType, onSelect = () => {}, onOpen, onStatus, onDuplicate, onDelete, onUpdateType = () => {}}: {product: Product; approved: number; designName?: string; listings?: ListingSummary[]; selected?: boolean; latestType?: ProductType; onSelect?: () => void; onOpen: () => void; onStatus: (status: Product['status']) => void; onDuplicate: () => void; onDelete: () => void; onUpdateType?: () => void;}) {
   const studio = useStudio(); const facts = productFacts(product, approved); const outdated = Boolean(latestType && readableCatalog(product) && latestType.revision > product.catalog!.typeRevision);
+  const preview = productCardPreviewProps(product);
   return <article className={`pc-card ${selected ? 'selected' : ''}`}>
     <div className="pc-card-image">
       <button type="button" className="pc-select" aria-label={`Chọn ${product.title}`} aria-pressed={selected} onClick={onSelect}>{selected ? <Check size={14} /> : null}</button>
       <span className="pc-card-status"><StatusPill tone={STATUS_TONE[product.status]}>{STATUS_LABEL[product.status]}</StatusPill></span>
-      <button type="button" className="pc-preview-button" disabled={needsCatalogRepair(product)} onClick={onOpen} aria-label={`Mở ${product.title}`}><ProductPreview catalog={readableCatalog(product)} surfaceId={readableCatalog(product)?.selectedSurfaceId} templateAssetRevision={product.templateAssetRevision} kind={product.kind} color={product.color} mockupBackgroundColor={product.mockupBackgroundColor} artworkUrl={product.artworkUrl} placement={product.placement} exportWidth={product.exportWidth} exportHeight={product.exportHeight} /></button>
+      <button type="button" className="pc-preview-button" disabled={needsCatalogRepair(product)} onClick={onOpen} aria-label={`Mở ${product.title}`}><ProductPreview {...preview} templateAssetRevision={product.templateAssetRevision} kind={product.kind} color={product.color} mockupBackgroundColor={product.mockupBackgroundColor} exportWidth={product.exportWidth} exportHeight={product.exportHeight} /></button>
       {outdated && <button type="button" className="pc-update-badge" aria-label={`Cập nhật ${product.title} từ Product Type revision mới`} title="Cập nhật từ mẫu" onClick={onUpdateType}><RefreshCw size={12} />Mẫu có revision mới</button>}
     </div>
     <div className="pc-card-body"><div className="pc-card-title"><div><small>{readableCatalog(product)?.typeSnapshot.title ?? PRODUCT_LABELS[product.kind]}</small><h3 title={product.title}>{product.title}</h3><p>{designName ?? 'Design chưa liên kết'}</p></div><button type="button" className="pc-open" disabled={needsCatalogRepair(product)} aria-label={`Mở editor ${product.title}`} title="Mở editor" onClick={onOpen}><ExternalLink size={15} /></button></div><div className="pc-facts"><span><b>{facts.colors}</b>Màu</span><span><b>{facts.variants}</b>Biến thể</span><span className="price"><b>{priceLabel(facts)}</b>Giá bán</span></div><Readiness blockers={facts.blockers} /><ListingStatus listings={listings} stores={studio.state.stores} compact /><div className="pc-card-actions"><select className="table-select" aria-label="Trạng thái" disabled={needsCatalogRepair(product)} value={product.status} onChange={(event) => onStatus(event.target.value as Product['status'])}><option value="draft">Nháp</option><option value="ready" disabled={facts.blockers.length > 0}>Sẵn sàng</option><option value="synced" disabled>Đã đồng bộ</option></select><span className="spacer" /><IconButton label="Nhân bản" disabled={needsCatalogRepair(product)} onClick={onDuplicate}><Copy size={15} /></IconButton><IconButton label="Xóa" danger onClick={onDelete}><Trash2 size={15} /></IconButton></div></div>
