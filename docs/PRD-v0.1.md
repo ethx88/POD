@@ -341,3 +341,7 @@ Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh đ�
 ### Phím mũi tên: chỉ ghi lịch sử khi vị trí lớp thật sự đổi (01/01/2027)
 - Riêng thao tác dịch lớp bằng phím mũi tên, kể cả Shift: vẫn chặn hành vi mặc định như trước và dùng đúng phép fit hiện có. Nếu kết quả cuối của mọi lớp sau fit có x/y/rộng/cao/góc xoay giống hệt trước đó, không ghi cập nhật/lịch sử; giữ nhánh Redo và trạng thái chưa đổi. Không dùng tọa độ yêu cầu chưa fit hoặc ngưỡng xấp xỉ để bỏ qua thao tác thật.
 - Khi dịch vào vùng in, dịch một phần đến giới hạn, hoặc phép fit thật sự thay đổi kích thước/góc, tiếp tục đi đúng đường cập nhật/lịch sử hiện có. Giữ kiểm tra lớp khóa, vùng nhập chữ/số, các biến thể kích thước và vị trí legacy, thao tác kéo/resize/xoay/text/Properties, lưu và xuất. Phạm vi là logic phím mũi tên, không khẳng định kiểm thử bàn phím trình duyệt/native.
+
+### Nhân bản sản phẩm catalog từ danh sách dùng đúng tên đã tạo (02/01/2027)
+- Cả danh sách và editor dùng chính kết quả duplicateCatalogProduct cho sản phẩm có catalog, bao gồm tên có hậu tố “ (bản sao)” và giới hạn 240 đơn vị UTF-16 theo quy tắc tên dùng chung. Tên dài được rút gọn theo cụm chữ Unicode như bộ sinh hiện có, không cắt tự ý emoji/dấu và không sửa tên bản gốc.
+- Giữ toàn bộ quy tắc bản sao hiện tại về ID/SKU, slot, giá riêng theo cửa hàng, hình in, mô tả/tag, bỏ batch và thông tin đồng bộ/mockup cũ. Không đổi bộ sinh chung, validator, đường lưu, nhân bản legacy hay hành vi editor.

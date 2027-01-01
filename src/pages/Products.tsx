@@ -181,7 +181,7 @@ export function ProductsPage() {
     if (needsCatalogRepair(product)) {studio.notify('Catalog đã lưu cần sửa dữ liệu rõ ràng.', {error: true}); return;}
     try {
       const copied = product.catalog
-        ? {...duplicateCatalogProduct(product, {id: newId(), now: now()}), title: copyName(product.title)}
+        ? duplicateCatalogProduct(product, {id: newId(), now: now()})
         : {...structuredClone(product), id: newId(), title: copyName(product.title), revision: undefined, status: 'draft' as const, createdAt: now(), slots: product.slots?.map((slot) => ({...slot, id: newId()})) ?? []};
       await saveRecord('products', copied); await studio.refresh(); studio.notify('Đã nhân bản sản phẩm');
     } catch (cause) {studio.notify((cause as Error).message, {error: true});}
