@@ -349,3 +349,7 @@ Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh đ�
 ## Tên nhân bản sản phẩm legacy ở ba điểm vào (02/01/2027)
 - Nhân bản sản phẩm chưa có catalog từ danh sách, editor hoặc sản phẩm gần đây ở trang Tổng quan dùng cùng tên bản sao giới hạn 240 đơn vị UTF-16 theo quy tắc cụm chữ Unicode đang dùng cho catalog. Giữ nguyên hậu tố “ (bản sao)”, tên ngắn/đúng giới hạn và tên bản gốc; tên dài được rút gọn như catalog.
 - Giữ nguyên khác biệt hiện tại giữa các điểm vào về ID, revision, slot, artwork/mặt in, giá, metadata và trạng thái; không đổi quy tắc nhân bản catalog, validator, tên nhân bản design/template, luồng lưu, giao diện hay quyền kết nối.
+
+## Nhận diện artwork mặt sau ở sản phẩm legacy (02/01/2027)
+- Với sản phẩm chưa có catalog, giữ nguyên quy tắc có artwork mặt trước. Nếu mặt trước trống, mặt sau chỉ được tính khi loại sản phẩm đã khai báo hỗ trợ góc sau trong profile hiện có và đường dẫn artwork mặt sau là chuỗi không rỗng. Không thêm khả năng in/mô phỏng mặt sau cho profile chỉ có mặt trước hoặc loại không được khai báo. Không coi giá trị sai kiểu là artwork.
+- Danh sách/bảng và lệnh chuyển sang Sẵn sàng đơn lẻ/hàng loạt vẫn tuân thủ các kiểm tra mockup được duyệt phù hợp hiện tại, revision/chủ sở hữu, giá, catalog và xử lý lỗi lưu hiện có. Chỉ sửa chẩn đoán “Thiếu artwork” sai cho đúng sản phẩm legacy có ảnh mặt sau, không tự duyệt hay tự đổi trạng thái, không sửa renderer, migration, API hoặc Shopify.
