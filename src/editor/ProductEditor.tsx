@@ -302,10 +302,15 @@ export function ProductEditor(props: ProductEditorProps) {
       : {...draft, backArtworkUrl: base?.src ?? '', backPlacement: placement}, withHistory);
   }, [catalog, surface, updateLayout, draft, currentSide, applyDraft, imageFitSurfaces]);
 
-  const patchLayer = useCallback((id: string, patch: Partial<Layer>, withHistory = true) => {
+  const patchLayer = useCallback((id: string, patch: Partial<Layer>, withHistory = true, onlyIfPlacementChanged = false) => {
     const target = layers.find((layer) => layer.id === id);
     if (!target || (target.locked && !(Object.keys(patch).length === 1 && patch.locked === false))) return;
-    writeLayers(layers.map((layer) => layer.id === id ? fitLayer({...layer, ...patch} as Layer, printAspect) : layer), withHistory);
+    const next = layers.map((layer) => layer.id === id ? fitLayer({...layer, ...patch} as Layer, printAspect) : layer);
+    if (onlyIfPlacementChanged && next.every((layer, index) => {
+      const before = layers[index];
+      return layer.x === before.x && layer.y === before.y && layer.width === before.width && layer.height === before.height && layer.rotation === before.rotation;
+    })) return;
+    writeLayers(next, withHistory);
   }, [writeLayers, layers, printAspect, fitLayer]);
 
   function patchTextContent(value: string) {
@@ -525,7 +530,7 @@ export function ProductEditor(props: ProductEditorProps) {
       const offset = delta[event.key];
       if (!offset) return;
       event.preventDefault();
-      patchLayer(selected.id, {x: selected.x + offset[0], y: selected.y + offset[1]});
+      patchLayer(selected.id, {x: selected.x + offset[0], y: selected.y + offset[1]}, true, true);
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

@@ -337,3 +337,7 @@ Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh đ�
 ### Giá biến thể: kiểm tra kết quả số hữu hạn trước khi cập nhật (01/01/2027)
 - Riêng bảng biến thể của một sản phẩm, khi chốt giá từng ô: nếu kết quả sau giới hạn không âm và làm tròn không còn hữu hạn, khôi phục giá đã có và không gọi cập nhật. Giá đầu vào hữu hạn chưa đủ, vì phép tính có thể tràn số.
 - Phần chỉnh hàng loạt: nếu bất kỳ biến thể đang bật nào tính ra giá không hữu hạn, từ chối toàn bộ kế hoạch xem trước/Áp dụng, không cập nhật một phần. Biến thể tắt vẫn không tham gia. Giữ đúng công thức, làm tròn, ngữ nghĩa đặt giá có chủ ý, giá hữu hạn lớn, không đổi sau tính hoặc mức giảm về 0; không thêm trần giá và không thay đổi chỉnh giá nhiều sản phẩm, validator, lưu/xuất hoặc dữ liệu cửa hàng.
+
+### Phím mũi tên: chỉ ghi lịch sử khi vị trí lớp thật sự đổi (01/01/2027)
+- Riêng thao tác dịch lớp bằng phím mũi tên, kể cả Shift: vẫn chặn hành vi mặc định như trước và dùng đúng phép fit hiện có. Nếu kết quả cuối của mọi lớp sau fit có x/y/rộng/cao/góc xoay giống hệt trước đó, không ghi cập nhật/lịch sử; giữ nhánh Redo và trạng thái chưa đổi. Không dùng tọa độ yêu cầu chưa fit hoặc ngưỡng xấp xỉ để bỏ qua thao tác thật.
+- Khi dịch vào vùng in, dịch một phần đến giới hạn, hoặc phép fit thật sự thay đổi kích thước/góc, tiếp tục đi đúng đường cập nhật/lịch sử hiện có. Giữ kiểm tra lớp khóa, vùng nhập chữ/số, các biến thể kích thước và vị trí legacy, thao tác kéo/resize/xoay/text/Properties, lưu và xuất. Phạm vi là logic phím mũi tên, không khẳng định kiểm thử bàn phím trình duyệt/native.
