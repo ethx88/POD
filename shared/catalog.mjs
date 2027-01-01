@@ -59,6 +59,10 @@ function shortenGeneratedLabel(value, max) {
   return `${result}…`;
 }
 
+export function duplicateProductTitle(title) {
+  return `${shortenGeneratedLabel(title, PRODUCT_TITLE_LIMIT - ' (bản sao)'.length)} (bản sao)`;
+}
+
 function generatedProductTitle(designTitle, typeTitle) {
   const combined = `${designTitle} - ${typeTitle}`;
   if (combined.length <= PRODUCT_TITLE_LIMIT) return combined;
@@ -987,7 +991,7 @@ export function duplicateCatalogProduct(product, options = {}) {
   const duplicate = {
     ...local,
     id,
-    title: `${shortenGeneratedLabel(local.title, PRODUCT_TITLE_LIMIT - ' (bản sao)'.length)} (bản sao)`,
+    title: duplicateProductTitle(local.title),
     revision: 1,
     status: 'draft',
     createdAt,

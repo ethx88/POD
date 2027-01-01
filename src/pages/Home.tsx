@@ -1,9 +1,9 @@
-import {createCatalogProduct, duplicateCatalogProduct, hasCatalogSnapshot} from '../../shared/catalog.mjs';
+import {createCatalogProduct, duplicateCatalogProduct, duplicateProductTitle, hasCatalogSnapshot} from '../../shared/catalog.mjs';
 import {useState} from 'react';
 import {ArrowRight, Plus, RefreshCw, Sparkles, Store as StoreIcon} from 'lucide-react';
 import type {Product, Store} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
-import {copyName, dateLabel, deleteRecord, newId, saveRecord} from '../lib/api';
+import {dateLabel, deleteRecord, newId, saveRecord} from '../lib/api';
 import {PageHeader} from '../components/ui';
 import {ProductPreview} from '../editor/ProductPreview';
 import {byNewest, now, useStudio} from '../studio';
@@ -42,7 +42,7 @@ export function HomePage() {
 
   async function duplicate(product: Product) {
     try {
-      await saveRecord('products', product.catalog ? duplicateCatalogProduct(product) : {...product,id:newId(),title:copyName(product.title),status:'draft',createdAt:now()});
+      await saveRecord('products', product.catalog ? duplicateCatalogProduct(product) : {...product,id:newId(),title:duplicateProductTitle(product.title),status:'draft',createdAt:now()});
       await studio.refresh();
       studio.notify('Đã nhân bản sản phẩm');
     } catch (cause) {
