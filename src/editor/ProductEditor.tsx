@@ -100,6 +100,7 @@ export function ProductEditor(props: ProductEditorProps) {
   const uploadSourceEpochRef = useRef(0);
   const drainedUploadRef = useRef<CompletedArtworkUpload | null>(null);
   const localEditGenerationRef = useRef(0);
+  const textHistorySessionRef = useRef<{owner: string; generation: number} | null>(null);
   const latestProductRef = useRef(product);
   latestProductRef.current = product;
   const undoTimerRef = useRef(0);
@@ -175,6 +176,14 @@ export function ProductEditor(props: ProductEditorProps) {
   const currentPngNoInk = layers.length > 0 && !shownLayers.some(layerDrawsInk);
   const selected = layers.find((layer) => layer.id === selectedId);
   const shownSelected = shownLayers.find((layer) => layer.id === selectedId);
+  const textHistoryOwner = tab === 'design' && selected?.type === 'text' && !selected.locked && deleteOwner !== null
+    ? JSON.stringify([deleteOwner, catalog?.selectedColorId ?? null, catalog?.selectedSizeId ?? null, selected.id, uploadSourceEpochRef.current])
+    : null;
+  // A text field keeps its native focus/caret; ownership changes only end the history session.
+  useLayoutEffect(() => {
+    textHistorySessionRef.current = null;
+    return () => { textHistorySessionRef.current = null; };
+  }, [textHistoryOwner]);
   const exportSize = surface ? surfaceExportSize(surface) : {width: draft.exportWidth ?? 1800, height: draft.exportHeight ?? 2400};
   const zoneWidthMm = surface?.widthMm ?? Math.round(exportSize.width / 300 * 25.4);
   const zoneHeightMm = surface?.heightMm ?? Math.round(exportSize.height / 300 * 25.4);
@@ -298,6 +307,17 @@ export function ProductEditor(props: ProductEditorProps) {
     if (!target || (target.locked && !(Object.keys(patch).length === 1 && patch.locked === false))) return;
     writeLayers(layers.map((layer) => layer.id === id ? fitLayer({...layer, ...patch} as Layer, printAspect) : layer), withHistory);
   }, [writeLayers, layers, printAspect, fitLayer]);
+
+  function patchTextContent(value: string) {
+    if (!textHistoryOwner || selected?.type !== 'text' || selected.locked || selected.text === value) return;
+    const before = localEditGenerationRef.current;
+    const session = textHistorySessionRef.current;
+    const withHistory = !session || session.owner !== textHistoryOwner || session.generation !== before;
+    patchLayer(selected.id, {text: value, name: value.split('\n')[0].slice(0, 28) || 'Dòng chữ'}, withHistory);
+    if (localEditGenerationRef.current !== before) {
+      textHistorySessionRef.current = {owner: textHistoryOwner, generation: localEditGenerationRef.current};
+    }
+  }
 
   const addLayer = useCallback((layer: Layer) => {
     const fitted = fitLayer(layer, printAspect);
@@ -721,6 +741,7 @@ export function ProductEditor(props: ProductEditorProps) {
         <PropertiesPanel layer={shownSelected} artworkPpi={artworkPpi} draft={draft} catalog={catalog} surface={surface} zoneWidthMm={zoneWidthMm} zoneHeightMm={zoneHeightMm} printAspect={printAspect} exportSize={exportSize}
           busy={busy} message={message} saveState={saveState}
           onPatch={(patch, withHistory) => selected && patchLayer(selected.id, patch, withHistory)}
+          onTextContentChange={patchTextContent} onTextBoundary={() => { textHistorySessionRef.current = null; }}
           onRotate={(rotation, withHistory) => {
             if (!selected || selected.locked) return false;
             const before = localEditGenerationRef.current;
@@ -943,10 +964,10 @@ function RotationField({label, rotation, onChange}: {label: string; rotation: nu
   </label>;
 }
 
-function PropertiesPanel({layer, artworkPpi, draft, catalog, surface, zoneWidthMm, zoneHeightMm, printAspect, exportSize, busy, message, saveState, onPatch, onRotate, onDuplicate, onRemove, onDraft, onChooseVariant, onDuplicateProduct, onDelete, onMockups}: {
+function PropertiesPanel({layer, artworkPpi, draft, catalog, surface, zoneWidthMm, zoneHeightMm, printAspect, exportSize, busy, message, saveState, onPatch, onTextContentChange, onTextBoundary, onRotate, onDuplicate, onRemove, onDraft, onChooseVariant, onDuplicateProduct, onDelete, onMockups}: {
   layer?: Layer; artworkPpi: {x: number; y: number} | null; draft: Product; catalog?: ProductCatalog; surface?: PrintSurface; zoneWidthMm: number; zoneHeightMm: number; printAspect: number;
   exportSize: {width: number; height: number}; busy: boolean; message: string; saveState: SaveState;
-  onPatch: (patch: Partial<Layer>, withHistory?: boolean) => void; onRotate: (rotation: number, withHistory: boolean) => boolean; onDuplicate: () => void; onRemove: () => void;
+  onPatch: (patch: Partial<Layer>, withHistory?: boolean) => void; onTextContentChange: (value: string) => void; onTextBoundary: () => void; onRotate: (rotation: number, withHistory: boolean) => boolean; onDuplicate: () => void; onRemove: () => void;
   onDraft: (product: Product) => void; onChooseVariant: (colorId: string, sizeId: string) => void; onDuplicateProduct: () => void; onDelete: () => void; onMockups?: () => void;
 }) {
   const widthMm = layer ? Math.round(layer.width * zoneWidthMm) : 0;
@@ -957,7 +978,7 @@ function PropertiesPanel({layer, artworkPpi, draft, catalog, surface, zoneWidthM
       {layer ? <>
         {layer.locked && <p className="pod-helper-copy">Lớp đang khóa. Mở khóa trong danh sách lớp để chỉnh sửa.</p>}
         <fieldset disabled={layer.locked} style={{border: 0, padding: 0, margin: 0, minWidth: 0}}>
-        {layer.type === 'text' && <TextProperties layer={layer} onPatch={onPatch} />}
+        {layer.type === 'text' && <TextProperties layer={layer} onPatch={onPatch} onTextContentChange={onTextContentChange} onTextBoundary={onTextBoundary} />}
         <div className="pod-control-section">
           <div className="pod-control-title"><span>Vị trí trong vùng in</span></div>
           {!layer.locked && <p className="pod-helper-copy">Bàn phím: dùng Rộng, Cao và Góc xoay để chỉnh lớp.</p>}
@@ -997,10 +1018,10 @@ function PropertiesPanel({layer, artworkPpi, draft, catalog, surface, zoneWidthM
   </aside>;
 }
 
-function TextProperties({layer, onPatch}: {layer: TextLayer; onPatch: (patch: Partial<Layer>, withHistory?: boolean) => void}) {
+function TextProperties({layer, onPatch, onTextContentChange, onTextBoundary}: {layer: TextLayer; onPatch: (patch: Partial<Layer>, withHistory?: boolean) => void; onTextContentChange: (value: string) => void; onTextBoundary: () => void}) {
   const font = TEXT_FONTS.find((item) => item.id === normalizeFont(layer.font)) ?? TEXT_FONTS[0];
   return <div className="pod-control-section is-first">
-    <label className="pod-field">Nội dung<textarea rows={2} value={layer.text} onChange={(event) => onPatch({text: event.target.value, name: event.target.value.split('\n')[0].slice(0, 28) || 'Dòng chữ'}, false)} /></label>
+    <label className="pod-field">Nội dung<textarea rows={2} value={layer.text} onFocus={onTextBoundary} onBlur={onTextBoundary} onChange={(event) => onTextContentChange(event.currentTarget.value)} /></label>
     <label className="pod-field">Font<select value={font.id} onChange={(event) => onPatch({font: event.target.value, weight: normalizeWeight(event.target.value, layer.weight)})}>{TEXT_FONTS.map((item) => <option key={item.id} value={item.id} style={{fontFamily: item.stack}}>{item.label}</option>)}</select></label>
     <div className="pod-number-grid">
       <label className="pod-field">Độ đậm<select value={normalizeWeight(font.id, layer.weight)} onChange={(event) => onPatch({weight: Number(event.target.value) as TextLayer['weight']})}>{font.weights.map((weight) => <option key={weight} value={weight}>{weight === 400 ? 'Thường' : weight === 600 ? 'Đậm vừa' : 'Đậm'}</option>)}</select></label>
