@@ -807,7 +807,10 @@ export function hasCatalogSnapshot(product) {
 }
 
 export function productHasInk(product) {
-  if (!product?.catalog) return Boolean(product?.artworkUrl);
+  if (!product?.catalog) return Boolean(product?.artworkUrl || (
+    typeof product?.kind === 'string' && Object.hasOwn(TYPE_DEFAULTS, product.kind)
+    && TYPE_DEFAULTS[product.kind].views.includes('back')
+    && typeof product.backArtworkUrl === 'string' && product.backArtworkUrl));
   if (!hasCatalogSnapshot(product)) return false;
   const { layouts, selectedColorId, typeSnapshot } = product.catalog;
   const authoredInk = layouts.some(layout => {
