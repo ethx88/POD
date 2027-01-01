@@ -2,12 +2,13 @@ import {startTransition, useEffect, useRef, useState} from 'react';
 import type {CSSProperties} from 'react';
 
 // Keeps the raw string while typing so the caret never jumps; commits a parsed number on blur.
-export function NumberField({label, value, min, max, step = 1, suffix, disabled, onChange}: {
+export function NumberField({label, value, min, max, step = 1, integerOnly = false, suffix, disabled, onChange}: {
   label: string;
   value: number;
   min?: number;
   max?: number;
   step?: number;
+  integerOnly?: boolean;
   suffix?: string;
   disabled?: boolean;
   onChange: (value: number) => void;
@@ -18,7 +19,7 @@ export function NumberField({label, value, min, max, step = 1, suffix, disabled,
   function commit(next: string) {
     editing.current = false;
     const parsed = Number(next);
-    if (next.trim() === '' || !Number.isFinite(parsed)) { setRaw(String(value)); return; }
+    if (next.trim() === '' || !Number.isFinite(parsed) || (integerOnly && !Number.isInteger(parsed))) { setRaw(String(value)); return; }
     const bounded = Math.min(max ?? Number.POSITIVE_INFINITY, Math.max(min ?? Number.NEGATIVE_INFINITY, parsed));
     setRaw(String(bounded));
     if (bounded !== value) onChange(bounded);
