@@ -119,6 +119,7 @@ const VariantCell = memo(function VariantCell({ variant, currency, onUpdate }: {
     const price = Number(next);
     if (next.trim() === '' || !Number.isFinite(price)) { setRaw(String(variant.price)); return; }
     const bounded = roundMoney(Math.max(0, price));
+    if (!Number.isFinite(bounded)) { setRaw(String(variant.price)); return; }
     setRaw(String(bounded));
     if (bounded !== variant.price) onUpdate(variant.id, (current) => ({ ...current, price: bounded, priceOverride: true }));
   }
@@ -157,6 +158,7 @@ function planBulkPricing(variants: CatalogVariant[], mode: BulkMode, rawAmount: 
     const variant = variants[index];
     if (!variant.enabled) continue;
     const price = bulkPrice(variant.price, mode, amount);
+    if (!Number.isFinite(price)) return null;
     count++;
     min = Math.min(min, price);
     max = Math.max(max, price);

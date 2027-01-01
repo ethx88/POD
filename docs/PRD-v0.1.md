@@ -333,3 +333,7 @@ Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh đ�
 ### Chỉ chấp nhận năm lịch nguyên khi chốt ô nhập (01/01/2027)
 - Riêng ô Năm lịch yêu cầu giá trị số nguyên khi chốt: số hữu hạn có phần lẻ không gọi đổi năm, khôi phục giá trị hiện tại của trường như trường hợp trống/không hữu hạn, trước khi giới hạn 1900–9999. Số nguyên kể cả dạng 2028.0 vẫn dùng đường cập nhật và giới hạn hiện có; giá trị không đổi không tạo cập nhật. Không tự cắt phần lẻ để sinh lại nội dung hoặc ghi đè tiêu đề tháng đã chỉnh.
 - Không thay đổi các trường số khác (giá, vị trí, kích thước chữ, v.v.), bộ sinh lịch được gọi tường minh, quy tắc giữ ngày nhuận ẩn, lịch sử Editor hoặc xuất/lưu. Phạm vi được kiểm bằng logic của callback nguồn và model tổng hợp, không khẳng định trải nghiệm phím/IME/UI native hay in vật lý.
+
+### Giá biến thể: kiểm tra kết quả số hữu hạn trước khi cập nhật (01/01/2027)
+- Riêng bảng biến thể của một sản phẩm, khi chốt giá từng ô: nếu kết quả sau giới hạn không âm và làm tròn không còn hữu hạn, khôi phục giá đã có và không gọi cập nhật. Giá đầu vào hữu hạn chưa đủ, vì phép tính có thể tràn số.
+- Phần chỉnh hàng loạt: nếu bất kỳ biến thể đang bật nào tính ra giá không hữu hạn, từ chối toàn bộ kế hoạch xem trước/Áp dụng, không cập nhật một phần. Biến thể tắt vẫn không tham gia. Giữ đúng công thức, làm tròn, ngữ nghĩa đặt giá có chủ ý, giá hữu hạn lớn, không đổi sau tính hoặc mức giảm về 0; không thêm trần giá và không thay đổi chỉnh giá nhiều sản phẩm, validator, lưu/xuất hoặc dữ liệu cửa hàng.
