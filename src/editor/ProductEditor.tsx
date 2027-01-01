@@ -1,6 +1,6 @@
 import {calendarPageOrder, normalizeCalendarYear, updateCalendarYear} from '../../shared/calendar.mjs';
 import {createZip, type ZipEntry} from '../lib/zip-archive';
-import {duplicateCatalogProduct} from '../../shared/catalog.mjs';
+import {duplicateCatalogProduct, duplicateProductTitle} from '../../shared/catalog.mjs';
 import {memo, startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowLeft, ArrowUp, CircleAlert, Copy, Crosshair,
@@ -653,7 +653,7 @@ export function ProductEditor(props: ProductEditorProps) {
   async function handleDuplicate() {
     setBusy(true);
     try {
-      const duplicate = draft.catalog ? duplicateCatalogProduct(draft) : {...draft, id: crypto.randomUUID(), title: `${draft.title} (bản sao)`, status: 'draft' as const, createdAt: new Date().toISOString()};
+      const duplicate = draft.catalog ? duplicateCatalogProduct(draft) : {...draft, id: crypto.randomUUID(), title: duplicateProductTitle(draft.title), status: 'draft' as const, createdAt: new Date().toISOString()};
       await onDuplicate(duplicate);
     } catch (error) {
       onNotify(error instanceof Error ? error.message : 'Không thể nhân bản sản phẩm.', {error: true});

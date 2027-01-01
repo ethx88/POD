@@ -3,11 +3,11 @@ import {AlertTriangle, Check, CheckCircle2, Copy, ExternalLink, Layers3, Plus, R
 import type {CatalogVariant, ProductType} from '../../shared/catalog-types';
 import type {Product} from '../../shared/types';
 import {PRODUCT_LABELS} from '../../shared/types';
-import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, hasCatalogSnapshot, createCatalogProduct, duplicateCatalogProduct, variantSku, productHasInk, validateCatalogProduct, validateStoreOverrides} from '../../shared/catalog.mjs';
+import {MOCKUP_COMPOSITOR, MOCKUP_PROJECTION, hasCatalogSnapshot, createCatalogProduct, duplicateCatalogProduct, duplicateProductTitle, variantSku, productHasInk, validateCatalogProduct, validateStoreOverrides} from '../../shared/catalog.mjs';
 import {constrainSurfacePlacement, fitLayerToSurfaces, resolvePrintSurface} from '../../shared/print-layout.mjs';
 import {createCalendarLayers, normalizeCalendarYear} from '../../shared/calendar.mjs';
 import {CURRENT_MOCKUP_RECIPE_REVISION, catalogVisualState, countCurrentApprovedMockups} from '../../shared/mockup-readiness.mjs';
-import {copyName, dateLabel, deleteRecord, newId, saveRecord} from '../lib/api';
+import {dateLabel, deleteRecord, newId, saveRecord} from '../lib/api';
 import {Chips, Empty, IconButton, Modal, PageHeader, StatusPill, TableWrap, ViewToggle} from '../components/ui';
 import type {StatusTone} from '../components/ui';
 import {ProductPreview} from '../editor/ProductPreview';
@@ -182,7 +182,7 @@ export function ProductsPage() {
     try {
       const copied = product.catalog
         ? duplicateCatalogProduct(product, {id: newId(), now: now()})
-        : {...structuredClone(product), id: newId(), title: copyName(product.title), revision: undefined, status: 'draft' as const, createdAt: now(), slots: product.slots?.map((slot) => ({...slot, id: newId()})) ?? []};
+        : {...structuredClone(product), id: newId(), title: duplicateProductTitle(product.title), revision: undefined, status: 'draft' as const, createdAt: now(), slots: product.slots?.map((slot) => ({...slot, id: newId()})) ?? []};
       await saveRecord('products', copied); await studio.refresh(); studio.notify('Đã nhân bản sản phẩm');
     } catch (cause) {studio.notify((cause as Error).message, {error: true});}
   }

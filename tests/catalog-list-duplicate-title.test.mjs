@@ -3,7 +3,7 @@ import test from 'node:test';
 import ts from 'typescript';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {createProductType,createCatalogProduct,duplicateCatalogProduct,hasCatalogSnapshot,validateCatalogProduct,validateProductType,validateStoreOverrides} from '../shared/catalog.mjs';
+import {createProductType,createCatalogProduct,duplicateCatalogProduct,duplicateProductTitle,hasCatalogSnapshot,validateCatalogProduct,validateProductType,validateStoreOverrides} from '../shared/catalog.mjs';
 import {PRODUCT_KINDS} from '../shared/product-kinds.mjs';
 const src=(path,kind)=>ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,kind);
 const list=src('../src/pages/Products.tsx',ts.ScriptKind.TSX),editor=src('../src/editor/ProductEditor.tsx',ts.ScriptKind.TSX),app=src('../src/App.tsx',ts.ScriptKind.TSX),api=src('../src/lib/api.ts',ts.ScriptKind.TS);
@@ -48,8 +48,8 @@ function transport(p,name,{fail=false}={}){
  const notify=(...args)=>notices.push(args);
  const studio={refresh:async()=>{refresh++},notify};
  const editorDuplicate=evalCode('const result = '+editorAttr+';','result',{saveRecord,refresh:studio.refresh,notify,openEditor:x=>opened.push(plain(x))});
- const listDuplicate=evalCode(decl(list,'duplicate'),'duplicate',{needsCatalogRepair,studio,saveRecord,duplicateCatalogProduct,newId,now:()=>copyStamp,copyName});
- const handleDuplicate=evalCode(decl(editor,'handleDuplicate'),'handleDuplicate',{draft:p,setBusy:x=>busy.push(x),duplicateCatalogProduct:(product,options)=>{assert.equal(options,undefined);assert.equal(product,p);return duplicateCatalogProduct(product,{id:'copy-'+name,now:copyStamp})},onDuplicate:editorDuplicate,onNotify:notify,crypto:{randomUUID:newId}});
+ const listDuplicate=evalCode(decl(list,'duplicate'),'duplicate',{needsCatalogRepair,studio,saveRecord,duplicateCatalogProduct,newId,now:()=>copyStamp,copyName,duplicateProductTitle});
+ const handleDuplicate=evalCode(decl(editor,'handleDuplicate'),'handleDuplicate',{draft:p,setBusy:x=>busy.push(x),duplicateCatalogProduct:(product,options)=>{assert.equal(options,undefined);assert.equal(product,p);return duplicateCatalogProduct(product,{id:'copy-'+name,now:copyStamp})},onDuplicate:editorDuplicate,onNotify:notify,crypto:{randomUUID:newId},duplicateProductTitle});
  return {calls,accepted,notices,opened,busy,ids,list:()=>listDuplicate(p),editor:handleDuplicate,get refresh(){return refresh}};
 }
 function view(h){return {calls:h.calls.map(x=>({url:x.url,method:x.method,title:x.record.title,length:x.record.title.length,hash:hash(x.record),validation:x.validation})),accepted:h.accepted.map(hash),notices:h.notices,opened:h.opened.map(hash),busy:h.busy,ids:h.ids,refresh:h.refresh};}
@@ -86,12 +86,12 @@ for(const [n,title] of [['over-ascii','A'.repeat(231)],['max-ascii','B'.repeat(2
 test('short, exact fitting limit and Unicode normal catalog copies retain exact title and model',async()=>{
  for(const [n,title] of [['short','Áo QA'],['exact-fit','C'.repeat(240-suffix.length)],['unicode-normal','Lịch 🎨 👨‍👩‍👧‍👦 a\u0301']])await catalogCase(n,title,false);
 });
-test('legacy catalog-less list branch remains separate, short succeeds and existing long validation stays strict',async()=>{
+test('legacy catalog-less list branch remains separate, short and bounded long names succeed',async()=>{
  for(const [n,title] of [['legacy-short','Áo cũ'],['legacy-long','L'.repeat(240)]]){
   const original=makeProduct(n,title),{catalog,storeOverrides,...p}=original,before=structuredClone(p),h=transport(p,n);validateRecord('products',plain(p));await h.list();assert.deepEqual(p,before);assert.equal(h.calls.length,1);
-  const expect=plain({...structuredClone(p),id:'copy-'+n,title:copyName(title),revision:undefined,status:'draft',createdAt:copyStamp,slots:p.slots.map((slot,i)=>({...slot,id:'copy-'+n+'-slot-'+(i+1)}))});
+  const expect=plain({...structuredClone(p),id:'copy-'+n,title:n==='legacy-long'?'L'.repeat(229)+'…'+suffix:copyName(title),revision:undefined,status:'draft',createdAt:copyStamp,slots:p.slots.map((slot,i)=>({...slot,id:'copy-'+n+'-slot-'+(i+1)}))});
   assert.deepEqual(h.calls[0].record,expect);assert.deepEqual(h.ids,['copy-'+n,'copy-'+n+'-slot-1','copy-'+n+'-slot-2']);
-  if(n==='legacy-short'){checkSuccess(h,expect);}else{assert.deepEqual(h.calls[0].validation,{ok:false,status:400,message:'Invalid title'});assert.deepEqual(h.accepted,[]);assert.equal(h.refresh,0);assert.deepEqual(h.notices,[['Invalid title',{error:true}]]);}
+  checkSuccess(h,expect);
   console.log('DUPLICATE_PROOF '+JSON.stringify({name:n,kind:'legacy-control',sourceTitle:title,source:hash(p),list:view(h)}));
  }
 });

@@ -345,3 +345,7 @@ Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh đ�
 ### Nhân bản sản phẩm catalog từ danh sách dùng đúng tên đã tạo (02/01/2027)
 - Cả danh sách và editor dùng chính kết quả duplicateCatalogProduct cho sản phẩm có catalog, bao gồm tên có hậu tố “ (bản sao)” và giới hạn 240 đơn vị UTF-16 theo quy tắc tên dùng chung. Tên dài được rút gọn theo cụm chữ Unicode như bộ sinh hiện có, không cắt tự ý emoji/dấu và không sửa tên bản gốc.
 - Giữ toàn bộ quy tắc bản sao hiện tại về ID/SKU, slot, giá riêng theo cửa hàng, hình in, mô tả/tag, bỏ batch và thông tin đồng bộ/mockup cũ. Không đổi bộ sinh chung, validator, đường lưu, nhân bản legacy hay hành vi editor.
+
+## Tên nhân bản sản phẩm legacy ở ba điểm vào (02/01/2027)
+- Nhân bản sản phẩm chưa có catalog từ danh sách, editor hoặc sản phẩm gần đây ở trang Tổng quan dùng cùng tên bản sao giới hạn 240 đơn vị UTF-16 theo quy tắc cụm chữ Unicode đang dùng cho catalog. Giữ nguyên hậu tố “ (bản sao)”, tên ngắn/đúng giới hạn và tên bản gốc; tên dài được rút gọn như catalog.
+- Giữ nguyên khác biệt hiện tại giữa các điểm vào về ID, revision, slot, artwork/mặt in, giá, metadata và trạng thái; không đổi quy tắc nhân bản catalog, validator, tên nhân bản design/template, luồng lưu, giao diện hay quyền kết nối.
