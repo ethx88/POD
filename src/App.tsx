@@ -85,16 +85,23 @@ export default function App() {
   const [aiDraft, setAiDraft] = useState<AiDraft | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
+  const refreshOrdinalRef = useRef(0);
+  const refreshAppliedOrdinalRef = useRef(0);
   const refresh = useCallback(async (signal?: AbortSignal) => {
+    const ordinal = ++refreshOrdinalRef.current;
     try {
       const next = await api<AppState>('/api/state', undefined, undefined, signal);
+      if (ordinal < refreshAppliedOrdinalRef.current) return;
+      // A pending or aborted newer read must not hide an otherwise usable outcome.
+      refreshAppliedOrdinalRef.current = ordinal;
       setState({...EMPTY_STATE, ...next});
       setError('');
     } catch (cause) {
-      if ((cause as Error).name === 'AbortError') return;
+      if (ordinal < refreshAppliedOrdinalRef.current || (cause as Error).name === 'AbortError') return;
+      refreshAppliedOrdinalRef.current = ordinal;
       setError((cause as Error).message);
     } finally {
-      setLoading(false);
+      if (ordinal >= refreshAppliedOrdinalRef.current) setLoading(false);
     }
   }, []);
 
