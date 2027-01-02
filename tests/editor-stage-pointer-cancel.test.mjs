@@ -122,6 +122,7 @@ function harness(name,opts={}){
  render();
  function ptr(type,pointerId,x,y,extra={}){const record={type,pointerId,x,y,shiftKey:false,altKey:false,prevent:0,stop:0,captured:[],...extra};events.push(record);return {type,pointerId,clientX:10+x*500,clientY:20+y*500,shiftKey:record.shiftKey,altKey:record.altKey,preventDefault(){record.prevent++},stopPropagation(){record.stop++},currentTarget:{setPointerCapture(id){captures.push(id);record.captured.push(id)}}}}
  function dispatch(prop,pointerId=7,x=.35,y=.35,extra={}){const type=({onPointerMove:'pointermove',onPointerUp:'pointerup',onPointerCancel:'pointercancel'})[prop];expr(attribute(stage,prop),callbacks.stageBindings)(ptr(type,pointerId,x,y,extra))}
+ function backgroundDown(pointerId=99,x=.88,y=.83){const event=ptr('pointerdown',pointerId,x,y);event.currentTarget=stageRef.current;event.target=stageRef.current;expr(attribute(stage,'onPointerDown'),{setSelectedId:setters.setSelectedId})(event)}
  function begin(mode='move'){const l=ctx.shownLayers[0];assert.ok(l);const x=mode==='e'?l.x+l.width:l.x+l.width/2,y=mode==='rotate'?l.y:l.y+l.height/2;const opening=mode==='move'?box:mode==='rotate'?rotator:grip;
   expr(attribute(opening,'onPointerDown'),{onBegin:callbacks.beginDrag,onSelect:()=>setters.setSelectedId(l.id),layer:l,handle:mode})(ptr('pointerdown',7,x,y));}
  function move(mode='move',id=7,extra={}){const base=dragRef.current?.base??ctx.shownLayers[0];let x,y;
@@ -148,7 +149,7 @@ function harness(name,opts={}){
  function proof(name,kind,steps,before,final){
   console.log('CANCEL_PROOF '+JSON.stringify({name,kind,opts,steps,before,final,models:[...models],events,captures,patchCalls,layerWrites,setterCalls,styleWrites,rafTrace,classTrace,notices}));
  }
- return {begin,move,dispatch,flush,late,adopt,face,replace,snapshot,state,modelState,checkImmutable,proof,get ctx(){return ctx},get patchCalls(){return patchCalls},get layerWrites(){return layerWrites},get setterCalls(){return setterCalls},get styleWrites(){return styleWrites},get rafTrace(){return rafTrace},get captures(){return captures},get events(){return events}};
+ return {begin,move,dispatch,backgroundDown,flush,late,adopt,face,replace,snapshot,state,modelState,checkImmutable,proof,get ctx(){return ctx},get patchCalls(){return patchCalls},get layerWrites(){return layerWrites},get setterCalls(){return setterCalls},get styleWrites(){return styleWrites},get rafTrace(){return rafTrace},get captures(){return captures},get events(){return events}};
 }
 function sameModel(a,b){assert.ok(a.current===b.current,'cancel must preserve current draft identity');assert.ok(a.past===b.past,'cancel must preserve past identity');assert.ok(a.future===b.future,'cancel must preserve future identity');for(const k of ['generation','dirty','message','saveState','externalConflict','undoDelete','sourceRevision','sourceEpoch'])assert.equal(a[k],b[k],k)}
 function ended(s){assert.equal(s.active,null);assert.equal(s.dragging,false);assert.equal(s.raf,0);assert.deepEqual(s.pending,[]);for(const [,xs] of s.stageClasses)assert.ok(!xs.includes('is-dragging'));assert.deepEqual(s.guides,['0','0']);}
@@ -230,4 +231,85 @@ test('stage pointers and separate rotation slider remain wired by actual source'
  assert.equal(attribute(stage,'onPointerMove').getText(source),'moveDrag');assert.equal(attribute(stage,'onPointerUp').getText(source),'endDrag');
  assert.ok(['endDrag','cancelDrag'].includes(attribute(stage,'onPointerCancel').getText(source)));
  for(const frag of ['onPointerUp={finishPointer}','onPointerCancel={finishPointer}','onLostPointerCapture={finishPointer}'])assert.ok(rotationField.getText(source).includes(frag));
+});
+
+
+// A different pointer may release on the stage while the captured pointer still owns a geometry lease.
+// All prior tests and their proof names remain the original assertions above.
+const releaseCases=[
+ ['foreign-up-move-pending','move',false,{}],['foreign-up-move-painted','move',true,{}],
+ ['foreign-up-resize-pending','e',false,{}],['foreign-up-resize-painted','e',true,{}],
+ ['foreign-up-rotate-pending','rotate',false,{}],['foreign-up-rotate-painted','rotate',true,{}],
+ ['foreign-up-shift-text-multi','e',true,{multi:true,text:true,shift:true}],
+ ['foreign-up-legacy-front','move',true,{legacy:true}],['foreign-up-legacy-back','move',false,{legacy:true,side:'back'}],
+ ['foreign-up-untouched-continue','move',false,{untouched:true}],
+ ['foreign-up-untouched-release','move',false,{untouched:true,continue:false}],
+ ['foreign-up-return-start','move',true,{returnStart:true}],
+ ['foreign-up-repeated','move',true,{repeat:true}],
+ ['foreign-up-then-cancel-pending','move',false,{cancel:true,continue:false}],
+ ['foreign-up-then-cancel-painted','rotate',true,{cancel:true,continue:false}],
+];
+function eventOnly(snapshot,count=1){return {...snapshot,counts:{...snapshot.counts,events:snapshot.counts.events+count}};}
+function continueOwner(h,mode,opts){
+ const b=h.ctx.shownLayers[0];let x=b.x+b.width/2,y=b.y+b.height/2;
+ if(mode==='move'){x+=.22;y+=.08;}else if(mode==='e'){x=b.x+b.width+.16;}else{x+=.14;}
+ h.dispatch('onPointerMove',7,x,y,{altKey:true,shiftKey:!!opts.shift});
+}
+function expectedContinued(base,mode,opts){const g=geo(base);return mode==='move'?{...g,x:.47,y:.33}:mode==='e'?{...g,width:.36,...(opts.shift?{y:.17,height:.36}:{})}:{...g,rotation:90};}
+function releaseScenario(name,mode,painted,opts,deliverForeign){
+ const h=harness(name,opts),steps=assertStarted(h,mode,!opts.untouched,{shiftKey:!!opts.shift});
+ if(painted)paintWitness(h,mode,steps);
+ if(opts.returnStart){h.dispatch('onPointerMove',7,.35,.35);steps.returned=h.snapshot();assert.deepEqual(geo(steps.returned.active.next),geo(steps.returned.active.base));assert.ok(steps.returned.raf);}
+ const beforeBackground=h.snapshot();steps.beforeBackground=beforeBackground;const foreignIds=opts.repeat?[99,100]:[99];
+ for(const id of foreignIds)h.backgroundDown(id);
+ const before=h.snapshot(),m=h.modelState(),ctx=h.ctx;steps.beforeForeign=before;
+ assert.equal(before.selected,'');const expectedBackground={...beforeBackground,selected:'',counts:{...beforeBackground.counts,events:beforeBackground.counts.events+foreignIds.length,setters:beforeBackground.counts.setters+foreignIds.length}};
+ assert.deepEqual(before,expectedBackground,'actual background down only clears selection');
+ assert.deepEqual(h.events.slice(-foreignIds.length).map(e=>[e.type,e.pointerId,e.prevent,e.stop,e.captured]),foreignIds.map(id=>['pointerdown',id,0,0,[]]));
+ steps.afterForeign=[];
+ for(const id of foreignIds){if(deliverForeign)h.dispatch('onPointerUp',id,.88,.83);steps.afterForeign.push(h.snapshot());}
+ // Validate the old premature commit or no-op against the same real model before owner continuation.
+ if(deliverForeign&&!steps.afterForeign[0].active){
+  ended(steps.afterForeign[0]);
+  if(JSON.stringify(geo(before.active.next))===JSON.stringify(geo(before.active.base))){sameModel(m,h.modelState());modelWrites(h,before,0);}
+  else committed(h,before,m,ctx,before.active.next);
+ }
+ if(opts.continue!==false){continueOwner(h,mode,opts);steps.continued=h.snapshot();if(steps.continued.raf){h.flush();}steps.continuedPaint=h.snapshot();}
+ const beforeOwner=h.snapshot();steps.beforeOwner=beforeOwner;
+ // The separately run no-foreign reference must be a real continuing lease, not a fabricated final row.
+ if(!deliverForeign){
+  sameModel(m,h.modelState());assert.ok(beforeOwner.active&&beforeOwner.active.pointerId===7&&beforeOwner.dragging);
+  if(opts.continue!==false){assert.deepEqual(geo(beforeOwner.active.next),expectedContinued(beforeOwner.active.base,mode,opts));assert.deepEqual(geomStyle(nodeStyle(beforeOwner,mapped(beforeOwner,beforeOwner.active.id))),geomStyle(boxStyle(beforeOwner.active.next)));}
+ }
+ h.dispatch(opts.cancel?'onPointerCancel':'onPointerUp',7);const final=h.snapshot();steps.afterOwner=final;h.checkImmutable();
+ if(!deliverForeign){
+  if(opts.cancel||opts.untouched&&opts.continue===false){sameModel(m,h.modelState());modelWrites(h,beforeOwner,0);}
+  else committed(h,beforeOwner,m,ctx,beforeOwner.active.next);
+  ended(final);assert.equal(nodeStyle(final,mapped(final,beforeOwner.active.id)).willChange,'');
+  if(opts.cancel)assert.deepEqual(geomStyle(nodeStyle(final,mapped(final,beforeOwner.active.id))),geomStyle(boxStyle(beforeOwner.shown.find(l=>l.id===beforeOwner.active.id))));
+ }
+ return {h,steps,before,final,foreignIds};
+}
+for(const [name,mode,painted,opts] of releaseCases)test(name,()=>{
+ const actual=releaseScenario(name,mode,painted,opts,true),reference=releaseScenario(name,mode,painted,opts,false),n=actual.foreignIds.length;
+ // Emit both whole records before any desired-result assertion, so the first old raw failure is preserved.
+ actual.h.proof(name,'foreign-up',actual.steps,actual.before,actual.final);
+ reference.h.proof(name+':reference','foreign-up-reference',reference.steps,reference.before,reference.final);
+ assert.deepEqual(actual.before,reference.before);
+ for(const [i,a] of actual.steps.afterForeign.entries())assert.deepEqual(a,eventOnly(actual.before,i+1),'foreign release must preserve the entire active lease and every non-event boundary');
+ for(const k of ['continued','continuedPaint','beforeOwner','afterOwner'])if(k in reference.steps)assert.deepEqual(actual.steps[k],eventOnly(reference.steps[k],n),k+' exact continued owner trajectory');
+ assert.deepEqual(actual.final,eventOnly(reference.final,n));
+ assert.deepEqual(actual.h.events.filter(e=>!(e.type==='pointerup'&&actual.foreignIds.includes(e.pointerId))),reference.h.events);
+ for(const key of ['captures','patchCalls','layerWrites','setterCalls','styleWrites','rafTrace'])assert.deepEqual(actual.h[key],reference.h[key],key);
+});
+const releaseControls=['foreign-up-no-active','foreign-up-locked','foreign-up-after-owner-release','foreign-up-after-owner-cancel'];
+for(const name of releaseControls)test(name,()=>{
+ const opts=name==='foreign-up-locked'?{locked:true}:{},h=harness(name,opts),steps={initial:h.snapshot()};
+ if(name==='foreign-up-locked'){h.begin();steps.locked=h.snapshot();assert.equal(steps.locked.active,null);assert.deepEqual(h.captures,[]);assert.equal(h.events[0].prevent,0);assert.equal(h.events[0].stop,0);}
+ if(name.startsWith('foreign-up-after-owner')){Object.assign(steps,assertStarted(h,'move'));paintWitness(h,'move',steps);const b=h.snapshot(),m=h.modelState(),ctx=h.ctx;
+  h.dispatch(name.endsWith('cancel')?'onPointerCancel':'onPointerUp',7);steps.ownerFinished=h.snapshot();ended(steps.ownerFinished);
+  if(name.endsWith('cancel')){sameModel(m,h.modelState());modelWrites(h,b,0);}else committed(h,b,m,ctx,b.active.next);
+ }
+ h.backgroundDown(99);const b=h.snapshot(),m=h.modelState();assert.equal(b.active,null);assert.equal(b.selected,'');h.dispatch('onPointerUp',99,.88,.83);const f=h.snapshot();h.checkImmutable();h.proof(name,'foreign-up-inactive-control',steps,b,f);
+ sameModel(m,h.modelState());modelWrites(h,b,0);ended(f);assert.deepEqual(f,{...b,counts:{...b.counts,setters:b.counts.setters+1,styles:b.counts.styles+2,classes:b.counts.classes+1,events:b.counts.events+1}},'existing no-active cleanup unchanged');
 });

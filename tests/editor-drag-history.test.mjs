@@ -77,7 +77,7 @@ function harness({past = [], future = []} = {}) {
     currentTarget: {setPointerCapture: id => captured.push(id)},
   };
   return {
-    begin: (layer, mode = 'move') => begin(event, layer, mode), end, captured, cancelled,
+    begin: (layer, mode = 'move') => begin(event, layer, mode), end: () => end(event), captured, cancelled,
     classes, dragRef, rafRef, nodeRefs, guideXRef, guideYRef,
     get state() { return {current, selected, dragging, dirty, message, past, future, pastWrites, futureWrites, writes, generation: localEditGenerationRef.current}; },
   };
