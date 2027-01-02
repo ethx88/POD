@@ -2,7 +2,10 @@ import type {AppState} from '../../shared/types';
 export const EMPTY_STATE:AppState={productTypes:[],designs:[],products:[],templates:[],stores:[],connections:[],orders:[],jobs:[],mockups:[]};
 export async function api<T=any>(url:string,body?:unknown,method?:string,signal?:AbortSignal):Promise<T>{
  const response=await fetch(url,{method:method??(body===undefined?'GET':'POST'),headers:body===undefined?undefined:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal});
- const data=await response.json().catch(()=>({error:`Phản hồi không hợp lệ (${response.status})`}));
+ const data=await response.json().catch(cause=>{
+  if(cause?.name==='AbortError')throw cause;
+  return {error:`Phản hồi không hợp lệ (${response.status})`};
+ });
  if(!response.ok)throw new Error(data.error||`Yêu cầu thất bại (${response.status})`);return data;
 }
 export const saveRecord=<T,>(collection:string,record:T)=>api<T>(`/api/records/${collection}`,record);

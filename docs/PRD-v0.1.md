@@ -363,3 +363,9 @@ Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh đ�
 - A stage move, resize or rotation is a transient interaction until its ordinary release. A cancel of the active pointer ends it without changing print placement, draft/history or the local edit generation. Canceling a different pointer or an inactive interaction has no effect.
 - Stop pending paint and clear temporary drag/guide state. Restore the current visible layer geometry only on the same captured physical owner/stage and registered layer node; do not paint a stale seed or another surface's placement. This is deliberately not a new general policy for other pointer or renderer lifecycles.
 - Keep ordinary release, selection, fitting, keyboard and slider routes, save/export and polling contracts unchanged. Acceptance is the exact source/geometry/model and synthetic paint/event boundary suite, separate from real device/browser or accessibility conformance validation.
+
+## Studio refresh — canceled response bodies
+
+- A standard AbortError during JSON body consumption must leave the API as that same cancellation, including when the response headers arrived successfully or carried a non-OK status.
+- Keep the current refresh ordering policy: abort is not an applied state or error outcome; an older eligible non-aborted result remains usable. Do not turn an interrupted read into an empty collection display or a misleading HTTP error. Preserve existing loading treatment, non-abort malformed-response fallback, successful/HTTP response behavior, request arguments, caller and route contracts.
+- Acceptance uses native local response/stream objects with a synthetic fetch and setter boundary. Actual network/browser behavior, native UI and server persistence require separate evidence.
