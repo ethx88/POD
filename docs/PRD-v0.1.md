@@ -357,3 +357,9 @@ Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh đ�
 ## Thứ tự cập nhật dữ liệu studio (02/01/2027)
 - Khi nhiều lần gọi refresh chồng nhau, chỉ kết quả lấy dữ liệu hoặc lỗi không do hủy mới nhất đã thực sự cập nhật màn hình được dùng làm mốc. Phản hồi cũ về sau không ghi đè danh sách hoặc thông báo lỗi mới hơn; lỗi cũ cũng không xuất hiện lại sau lần tải thành công mới hơn.
 - Kết quả cũ vẫn có thể hiển thị nếu lần mới hơn còn chờ hoặc bị hủy (`AbortError` được ném từ transport). Giữ nguyên cách kết thúc trạng thái loading của lần phù hợp, đường báo lỗi/thử lại và chờ refresh trong lưu. Không thay đổi API/server, thời gian poll 3 giây, pause khi kéo lớp hoặc các guard revision/bản nháp. Không hứa bảo đảm độ tươi snapshot tại server hay hủy quá trình đọc body.
+
+## Editor interaction — canceled stage gestures
+
+- A stage move, resize or rotation is a transient interaction until its ordinary release. A cancel of the active pointer ends it without changing print placement, draft/history or the local edit generation. Canceling a different pointer or an inactive interaction has no effect.
+- Stop pending paint and clear temporary drag/guide state. Restore the current visible layer geometry only on the same captured physical owner/stage and registered layer node; do not paint a stale seed or another surface's placement. This is deliberately not a new general policy for other pointer or renderer lifecycles.
+- Keep ordinary release, selection, fitting, keyboard and slider routes, save/export and polling contracts unchanged. Acceptance is the exact source/geometry/model and synthetic paint/event boundary suite, separate from real device/browser or accessibility conformance validation.

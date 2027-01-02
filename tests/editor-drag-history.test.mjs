@@ -63,6 +63,7 @@ function harness({past = [], future = []} = {}) {
   const setDragging = value => { dragging = value; };
   const begin = callback('beginDrag', {
     stageRef, nodeRefs, dragRef, layers: original.layers, pushHistory,
+    deleteOwner: JSON.stringify(['product', 'tshirt', 'surface', 'front']),
     setSelectedId: id => { selected = id; }, setDragging,
   });
   const end = callback('endDrag', {
