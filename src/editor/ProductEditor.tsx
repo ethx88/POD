@@ -47,7 +47,7 @@ type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 type DragMode = Handle | 'move' | 'rotate';
 type DeletedLayer = {layer: Layer; index: number; owner: string};
 type CompletedArtworkUpload = {owner: string | null; sourceEpoch: number; src: string; title: string; designId: string};
-type Drag = {id: string; mode: DragMode; pointerId: number; originX: number; originY: number; base: Layer; next: Layer; width: number; height: number; snapX: number[]; snapY: number[]};
+type Drag = {id: string; mode: DragMode; pointerId: number; owner: string | null; stage: HTMLDivElement; node: HTMLDivElement | undefined; originX: number; originY: number; base: Layer; next: Layer; width: number; height: number; snapX: number[]; snapY: number[]};
 
 const PRODUCT_KINDS = Object.keys(PRODUCT_LABELS) as ProductKind[];
 const TABS: {id: EditorTab; label: string}[] = [
@@ -463,18 +463,18 @@ export function ProductEditor(props: ProductEditorProps) {
     // Selection and transient pointer geometry do not create an edit.
     setSelectedId(layer.id);
     const others = layers.filter((item) => item.id !== layer.id && item.visible !== false);
+    const node = nodeRefs.current.get(layer.id);
     dragRef.current = {
-      id: layer.id, mode, pointerId: event.pointerId,
+      id: layer.id, mode, pointerId: event.pointerId, owner: deleteOwner, stage: stageRef.current, node,
       originX: (event.clientX - bounds.left) / bounds.width, originY: (event.clientY - bounds.top) / bounds.height,
       base: layer, next: layer, width: bounds.width, height: bounds.height,
       snapX: [.5, ...others.map((item) => item.x + item.width / 2)],
       snapY: [.5, ...others.map((item) => item.y + item.height / 2)],
     };
     stageRef.current.classList.add('is-dragging');
-    const node = nodeRefs.current.get(layer.id);
     if (node) node.style.willChange = 'transform';
     setDragging(true);
-  }, [layers]);
+  }, [layers, deleteOwner]);
 
   const moveDrag = useCallback((event: React.PointerEvent) => {
     const drag = dragRef.current;
@@ -512,6 +512,28 @@ export function ProductEditor(props: ProductEditorProps) {
     if (x === drag.base.x && y === drag.base.y && width === drag.base.width && height === drag.base.height && rotation === drag.base.rotation) return;
     patchLayer(drag.id, {x, y, width, height, rotation}, true);
   }, [patchLayer]);
+
+  const cancelDrag = useCallback((event: React.PointerEvent) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = 0; }
+    drag.stage.classList.remove('is-dragging');
+    setDragging(false);
+    const node = drag.node;
+    if (node) node.style.willChange = '';
+    if (guideXRef.current) guideXRef.current.style.opacity = '0';
+    if (guideYRef.current) guideYRef.current.style.opacity = '0';
+    // Cancellation drops the transient gesture, not the current authoritative layer geometry.
+    if (!node || drag.owner === null || drag.owner !== deleteOwner || stageRef.current !== drag.stage || nodeRefs.current.get(drag.id) !== node) return;
+    const layer = shownLayers.find(item => item.id === drag.id && item.visible !== false);
+    if (!layer) return;
+    node.style.left = `${(layer.x + layer.width / 2) * 100}%`;
+    node.style.top = `${(layer.y + layer.height / 2) * 100}%`;
+    node.style.width = `${layer.width * 100}%`;
+    node.style.height = `${layer.height * 100}%`;
+    node.style.transform = `translate(-50%,-50%) rotate(${layer.rotation}deg)`;
+  }, [deleteOwner, shownLayers]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -726,7 +748,7 @@ export function ProductEditor(props: ProductEditorProps) {
           <div className={`pod-canvas-body ${previewOn ? 'is-split' : ''}`}>
             <div className="pod-stage-wrap">
               <div ref={stageRef} className="pod-print-stage" style={{aspectRatio: `${zoneWidthMm} / ${zoneHeightMm}`}}
-                onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}
+                onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={cancelDrag}
                 onPointerDown={(event) => { if (event.target === event.currentTarget) setSelectedId(''); }}>
                 <div className="pod-zone-label">Vùng in {zoneWidthMm} × {zoneHeightMm} mm</div>
                 {shownLayers.map((layer, index) => layer.visible === false ? null : <LayerBox key={layer.id} layer={layer} index={index} selected={layer.id === selectedId} zoneHeightMm={zoneHeightMm} fontsTick={fontsTick}
