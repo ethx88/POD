@@ -276,17 +276,21 @@ function bulkProductPrice(price: number, mode: BulkPriceMode, value: number) {
 function planProductBulkPricing(products: Product[], mode: BulkPriceMode, rawValue: string) {
   const value = Number(rawValue);
   const valid = rawValue.trim() !== '' && Number.isFinite(value);
+  let invalidResult = false;
   const previews = products.map((product) => {
     const variants = product.catalog?.variants.filter((variant) => variant.enabled) ?? [];
     const hasTarget = !product.catalog || variants.length > 0;
     const oldPrices = variants.length ? variants.map((variant) => variant.price) : [product.price];
     const transform = (price: number) => valid ? bulkProductPrice(price, mode, value) : price;
     const newPrices = hasTarget ? oldPrices.map(transform) : oldPrices;
+    if (valid && hasTarget && newPrices.some((price) => !Number.isFinite(price))) invalidResult = true;
     const actionable = valid && hasTarget && (mode === 'fixed' || newPrices.some((price, index) => price !== oldPrices[index]));
     return {product, before: [Math.min(...oldPrices), Math.max(...oldPrices)] as const,
       after: valid ? [Math.min(...newPrices), Math.max(...newPrices)] as const : null, transform, actionable};
   });
-  return {valid, previews};
+  return invalidResult
+    ? {valid: false, invalidResult, previews: previews.map((item) => ({...item, after: null, transform: (price: number) => price, actionable: false}))}
+    : {valid, invalidResult, previews};
 }
 
 function bulkPriceProduct(product: Product, transform: (price: number) => number, changedOnly = false): Product {
@@ -311,7 +315,7 @@ function BulkPriceModal({products, onClose, onSaved}: {products: Product[]; onCl
   const [mode, setMode] = useState<BulkPriceMode>('fixed');
   const [rawValue, setRawValue] = useState('');
   const [busy, setBusy] = useState(false);
-  const {valid, previews} = useMemo(() => planProductBulkPricing(products, mode, rawValue), [mode, products, rawValue]);
+  const {valid, invalidResult, previews} = useMemo(() => planProductBulkPricing(products, mode, rawValue), [mode, products, rawValue]);
   const actionableCount = previews.filter((item) => item.actionable).length;
   async function apply() {
     const actionable = previews.filter((item) => item.actionable);
@@ -335,7 +339,7 @@ function BulkPriceModal({products, onClose, onSaved}: {products: Product[]; onCl
     <div className="pc-price-modes">{([['fixed', 'Đặt giá'], ['add', 'Cộng số tiền'], ['percent', 'Tăng phần trăm']] as const).map(([id, label]) => <button type="button" key={id} className={mode === id ? 'active' : ''} onClick={() => setMode(id)}>{label}</button>)}</div>
     <label className="field">{mode === 'fixed' ? 'Giá mới' : mode === 'add' ? 'Số tiền cộng thêm' : 'Phần trăm tăng'}<div className="pc-bulk-value"><input type="number" step="0.01" value={rawValue} onChange={(event) => setRawValue(event.target.value)} /><span>{mode === 'percent' ? '%' : 'theo tiền tệ từng sản phẩm'}</span></div></label>
     <div className="pc-price-preview"><header><span>Sản phẩm</span><span>Hiện tại</span><span>Sau cập nhật</span></header>{previews.map(({product, before, after}) => <div key={product.id}><strong>{product.title}</strong><span>{range(before, product.catalog?.typeSnapshot.currency ?? 'USD')}</span><b>{after ? range(after, product.catalog?.typeSnapshot.currency ?? 'USD') : '—'}</b></div>)}</div>
-    <p className="subtle" role="status">{!valid ? 'Nhập giá trị để xem trước.' : !actionableCount ? 'Không có giá nào thay đổi.' : `Sẽ xử lý ${actionableCount}/${products.length} sản phẩm; bỏ qua ${products.length - actionableCount} không đổi.`}</p>
+    <p className="subtle" role="status">{invalidResult ? 'Giá sau cập nhật vượt giới hạn tính toán. Hãy nhập giá trị nhỏ hơn.' : !valid ? 'Nhập giá trị để xem trước.' : !actionableCount ? 'Không có giá nào thay đổi.' : `Sẽ xử lý ${actionableCount}/${products.length} sản phẩm; bỏ qua ${products.length - actionableCount} không đổi.`}</p>
     <div className="warn-card">Khi cộng hoặc tăng phần trăm, chỉ variant có giá thay đổi được đánh dấu là giá ghi đè. Đặt giá là thao tác chủ động. Sản phẩm lỗi không ảnh hưởng các mục còn lại.</div>
     <div className="modal-foot"><button type="button" className="button" disabled={busy} onClick={onClose}>Hủy</button><button type="button" className="button primary" disabled={busy || !actionableCount} onClick={() => void apply()}>{busy ? 'Đang lưu...' : 'Xác nhận cập nhật'}</button></div>
   </Modal>;
