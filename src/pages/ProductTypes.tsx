@@ -747,7 +747,7 @@ function SurfacesTab({draft, update, previewColor, selectedId, setSelectedId, no
       <div className="pt-zone-column">
         {surface.quad && <p className="subtle" role="note">Vùng in đang dùng bốn góc phối cảnh. Chỉnh khung, tọa độ, căn giữa, khớp tỉ lệ hoặc đặt lại sẽ chuyển vùng in sang hình chữ nhật.</p>}
         <ZoneStage catalog={typePreviewCatalog(draft, surface, previewColor)} surfaceId={surface.id} kind={draft.templateKind} view={view} color={previewColor} background={draft.defaultBackground} name={surface.name}
-          widthMm={surface.widthMm} heightMm={surface.heightMm} zone={zone} onChange={(next) => patch({zone: next})} />
+          widthMm={surface.widthMm} heightMm={surface.heightMm} zone={zone} onChange={(next) => patch({zone: next})} notify={notify} />
         <div className="pt-zone-tools">
           <button type="button" className="button small" onClick={center}><Move size={14} />Căn giữa</button>
           <button type="button" className="button small" onClick={matchRatio}><Maximize2 size={14} />Khớp tỉ lệ mm</button>
@@ -813,7 +813,7 @@ function snapZone(zone: PrintZone, handle: ZoneHandle | 'move', tolerance: numbe
   return {zone: [x0, y0, x1, y1] as PrintZone, guideX, guideY};
 }
 
-function ZoneStage({catalog, surfaceId, kind, view, color, background, name, widthMm, heightMm, zone, onChange}: {
+function ZoneStage({catalog, surfaceId, kind, view, color, background, name, widthMm, heightMm, zone, onChange, notify}: {
   catalog?: ProductCatalog;
   surfaceId?: string;
   kind: ProductKind;
@@ -825,6 +825,7 @@ function ZoneStage({catalog, surfaceId, kind, view, color, background, name, wid
   heightMm: number;
   zone: PrintZone;
   onChange: (zone: PrintZone) => void;
+  notify: Notify;
 }) {
   const {snapPx} = useDisplaySettings();
   const stageRef = useRef<HTMLDivElement>(null);
@@ -877,7 +878,23 @@ function ZoneStage({catalog, surfaceId, kind, view, color, background, name, wid
     if (guideXRef.current) guideXRef.current.style.opacity = '0';
     if (guideYRef.current) guideYRef.current.style.opacity = '0';
     (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
-    if (drag.next.some((value, index) => value !== drag.start[index])) onChange(drag.next.map((value) => Math.round(value * 1e4) / 1e4) as PrintZone);
+    if (drag.next.some((value, index) => value !== drag.start[index])) {
+      const next = drag.next.map((value) => Math.round(value * 1e4) / 1e4) as PrintZone;
+      // Check the committed rectangle, not the authored quad's raw bounds or the drag minimum.
+      if (next.some(value => !Number.isFinite(value) || value < 0 || value > 1)
+        || next[2] - next[0] < .02 - 1e-12 || next[3] - next[1] < .02 - 1e-12) {
+        if (frameRef.current) {
+          const [x0, y0, x1, y1] = zone;
+          frameRef.current.style.left = `${x0 * 100}%`;
+          frameRef.current.style.top = `${y0 * 100}%`;
+          frameRef.current.style.width = `${(x1 - x0) * 100}%`;
+          frameRef.current.style.height = `${(y1 - y0) * 100}%`;
+        }
+        notify('Vùng in hình chữ nhật cần nằm trong ảnh mẫu và mỗi chiều ít nhất 2%. Hãy nới chiều hẹp hoặc kéo vào trong ảnh.', {error: true});
+        return;
+      }
+      onChange(next);
+    }
   }
 
   useEffect(() => () => { if (frameRaf.current) cancelAnimationFrame(frameRaf.current); }, []);

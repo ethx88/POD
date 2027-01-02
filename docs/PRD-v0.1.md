@@ -381,3 +381,9 @@ Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh đ�
 - A stage release carrying a different pointer identity must not end an active move, resize or rotation, cancel pending paint or create an undo entry. Keep the active owner's latest geometry until that same pointer releases or cancels; background deselection remains its existing independent action.
 - Preserve ordinary matching release, cancellation, selection, fitting, guide and history policy, and existing cleanup when no lease is active. Do not add a global multi-pointer or owner-switch policy.
 - Acceptance verifies actual extracted stage JSX, geometry and model/RAF/setter boundaries with a paired synthetic no-foreign reference. Mounted hardware/browser behavior and persistence require separate evidence.
+
+## Product type calibration — keep the last valid zone
+
+- Validate the rounded rectangle from the existing calibration drag by the shared catalog contract: finite normalized edges within the image; both spans at least 0.02 with the existing tolerance. Do not discard a valid authored quad or existing rectangular zone for an invalid result.
+- When rejected, leave the draft, status, dirty and edit generation unchanged, restore the frame from the current zone prop and show one actionable error. Keep legal rounded expansion, existing snapping/movement/cleanup/cancel and numeric calibration unchanged; this is not a new pointer lifecycle policy.
+- Acceptance verifies actual extracted JSX/model/validator and synthetic RAF/style boundaries. Mounted hardware/browser, physical calibration and persistence remain separate.
