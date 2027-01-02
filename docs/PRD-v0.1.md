@@ -369,3 +369,9 @@ Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh đ�
 - A standard AbortError during JSON body consumption must leave the API as that same cancellation, including when the response headers arrived successfully or carried a non-OK status.
 - Keep the current refresh ordering policy: abort is not an applied state or error outcome; an older eligible non-aborted result remains usable. Do not turn an interrupted read into an empty collection display or a misleading HTTP error. Preserve existing loading treatment, non-abort malformed-response fallback, successful/HTTP response behavior, request arguments, caller and route contracts.
 - Acceptance uses native local response/stream objects with a synthetic fetch and setter boundary. Actual network/browser behavior, native UI and server persistence require separate evidence.
+
+## Color editing — one pending commit
+
+- Focusing and leaving an unchanged color field must not trigger a model update, disable automatic text contrast or create an undo entry. Once the existing trailing timer has committed a change, leaving the field must not send that same commit again.
+- Keep the existing 120 ms trailing schedule; a blur while a change is pending cancels that schedule and commits the existing blur value immediately. Explicit color events remain intentional even when the RGB text is equal. Preserve local paint, prop synchronization, callback identity, and unmount cancellation. No broader owner or history policy change.
+- Acceptance checks actual shared field and all five current consumers through extracted source/model callbacks and deterministic synthetic timer/setter boundaries. Mounted browser, native picker timing and server persistence remain separate.
