@@ -555,16 +555,20 @@ function OptionsTab({draft, update, paletteId, setPaletteId, palette, applyPalet
 }) {
   function setColors(colors: CatalogColor[]) { update((type) => ({...type, colors, combinations: buildCombinations(colors, type.sizes, type.combinations)})); }
   function setSizes(sizes: CatalogSize[]) { update((type) => ({...type, sizes, combinations: buildCombinations(type.colors, sizes, type.combinations)})); }
-  const patchColor = (index: number, patch: Partial<CatalogColor>) => setColors(draft.colors.map((item, at) => at === index ? {...item, ...patch} : item));
+  const patchColor = (id: string, patch: Partial<CatalogColor>) => update((type) => {
+    if (!type.colors.some((item) => item.id === id)) return type;
+    const colors = type.colors.map((item) => item.id === id ? {...item, ...patch} : item);
+    return {...type, colors, combinations: buildCombinations(colors, type.sizes, type.combinations)};
+  });
   return <section className="pt-section">
     <SectionHeading eyebrow="Bảng màu" title="Màu sản phẩm" note="Đổi tên hoặc mã không làm đổi ID và tổ hợp hiện có." />
     <div className="pt-palette-preset"><div><label className="field">Preset<select value={paletteId} onChange={(event) => setPaletteId(event.target.value)}>{PALETTES.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><p>{palette.note}</p></div><div className="pt-preset-swatches">{palette.colors.map((color) => <i key={color.code} style={{background: color.hex}} title={color.name} />)}</div><button type="button" className="button" onClick={applyPalette}>Thay bảng màu</button></div>
     <div className="pt-edit-list">
-      {draft.colors.map((color, index) => <div className={`pt-color-row ${color.id === previewColorId ? 'previewing' : ''}`} key={color.id}>
-        <ColorField className="pt-color-picker" value={color.hex} ariaLabel={`Màu ${color.name}`} onChange={(hex) => patchColor(index, {hex})} />
-        <label className="field">Tên màu<input value={color.name} onChange={(event) => patchColor(index, {name: event.target.value})} /></label>
-        <label className="field">Mã<input value={color.code} onChange={(event) => patchColor(index, {code: event.target.value.toUpperCase()})} /></label>
-        <label className="field">HEX<input value={color.hex} onChange={(event) => patchColor(index, {hex: event.target.value})} /></label>
+      {draft.colors.map((color) => <div className={`pt-color-row ${color.id === previewColorId ? 'previewing' : ''}`} key={color.id}>
+        <ColorField className="pt-color-picker" value={color.hex} ariaLabel={`Màu ${color.name}`} onChange={(hex) => patchColor(color.id, {hex})} />
+        <label className="field">Tên màu<input value={color.name} onChange={(event) => patchColor(color.id, {name: event.target.value})} /></label>
+        <label className="field">Mã<input value={color.code} onChange={(event) => patchColor(color.id, {code: event.target.value.toUpperCase()})} /></label>
+        <label className="field">HEX<input value={color.hex} onChange={(event) => patchColor(color.id, {hex: event.target.value})} /></label>
         <button type="button" className="icon-button" title="Xem màu này" aria-label={`Xem màu ${color.name}`} aria-pressed={color.id === previewColorId} onClick={() => setPreviewColorId(color.id)}><Eye size={15} /></button>
         <button type="button" className="icon-button danger" disabled={draft.colors.length === 1} aria-label={`Xóa ${color.name}`} onClick={() => setColors(draft.colors.filter((item) => item.id !== color.id))}><Trash2 size={15} /></button>
       </div>)}
