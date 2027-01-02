@@ -353,3 +353,7 @@ Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh đ�
 ## Nhận diện artwork mặt sau ở sản phẩm legacy (02/01/2027)
 - Với sản phẩm chưa có catalog, giữ nguyên quy tắc có artwork mặt trước. Nếu mặt trước trống, mặt sau chỉ được tính khi loại sản phẩm đã khai báo hỗ trợ góc sau trong profile hiện có và đường dẫn artwork mặt sau là chuỗi không rỗng. Không thêm khả năng in/mô phỏng mặt sau cho profile chỉ có mặt trước hoặc loại không được khai báo. Không coi giá trị sai kiểu là artwork.
 - Danh sách/bảng và lệnh chuyển sang Sẵn sàng đơn lẻ/hàng loạt vẫn tuân thủ các kiểm tra mockup được duyệt phù hợp hiện tại, revision/chủ sở hữu, giá, catalog và xử lý lỗi lưu hiện có. Chỉ sửa chẩn đoán “Thiếu artwork” sai cho đúng sản phẩm legacy có ảnh mặt sau, không tự duyệt hay tự đổi trạng thái, không sửa renderer, migration, API hoặc Shopify.
+
+## Thứ tự cập nhật dữ liệu studio (02/01/2027)
+- Khi nhiều lần gọi refresh chồng nhau, chỉ kết quả lấy dữ liệu hoặc lỗi không do hủy mới nhất đã thực sự cập nhật màn hình được dùng làm mốc. Phản hồi cũ về sau không ghi đè danh sách hoặc thông báo lỗi mới hơn; lỗi cũ cũng không xuất hiện lại sau lần tải thành công mới hơn.
+- Kết quả cũ vẫn có thể hiển thị nếu lần mới hơn còn chờ hoặc bị hủy (`AbortError` được ném từ transport). Giữ nguyên cách kết thúc trạng thái loading của lần phù hợp, đường báo lỗi/thử lại và chờ refresh trong lưu. Không thay đổi API/server, thời gian poll 3 giây, pause khi kéo lớp hoặc các guard revision/bản nháp. Không hứa bảo đảm độ tươi snapshot tại server hay hủy quá trình đọc body.
