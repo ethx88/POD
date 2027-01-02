@@ -399,3 +399,9 @@ Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh đ�
 - Reject the whole price plan when any final enabled variant or legacy product target calculation is non-finite, even with a finite input. Hide invalid after-price ranges, disable confirmation and give specific calculation-limit guidance. No partial write or completion side effects from such an invalid plan.
 - Keep disabled/no-target records, raw blank/invalid feedback, currency formatting, ordinary finite pricing and rounding, deliberate fixed same/zero, relative zero, and final finite clamped values unchanged. Preserve existing partial handling of ordinary finite validation or save errors; do not introduce a currency cap or a general transaction policy.
 - Acceptance checks actual extracted modal/parent JSX, real shared models and in-memory validation, synthetic setters/save boundaries and full before/after proof. Mounted UI and real persistence remain separate.
+
+## Product type editor — older cached source must not undo a saved revision
+
+- Retain the acknowledged draft and base revision if the existing clean-adoption effect encounters an older revision of the same current product type. An unchanged older cache after a refresh failure or an older successful refresh must not cause a subsequent save to submit the wrong revision.
+- Preserve existing equal/newer adoption, dirty/in-flight save checks, other-owner lower revisions, explicit server reload, actual error/retry and notification behavior. No global revision maximum or new navigation/concurrency policy.
+- Acceptance verifies the actual detail and App source callbacks, real local model and revision acceptance contract through transparent synthetic hooks and deferred save/refresh boundaries. Mounted UI, actual server and persistence are separate.

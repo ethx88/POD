@@ -371,6 +371,7 @@ function ProductTypeDetail({typeId, onBack, onOpen, onUse}: ProductTypesPageProp
 
   useEffect(() => {
     if (!source || dirty || savingRef.current) return;
+    if (source.id === draft?.id && source.revision < baseRevision) return;
     setDraft(clone(source));
     setBaseRevision(source.revision);
   }, [source, dirty, saving]);
