@@ -51,10 +51,13 @@ export function ColorField({label, value, ariaLabel, className, onChange}: {
   function handle(next: string) {
     setLive(next);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => startTransition(() => onChange(next)), 120);
+    timer.current = window.setTimeout(() => {
+      timer.current = 0;
+      startTransition(() => onChange(next));
+    }, 120);
   }
   const control = <span className={`color-field ${className ?? ''}`} style={{'--live-color': live} as CSSProperties}>
-    <input type="color" value={live} aria-label={ariaLabel ?? label ?? 'Chọn màu'} onChange={(event) => handle(event.target.value)} onBlur={(event) => { window.clearTimeout(timer.current); onChange(event.target.value); }} />
+    <input type="color" value={live} aria-label={ariaLabel ?? label ?? 'Chọn màu'} onChange={(event) => handle(event.target.value)} onBlur={(event) => { if (!timer.current) return; window.clearTimeout(timer.current); timer.current = 0; onChange(event.target.value); }} />
     <b>{live.toUpperCase()}</b>
   </span>;
   return label ? <label className="field">{label}{control}</label> : control;
