@@ -497,8 +497,9 @@ export function ProductEditor(props: ProductEditorProps) {
     if (!rafRef.current) rafRef.current = requestAnimationFrame(paint);
   }, [snapEnabled, display.rotateSnap, display.snapPx, printAspect, paint, fitLayer, fitResizedLayer]);
 
-  const endDrag = useCallback(() => {
+  const endDrag = useCallback((event: React.PointerEvent) => {
     const drag = dragRef.current;
+    if (drag && drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
     if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = 0; }
     stageRef.current?.classList.remove('is-dragging');

@@ -375,3 +375,9 @@ Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh đ�
 - Focusing and leaving an unchanged color field must not trigger a model update, disable automatic text contrast or create an undo entry. Once the existing trailing timer has committed a change, leaving the field must not send that same commit again.
 - Keep the existing 120 ms trailing schedule; a blur while a change is pending cancels that schedule and commits the existing blur value immediately. Explicit color events remain intentional even when the RGB text is equal. Preserve local paint, prop synchronization, callback identity, and unmount cancellation. No broader owner or history policy change.
 - Acceptance checks actual shared field and all five current consumers through extracted source/model callbacks and deterministic synthetic timer/setter boundaries. Mounted browser, native picker timing and server persistence remain separate.
+
+## Editor interaction — release belongs to the active pointer
+
+- A stage release carrying a different pointer identity must not end an active move, resize or rotation, cancel pending paint or create an undo entry. Keep the active owner's latest geometry until that same pointer releases or cancels; background deselection remains its existing independent action.
+- Preserve ordinary matching release, cancellation, selection, fitting, guide and history policy, and existing cleanup when no lease is active. Do not add a global multi-pointer or owner-switch policy.
+- Acceptance verifies actual extracted stage JSX, geometry and model/RAF/setter boundaries with a paired synthetic no-foreign reference. Mounted hardware/browser behavior and persistence require separate evidence.
