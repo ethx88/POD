@@ -387,3 +387,9 @@ Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh đ�
 - Validate the rounded rectangle from the existing calibration drag by the shared catalog contract: finite normalized edges within the image; both spans at least 0.02 with the existing tolerance. Do not discard a valid authored quad or existing rectangular zone for an invalid result.
 - When rejected, leave the draft, status, dirty and edit generation unchanged, restore the frame from the current zone prop and show one actionable error. Keep legal rounded expansion, existing snapping/movement/cleanup/cancel and numeric calibration unchanged; this is not a new pointer lifecycle policy.
 - Acceptance verifies actual extracted JSX/model/validator and synthetic RAF/style boundaries. Mounted hardware/browser, physical calibration and persistence remain separate.
+
+## Product type palette — patch the current stable color
+
+- Picker and direct name, code and HEX edits must merge into the current color with the selected stable ID. Preserve later unrelated row/field changes, current order, sizes and matching combination flags, prices and costs. A retained edit of a missing color must not recreate it.
+- Preserve existing timer/blur behavior, deliberate same-color events, same-field event order, row keys, unmount cleanup and add/remove behavior. The existing outer edit bookkeeping remains unchanged; no global owner or concurrency policy.
+- Acceptance checks actual extracted keyed JSX callbacks and the shared model/validator through deterministic synthetic timers and setter boundaries; mounted picker/event sequences and server persistence are separate.
