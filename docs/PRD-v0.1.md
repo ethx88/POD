@@ -393,3 +393,9 @@ Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh đ�
 - Picker and direct name, code and HEX edits must merge into the current color with the selected stable ID. Preserve later unrelated row/field changes, current order, sizes and matching combination flags, prices and costs. A retained edit of a missing color must not recreate it.
 - Preserve existing timer/blur behavior, deliberate same-color events, same-field event order, row keys, unmount cleanup and add/remove behavior. The existing outer edit bookkeeping remains unchanged; no global owner or concurrency policy.
 - Acceptance checks actual extracted keyed JSX callbacks and the shared model/validator through deterministic synthetic timers and setter boundaries; mounted picker/event sequences and server persistence are separate.
+
+## Product list bulk prices — validate the calculated result before apply
+
+- Reject the whole price plan when any final enabled variant or legacy product target calculation is non-finite, even with a finite input. Hide invalid after-price ranges, disable confirmation and give specific calculation-limit guidance. No partial write or completion side effects from such an invalid plan.
+- Keep disabled/no-target records, raw blank/invalid feedback, currency formatting, ordinary finite pricing and rounding, deliberate fixed same/zero, relative zero, and final finite clamped values unchanged. Preserve existing partial handling of ordinary finite validation or save errors; do not introduce a currency cap or a general transaction policy.
+- Acceptance checks actual extracted modal/parent JSX, real shared models and in-memory validation, synthetic setters/save boundaries and full before/after proof. Mounted UI and real persistence remain separate.
