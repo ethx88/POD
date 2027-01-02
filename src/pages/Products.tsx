@@ -390,6 +390,7 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
         const initialLayout = layouts.find(layout => layout.surfaceId === initialSurface?.id);
         const targetInitialSurface = target.surfaces.find(surface => surface.kind === 'wrap' || surface.views.includes('front')) ?? (target.surfaces.length === 1 ? target.surfaces[0] : undefined);
         const selectedFlatSurface = current.kind !== 'calendar' && !calendarYear ? current.surfaces.find(surface => surface.id === product.catalog!.selectedSurfaceId && surface.views.includes('front') && !layouts.some(layout => layout.surfaceId === surface.id) && target.surfaces.some(next => next.id === surface.id && next.views.includes('front'))) : undefined;
+        const selectedFlatBackSurface = current.kind !== 'calendar' && !calendarYear && current.kind === target.kind ? current.surfaces.find(surface => surface.id === product.catalog!.selectedSurfaceId && surface.kind === 'flat' && surface.views.includes('back') && !surface.views.includes('front') && !layouts.some(layout => layout.surfaceId === surface.id) && target.surfaces.some(next => next.id === surface.id && next.kind === 'flat' && next.views.includes('back') && !next.views.includes('front'))) : undefined;
         layouts = target.surfaces.map((surface) => {
           const previousSurface=calendarYear&&current.kind==='calendar'?current.surfaces.find(item=>item.pageRole===surface.pageRole&&(surface.pageRole==='cover'||item.month===surface.month)):current.surfaces.find(item=>item.id===surface.id);
           const retained=layouts.find(layout=>layout.surfaceId===previousSurface?.id) ?? (calendarYear && current.kind !== 'calendar' && surface.pageRole === 'cover' ? initialLayout : undefined);
@@ -406,6 +407,7 @@ function UpdateTypeModal({product, latest, onClose, onSaved}: {product: Product;
             return {...retained, surfaceId: surface.id, layers: [...(basePhoto ? [basePhoto] : []), ...generated, ...overlays]};
           }
           if (surface.id === selectedFlatSurface?.id) return {surfaceId: surface.id, artworkUrl: product.artworkUrl, designId: product.designId, placement: structuredClone(product.placement), ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {})};
+          if (surface.id === selectedFlatBackSurface?.id) return {surfaceId: surface.id, artworkUrl: product.backArtworkUrl ?? '', placement: structuredClone(product.backPlacement ?? product.placement)};
           const isInitialSurface = surface.id === targetInitialSurface?.id;
           if (!calendarYear && isInitialSurface && initialLayout) return {...structuredClone(initialLayout), surfaceId: surface.id, ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {})};
           return {surfaceId: surface.id, artworkUrl: calendarYear || (isInitialSurface && !selectedFlatSurface) ? product.artworkUrl : '', designId: product.designId, placement: constrainSurfacePlacement({x: .2, y: .2, width: .6, height: .6, rotation: 0},surface), ...(surface.kind === 'wrap' ? {mode: 'single' as const} : {}), ...(calendarYear?{layers:createCalendarLayers(surface,calendarYear,product.artworkUrl,product.designId)}:{})};

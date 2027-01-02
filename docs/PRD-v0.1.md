@@ -405,3 +405,9 @@ Phải có ít nhất một mockup đã duyệt trước đồng bộ. Ảnh đ�
 - Retain the acknowledged draft and base revision if the existing clean-adoption effect encounters an older revision of the same current product type. An unchanged older cache after a refresh failure or an older successful refresh must not cause a subsequent save to submit the wrong revision.
 - Preserve existing equal/newer adoption, dirty/in-flight save checks, other-owner lower revisions, explicit server reload, actual error/retry and notification behavior. No global revision maximum or new navigation/concurrency policy.
 - Acceptance verifies the actual detail and App source callbacks, real local model and revision acceptance contract through transparent synthetic hooks and deferred save/refresh boundaries. Mounted UI, actual server and persistence are separate.
+
+## Product type updates — retain selected stored back artwork
+
+- A same-kind non-calendar surface update retaining the exact selected flat back-only surface must preserve that surface's stored back artwork and placement when an authoritative layout is missing. Use the existing side-specific fallback for absent fields, not the front artwork or design link; then apply the existing fitting and validation.
+- Authoritative layouts (including intentional blanks), other surface IDs and view/kind changes retain their existing behavior. Keep first-side/top-level mirror, readiness, group selection, price/palette, fitting and persistence policies unchanged. The scoped behavior concerns selected surface layout materialization during a surface update, not other top-level mirror scenarios.
+- Acceptance checks the actual extracted group and save callbacks, real shared model and geometry, and exact synthetic save/parent boundaries. Mounted UI, rendering and real server/store persistence remain separate.
